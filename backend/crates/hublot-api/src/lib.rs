@@ -10,7 +10,9 @@
 
 pub mod config;
 pub mod error;
+pub mod extract;
 pub mod routes;
+pub mod session;
 pub mod startup;
 pub mod state;
 

@@ -127,3 +127,20 @@ backend/
 | `users` | comptes (e-mail unique, hash Argon2id facultatif, `linkedin_sub` unique) | – |
 | `sessions` | hash SHA-256 du jeton de session, expiration | `user_id` → `users` (cascade) |
 | `profiles` | profil professionnel (1-1), JSONB pour expériences / formations / emploi actuel | `user_id` → `users` (cascade) |
+| `applications` | candidatures (statut, dates de candidature et de relance, analyse IA en JSONB) | `user_id` → `users` (cascade) |
+| `notes` | journal de bord (`is_private` : jamais envoyée à l'IA, tags `text[]`) | `user_id` → `users` (cascade), `application_id` → `applications` (mis à NULL) |
+
+Les énumérations du contrat sont stockées en `text` avec une contrainte `CHECK` ; `updated_at` est mis à jour par l'application.
+
+## Ce que prouvent les tests d'intégration
+
+| Fichier | Vérifie |
+|---|---|
+| `tests/system.rs` | health (base disponible ou non), config, format d'erreur sur route inconnue |
+| `tests/auth.rs` | inscription (cookie conforme), doublon d'e-mail, validation, connexion, même erreur pour e-mail inconnu et mot de passe faux, déconnexion (jeton révoqué), `401` sans session, `413` sur corps trop gros |
+| `tests/profile.rs` | profil vide à l'inscription, remplacement complet, validation, nom affiché, onboarding |
+| `tests/applications.rs` | CRUD complet, PATCH partiel avec `null`, filtres, recherche, tris, pagination, notes détachées à la suppression |
+| `tests/notes.rs` | CRUD, valeurs par défaut, filtres, tri, lien interdit vers la candidature d'un autre utilisateur |
+| `tests/dashboard.rs` | compteurs par statut, relances dues, notes de la semaine |
+| `tests/isolation.rs` | l'utilisateur B reçoit `404` sur toutes les données de A |
+| `tests/persistence.rs` | données et session toujours là après fermeture du pool et reconstruction complète de l'application |
