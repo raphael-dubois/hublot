@@ -77,6 +77,10 @@ pub fn router(state: AppState) -> Router {
             "/api/notes/{id}",
             get(notes::get).patch(notes::patch).delete(notes::delete),
         )
+        .route(
+            "/api/notes/{id}/extract-stories",
+            post(notes::extract_stories),
+        )
         // Tableau de bord
         .route("/api/dashboard", get(dashboard::dashboard))
         .layer(DefaultBodyLimit::max(DEFAULT_BODY_LIMIT))
