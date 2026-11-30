@@ -20,7 +20,7 @@ import {
   formatShortDay,
   todayValue,
 } from '../../lib/dates';
-import { mockKindLabels, realInterviewKindLabels } from '../../lib/labels';
+import { mockKindLabels, realInterviewKindInSentence } from '../../lib/labels';
 import styles from './Dashboard.module.css';
 import { trendSentence } from './personalization';
 
@@ -95,7 +95,7 @@ export function UpcomingInterviews({ items }: { items: RealInterview[] }) {
                 <span className={styles.rowTitle}>{interview.company}</span>
                 <span className={styles.rowMeta}>
                   {interview.round_number === 1 ? '1er tour' : `${interview.round_number}ᵉ tour`},{' '}
-                  {realInterviewKindLabels[interview.kind].toLowerCase()}
+                  {realInterviewKindInSentence[interview.kind]}
                 </span>
               </div>
               <ButtonLink

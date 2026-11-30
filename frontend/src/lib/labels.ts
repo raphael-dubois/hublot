@@ -156,3 +156,21 @@ export const criterionLabels: Record<CriterionKey, string> = {
   motivation_fit: 'Motivation et adéquation',
   negotiation: 'Négociation',
 };
+
+/** Types d'entretien réel tels qu'on les écrit en milieu de phrase (« 1er tour RH »). */
+export const realInterviewKindInSentence: Record<RealInterviewKind, string> = {
+  hr: 'RH',
+  technical: 'technique',
+  manager: 'avec un manager',
+  case_study: 'étude de cas',
+  other: 'autre format',
+};
+
+/** Types de simulation en milieu de phrase (« Bilan : entretien RH »). */
+export const mockKindInSentence: Record<MockKind, string> = {
+  hr: 'entretien RH',
+  technical: 'entretien technique',
+  mixed: 'entretien mixte',
+  annual_review: 'entretien annuel',
+  salary_negotiation: 'négociation de salaire',
+};
