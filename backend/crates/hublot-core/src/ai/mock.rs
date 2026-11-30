@@ -10,10 +10,246 @@ use async_trait::async_trait;
 
 use crate::ai::context::keywords;
 use crate::ai::{
-    AiError, AiProvider, OfferAnalysisDraft, OfferAnalysisRequest, StoryDraft,
-    StoryExtractionRequest,
+    AiError, AiProvider, CandidateAnswer, CriterionDraft, EvaluationDraft, EvaluationRequest,
+    InterviewTurnReply, InterviewTurnRequest, OfferAnalysisDraft, OfferAnalysisRequest,
+    QuestionDraft, StoryDraft, StoryExtractionRequest,
 };
-use crate::domain::Language;
+use crate::domain::{CriterionKey, Language, MockDifficulty, MockKind};
+
+/// Transcription renvoyée pour une réponse orale en mode démo.
+pub const DEMO_TRANSCRIPT: &str = "[Transcription simulée en mode démo]";
+
+/// Banque de questions par type d'entretien (français, anglais).
+fn question_bank(kind: MockKind, language: Language) -> &'static [&'static str] {
+    match (kind, language) {
+        (MockKind::Hr, Language::Fr) => &[
+            "Qu'est-ce qui vous a donné envie de postuler chez nous ?",
+            "Racontez-moi une situation où vous avez dû gérer un désaccord dans une équipe.",
+            "Quelle est la réalisation dont vous êtes le plus fier, et pourquoi ?",
+            "Comment vous organisez-vous quand plusieurs priorités arrivent en même temps ?",
+            "Parlez-moi d'un échec et de ce que vous en avez appris.",
+            "Quelles sont vos attentes pour ce poste dans les deux prochaines années ?",
+            "Comment décririez-vous votre manière de travailler en équipe ?",
+            "Avez-vous des questions sur le poste ou sur l'entreprise ?",
+        ],
+        (MockKind::Hr, Language::En) => &[
+            "What made you want to apply here?",
+            "Tell me about a time you had to handle a disagreement in a team.",
+            "What achievement are you most proud of, and why?",
+            "How do you organise yourself when several priorities come at once?",
+            "Tell me about a failure and what you learned from it.",
+            "What do you expect from this role over the next two years?",
+            "How would you describe the way you work in a team?",
+            "Do you have any questions about the role or the company?",
+        ],
+        (MockKind::Technical, Language::Fr) => &[
+            "Présentez-moi un projet technique récent : l'architecture et vos choix.",
+            "Comment vous assurez-vous de la qualité de votre code au quotidien ?",
+            "Décrivez un bug difficile que vous avez résolu et votre démarche.",
+            "Comment concevriez-vous une API pour gérer des candidatures, avec la pagination et les droits d'accès ?",
+            "Quelle différence faites-vous entre tests unitaires et tests d'intégration ? Donnez un exemple.",
+            "Comment amélioreriez-vous les performances d'une requête SQL trop lente ?",
+            "Quelle technologie avez-vous apprise récemment, et comment ?",
+            "Comment gérez-vous la dette technique dans un projet ?",
+        ],
+        (MockKind::Technical, Language::En) => &[
+            "Walk me through a recent technical project: the architecture and your choices.",
+            "How do you make sure your code is of good quality day to day?",
+            "Describe a hard bug you solved and how you approached it.",
+            "How would you design an API to manage job applications, with pagination and access rights?",
+            "What is the difference between unit and integration tests? Give an example.",
+            "How would you speed up a SQL query that is too slow?",
+            "Which technology did you learn recently, and how?",
+            "How do you deal with technical debt in a project?",
+        ],
+        (MockKind::Mixed, Language::Fr) => &[
+            "Qu'est-ce qui vous motive dans ce poste ?",
+            "Présentez-moi un projet technique dont vous êtes fier.",
+            "Racontez-moi une situation où vous avez dû convaincre quelqu'un.",
+            "Comment abordez-vous un problème technique que vous ne connaissez pas ?",
+            "Comment travaillez-vous avec des profils non techniques ?",
+            "Quelle est votre plus grande marge de progression aujourd'hui ?",
+            "Comment vous tenez-vous à jour dans votre domaine ?",
+            "Où vous voyez-vous dans trois ans ?",
+        ],
+        (MockKind::Mixed, Language::En) => &[
+            "What motivates you about this role?",
+            "Tell me about a technical project you are proud of.",
+            "Tell me about a time you had to convince someone.",
+            "How do you approach a technical problem you have never seen?",
+            "How do you work with non-technical colleagues?",
+            "What is your main area for improvement today?",
+            "How do you keep up to date in your field?",
+            "Where do you see yourself in three years?",
+        ],
+        (MockKind::AnnualReview, Language::Fr) => &[
+            "Quelles sont les trois réalisations de l'année dont vous êtes le plus fier ?",
+            "Quels objectifs fixés l'an dernier avez-vous atteints, et lesquels non ?",
+            "Quelle a été votre plus grande difficulté cette année, et comment l'avez-vous gérée ?",
+            "De quel soutien ou de quelle formation auriez-vous besoin ?",
+            "Comment évaluez-vous votre collaboration avec l'équipe ?",
+            "Quels objectifs proposeriez-vous pour l'année prochaine ?",
+            "Comment voyez-vous votre évolution dans l'entreprise ?",
+            "Y a-t-il un sujet que vous souhaitez aborder avant de conclure ?",
+        ],
+        (MockKind::AnnualReview, Language::En) => &[
+            "Which three achievements of the year are you most proud of?",
+            "Which of last year's goals did you reach, and which not?",
+            "What was your biggest difficulty this year, and how did you handle it?",
+            "What support or training would you need?",
+            "How do you assess your collaboration with the team?",
+            "Which goals would you suggest for next year?",
+            "How do you see your growth in the company?",
+            "Is there anything you would like to discuss before we wrap up?",
+        ],
+        (MockKind::SalaryNegotiation, Language::Fr) => &[
+            "Quel montant avez-vous en tête, et sur quoi vous appuyez-vous ?",
+            "Quelles réalisations concrètes justifient cette augmentation ?",
+            "Le budget est très serré cette année. Que proposez-vous ?",
+            "Comment vous situez-vous par rapport au marché pour un poste comme le vôtre ?",
+            "Si nous ne pouvons pas aller jusque-là, quelles autres contreparties seraient intéressantes pour vous ?",
+            "Pourquoi maintenant, et pas lors de la prochaine revue annuelle ?",
+            "Quels engagements êtes-vous prêt à prendre pour l'année à venir ?",
+            "Que se passe-t-il pour vous si nous refusons ?",
+        ],
+        (MockKind::SalaryNegotiation, Language::En) => &[
+            "What amount do you have in mind, and what do you base it on?",
+            "Which concrete achievements justify this raise?",
+            "The budget is very tight this year. What do you suggest?",
+            "How do you compare with the market for a role like yours?",
+            "If we cannot go that far, which other benefits would interest you?",
+            "Why now, and not at the next annual review?",
+            "What commitments are you ready to make for the coming year?",
+            "What happens for you if we say no?",
+        ],
+    }
+}
+
+/// Question de secours (aussi utilisée quand une vraie IA renvoie une
+/// question vide) : déterministe pour un type, une langue et un index donnés.
+pub fn fallback_question(kind: MockKind, language: Language, index: i32) -> String {
+    let bank = question_bank(kind, language);
+    let position = usize::try_from(index.max(1) - 1).unwrap_or(0) % bank.len();
+    bank[position].to_owned()
+}
+
+/// Question d'accueil en mode démo.
+fn opening_question(request: &InterviewTurnRequest<'_>) -> String {
+    let setup = &request.setup;
+    let name = setup.candidate_name;
+    let who = &setup.interviewer.name;
+    let role = setup.interviewer.role.to_lowercase();
+    match (setup.kind, setup.language, setup.target_round) {
+        (MockKind::AnnualReview, Language::Fr, _) => format!(
+            "Bonjour {name}, merci d'avoir pris ce temps. Pour démarrer notre entretien annuel, comment résumeriez-vous votre année en quelques mots ?"
+        ),
+        (MockKind::AnnualReview, Language::En, _) => format!(
+            "Hello {name}, thank you for taking the time. To start our annual review, how would you sum up your year in a few words?"
+        ),
+        (MockKind::SalaryNegotiation, Language::Fr, _) => format!(
+            "Bonjour {name}, je suis {who}, {role}. Vous avez souhaité parler de votre rémunération : je vous écoute, qu'est-ce qui motive votre demande ?"
+        ),
+        (MockKind::SalaryNegotiation, Language::En, _) => format!(
+            "Hello {name}, I am {who}, {role}. You asked to talk about your salary: I am listening, what motivates your request?"
+        ),
+        (_, Language::Fr, round) if round > 1 => format!(
+            "Bonjour {name}, ravie de vous retrouver pour ce tour {round}. Je suis {who}, {role}. Pour commencer, qu'avez-vous retenu de nos premiers échanges ?"
+        ),
+        (_, Language::En, round) if round > 1 => format!(
+            "Hello {name}, glad to see you again for round {round}. I am {who}, {role}. To start, what did you take away from our first conversations?"
+        ),
+        (_, Language::Fr, _) => format!(
+            "Bonjour {name}, je suis {who}, {role}. Merci d'être là. Pour commencer, pouvez-vous vous présenter en quelques minutes ?"
+        ),
+        (_, Language::En, _) => format!(
+            "Hello {name}, I am {who}, {role}. Thank you for coming. To start, could you introduce yourself in a few minutes?"
+        ),
+    }
+}
+
+/// Nombre de mots d'une réponse (base de la notation simulée).
+fn word_count(text: &str) -> usize {
+    text.split_whitespace().count()
+}
+
+/// Note simulée d'une réponse : plus elle est développée et concrète, mieux
+/// elle est notée ; la difficulté décale la note.
+fn answer_score(answer: &str, difficulty: MockDifficulty) -> i32 {
+    let words = word_count(answer) as i32;
+    let concrete = answer.chars().any(|c| c.is_ascii_digit())
+        || answer.to_lowercase().contains("par exemple")
+        || answer.to_lowercase().contains("for example");
+    let base = 35 + words.min(60) / 2 + if concrete { 12 } else { 0 };
+    let shift = match difficulty {
+        MockDifficulty::Easy => 6,
+        MockDifficulty::Standard => 0,
+        MockDifficulty::Hard => -8,
+    };
+    (base + shift).clamp(20, 92)
+}
+
+/// Commentaire simulé d'un critère selon sa note.
+fn criterion_comment(key: CriterionKey, score: i32, language: Language) -> String {
+    let level = match score {
+        75.. => 0,
+        55..=74 => 1,
+        _ => 2,
+    };
+    let fr = match (key, level) {
+        (CriterionKey::Structure, 0) => {
+            "Réponses bien construites : contexte, action et résultat se suivent clairement."
+        }
+        (CriterionKey::Structure, 1) => {
+            "La structure est présente mais le résultat arrive tard ; pensez à la méthode STAR."
+        }
+        (CriterionKey::Structure, _) => {
+            "Les réponses manquent de fil conducteur : situation, tâche, action, résultat."
+        }
+        (CriterionKey::Relevance, 0) => "Les réponses collent bien aux questions posées.",
+        (CriterionKey::Relevance, 1) => "Globalement pertinent, avec quelques digressions.",
+        (CriterionKey::Relevance, _) => {
+            "Plusieurs réponses s'éloignent de la question : reformulez-la avant de répondre."
+        }
+        (CriterionKey::ConcreteExamples, 0) => "Bons exemples concrets, appuyés sur des chiffres.",
+        (CriterionKey::ConcreteExamples, 1) => {
+            "Quelques exemples, mais trop peu de résultats mesurables."
+        }
+        (CriterionKey::ConcreteExamples, _) => {
+            "Il manque des exemples précis : citez un projet, un chiffre, une date."
+        }
+        (CriterionKey::Clarity, 0) => "Expression claire et posée.",
+        (CriterionKey::Clarity, 1) => "Discours compréhensible, quelques phrases à raccourcir.",
+        (CriterionKey::Clarity, _) => "Réponses trop courtes ou confuses : développez davantage.",
+        (CriterionKey::TechnicalDepth, 0) => "Bonne maîtrise technique, choix argumentés.",
+        (CriterionKey::TechnicalDepth, 1) => {
+            "Base technique correcte, à approfondir sur les compromis."
+        }
+        (CriterionKey::TechnicalDepth, _) => {
+            "La profondeur technique est insuffisante : expliquez le pourquoi de vos choix."
+        }
+        (CriterionKey::MotivationFit, 0) => "Motivation sincère et bien reliée au poste.",
+        (CriterionKey::MotivationFit, 1) => {
+            "Motivation présente, à relier davantage à l'entreprise."
+        }
+        (CriterionKey::MotivationFit, _) => {
+            "La motivation reste générale : renseignez-vous sur l'entreprise."
+        }
+        (CriterionKey::Negotiation, 0) => "Demande argumentée et alternatives bien préparées.",
+        (CriterionKey::Negotiation, 1) => "Arguments présents, préparez une position de repli.",
+        (CriterionKey::Negotiation, _) => {
+            "Demande peu étayée : appuyez-vous sur vos réalisations et le marché."
+        }
+    };
+    let en = match level {
+        0 => "Strong on this criterion.",
+        1 => "Fair, with room for improvement.",
+        _ => "Needs work on this criterion.",
+    };
+    match language {
+        Language::Fr => fr.to_owned(),
+        Language::En => en.to_owned(),
+    }
+}
 
 /// Compétences courantes repérées dans les offres pour simuler les « écarts ».
 const KNOWN_SKILLS: &[&str] = &[
@@ -263,6 +499,175 @@ impl AiProvider for MockProvider {
                 }
             })
             .collect())
+    }
+
+    async fn interview_next(
+        &self,
+        request: &InterviewTurnRequest<'_>,
+    ) -> Result<InterviewTurnReply, AiError> {
+        let setup = &request.setup;
+        let lang = setup.language;
+        let (transcript, answer_text) = match request.answer {
+            None => (String::new(), String::new()),
+            Some(CandidateAnswer::Text(text)) => (text.to_owned(), text.to_owned()),
+            Some(CandidateAnswer::Audio(_)) => (DEMO_TRANSCRIPT.to_owned(), String::new()),
+        };
+        let next_question = if request.answer.is_none() {
+            opening_question(request)
+        } else if !request.wants_next_question {
+            String::new()
+        } else if setup.difficulty == MockDifficulty::Hard
+            && !answer_text.is_empty()
+            && word_count(&answer_text) < 12
+        {
+            // Relance : la réponse est trop courte pour une difficulté élevée.
+            tr(
+                lang,
+                "Pouvez-vous être plus précis ? Donnez-moi un exemple concret, avec un résultat chiffré.",
+                "Could you be more specific? Give me a concrete example with a measurable result.",
+            )
+        } else {
+            fallback_question(setup.kind, lang, request.next_index)
+        };
+        let interviewer_note = if request.answer.is_none() {
+            String::new()
+        } else if answer_text.is_empty() {
+            tr(
+                lang,
+                "Réponse orale (mode démo).",
+                "Spoken answer (demo mode).",
+            )
+        } else {
+            match lang {
+                Language::Fr => format!("Réponse de {} mots.", word_count(&answer_text)),
+                Language::En => format!("{}-word answer.", word_count(&answer_text)),
+            }
+        };
+        Ok(InterviewTurnReply {
+            transcript,
+            next_question,
+            interviewer_note,
+        })
+    }
+
+    async fn evaluate_interview(
+        &self,
+        request: &EvaluationRequest<'_>,
+    ) -> Result<EvaluationDraft, AiError> {
+        let setup = &request.setup;
+        let lang = setup.language;
+        let difficulty = setup.difficulty;
+        let per_question: Vec<QuestionDraft> = request
+            .exchanges
+            .iter()
+            .map(|exchange| {
+                let score = answer_score(exchange.answer, difficulty);
+                let words = word_count(exchange.answer);
+                QuestionDraft {
+                    index: exchange.index,
+                    answer_summary: match lang {
+                        Language::Fr if exchange.answer == DEMO_TRANSCRIPT => {
+                            "Réponse orale (transcription simulée en mode démo).".to_owned()
+                        }
+                        Language::En if exchange.answer == DEMO_TRANSCRIPT => {
+                            "Spoken answer (simulated transcription in demo mode).".to_owned()
+                        }
+                        Language::Fr => format!("Réponse de {words} mots."),
+                        Language::En => format!("{words}-word answer."),
+                    },
+                    score,
+                    feedback: if score >= 65 {
+                        tr(lang, "Réponse claire et développée. Ajoutez un résultat chiffré pour la rendre mémorable.", "Clear and developed answer. Add a measurable result to make it memorable.")
+                    } else {
+                        tr(lang, "Réponse trop courte ou trop générale. Appuyez-vous sur un exemple précis de votre parcours.", "Answer too short or too general. Rely on a precise example from your background.")
+                    },
+                    better_answer: match lang {
+                        Language::Fr => format!(
+                            "Pour « {} », je partirais d'une situation précise de mon parcours : le contexte et l'enjeu (situation), mon rôle (tâche), les actions que j'ai menées moi-même (action), puis un résultat chiffré (résultat), par exemple un délai réduit ou un objectif dépassé.",
+                            exchange.question
+                        ),
+                        Language::En => format!(
+                            "For \"{}\", I would start from a precise situation in my background: the context and stakes (situation), my role (task), the actions I personally took (action), then a measurable result (result), for example a shorter delay or a target exceeded.",
+                            exchange.question
+                        ),
+                    },
+                }
+            })
+            .collect();
+
+        let average = if per_question.is_empty() {
+            40
+        } else {
+            per_question.iter().map(|q| q.score).sum::<i32>() / per_question.len() as i32
+        };
+        // Décalages fixes par critère : la grille n'est pas uniforme, mais reste
+        // parfaitement déterministe.
+        const OFFSETS: [i32; 7] = [0, 4, -3, 2, -5, 1, -2];
+        let criteria = request
+            .criteria
+            .iter()
+            .enumerate()
+            .map(|(position, key)| {
+                let score = (average + OFFSETS[position % OFFSETS.len()]).clamp(0, 100);
+                CriterionDraft {
+                    key: *key,
+                    score,
+                    comment: criterion_comment(*key, score, lang),
+                }
+            })
+            .collect();
+
+        Ok(EvaluationDraft {
+            criteria,
+            per_question,
+            strengths: vec![
+                tr(
+                    lang,
+                    "Vous êtes allé au bout de la simulation : la régularité paie.",
+                    "You completed the mock interview: consistency pays off.",
+                ),
+                tr(
+                    lang,
+                    "Ton courtois et professionnel tout au long de l'échange.",
+                    "Polite and professional tone throughout.",
+                ),
+            ],
+            improvements: vec![
+                tr(
+                    lang,
+                    "Structurer chaque réponse avec la méthode STAR.",
+                    "Structure each answer with the STAR method.",
+                ),
+                tr(
+                    lang,
+                    "Citer au moins un résultat chiffré par réponse.",
+                    "Quote at least one measurable result per answer.",
+                ),
+            ],
+            next_steps: vec![
+                tr(
+                    lang,
+                    "Ajoutez deux réalisations STAR à votre mémoire de carrière.",
+                    "Add two STAR achievements to your career memory.",
+                ),
+                tr(
+                    lang,
+                    "Refaites une simulation en difficulté supérieure dans quelques jours.",
+                    "Do another mock interview at a higher difficulty in a few days.",
+                ),
+            ],
+        })
+    }
+
+    async fn synthesize_speech(
+        &self,
+        _text: &str,
+        _voice: &str,
+        _language: Language,
+    ) -> Result<Option<Vec<u8>>, AiError> {
+        // Pas d'audio en mode démo : le navigateur lit la question
+        // (window.speechSynthesis), comme prévu par le contrat.
+        Ok(None)
     }
 
     async fn validate_key(&self) -> Result<(), AiError> {

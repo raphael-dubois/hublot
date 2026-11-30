@@ -60,12 +60,22 @@ pub mod field {
         "L'entreprise est obligatoire quand l'entretien n'est lié à aucune candidature.";
     pub const WRONG_QUESTION_INDEX: &str = "Cette question n'est pas la question en cours.";
     pub const ANSWER_REQUIRED: &str = "Envoyez soit un fichier audio, soit une réponse écrite.";
+    pub const MULTIPART_EXPECTED: &str =
+        "Envoyez la réponse au format multipart/form-data (champs index, audio ou text).";
     pub const ANSWER_EXCLUSIVE: &str =
         "Envoyez un fichier audio OU une réponse écrite, pas les deux.";
     pub const API_KEY_REQUIRED: &str = "Saisissez votre clé API Gemini.";
     pub const CONFIRM_DELETE: &str = "Tapez SUPPRIMER pour confirmer la suppression du compte.";
     pub const OFFER_OR_TITLE_REQUIRED: &str =
         "Ajoutez le texte de l'offre ou au moins l'intitulé du poste avant l'analyse.";
+}
+
+/// Textes de secours des simulations (affichés dans l'historique).
+pub mod interview {
+    pub const TRANSCRIPT_UNAVAILABLE: &str = "[Transcription indisponible]";
+    pub const CRITERION_NOT_EVALUATED: &str =
+        "Critère non évalué par l'IA : note estimée à partir des autres critères.";
+    pub const QUESTION_NOT_EVALUATED: &str = "Pas de retour détaillé pour cette question.";
 }
 
 /// Verdicts affichés à la fin d'une simulation (barème fixe du contrat).

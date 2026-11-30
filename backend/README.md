@@ -89,6 +89,23 @@ Seule exception : un utilisateur qui a enregistré sa propre clé Gemini utilise
 - Gemini est appelé en REST (`generateContent`) avec une sortie JSON structurée (`responseJsonSchema`), validée par
   serde, avec un seul nouvel essai avant `502 AI_PROVIDER_ERROR`.
 
+## Simulations orales (cœur du produit)
+
+1. **Création** (`POST /api/mock-interviews`) : un personnage selon le type (Claire, chargée de recrutement ; Thomas,
+   lead développeur ; Nadia, responsable d'équipe ; Marc, manager ; Isabelle, DRH), le tour visé (dernier entretien
+   réel de la candidature + 1) et la question 0, générée avec le contexte personnalisé puis lue par la voix Gemini
+   du personnage (PCM 24 kHz emballé en WAV, encodé en base64).
+2. **Réponse** (`POST /api/mock-interviews/{id}/answer`, multipart, limite 12 Mo) : WAV PCM 16 bits mono 16 kHz
+   (sinon `415`, au-delà de 10 Mio `413`) ou texte. **Un seul appel** multimodal transcrit la réponse et produit la
+   question suivante ; le recruteur peut relancer, mais le nombre de questions est respecté. Seule la transcription
+   est stockée, **jamais l'audio**. Si la synthèse vocale échoue, `question_audio` vaut `null` et le navigateur lit
+   la question.
+3. **Fin** (`POST /api/mock-interviews/{id}/finish`) : évaluation selon la grille fixe du type ; le backend calcule
+   lui-même le score global (moyenne des critères) et le verdict. Sans aucune réponse, la simulation est `abandoned`.
+
+Le moteur est dans `hublot-core/src/interview/engine.rs` ; les prompts du recruteur et du jury dans
+`hublot-core/src/ai/prompts/{fr,en}/interviewer.md` et `evaluate.md`.
+
 ## Tests
 
 Les tests d'intégration ont besoin de PostgreSQL : chaque test crée sa propre base temporaire
@@ -159,6 +176,9 @@ backend/
 | `ai_settings` | fournisseur IA, clé personnelle chiffrée (nonce + texte chiffré), 4 derniers caractères | `user_id` → `users` (cascade) |
 | `ai_usage` | appels IA consommés par jour (UTC) avec la clé Hublot | `user_id` → `users` (cascade) |
 | `career_stories` | mémoire de carrière au format STAR | `user_id` → `users` (cascade), `source_note_id` → `notes` (mis à NULL) |
+| `real_interviews` | entretiens réels déclarés (tour, questions posées, ressenti, issue) | `user_id` → `users` (cascade), `application_id` → `applications` (mis à NULL) |
+| `mock_interviews` | simulations (type, difficulté, personnage, statut, évaluation en JSONB) | `user_id` → `users` (cascade), `application_id` → `applications` (mis à NULL) |
+| `mock_interview_turns` | questions et transcriptions des réponses (jamais d'audio) | `interview_id` → `mock_interviews` (cascade) |
 
 Les énumérations du contrat sont stockées en `text` avec une contrainte `CHECK` ; `updated_at` est mis à jour par l'application.
 
@@ -177,6 +197,10 @@ Les énumérations du contrat sont stockées en `text` avec une contrainte `CHEC
 | `tests/ai_settings.rs` | clé Hublot par défaut, clé personnelle testée, chiffrée, jamais renvoyée ; clé refusée, IA locale refusée |
 | `tests/ai_features.rs` | analyse d'offre, extraction STAR, `403 NOTE_PRIVATE`, CRUD de la mémoire de carrière (mode démo) |
 | `tests/quota.rs` | `429` au-delà du quota, quota par utilisateur, remboursement si l'IA échoue, clé perso sans quota |
+| `tests/real_interviews.rs` | CRUD, entreprise recopiée depuis la candidature, validation, isolation, entretiens à venir |
+| `tests/mock_interviews.rs` | parcours complet (réponse texte, réponse audio WAV générée dans le test, fin, score 0–100), `415`, `413`, `409`, index faux, abandon, tour visé, isolation, relance, voix WAV en base64 ou `null` |
+| `tests/progress.rs` | progression vide, puis scores, moyennes par critère et tendance |
 
-Tests unitaires de `hublot-core` : chiffrement aller-retour, constructeur de contexte (notes privées exclues,
-classement des histoires), délimiteurs anti-injection, mode démo déterministe, validation des saisies, etc.
+Tests unitaires de `hublot-core` : calcul du score et du verdict, en-tête WAV, chiffrement aller-retour,
+constructeur de contexte (notes privées exclues, classement des histoires), délimiteurs anti-injection, évaluation
+reconstruite par le backend, tendance, mode démo déterministe, validation des saisies, etc.

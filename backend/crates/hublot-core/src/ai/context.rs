@@ -70,6 +70,9 @@ pub struct ContextSources {
     pub past_interviews: Vec<PastInterview>,
     pub improvement_areas: Vec<String>,
     pub notes: Vec<Note>,
+    /// Vrai quand `notes` contient les dernières notes du journal de bord
+    /// (entretien annuel, négociation) plutôt que les notes d'une candidature.
+    pub notes_are_recent_journal: bool,
 }
 
 /// Charge les sources du contexte depuis la base pour un utilisateur et,
@@ -98,7 +101,64 @@ pub async fn load_sources(
         past_interviews: Vec::new(),
         improvement_areas: Vec::new(),
         notes,
+        notes_are_recent_journal: false,
     })
+}
+
+/// Contexte d'une simulation : sources communes, plus les entretiens réels de
+/// la même candidature, les axes d'amélioration des 3 dernières évaluations
+/// et, pour un entretien annuel ou une négociation, les dernières notes
+/// (non privées) du journal de bord.
+pub async fn load_interview_sources(
+    pool: &PgPool,
+    user_id: Uuid,
+    display_name: &str,
+    application_id: Option<Uuid>,
+    for_employee: bool,
+) -> CoreResult<ContextSources> {
+    let mut sources = load_sources(pool, user_id, display_name, application_id).await?;
+    if let Some(application_id) = application_id {
+        sources.past_interviews =
+            repo::real_interviews::list_for_application(pool, user_id, application_id)
+                .await?
+                .into_iter()
+                .map(|interview| PastInterview {
+                    date: interview.date,
+                    round_number: interview.round_number,
+                    kind: interview.kind.as_str().to_owned(),
+                    questions_asked: interview.questions_asked,
+                    went_well: interview.went_well,
+                    went_badly: interview.went_badly,
+                    feeling: interview.feeling,
+                    outcome: interview.outcome.as_str().to_owned(),
+                })
+                .collect();
+    }
+    sources.improvement_areas =
+        repo::mock_interviews::recent_improvements(pool, user_id, 3).await?;
+    if for_employee {
+        sources.notes =
+            repo::notes::list_shareable_recent_journal(pool, user_id, MAX_NOTES as i64).await?;
+        sources.notes_are_recent_journal = true;
+    }
+    Ok(sources)
+}
+
+/// Rend une liste d'échanges : `[index 0] Question : … / Réponse : …`.
+pub fn render_exchanges(exchanges: &[crate::ai::Exchange<'_>], language: Language) -> String {
+    let (title, question, answer) = match language {
+        Language::Fr => ("Échanges de la simulation", "Question", "Réponse"),
+        Language::En => ("Interview exchanges", "Question", "Answer"),
+    };
+    let mut out = format!("## {title}\n");
+    for exchange in exchanges {
+        let _ = writeln!(
+            out,
+            "[index {}] {question} : {}\n{answer} : {}\n",
+            exchange.index, exchange.question, exchange.answer
+        );
+    }
+    out
 }
 
 impl ContextSources {
@@ -295,14 +355,18 @@ impl ContextSources {
 
         let notes: Vec<&Note> = self.shareable_notes().collect();
         if !notes.is_empty() {
-            let _ = writeln!(
-                out,
-                "\n## {}",
+            let heading = if self.notes_are_recent_journal {
+                t(
+                    "Dernières notes du journal de bord (vie en poste)",
+                    "Latest work journal notes (on the job)",
+                )
+            } else {
                 t(
                     "Notes du journal liées à la candidature",
-                    "Journal notes about this application"
+                    "Journal notes about this application",
                 )
-            );
+            };
+            let _ = writeln!(out, "\n## {heading}");
             for note in notes {
                 let _ = writeln!(
                     out,

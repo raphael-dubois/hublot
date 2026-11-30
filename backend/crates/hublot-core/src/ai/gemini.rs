@@ -9,15 +9,21 @@
 //!   `GEMINI_TTS_MODEL`) : ils ne sont pas codés en dur ici.
 
 use async_trait::async_trait;
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD as BASE64;
 use reqwest::StatusCode;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{Value, json};
 
+use crate::ai::context::{render_exchanges, wrap_untrusted};
 use crate::ai::{
-    AiError, AiProvider, OfferAnalysisDraft, OfferAnalysisRequest, StoryDraft,
+    AiError, AiProvider, CandidateAnswer, EvaluationDraft, EvaluationRequest, InterviewTurnReply,
+    InterviewTurnRequest, OfferAnalysisDraft, OfferAnalysisRequest, StoryDraft,
     StoryExtractionRequest, prompts, schema,
 };
+use crate::domain::Language;
+use crate::interview::wav;
 
 /// URL de base de l'API Gemini (version `v1beta`, celle des sorties structurées).
 pub const DEFAULT_BASE_URL: &str = "https://generativelanguage.googleapis.com/v1beta";
@@ -136,6 +142,14 @@ fn classify_error(status: StatusCode, body: &str) -> AiError {
     AiError::Provider(format!("gemini returned {status}: {excerpt}"))
 }
 
+/// Lit la fréquence dans un type MIME comme `audio/L16;codec=pcm;rate=24000`.
+fn sample_rate_from_mime(mime_type: &str) -> Option<u32> {
+    mime_type
+        .split(';')
+        .find_map(|part| part.trim().strip_prefix("rate="))
+        .and_then(|rate| rate.trim().parse().ok())
+}
+
 #[async_trait]
 impl AiProvider for GeminiProvider {
     async fn analyze_offer(
@@ -174,6 +188,113 @@ impl AiProvider for GeminiProvider {
             )
             .await?;
         Ok(extraction.stories)
+    }
+
+    async fn interview_next(
+        &self,
+        request: &InterviewTurnRequest<'_>,
+    ) -> Result<InterviewTurnReply, AiError> {
+        let setup = &request.setup;
+        let (current_label, answer_label) = match setup.language {
+            Language::Fr => ("Question en cours", "Réponse écrite du candidat"),
+            Language::En => ("Current question", "Candidate's written answer"),
+        };
+        let mut parts = vec![Part::text(request.context)];
+        if !request.history.is_empty() {
+            parts.push(Part::text(wrap_untrusted(&render_exchanges(
+                request.history,
+                setup.language,
+            ))));
+        }
+        if let Some(question) = request.current_question {
+            parts.push(Part::text(wrap_untrusted(&format!(
+                "{current_label} : {question}"
+            ))));
+        }
+        match request.answer {
+            // Un seul appel multimodal : l'audio part tel quel, en base64.
+            Some(CandidateAnswer::Audio(bytes)) => parts.push(Part::InlineData {
+                inline_data: Blob {
+                    mime_type: "audio/wav".to_owned(),
+                    data: BASE64.encode(bytes),
+                },
+            }),
+            Some(CandidateAnswer::Text(text)) => {
+                parts.push(Part::text(wrap_untrusted(&format!(
+                    "{answer_label} : {text}"
+                ))));
+            }
+            None => {}
+        }
+        parts.push(Part::text(prompts::interview_turn_request(
+            setup.language,
+            request.answer.is_some(),
+            request.wants_next_question,
+            request.next_index + 1,
+            setup.question_count,
+        )));
+        self.generate_json(
+            prompts::interviewer(setup),
+            parts,
+            schema::interview_turn(),
+            0.7,
+        )
+        .await
+    }
+
+    async fn evaluate_interview(
+        &self,
+        request: &EvaluationRequest<'_>,
+    ) -> Result<EvaluationDraft, AiError> {
+        let language = request.setup.language;
+        self.generate_json(
+            prompts::evaluate(&request.setup, request.criteria),
+            vec![
+                Part::text(request.context),
+                Part::text(wrap_untrusted(&render_exchanges(
+                    request.exchanges,
+                    language,
+                ))),
+                Part::text(prompts::evaluate_request(language)),
+            ],
+            schema::evaluation(request.criteria),
+            0.2,
+        )
+        .await
+    }
+
+    async fn synthesize_speech(
+        &self,
+        text: &str,
+        voice: &str,
+        _language: Language,
+    ) -> Result<Option<Vec<u8>>, AiError> {
+        // Le modèle TTS détecte la langue tout seul ; on n'envoie que le texte
+        // à lire, pour une lecture exacte.
+        let request = GenerateRequest {
+            system_instruction: None,
+            contents: vec![Content::user(vec![Part::text(text)])],
+            generation_config: GenerationConfig {
+                response_modalities: Some(vec!["AUDIO"]),
+                speech_config: Some(json!({
+                    "voiceConfig": { "prebuiltVoiceConfig": { "voiceName": voice } }
+                })),
+                ..GenerationConfig::default()
+            },
+        };
+        let response = self.generate(&self.models.tts, &request).await?;
+        let blob = response
+            .inline_data()
+            .ok_or_else(|| AiError::Provider("tts answer contains no audio".to_owned()))?;
+        let bytes = BASE64
+            .decode(&blob.data)
+            .map_err(|err| AiError::Provider(format!("tts audio is not base64: {err}")))?;
+        if bytes.starts_with(b"RIFF") {
+            return Ok(Some(bytes));
+        }
+        // PCM brut 16 bits little-endian : on ajoute l'en-tête WAV.
+        let sample_rate = sample_rate_from_mime(&blob.mime_type).unwrap_or(wav::TTS_SAMPLE_RATE);
+        Ok(Some(wav::wrap_pcm16_mono(&bytes, sample_rate)))
     }
 
     async fn validate_key(&self) -> Result<(), AiError> {
@@ -242,7 +363,6 @@ pub(crate) enum Part {
     Text {
         text: String,
     },
-    #[allow(dead_code)]
     InlineData {
         #[serde(rename = "inlineData")]
         inline_data: Blob,
@@ -323,7 +443,6 @@ impl GenerateResponse {
     }
 
     /// Données binaires de la première réponse (audio de la synthèse vocale).
-    #[allow(dead_code)]
     pub(crate) fn inline_data(&self) -> Option<&Blob> {
         self.candidates
             .first()?
@@ -378,6 +497,28 @@ mod tests {
         }))
         .unwrap();
         assert_eq!(response.text().as_deref(), Some("{\"ok\":true}"));
+    }
+
+    #[test]
+    fn tts_sample_rate_is_read_from_the_mime_type() {
+        assert_eq!(
+            sample_rate_from_mime("audio/L16;codec=pcm;rate=24000"),
+            Some(24_000)
+        );
+        assert_eq!(sample_rate_from_mime("audio/pcm"), None);
+    }
+
+    #[test]
+    fn audio_parts_use_inline_data() {
+        let part = Part::InlineData {
+            inline_data: Blob {
+                mime_type: "audio/wav".into(),
+                data: "UklGRg==".into(),
+            },
+        };
+        let json = serde_json::to_value(&part).unwrap();
+        assert_eq!(json["inlineData"]["mimeType"], "audio/wav");
+        assert_eq!(json["inlineData"]["data"], "UklGRg==");
     }
 
     #[test]

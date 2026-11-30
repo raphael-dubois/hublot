@@ -9,6 +9,7 @@ pub mod ai;
 pub mod application;
 pub mod dashboard;
 pub mod enums;
+pub mod interview;
 pub mod note;
 pub mod profile;
 pub mod serde_ext;

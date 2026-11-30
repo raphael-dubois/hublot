@@ -22,10 +22,12 @@ use hublot_core::ai::http::build_client;
 use hublot_core::ai::mock::MockProvider;
 use hublot_core::ai::service::{AiService, KeyedProviderFactory};
 use hublot_core::ai::{
-    AiError, AiProvider, OfferAnalysisDraft, OfferAnalysisRequest, StoryDraft,
+    AiError, AiProvider, EvaluationDraft, EvaluationRequest, InterviewTurnReply,
+    InterviewTurnRequest, OfferAnalysisDraft, OfferAnalysisRequest, StoryDraft,
     StoryExtractionRequest,
 };
 use hublot_core::crypto::SecretBox;
+use hublot_core::domain::Language;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use tower::ServiceExt;
@@ -125,6 +127,29 @@ impl AiProvider for KeyCheckingProvider {
         MockProvider.extract_stories(request).await
     }
 
+    async fn interview_next(
+        &self,
+        request: &InterviewTurnRequest<'_>,
+    ) -> Result<InterviewTurnReply, AiError> {
+        MockProvider.interview_next(request).await
+    }
+
+    async fn evaluate_interview(
+        &self,
+        request: &EvaluationRequest<'_>,
+    ) -> Result<EvaluationDraft, AiError> {
+        MockProvider.evaluate_interview(request).await
+    }
+
+    async fn synthesize_speech(
+        &self,
+        text: &str,
+        voice: &str,
+        language: Language,
+    ) -> Result<Option<Vec<u8>>, AiError> {
+        MockProvider.synthesize_speech(text, voice, language).await
+    }
+
     async fn validate_key(&self) -> Result<(), AiError> {
         if self.key.starts_with("AIza") {
             Ok(())
@@ -150,6 +175,29 @@ impl AiProvider for FailingProvider {
         &self,
         _request: &StoryExtractionRequest<'_>,
     ) -> Result<Vec<StoryDraft>, AiError> {
+        Err(AiError::Provider("simulated outage".to_owned()))
+    }
+
+    async fn interview_next(
+        &self,
+        _request: &InterviewTurnRequest<'_>,
+    ) -> Result<InterviewTurnReply, AiError> {
+        Err(AiError::Provider("simulated outage".to_owned()))
+    }
+
+    async fn evaluate_interview(
+        &self,
+        _request: &EvaluationRequest<'_>,
+    ) -> Result<EvaluationDraft, AiError> {
+        Err(AiError::Provider("simulated outage".to_owned()))
+    }
+
+    async fn synthesize_speech(
+        &self,
+        _text: &str,
+        _voice: &str,
+        _language: Language,
+    ) -> Result<Option<Vec<u8>>, AiError> {
         Err(AiError::Provider("simulated outage".to_owned()))
     }
 
@@ -262,6 +310,43 @@ impl Client {
         self.request(Method::DELETE, path, None).await
     }
 
+    /// Envoie un formulaire `multipart/form-data` (réponse d'entretien).
+    pub async fn post_multipart(&self, path: &str, parts: &[FormPart<'_>]) -> TestResponse {
+        const BOUNDARY: &str = "hublot-test-boundary-7MA4YWxkTrZu0gW";
+        let mut body: Vec<u8> = Vec::new();
+        for part in parts {
+            match part {
+                FormPart::Text(name, value) => {
+                    body.extend_from_slice(
+                        format!(
+                            "--{BOUNDARY}\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\n{value}\r\n"
+                        )
+                        .as_bytes(),
+                    );
+                }
+                FormPart::File(name, mime, bytes) => {
+                    body.extend_from_slice(
+                        format!(
+                            "--{BOUNDARY}\r\nContent-Disposition: form-data; name=\"{name}\"; filename=\"answer.wav\"\r\nContent-Type: {mime}\r\n\r\n"
+                        )
+                        .as_bytes(),
+                    );
+                    body.extend_from_slice(bytes);
+                    body.extend_from_slice(b"\r\n");
+                }
+            }
+        }
+        body.extend_from_slice(format!("--{BOUNDARY}--\r\n").as_bytes());
+        let request = Request::post(path)
+            .header(
+                header::CONTENT_TYPE,
+                format!("multipart/form-data; boundary={BOUNDARY}"),
+            )
+            .body(Body::from(body))
+            .unwrap();
+        self.send(request).await
+    }
+
     /// Jeton de session actuellement détenu (s'il y en a un).
     pub fn session_token(&self) -> Option<String> {
         self.session.lock().unwrap().clone()
@@ -298,4 +383,19 @@ impl Client {
             };
         }
     }
+}
+
+/// Partie d'un formulaire multipart de test.
+pub enum FormPart<'a> {
+    /// Champ texte : nom, valeur.
+    Text(&'a str, &'a str),
+    /// Fichier : nom, type MIME, contenu.
+    File(&'a str, &'a str, &'a [u8]),
+}
+
+/// Petit fichier WAV conforme au contrat (PCM 16 bits, mono, 16 kHz) :
+/// `duration_ms` millisecondes de silence.
+pub fn wav_16k_mono(duration_ms: usize) -> Vec<u8> {
+    let samples = 16 * duration_ms;
+    hublot_core::interview::wav::wrap_pcm16_mono(&vec![0u8; samples * 2], 16_000)
 }

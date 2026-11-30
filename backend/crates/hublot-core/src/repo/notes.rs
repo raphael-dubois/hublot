@@ -184,3 +184,22 @@ pub async fn mark_stories_extracted(
     .await?
     .ok_or(CoreError::NotFound)
 }
+
+/// Dernières notes **non privées** du journal de bord (`work_journal`), pour
+/// préparer un entretien annuel ou une négociation salariale.
+pub async fn list_shareable_recent_journal(
+    pool: &PgPool,
+    user_id: Uuid,
+    limit: i64,
+) -> CoreResult<Vec<Note>> {
+    Ok(sqlx::query_as::<_, Note>(concat!(
+        "SELECT ",
+        note_columns!(),
+        " FROM notes WHERE user_id = $1 AND kind = 'work_journal' AND is_private = false \
+         ORDER BY updated_at DESC, id LIMIT $2"
+    ))
+    .bind(user_id)
+    .bind(limit)
+    .fetch_all(pool)
+    .await?)
+}
