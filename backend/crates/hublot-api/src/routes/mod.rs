@@ -7,6 +7,7 @@ pub mod auth;
 pub mod dashboard;
 pub mod notes;
 pub mod profile;
+pub mod stories;
 pub mod system;
 
 use axum::Router;
@@ -80,6 +81,14 @@ pub fn router(state: AppState) -> Router {
         .route(
             "/api/notes/{id}/extract-stories",
             post(notes::extract_stories),
+        )
+        // Mémoire de carrière
+        .route("/api/stories", get(stories::list).post(stories::create))
+        .route(
+            "/api/stories/{id}",
+            get(stories::get)
+                .patch(stories::patch)
+                .delete(stories::delete),
         )
         // Tableau de bord
         .route("/api/dashboard", get(dashboard::dashboard))
