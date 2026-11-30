@@ -4,6 +4,7 @@
  */
 import { readFile } from 'node:fs/promises';
 import { expect, type Page, test } from '@playwright/test';
+import { captureForReadme } from './helpers';
 
 async function register(page: Page, email: string) {
   await page.goto('/register');
@@ -57,6 +58,10 @@ test('the password is changed, the data exported and the account deleted', async
   await password.getByLabel('Mot de passe actuel').fill('ancien-mot-de-passe');
   await password.getByRole('button', { name: 'Modifier le mot de passe' }).click();
   await expect(page.getByRole('status').getByText('Mot de passe modifié.')).toBeVisible();
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.getByRole('heading', { name: 'Compte', level: 2 }).scrollIntoViewIfNeeded();
+  await captureForReadme(page, 'screenshot-settings.png');
 
   const downloadPromise = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Télécharger mes données' }).click();
