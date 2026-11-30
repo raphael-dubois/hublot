@@ -1,0 +1,94 @@
+//! Table de routage de l'API : chaque route du contrat est déclarée ici,
+//! puis traitée par un handler du sous-module correspondant.
+
+pub mod system;
+
+use axum::Router;
+use axum::extract::DefaultBodyLimit;
+use axum::http::{HeaderValue, Method, Request, StatusCode, header};
+use axum::middleware;
+use axum::response::{IntoResponse, Response};
+use axum::routing::get;
+use hublot_core::CoreError;
+use tower_http::cors::CorsLayer;
+use tower_http::limit::RequestBodyLimitLayer;
+use tower_http::trace::{DefaultOnResponse, TraceLayer};
+use tracing::Level;
+
+use crate::error::ApiError;
+use crate::state::AppState;
+
+/// Limite de taille du corps de requête pour toutes les routes (1 Mo)…
+pub const DEFAULT_BODY_LIMIT: usize = 1024 * 1024;
+/// …sauf l'envoi d'une réponse audio (`POST /answer`), limité à 12 Mo.
+pub const UPLOAD_BODY_LIMIT: usize = 12 * 1024 * 1024;
+
+/// Construit le routeur complet de l'API, prêt à être servi.
+pub fn router(state: AppState) -> Router {
+    let routes = Router::new()
+        .route("/api/health", get(system::health))
+        .route("/api/config", get(system::config))
+        .layer(DefaultBodyLimit::max(DEFAULT_BODY_LIMIT))
+        .layer(RequestBodyLimitLayer::new(DEFAULT_BODY_LIMIT));
+
+    let cors = cors_layer(&state.config.frontend_url);
+
+    Router::new()
+        .merge(routes)
+        .fallback(fallback)
+        .layer(middleware::map_response(normalize_payload_too_large))
+        .layer(
+            TraceLayer::new_for_http()
+                // Seul le chemin est journalisé : la query string peut contenir
+                // des secrets (code OAuth LinkedIn par exemple).
+                .make_span_with(|request: &Request<_>| {
+                    tracing::info_span!(
+                        "http",
+                        method = %request.method(),
+                        path = %request.uri().path(),
+                    )
+                })
+                .on_response(DefaultOnResponse::new().level(Level::INFO)),
+        )
+        .layer(cors)
+        .with_state(state)
+}
+
+/// CORS : autorise uniquement le frontend, avec les cookies (utile hors proxy Vite).
+fn cors_layer(frontend_url: &str) -> CorsLayer {
+    let base = CorsLayer::new()
+        .allow_methods([
+            Method::GET,
+            Method::POST,
+            Method::PUT,
+            Method::PATCH,
+            Method::DELETE,
+        ])
+        .allow_headers([header::CONTENT_TYPE, header::ACCEPT])
+        .allow_credentials(true);
+    match HeaderValue::from_str(frontend_url) {
+        Ok(origin) => base.allow_origin(origin),
+        Err(_) => {
+            tracing::warn!("FRONTEND_URL is not a valid origin, CORS stays closed");
+            base
+        }
+    }
+}
+
+/// Route inconnue : `404 NOT_FOUND` au format d'erreur du contrat.
+async fn fallback() -> ApiError {
+    ApiError(CoreError::NotFound)
+}
+
+/// Le middleware de limite de taille répond `413` avec un corps texte :
+/// on le remplace par le format d'erreur unique du contrat.
+async fn normalize_payload_too_large(response: Response) -> Response {
+    let is_json = response
+        .headers()
+        .get(header::CONTENT_TYPE)
+        .is_some_and(|value| value.as_bytes().starts_with(b"application/json"));
+    if response.status() == StatusCode::PAYLOAD_TOO_LARGE && !is_json {
+        return ApiError(CoreError::PayloadTooLarge).into_response();
+    }
+    response
+}

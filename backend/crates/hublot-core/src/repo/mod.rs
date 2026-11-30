@@ -1,0 +1,22 @@
+//! Accès à la base PostgreSQL.
+//!
+//! Règles suivies par tous les sous-modules :
+//! - une fonction publique = une requête SQL, facile à relire et à tester ;
+//! - requêtes non vérifiées à la compilation (`sqlx::query_as::<_, T>`), pour
+//!   que `cargo build` fonctionne sans base de données ;
+//! - toute requête sur une donnée utilisateur filtre par `user_id` (isolation).
+//!
+//! Ce module est volontairement isolé : la future app desktop pourra fournir
+//! une implémentation SQLite des mêmes fonctions sans toucher au reste.
+
+use sqlx::PgPool;
+use sqlx::migrate::Migrator;
+
+/// Migrations embarquées dans le binaire (dossier `backend/migrations`).
+/// Elles s'appliquent automatiquement au démarrage de l'API.
+pub static MIGRATOR: Migrator = sqlx::migrate!("../../migrations");
+
+/// Vérifie que la base répond (utilisé par `GET /api/health`).
+pub async fn ping(pool: &PgPool) -> Result<(), sqlx::Error> {
+    sqlx::query("SELECT 1").execute(pool).await.map(|_| ())
+}
