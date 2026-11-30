@@ -3,7 +3,7 @@
 # - hublot-api  : binaire HTTP Axum qui expose le contrat d'API.
 [workspace]
 resolver = "3"
-members = ["crates/hublot-core"]
+members = ["crates/hublot-core", "crates/hublot-api"]
 
 [workspace.package]
 version = "0.1.0"
