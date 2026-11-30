@@ -1,6 +1,7 @@
 //! Table de routage de l'API : chaque route du contrat est déclarée ici,
 //! puis traitée par un handler du sous-module correspondant.
 
+pub mod ai_settings;
 pub mod applications;
 pub mod auth;
 pub mod dashboard;
@@ -13,7 +14,7 @@ use axum::extract::DefaultBodyLimit;
 use axum::http::{HeaderValue, Method, Request, StatusCode, header};
 use axum::middleware;
 use axum::response::{IntoResponse, Response};
-use axum::routing::{get, patch, post};
+use axum::routing::{delete, get, patch, post};
 use hublot_core::CoreError;
 use tower_http::cors::CorsLayer;
 use tower_http::limit::RequestBodyLimitLayer;
@@ -49,6 +50,12 @@ pub fn router(state: AppState) -> Router {
             "/api/onboarding/complete",
             post(profile::complete_onboarding),
         )
+        // Réglages IA
+        .route(
+            "/api/ai/settings",
+            get(ai_settings::get_settings).put(ai_settings::put_settings),
+        )
+        .route("/api/ai/settings/key", delete(ai_settings::delete_key))
         // Candidatures
         .route(
             "/api/applications",
