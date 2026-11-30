@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-labelledby="hublot-logo-title">
+  <title id="hublot-logo-title">Hublot</title>
+  <!-- Hublot : un anneau, un ciel, un soleil à moitié levé et la mer sous l'horizon. -->
+  <circle cx="256" cy="256" r="196" fill="#E4EEF1"/>
+  <circle cx="318" cy="290" r="74" fill="#FFC933"/>
+  <path d="M62.97 290A196 196 0 0 0 449.03 290Z" fill="#1B5E7B"/>
+  <circle cx="256" cy="256" r="220" fill="none" stroke="#10293A" stroke-width="48"/>
+</svg>
