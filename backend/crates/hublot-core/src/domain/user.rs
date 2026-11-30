@@ -115,6 +115,54 @@ pub struct PasswordChangeInput {
     pub new_password: Option<String>,
 }
 
+/// Changement de mot de passe validé.
+#[derive(Debug)]
+pub struct PasswordChange {
+    /// Mot de passe actuel (présent quand le compte en a déjà un).
+    pub current_password: Option<String>,
+    pub new_password: String,
+}
+
+impl PasswordChangeInput {
+    /// `current_password` est obligatoire quand le compte a déjà un mot de passe
+    /// (un compte créé via LinkedIn peut en définir un sans en fournir).
+    pub fn validate(self, has_password: bool) -> CoreResult<PasswordChange> {
+        let mut validator = Validator::new();
+        let current_password = self.current_password.filter(|p| !p.is_empty());
+        if has_password && current_password.is_none() {
+            validator.add("current_password", msg::REQUIRED);
+        }
+        let new_password = validate_new_password(&mut validator, "new_password", self.new_password);
+        validator.finish()?;
+        Ok(PasswordChange {
+            current_password,
+            new_password,
+        })
+    }
+}
+
+/// Mot de confirmation exigé pour supprimer un compte.
+pub const DELETE_CONFIRMATION: &str = "SUPPRIMER";
+
+/// Corps de `DELETE /api/account` : `{ "confirm": "SUPPRIMER" }`.
+#[derive(Debug, Deserialize)]
+pub struct DeleteAccountInput {
+    pub confirm: Option<String>,
+}
+
+impl DeleteAccountInput {
+    /// Refuse la suppression sans la confirmation exacte.
+    pub fn validate(self) -> CoreResult<()> {
+        let mut validator = Validator::new();
+        validator.check(
+            self.confirm.as_deref() == Some(DELETE_CONFIRMATION),
+            "confirm",
+            msg::CONFIRM_DELETE,
+        );
+        validator.finish()
+    }
+}
+
 /// E-mail comparé sans tenir compte de la casse ni des espaces autour.
 pub fn normalize_email(email: &str) -> String {
     email.trim().to_lowercase()

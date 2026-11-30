@@ -136,3 +136,69 @@ pub async fn update_password_hash(pool: &PgPool, user_id: Uuid, hash: &str) -> C
         .await?;
     Ok(())
 }
+
+/// Compte lié à un identifiant LinkedIn (`sub`).
+pub async fn find_by_linkedin_sub(pool: &PgPool, sub: &str) -> CoreResult<Option<User>> {
+    Ok(sqlx::query_as::<_, User>(concat!(
+        "SELECT ",
+        user_columns!(),
+        " FROM users WHERE linkedin_sub = $1"
+    ))
+    .bind(sub)
+    .fetch_optional(pool)
+    .await?)
+}
+
+/// Identifiant du compte qui utilise cet e-mail (casse ignorée).
+pub async fn find_id_by_email(pool: &PgPool, email: &str) -> CoreResult<Option<Uuid>> {
+    Ok(
+        sqlx::query_scalar::<_, Uuid>("SELECT id FROM users WHERE lower(email) = lower($1)")
+            .bind(email)
+            .fetch_optional(pool)
+            .await?,
+    )
+}
+
+/// Lie un compte LinkedIn ; la photo n'est reprise que si le compte n'en a
+/// pas. `409 LINKEDIN_ALREADY_LINKED` si ce `sub` appartient à un autre compte.
+pub async fn link_linkedin(
+    pool: &PgPool,
+    user_id: Uuid,
+    sub: &str,
+    avatar_url: Option<&str>,
+) -> CoreResult<User> {
+    sqlx::query_as::<_, User>(concat!(
+        "UPDATE users SET linkedin_sub = $2, avatar_url = coalesce(avatar_url, $3), \
+         updated_at = now() WHERE id = $1 RETURNING ",
+        user_columns!()
+    ))
+    .bind(user_id)
+    .bind(sub)
+    .bind(avatar_url)
+    .fetch_one(pool)
+    .await
+    .map_err(|err| match &err {
+        sqlx::Error::Database(db) if db.constraint() == Some("users_linkedin_sub_key") => {
+            CoreError::LinkedinAlreadyLinked
+        }
+        _ => CoreError::Database(err),
+    })
+}
+
+/// Délie le compte LinkedIn.
+pub async fn unlink_linkedin(pool: &PgPool, user_id: Uuid) -> CoreResult<()> {
+    sqlx::query("UPDATE users SET linkedin_sub = NULL, updated_at = now() WHERE id = $1")
+        .bind(user_id)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
+/// Supprime le compte et, en cascade, toutes ses données.
+pub async fn delete(pool: &PgPool, user_id: Uuid) -> CoreResult<()> {
+    sqlx::query("DELETE FROM users WHERE id = $1")
+        .bind(user_id)
+        .execute(pool)
+        .await?;
+    Ok(())
+}

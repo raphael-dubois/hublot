@@ -150,3 +150,13 @@ pub async fn quota_used(pool: &PgPool, user_id: Uuid, day: NaiveDate) -> CoreRes
             .unwrap_or(0),
     )
 }
+
+/// Consommation quotidienne de l'IA (export RGPD).
+pub async fn usage_history(pool: &PgPool, user_id: Uuid) -> CoreResult<Vec<(NaiveDate, i32)>> {
+    Ok(sqlx::query_as::<_, (NaiveDate, i32)>(
+        "SELECT day, count FROM ai_usage WHERE user_id = $1 ORDER BY day",
+    )
+    .bind(user_id)
+    .fetch_all(pool)
+    .await?)
+}

@@ -203,3 +203,15 @@ pub async fn list_shareable_recent_journal(
     .fetch_all(pool)
     .await?)
 }
+
+/// Toutes les notes, privées comprises (export RGPD : ce sont ses données).
+pub async fn list_all(pool: &PgPool, user_id: Uuid) -> CoreResult<Vec<Note>> {
+    Ok(sqlx::query_as::<_, Note>(concat!(
+        "SELECT ",
+        note_columns!(),
+        " FROM notes WHERE user_id = $1 ORDER BY created_at, id"
+    ))
+    .bind(user_id)
+    .fetch_all(pool)
+    .await?)
+}
