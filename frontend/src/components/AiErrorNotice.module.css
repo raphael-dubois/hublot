@@ -1,0 +1,14 @@
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-left: 4px solid var(--port);
+  border-radius: 0 var(--radius-surface) var(--radius-surface) 0;
+  background: var(--port-soft);
+}
+
+.notice p {
+  flex: 1 1 18rem;
+}

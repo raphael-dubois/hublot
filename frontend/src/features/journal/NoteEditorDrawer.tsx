@@ -28,6 +28,7 @@ import {
   toNoteFormValues,
 } from './noteForm';
 import { PrivateToggle } from './PrivateToggle';
+import { StoryExtraction } from './StoryExtraction';
 
 interface NoteEditorDrawerProps {
   open: boolean;
@@ -70,7 +71,7 @@ export function NoteEditor({ note, defaults, onDone }: NoteEditorProps) {
     control,
     handleSubmit,
     setError,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<NoteFormValues>({
     resolver: zodResolver(noteSchema),
     defaultValues: toNoteFormValues(note, defaults),
@@ -157,6 +158,8 @@ export function NoteEditor({ note, defaults, onDone }: NoteEditorProps) {
         name="is_private"
         render={({ field }) => <PrivateToggle checked={field.value} onChange={field.onChange} />}
       />
+
+      {note && <StoryExtraction note={note} isPrivate={isPrivate} dirty={isDirty} />}
 
       <div className={styles.editorActions}>
         <Button type="submit" loading={create.isPending || update.isPending}>

@@ -1,0 +1,176 @@
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: var(--space-6);
+}
+
+.search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 0 1 22rem;
+}
+
+.search svg {
+  position: absolute;
+  left: var(--space-3);
+  top: 50%;
+  margin-top: 0.125rem;
+  transform: translateY(-50%);
+  color: var(--ink-muted);
+  pointer-events: none;
+}
+
+.search input {
+  padding-left: 2.5rem;
+}
+
+.count,
+.quiet {
+  color: var(--ink-muted);
+}
+
+.emptyActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(24rem, 1fr));
+  gap: var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-surface);
+  background: var(--paper);
+}
+
+.cardTitle {
+  font-family: var(--font-voice);
+  font-size: var(--step-3);
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+.skills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.skill {
+  padding: 0.125rem var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--sky);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+/* Les quatre temps STAR : une vraie séquence, reliée par un filet. */
+.star {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  border-left: 2px solid var(--sky-deep);
+}
+
+.starRow {
+  position: relative;
+  padding: 0 0 var(--space-3) var(--space-4);
+}
+
+.starRow::before {
+  content: '';
+  position: absolute;
+  top: 0.45em;
+  left: -5px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--paper);
+  box-shadow: inset 0 0 0 2px var(--sea);
+}
+
+.starRow[data-part='result']::before {
+  background: var(--cire);
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+
+.starRow dt {
+  color: var(--ink-muted);
+  font-size: var(--step--1);
+  font-weight: 700;
+}
+
+.starRow dd {
+  margin: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+
+.starRow[data-part='result'] dd {
+  font-weight: 700;
+}
+
+.cardFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: auto;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
+}
+
+.source {
+  color: var(--ink-muted);
+  font-size: var(--step--1);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.formActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line);
+}
+
+.deleteButton {
+  margin-left: auto;
+  color: var(--port);
+}
+
+@media (max-width: 36rem) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .search {
+    flex-basis: 100%;
+  }
+}
