@@ -1,0 +1,49 @@
+/**
+ * Clés de cache TanStack Query, centralisées pour que les invalidations
+ * restent cohérentes entre les écrans.
+ */
+export interface ApplicationFilters {
+  status?: string;
+  contract_type?: string;
+  q?: string;
+  sort?: string;
+}
+
+export interface NoteFilters {
+  kind?: string;
+  application_id?: string;
+  q?: string;
+}
+
+export const queryKeys = {
+  config: ['config'] as const,
+  me: ['auth', 'me'] as const,
+  profile: ['profile'] as const,
+  aiSettings: ['ai', 'settings'] as const,
+  dashboard: ['dashboard'] as const,
+  progress: ['stats', 'progress'] as const,
+  applications: {
+    all: ['applications'] as const,
+    list: (filters: ApplicationFilters) => ['applications', 'list', filters] as const,
+    detail: (id: string) => ['applications', 'detail', id] as const,
+  },
+  notes: {
+    all: ['notes'] as const,
+    list: (filters: NoteFilters) => ['notes', 'list', filters] as const,
+    detail: (id: string) => ['notes', 'detail', id] as const,
+  },
+  stories: {
+    all: ['stories'] as const,
+    list: (q: string) => ['stories', 'list', q] as const,
+  },
+  realInterviews: {
+    all: ['real-interviews'] as const,
+    list: (applicationId: string | null) =>
+      ['real-interviews', 'list', applicationId ?? 'all'] as const,
+  },
+  mockInterviews: {
+    all: ['mock-interviews'] as const,
+    list: (status: string | null) => ['mock-interviews', 'list', status ?? 'all'] as const,
+    detail: (id: string) => ['mock-interviews', 'detail', id] as const,
+  },
+};
