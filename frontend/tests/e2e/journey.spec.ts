@@ -124,4 +124,25 @@ test('a private note and a regular note are added to the logbook', async ({ page
   const regularEntry = page.getByRole('listitem').filter({ hasText: 'Lancement de la campagne' });
   await expect(regularEntry).toBeVisible();
   await expect(regularEntry.getByText('Privée')).toHaveCount(0);
+
+  // La note privée ne peut pas être envoyée à l'IA.
+  await privateEntry.getByRole('button').click();
+  editor = page.getByRole('dialog', { name: 'Modifier la note' });
+  await expect(editor.getByRole('button', { name: 'Extraire mes réalisations' })).toBeDisabled();
+  await expect(
+    editor.getByText("Cette note est privée : elle n'est jamais envoyée à l'IA."),
+  ).toBeVisible();
+  await editor.getByRole('button', { name: 'Fermer le panneau' }).click();
+
+  // La note normale donne une réalisation STAR, visible dans la mémoire de carrière.
+  await regularEntry.getByRole('button').click();
+  editor = page.getByRole('dialog', { name: 'Modifier la note' });
+  await editor.getByRole('button', { name: 'Extraire mes réalisations' }).click();
+  await expect(
+    editor.getByText('1 réalisation ajoutée à votre mémoire de carrière :'),
+  ).toBeVisible();
+  await editor.getByRole('link', { name: 'Ouvrir la mémoire de carrière' }).click();
+
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mémoire de carrière');
+  await expect(page.getByRole('heading', { name: 'Lancement de la campagne' })).toBeVisible();
 });
