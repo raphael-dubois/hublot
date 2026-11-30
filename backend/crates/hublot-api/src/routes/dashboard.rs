@@ -39,8 +39,9 @@ pub async fn dashboard(
     Ok(Json(Dashboard {
         applications_by_status: by_status,
         follow_ups_due: repo::applications::follow_ups_due(&state.pool, user_id, today).await?,
-        upcoming_real_interviews: Vec::new(),
-        last_mock_interview: None,
+        upcoming_real_interviews: repo::real_interviews::upcoming(&state.pool, user_id, today, 5)
+            .await?,
+        last_mock_interview: repo::mock_interviews::latest(&state.pool, user_id).await?,
         stories_count: repo::stories::count(&state.pool, user_id).await?,
         notes_this_week: repo::notes::count_created_since(&state.pool, user_id, week_start).await?,
     }))

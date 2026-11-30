@@ -7,6 +7,7 @@ pub mod auth;
 pub mod dashboard;
 pub mod notes;
 pub mod profile;
+pub mod real_interviews;
 pub mod stories;
 pub mod system;
 
@@ -90,7 +91,18 @@ pub fn router(state: AppState) -> Router {
                 .patch(stories::patch)
                 .delete(stories::delete),
         )
-        // Tableau de bord
+        // Entretiens réels
+        .route(
+            "/api/real-interviews",
+            get(real_interviews::list).post(real_interviews::create),
+        )
+        .route(
+            "/api/real-interviews/{id}",
+            get(real_interviews::get)
+                .patch(real_interviews::patch)
+                .delete(real_interviews::delete),
+        )
+        // Tableau de bord et progression
         .route("/api/dashboard", get(dashboard::dashboard))
         .layer(DefaultBodyLimit::max(DEFAULT_BODY_LIMIT))
         .layer(RequestBodyLimitLayer::new(DEFAULT_BODY_LIMIT));
