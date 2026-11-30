@@ -9,6 +9,7 @@ pub mod mock_interviews;
 pub mod notes;
 pub mod profile;
 pub mod real_interviews;
+pub mod stats;
 pub mod stories;
 pub mod system;
 
@@ -118,6 +119,7 @@ pub fn router(state: AppState) -> Router {
         )
         // Tableau de bord et progression
         .route("/api/dashboard", get(dashboard::dashboard))
+        .route("/api/stats/progress", get(stats::progress))
         .layer(DefaultBodyLimit::max(DEFAULT_BODY_LIMIT))
         .layer(RequestBodyLimitLayer::new(DEFAULT_BODY_LIMIT));
 
