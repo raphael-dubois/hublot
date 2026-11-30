@@ -6,11 +6,15 @@
 //! couche d'accès aux données (SQLite) et un fournisseur d'IA locale.
 //!
 //! Organisation :
+//! - [`domain`] : objets du contrat, saisies validées, énumérations ;
+//! - [`auth`] : hachage des mots de passe (Argon2id) et jetons de session ;
 //! - [`error`] : l'erreur métier unique et ses codes du contrat ;
 //! - [`messages`] : les textes français affichés à l'utilisateur ;
 //! - [`repo`] : l'accès à PostgreSQL, une fonction par requête ;
 //! - [`interview`] : simulations d'entretien (limites, notation, déroulé).
 
+pub mod auth;
+pub mod domain;
 pub mod error;
 pub mod interview;
 pub mod messages;

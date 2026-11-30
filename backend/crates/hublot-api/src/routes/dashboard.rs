@@ -1,0 +1,47 @@
+//! Tableau de bord (contrat, section 4.10).
+
+use axum::Json;
+use axum::extract::State;
+use chrono::{Datelike, Duration, NaiveTime, Utc};
+use hublot_core::domain::ApplicationStatus;
+use hublot_core::domain::dashboard::{ApplicationsByStatus, Dashboard};
+use hublot_core::repo;
+
+use crate::error::ApiResult;
+use crate::extract::AuthUser;
+use crate::state::AppState;
+
+/// `GET /api/dashboard` : synthèse de l'activité de l'utilisateur.
+pub async fn dashboard(
+    State(state): State<AppState>,
+    auth_user: AuthUser,
+) -> ApiResult<Json<Dashboard>> {
+    let user_id = auth_user.id();
+    let now = Utc::now();
+    let today = now.date_naive();
+    // Début de la semaine en cours : lundi 00:00 UTC.
+    let monday = today - Duration::days(i64::from(today.weekday().num_days_from_monday()));
+    let week_start = monday.and_time(NaiveTime::MIN).and_utc();
+
+    let mut by_status = ApplicationsByStatus::default();
+    for (status, count) in repo::applications::count_by_status(&state.pool, user_id).await? {
+        let slot = match status {
+            ApplicationStatus::Wishlist => &mut by_status.wishlist,
+            ApplicationStatus::Applied => &mut by_status.applied,
+            ApplicationStatus::Interview => &mut by_status.interview,
+            ApplicationStatus::Offer => &mut by_status.offer,
+            ApplicationStatus::Rejected => &mut by_status.rejected,
+            ApplicationStatus::Accepted => &mut by_status.accepted,
+        };
+        *slot = count;
+    }
+
+    Ok(Json(Dashboard {
+        applications_by_status: by_status,
+        follow_ups_due: repo::applications::follow_ups_due(&state.pool, user_id, today).await?,
+        upcoming_real_interviews: Vec::new(),
+        last_mock_interview: None,
+        stories_count: 0,
+        notes_this_week: repo::notes::count_created_since(&state.pool, user_id, week_start).await?,
+    }))
+}
