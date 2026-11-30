@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Porthole, type PortholeState } from '../../components/Porthole';
 import { Button } from '../../design/components/Button';
 import { canSpeak, speak, type SpeechHandle } from '../../lib/speech';
+import { quoteFr } from '../../lib/typography';
 import styles from './LandingPage.module.css';
 
 const QUESTION = 'Bonjour Alex, pouvez-vous vous présenter en quelques minutes ?';
@@ -44,7 +45,7 @@ export function HeroDemo() {
         <span className={styles.demoNote}>Recruteuse fictive, voix de synthèse</span>
       </figcaption>
       <blockquote className={styles.demoQuote}>
-        <p>« {QUESTION} »</p>
+        <p>{quoteFr(QUESTION)}</p>
       </blockquote>
       <p className="visually-hidden" aria-live="polite">
         {state === 'speaking' ? 'Claire parle' : ''}

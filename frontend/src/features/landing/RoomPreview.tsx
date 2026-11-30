@@ -4,6 +4,7 @@
  * pour les lecteurs d'écran.
  */
 import { Porthole } from '../../components/Porthole';
+import { quoteFr } from '../../lib/typography';
 import styles from './LandingPage.module.css';
 
 const LEVELS = [0.25, 0.45, 0.7, 0.9, 0.6, 0.8, 0.5, 0.35, 0.55, 0.3, 0.2, 0.4];
@@ -26,7 +27,9 @@ export function RoomPreview() {
         <p className={styles.previewName}>Karim, lead développeur</p>
         <p className={styles.previewState}>Karim vous écoute</p>
         <p className={styles.previewSubtitle}>
-          « Comment concevriez-vous une API de réservation capable de tenir un pic de trafic ? »
+          {quoteFr(
+            'Comment concevriez-vous une API de réservation capable de tenir un pic de trafic ?',
+          )}
         </p>
         <div className={styles.previewMeter}>
           {LEVELS.map((level, i) => (
