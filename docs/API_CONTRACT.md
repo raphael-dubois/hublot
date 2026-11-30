@@ -1,0 +1,473 @@
+# Hublot : contrat d'API v1 (document gelé)
+
+> Ce contrat est **la seule source de vérité** partagée entre l'agent backend et l'agent frontend.
+> Il est commité dans `docs/API_CONTRACT.md` sur `main` **avant** le démarrage des agents.
+> **Aucun agent ne le modifie.** Si un changement paraît nécessaire, l'agent ouvre une Issue GitHub avec le label `contract` et continue avec le contrat actuel. Seul l'humain met à jour ce fichier.
+> Seule tolérance : le backend peut **ajouter** un champ optionnel dans une réponse (jamais en retirer, renommer ou changer de type) et doit le signaler dans la description de sa PR. Le frontend ne doit jamais dépendre d'un champ absent de ce contrat.
+
+---
+
+## 0. Environnement d'exécution (valeurs communes)
+
+| Élément | Valeur |
+|---|---|
+| Backend (Rust/Axum) | `http://localhost:8080` |
+| Frontend (Vite) | `http://localhost:5173` |
+| PostgreSQL (Docker) | port hôte `5433` → conteneur `5432`, base `hublot`, utilisateur `hublot`, mot de passe `hublot` |
+| Préfixe API | `/api` |
+| Proxy de dev | Vite redirige `/api/*` vers `http://localhost:8080` → le navigateur ne voit **qu'une seule origine** (`localhost:5173`), les cookies fonctionnent sans configuration CORS côté front |
+
+### Lancement attendu (doit fonctionner tel quel sur une machine neuve avec Docker, Rust et Node LTS)
+
+```bash
+# 1. Base de données
+docker compose up -d db
+
+# 2. Backend (les migrations s'appliquent automatiquement au démarrage)
+cp backend/.env.example backend/.env
+cd backend && cargo run -p hublot-api
+
+# 3. Frontend (autre terminal)
+cd frontend && cp .env.example .env && npm install && npm run dev
+# → ouvrir http://localhost:5173
+```
+
+- Sans `GEMINI_API_KEY` dans `backend/.env`, l'application démarre en **mode démo IA** (réponses simulées déterministes). Tout le parcours reste utilisable.
+- La persistance repose sur le volume Docker nommé `hublot_pgdata`. `docker compose down` conserve les données ; **seul** `docker compose down -v` les efface.
+
+---
+
+## 1. Conventions générales
+
+- **Format :** JSON en UTF-8, clés en `snake_case`.
+- **Identifiants :** UUID v4 sous forme de chaîne.
+- **Dates et heures :** ISO 8601 en UTC (`"2026-11-30T14:05:00Z"`). **Dates seules :** `"YYYY-MM-DD"`. **Mois seuls** (expériences) : `"YYYY-MM"`.
+- **Champs optionnels :** toujours présents dans les réponses, avec la valeur `null` s'ils sont vides (jamais omis), sauf mention contraire.
+- **Listes :** `{ "items": [...], "total": <int> }`, paramètres `?limit=` (défaut 50, max 200) et `?offset=` (défaut 0).
+- **Création :** `201` + l'objet créé. **Mise à jour :** `PATCH` partiel → `200` + l'objet complet. **Suppression :** `204` sans corps.
+- **Isolation :** un utilisateur ne voit **que** ses données. Accéder à la ressource d'un autre utilisateur renvoie `404 NOT_FOUND` (jamais `403`, pour ne pas révéler son existence).
+
+### 1.1 Authentification
+- Cookie de session `hublot_session` : `HttpOnly`, `SameSite=Lax`, `Path=/`, `Secure` en production, durée 30 jours.
+- Toutes les routes exigent une session, **sauf** : `GET /api/health`, `GET /api/config`, `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/linkedin/start`, `GET /api/auth/linkedin/callback`.
+- Sans session valide : `401 UNAUTHENTICATED`.
+
+### 1.2 Format d'erreur (unique pour toute l'API)
+```json
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Message lisible en français, affichable tel quel à l'utilisateur.",
+    "details": { "email": "Adresse e-mail invalide." }
+  }
+}
+```
+`details` vaut `null` sauf pour `VALIDATION_ERROR`, où il associe le nom de chaque champ à son message.
+
+| Code | HTTP | Quand |
+|---|---|---|
+| `VALIDATION_ERROR` | 422 | Corps ou paramètres invalides |
+| `UNAUTHENTICATED` | 401 | Pas de session, session expirée, identifiants faux |
+| `NOT_FOUND` | 404 | Ressource inexistante ou appartenant à un autre utilisateur |
+| `CONFLICT` | 409 | E-mail déjà utilisé, etc. |
+| `NOTE_PRIVATE` | 403 | Action IA demandée sur une note privée |
+| `INTERVIEW_FINISHED` | 409 | Réponse envoyée à un entretien terminé ou abandonné |
+| `LINKEDIN_DISABLED` | 404 | LinkedIn n'est pas configuré côté serveur |
+| `LINKEDIN_ALREADY_LINKED` | 409 | Ce compte LinkedIn est déjà lié à un autre utilisateur |
+| `CANNOT_UNLINK_ONLY_LOGIN` | 409 | Délier LinkedIn alors qu'aucun mot de passe n'est défini |
+| `LOCAL_AI_DESKTOP_ONLY` | 400 | `provider: "local"` demandé depuis le web |
+| `AI_NOT_CONFIGURED` | 503 | `own_key` choisi sans clé enregistrée |
+| `AI_KEY_INVALID` | 400 | Clé Gemini personnelle refusée par Google |
+| `AI_QUOTA_EXCEEDED` | 429 | Quota quotidien de la clé Hublot atteint |
+| `AI_PROVIDER_ERROR` | 502 | Erreur ou réponse inexploitable de Gemini |
+| `PAYLOAD_TOO_LARGE` | 413 | Audio trop lourd |
+| `UNSUPPORTED_MEDIA` | 415 | Audio dans un autre format que WAV |
+| `INTERNAL` | 500 | Erreur inattendue (aucun détail technique exposé) |
+
+---
+
+## 2. Énumérations
+
+| Nom | Valeurs |
+|---|---|
+| `situation` | `student`, `job_seeking`, `employed`, `career_change` |
+| `contract_type` | `cdi`, `cdd`, `internship`, `apprenticeship`, `freelance`, `other` |
+| `experience_level` | `none`, `junior`, `intermediate`, `senior` |
+| `application_status` | `wishlist`, `applied`, `interview`, `offer`, `rejected`, `accepted` |
+| `application_source` | `linkedin`, `indeed`, `welcome_to_the_jungle`, `company_site`, `referral`, `other` |
+| `remote_policy` | `onsite`, `hybrid`, `remote` |
+| `note_kind` | `work_journal`, `interview_prep`, `application`, `general` |
+| `real_interview_kind` | `hr`, `technical`, `manager`, `case_study`, `other` |
+| `real_interview_outcome` | `pending`, `next_round`, `rejected`, `offer` |
+| `mock_kind` | `hr`, `technical`, `mixed`, `annual_review`, `salary_negotiation` |
+| `mock_difficulty` | `easy`, `standard`, `hard` |
+| `mock_status` | `in_progress`, `completed`, `abandoned` |
+| `ai_provider` | `hublot`, `own_key`, `local` (`local` est réservé à la future app desktop : refusé sur le web) |
+| `language` | `fr`, `en` |
+| `criterion_key` | `structure`, `relevance`, `concrete_examples`, `clarity`, `technical_depth`, `motivation_fit`, `negotiation` |
+
+---
+
+## 3. Objets
+
+### User
+```json
+{
+  "id": "uuid",
+  "email": "alex@example.com",
+  "display_name": "Alex Martin",
+  "avatar_url": null,
+  "has_password": true,
+  "linkedin_connected": false,
+  "onboarding_completed": false,
+  "created_at": "2026-11-30T14:05:00Z"
+}
+```
+
+### Profile
+```json
+{
+  "situation": "job_seeking",
+  "contract_types": ["cdi", "apprenticeship"],
+  "target_role": "Développeur backend",
+  "experience_level": "junior",
+  "location": "Lyon",
+  "skills": ["Rust", "PostgreSQL", "Docker"],
+  "experiences": [
+    { "title": "Développeur stagiaire", "company": "Acme", "start_date": "2025-03", "end_date": "2025-08", "description": "API REST en Rust" }
+  ],
+  "education": [
+    { "degree": "Master 2 Informatique", "school": "Université X", "year": 2026 }
+  ],
+  "summary": null,
+  "current_job": null,
+  "interview_language": "fr",
+  "updated_at": "2026-11-30T14:05:00Z"
+}
+```
+`current_job` vaut `{ "title": "...", "company": "...", "since": "YYYY-MM" }` ou `null`. Un profil vide existe dès l'inscription, avec des valeurs par défaut : `situation: "job_seeking"`, des tableaux vides, `interview_language: "fr"`, le reste à `null`.
+
+### AiSettings
+```json
+{
+  "provider": "hublot",
+  "has_own_key": false,
+  "key_last4": null,
+  "local_available": false,
+  "mock_mode": false,
+  "quota": { "used": 3, "limit": 30, "resets_at": "2026-12-01T00:00:00Z" }
+}
+```
+`quota` vaut `null` quand `provider` est `own_key` (pas de quota). Sur le web, `local_available` vaut toujours `false`.
+
+### Application (candidature)
+```json
+{
+  "id": "uuid",
+  "company": "Acme",
+  "job_title": "Développeur backend Rust",
+  "contract_type": "cdi",
+  "source": "linkedin",
+  "offer_url": null,
+  "offer_text": null,
+  "location": "Lyon",
+  "remote_policy": "hybrid",
+  "salary": "38-42 k€",
+  "status": "applied",
+  "applied_at": "2026-11-20",
+  "follow_up_at": "2026-11-27",
+  "notes": null,
+  "match_analysis": null,
+  "created_at": "...",
+  "updated_at": "..."
+}
+```
+
+### MatchAnalysis
+```json
+{
+  "score": 78,
+  "summary": "Profil solide sur le backend, manque d'expérience Kubernetes.",
+  "strengths": ["..."],
+  "gaps": ["..."],
+  "likely_questions": ["..."],
+  "advice": ["..."],
+  "analyzed_at": "..."
+}
+```
+
+### Note (Journal de bord)
+```json
+{
+  "id": "uuid",
+  "title": "Migration de la base clients",
+  "content": "Texte libre (Markdown autorisé)",
+  "kind": "work_journal",
+  "application_id": null,
+  "is_private": false,
+  "tags": ["postgres"],
+  "stories_extracted_at": null,
+  "created_at": "...",
+  "updated_at": "..."
+}
+```
+**Une note `is_private: true` n'est jamais envoyée à l'IA**, dans aucun contexte.
+
+### CareerStory (Mémoire de carrière, format STAR)
+```json
+{
+  "id": "uuid",
+  "title": "Réduction du temps de déploiement",
+  "situation": "...",
+  "task": "...",
+  "action": "...",
+  "result": "...",
+  "skills": ["CI/CD"],
+  "source_note_id": null,
+  "created_at": "...",
+  "updated_at": "..."
+}
+```
+
+### RealInterview (entretien réel déclaré)
+```json
+{
+  "id": "uuid",
+  "application_id": null,
+  "company": "Acme",
+  "date": "2026-11-28",
+  "round_number": 1,
+  "kind": "hr",
+  "questions_asked": "Texte libre : questions dont l'utilisateur se souvient",
+  "went_well": null,
+  "went_badly": null,
+  "feeling": 4,
+  "outcome": "pending",
+  "created_at": "...",
+  "updated_at": "..."
+}
+```
+`company` est obligatoire si `application_id` vaut `null`. Sinon, il est recopié depuis la candidature quand il n'est pas fourni. `feeling` va de 1 à 5.
+
+### Interviewer
+```json
+{ "name": "Claire", "role": "Chargée de recrutement" }
+```
+Personnage fictif choisi par le backend selon `kind` (RH : chargée de recrutement ; technique : lead développeur ; entretien annuel : manager ; négociation : directrice RH).
+
+### MockInterview (simulation)
+```json
+{
+  "id": "uuid",
+  "application_id": null,
+  "kind": "hr",
+  "difficulty": "standard",
+  "question_count": 6,
+  "language": "fr",
+  "target_round": 1,
+  "interviewer": { "name": "Claire", "role": "Chargée de recrutement" },
+  "status": "in_progress",
+  "current_index": 0,
+  "overall_score": null,
+  "started_at": "...",
+  "ended_at": null
+}
+```
+`target_round` vaut 1, ou « dernier `round_number` des entretiens réels liés à la même candidature + 1 ».
+
+### Turn (un échange question/réponse)
+```json
+{
+  "index": 0,
+  "question_text": "Bonjour Alex, pouvez-vous vous présenter en quelques minutes ?",
+  "question_audio": { "mime_type": "audio/wav", "base64": "UklGR..." },
+  "answer_transcript": null,
+  "answer_mode": null,
+  "answer_duration_ms": null
+}
+```
+- `question_audio` n'est rempli **que** dans les réponses de `POST /api/mock-interviews` et `POST /api/mock-interviews/{id}/answer`. Ailleurs, il vaut toujours `null`.
+- **Si `question_audio` vaut `null`** (mode démo, synthèse vocale indisponible), le frontend lit `question_text` avec `window.speechSynthesis` dans la langue de l'entretien. Les sous-titres sont toujours affichés.
+- `answer_mode` vaut `"voice"`, `"text"` ou `null`.
+
+### Evaluation
+```json
+{
+  "overall_score": 72,
+  "verdict": "Prêt, avec quelques ajustements",
+  "criteria": [
+    { "key": "structure", "label": "Structure (méthode STAR)", "score": 65, "comment": "..." }
+  ],
+  "per_question": [
+    { "index": 0, "question": "...", "answer_summary": "...", "score": 70, "feedback": "...", "better_answer": "..." }
+  ],
+  "strengths": ["..."],
+  "improvements": ["..."],
+  "next_steps": ["..."]
+}
+```
+Critères évalués selon `kind` :
+- `hr` : structure, relevance, concrete_examples, clarity, motivation_fit
+- `technical` : structure, relevance, concrete_examples, clarity, technical_depth
+- `mixed` : les six premiers critères
+- `annual_review` : structure, concrete_examples, clarity, relevance
+- `salary_negotiation` : clarity, relevance, negotiation, concrete_examples
+
+`overall_score` est calculé **par le backend** (moyenne des critères), pas recopié depuis la réponse de l'IA.
+
+---
+
+## 4. Routes
+
+### 4.1 Système
+| Méthode | Route | Réponse |
+|---|---|---|
+| GET | `/api/health` | `200 { "status": "ok", "database": "ok" }` (`503` avec `"database": "down"` si la base ne répond pas) |
+| GET | `/api/config` | `200` voir ci-dessous |
+
+```json
+{
+  "app_name": "Hublot",
+  "version": "0.1.0",
+  "linkedin_enabled": false,
+  "ai": { "hublot_key_available": true, "mock_mode": false, "daily_quota": 30 },
+  "interview": { "max_answer_seconds": 180, "max_audio_bytes": 10485760, "min_questions": 3, "max_questions": 12 }
+}
+```
+
+### 4.2 Authentification
+| Méthode | Route | Corps | Réponse |
+|---|---|---|---|
+| POST | `/api/auth/register` | `{ "email", "password", "display_name" }` | `201 User` + cookie. `409 CONFLICT` si l'e-mail est déjà pris. Règles : e-mail valide, mot de passe ≥ 10 caractères, `display_name` de 1 à 80 caractères |
+| POST | `/api/auth/login` | `{ "email", "password" }` | `200 User` + cookie. `401 UNAUTHENTICATED` sinon (même message pour un e-mail inconnu ou un mot de passe faux) |
+| POST | `/api/auth/logout` | – | `204`, cookie effacé |
+| GET | `/api/auth/me` | – | `200 User` ou `401` |
+| POST | `/api/auth/password` | `{ "current_password": string\|null, "new_password" }` | `204`. `current_password` est obligatoire si `has_password` vaut `true` |
+| GET | `/api/auth/linkedin/start?mode=login\|link` | – | `302` vers LinkedIn. `404 LINKEDIN_DISABLED` si non configuré. `mode=link` exige une session |
+| GET | `/api/auth/linkedin/callback` | (paramètres LinkedIn) | `302` vers `{FRONTEND_URL}/auth/linkedin/done?status=success&new_user=true\|false&mode=login\|link`, ou `?status=error&code=<CODE>` |
+| DELETE | `/api/auth/linkedin` | – | `204`. `409 CANNOT_UNLINK_ONLY_LOGIN` si aucun mot de passe n'est défini |
+
+**Connexion LinkedIn** (OpenID Connect, scopes `openid profile email` : nom, photo et e-mail **uniquement**) :
+- `mode=login` : on cherche l'utilisateur par son identifiant LinkedIn (`sub`). Sinon, par e-mail si LinkedIn le déclare vérifié, et on lie les comptes. Sinon, on crée un compte sans mot de passe. `display_name` et `avatar_url` sont remplis depuis LinkedIn s'ils sont vides.
+- `mode=link` (depuis les paramètres) : on lie le compte LinkedIn à l'utilisateur connecté.
+
+### 4.3 Profil et onboarding
+| Méthode | Route | Corps | Réponse |
+|---|---|---|---|
+| GET | `/api/profile` | – | `200 Profile` |
+| PUT | `/api/profile` | `Profile` sans `updated_at` (remplacement complet) | `200 Profile` |
+| PATCH | `/api/account` | `{ "display_name"? }` | `200 User` |
+| POST | `/api/onboarding/complete` | – | `200 User` (`onboarding_completed: true`) |
+
+### 4.4 Réglages IA
+| Méthode | Route | Corps | Réponse |
+|---|---|---|---|
+| GET | `/api/ai/settings` | – | `200 AiSettings` |
+| PUT | `/api/ai/settings` | `{ "provider": "hublot" }` ou `{ "provider": "own_key", "api_key": "AIza..." }` | `200 AiSettings`. `api_key` est obligatoire s'il n'y a pas encore de clé enregistrée. Chaque nouvelle clé est testée auprès de Google avant d'être enregistrée (`400 AI_KEY_INVALID`). `"local"` → `400 LOCAL_AI_DESKTOP_ONLY` |
+| DELETE | `/api/ai/settings/key` | – | `200 AiSettings` (la clé est supprimée et `provider` repasse à `hublot`) |
+
+La clé personnelle n'est **jamais** renvoyée : seuls ses 4 derniers caractères le sont.
+Coût en quota (uniquement avec `provider = hublot`, hors mode démo) : **1 unité** par appel aux routes marquées 🤖 ci-dessous.
+
+### 4.5 Candidatures
+| Méthode | Route | Corps / paramètres | Réponse |
+|---|---|---|---|
+| GET | `/api/applications` | `?status=&contract_type=&q=&sort=updated_desc\|created_desc\|follow_up_asc` | `200 { items: Application[], total }` |
+| POST | `/api/applications` | `company` et `job_title` obligatoires, autres champs optionnels, `status` vaut `wishlist` par défaut | `201 Application` |
+| GET | `/api/applications/{id}` | – | `200 Application` |
+| PATCH | `/api/applications/{id}` | champs modifiables | `200 Application` |
+| DELETE | `/api/applications/{id}` | – | `204` (les notes et entretiens liés passent à `application_id: null`) |
+| POST 🤖 | `/api/applications/{id}/analyze` | – | `200 Application` avec `match_analysis` rempli. Exige `offer_text` ou au moins `job_title` |
+
+### 4.6 Journal de bord (notes)
+| Méthode | Route | Corps / paramètres | Réponse |
+|---|---|---|---|
+| GET | `/api/notes` | `?kind=&application_id=&q=` | `200 { items: Note[], total }` triées par `updated_at` décroissant |
+| POST | `/api/notes` | `title` et `content` obligatoires, `kind` vaut `general` par défaut, `is_private` vaut `false` par défaut | `201 Note` |
+| GET | `/api/notes/{id}` | – | `200 Note` |
+| PATCH | `/api/notes/{id}` | champs modifiables | `200 Note` |
+| DELETE | `/api/notes/{id}` | – | `204` |
+| POST 🤖 | `/api/notes/{id}/extract-stories` | – | `201 { items: CareerStory[] }` (0 à 3 histoires). `403 NOTE_PRIVATE` si la note est privée |
+
+### 4.7 Mémoire de carrière
+| Méthode | Route | Réponse |
+|---|---|---|
+| GET | `/api/stories?q=` | `200 { items: CareerStory[], total }` |
+| POST | `/api/stories` | `201 CareerStory` (`title`, `situation`, `task`, `action` et `result` sont obligatoires) |
+| GET / PATCH / DELETE | `/api/stories/{id}` | `200` / `200` / `204` |
+
+### 4.8 Entretiens réels
+| Méthode | Route | Réponse |
+|---|---|---|
+| GET | `/api/real-interviews?application_id=` | `200 { items: RealInterview[], total }` triés par `date` décroissante |
+| POST | `/api/real-interviews` | `201 RealInterview` (`date` et `kind` obligatoires ; `round_number` vaut 1 par défaut) |
+| GET / PATCH / DELETE | `/api/real-interviews/{id}` | `200` / `200` / `204` |
+
+### 4.9 Simulations d'entretien (oral, tour par tour)
+| Méthode | Route | Corps | Réponse |
+|---|---|---|---|
+| GET | `/api/mock-interviews` | `?status=` | `200 { items: MockInterview[], total }` |
+| POST 🤖 | `/api/mock-interviews` | `{ "kind", "difficulty": "standard", "question_count": 6, "application_id": null, "language": "fr" }` | `201 { "interview": MockInterview, "turn": Turn }` : la première question, avec son audio |
+| GET | `/api/mock-interviews/{id}` | – | `200 MockInterview & { "turns": Turn[], "evaluation": Evaluation\|null }` |
+| POST 🤖 | `/api/mock-interviews/{id}/answer` | **multipart/form-data**, voir ci-dessous | `200 { "answered_turn": Turn, "next_turn": Turn\|null, "is_last": bool }` |
+| POST 🤖 | `/api/mock-interviews/{id}/finish` | – | `200 { "interview": MockInterview, "evaluation": Evaluation\|null }` |
+| DELETE | `/api/mock-interviews/{id}` | – | `204` |
+
+**Champs de `POST /answer` (multipart) :**
+- `index` (obligatoire) : l'index de la question à laquelle on répond, égal à `current_index`. Sinon `422`.
+- **soit** `audio` : fichier **`audio/wav`, mono, 16 kHz, PCM 16 bits**, d'au plus `max_audio_bytes` (`413`). Un autre format renvoie `415`.
+- **soit** `text` : réponse tapée au clavier (secours si le micro est indisponible ou refusé).
+- `duration_ms` (optionnel).
+
+**Déroulé :**
+1. `POST /api/mock-interviews` renvoie la question 0 (avec son audio).
+2. Pour chaque réponse, `POST /answer` renvoie la transcription de la réponse et la question suivante. L'IA peut **relancer** (demander de préciser) plutôt que changer de sujet, mais le nombre total de questions reste `question_count`.
+3. Quand `next_turn` vaut `null` (et `is_last` vaut `true`), le frontend appelle `POST /finish` et affiche « délibération » pendant l'attente (entre 5 et 20 secondes).
+4. `POST /finish` peut aussi être appelé plus tôt pour arrêter l'entretien. Avec au moins une réponse, l'entretien est évalué et passe à `completed`. Sans aucune réponse, il passe à `abandoned` et `evaluation` vaut `null`.
+
+L'audio des réponses **n'est jamais stocké** : seules les transcriptions le sont.
+
+### 4.10 Tableau de bord et progression
+| Méthode | Route | Réponse |
+|---|---|---|
+| GET | `/api/dashboard` | voir ci-dessous |
+| GET | `/api/stats/progress` | voir ci-dessous |
+
+```json
+{
+  "applications_by_status": { "wishlist": 2, "applied": 5, "interview": 1, "offer": 0, "rejected": 3, "accepted": 0 },
+  "follow_ups_due": [ "Application[] : statut applied et follow_up_at <= aujourd'hui" ],
+  "upcoming_real_interviews": [ "RealInterview[] : date >= aujourd'hui, au plus 5" ],
+  "last_mock_interview": "MockInterview | null",
+  "stories_count": 4,
+  "notes_this_week": 2
+}
+```
+```json
+{
+  "interviews": [ { "id": "uuid", "kind": "hr", "overall_score": 64, "ended_at": "..." } ],
+  "criteria_averages": [ { "key": "structure", "label": "Structure (méthode STAR)", "average": 61 } ],
+  "trend": 8
+}
+```
+`trend` est la moyenne des 3 derniers entretiens terminés moins celle des 3 précédents. Il vaut `null` s'il y a moins de 4 entretiens terminés.
+
+### 4.11 Données personnelles (RGPD)
+| Méthode | Route | Réponse |
+|---|---|---|
+| GET | `/api/account/export` | `200` fichier JSON (`Content-Disposition: attachment; filename="hublot-export.json"`) contenant toutes les données de l'utilisateur, **sans** hash de mot de passe ni clé IA |
+| DELETE | `/api/account` | corps `{ "confirm": "SUPPRIMER" }` → `204`, toutes les données sont supprimées et le cookie est effacé |
+
+---
+
+## 5. Phases de livraison (numérotation commune aux deux agents)
+
+| Phase | Backend | Frontend |
+|---|---|---|
+| **P0 Fondations** | Workspace Cargo, Docker Compose, migrations, `/health`, `/config`, format d'erreur, `.env.example`, CI | Projet Vite, direction artistique (skill frontend-design), logo, routage, client API, mocks MSW, page d'accueil |
+| **P1 Socle (exigences du TP)** | Inscription, connexion, sessions, profil, onboarding, CRUD candidatures, CRUD notes, tableau de bord | Inscription, connexion, onboarding (sans IA), tableau de bord, candidatures (kanban et liste), journal de bord |
+| **P2 IA** | Réglages IA (clé Hublot ou personnelle, chiffrement, quota, mode démo), analyse d'offre, extraction STAR, CRUD mémoire de carrière | Étape IA de l'onboarding et des paramètres, analyse d'offre, extraction STAR, mémoire de carrière |
+| **P3 Entretiens** | Simulations orales tour par tour, évaluation, entretiens réels, progression | Salle d'entretien vocale, résultats, historique et progression, déclaration d'entretiens réels |
+| **P4 Compte et LinkedIn** | Connexion LinkedIn (désactivée si non configurée), mot de passe, export et suppression du compte, finitions | Bouton LinkedIn, paramètres du compte, RGPD, tests de bout en bout, captures d'écran, README final |
+
+À la fin de **P1**, tout ce que le barème du TP exige est fonctionnel : CRUD, persistance, branches et PR.
