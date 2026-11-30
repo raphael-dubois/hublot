@@ -156,8 +156,8 @@ Chaque table est rattachée à `users` (suppression en cascade). Le détail des 
 | P0 Fondations | [#12](https://github.com/raphael-dubois/hublot/pull/12), fusionnée | [#11](https://github.com/raphael-dubois/hublot/pull/11), fusionnée |
 | P1 Socle | [#13](https://github.com/raphael-dubois/hublot/pull/13), fusionnée | [#14](https://github.com/raphael-dubois/hublot/pull/14), fusionnée |
 | P2 IA | [#16](https://github.com/raphael-dubois/hublot/pull/16), fusionnée | [#15](https://github.com/raphael-dubois/hublot/pull/15), fusionnée |
-| P3 Entretiens | [#17](https://github.com/raphael-dubois/hublot/pull/17), fusionnée | [#18](https://github.com/raphael-dubois/hublot/pull/18) |
-| P4 Compte et LinkedIn | Issue [#10](https://github.com/raphael-dubois/hublot/issues/10) | PR de la phase P4 (ce README) |
+| P3 Entretiens | [#17](https://github.com/raphael-dubois/hublot/pull/17), fusionnée | [#18](https://github.com/raphael-dubois/hublot/pull/18), fusionnée |
+| P4 Compte et LinkedIn | en cours (Issue [#10](https://github.com/raphael-dubois/hublot/issues/10)) | [#19](https://github.com/raphael-dubois/hublot/pull/19), en relecture |
 
 > **À relire et personnaliser par le binôme** : précisez ici qui a relu et fusionné chaque PR, et ajoutez les éventuels échanges ou ajustements faits à la main.
 
