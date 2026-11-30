@@ -1,0 +1,83 @@
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.label {
+  font-weight: 700;
+  font-size: 0.9375rem;
+}
+
+.mention {
+  color: var(--ink-muted);
+  font-weight: 400;
+}
+
+.hint {
+  color: var(--ink-muted);
+  font-size: var(--step--1);
+}
+
+.control {
+  width: 100%;
+  min-height: 2.75rem;
+  margin-top: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border: 1.5px solid var(--control);
+  border-radius: var(--radius-surface);
+  background: var(--paper);
+  color: var(--ink);
+  line-height: 1.4;
+  transition: border-color var(--dur-quick) var(--ease-tide);
+}
+
+.control:hover {
+  border-color: var(--ink-muted);
+}
+
+.control:focus-visible {
+  border-color: var(--sea);
+  outline-offset: 1px;
+}
+
+.control::placeholder {
+  color: #6f8794;
+}
+
+.control:disabled {
+  background: var(--foam);
+  color: var(--ink-muted);
+}
+
+.textarea {
+  min-height: 7rem;
+  resize: vertical;
+}
+
+.select {
+  appearance: none;
+  padding-right: var(--space-7);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%2310293a' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right var(--space-3) center;
+}
+
+.field[data-invalid] .control {
+  border-color: var(--port);
+}
+
+.error {
+  color: var(--port);
+  font-size: var(--step--1);
+  font-weight: 700;
+}
+
+.alert {
+  padding: var(--space-3) var(--space-4);
+  border-left: 4px solid var(--port);
+  border-radius: 0 var(--radius-surface) var(--radius-surface) 0;
+  background: var(--port-soft);
+  color: var(--ink);
+}

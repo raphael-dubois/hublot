@@ -1,0 +1,64 @@
+.viewport {
+  position: fixed;
+  inset: auto var(--space-4) var(--space-4) auto;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: min(24rem, calc(100vw - 2rem));
+  pointer-events: none;
+}
+
+.toast {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+  border-left: 4px solid var(--starboard);
+  border-radius: var(--radius-surface);
+  background: var(--ink);
+  color: var(--paper);
+  box-shadow: var(--shadow-float);
+  pointer-events: auto;
+  animation: rise var(--dur-panel) var(--ease-tide);
+}
+
+.toast[data-tone='error'] {
+  border-left-color: var(--port);
+}
+
+.toast[data-tone='info'] {
+  border-left-color: var(--cire);
+}
+
+.toast p {
+  flex: 1;
+}
+
+.close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--paper);
+}
+
+.close:hover {
+  background: rgb(255 255 255 / 0.12);
+}
+
+.close:focus-visible {
+  outline-color: var(--cire);
+}
+
+@keyframes rise {
+  from {
+    transform: translateY(0.75rem);
+    opacity: 0;
+  }
+}

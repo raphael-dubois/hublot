@@ -1,0 +1,164 @@
+/**
+ * Coque de l'application connectée : rail de navigation groupé par les trois
+ * temps du produit (Chercher, Décrocher, Évoluer), barre supérieure et menu
+ * en panneau sur mobile, bandeau « Mode démo IA » et zone de contenu.
+ */
+import { useState } from 'react';
+import { Link, NavLink, Outlet, useNavigate } from 'react-router';
+import { useLogout, useMe } from '../api/auth';
+import { useConfig } from '../api/system';
+import type { User } from '../api/types';
+import { Drawer } from '../design/components/Drawer';
+import { MenuIcon, SparkIcon } from '../design/components/icons';
+import styles from './AppShell.module.css';
+import { Logo } from './Logo';
+
+interface NavItem {
+  to: string;
+  label: string;
+  end?: boolean;
+}
+
+interface NavGroup {
+  /** Temps du produit ; `null` pour les entrées hors groupe. */
+  title: string | null;
+  items: NavItem[];
+}
+
+const NAVIGATION: NavGroup[] = [
+  { title: null, items: [{ to: '/app', label: "Aujourd'hui", end: true }] },
+  { title: 'Chercher', items: [{ to: '/app/applications', label: 'Candidatures' }] },
+  { title: 'Décrocher', items: [{ to: '/app/interviews', label: 'Entretiens' }] },
+  {
+    title: 'Évoluer',
+    items: [
+      { to: '/app/journal', label: 'Journal de bord' },
+      { to: '/app/memory', label: 'Mémoire de carrière' },
+    ],
+  },
+];
+
+function initials(name: string): string {
+  const parts = name.trim().split(/\s+/);
+  return (
+    (parts[0]?.[0] ?? '') + (parts.length > 1 ? (parts[parts.length - 1]?.[0] ?? '') : '')
+  ).toUpperCase();
+}
+
+function Navigation({ onNavigate }: { onNavigate?: () => void }) {
+  return (
+    <nav aria-label="Navigation principale" className={styles.nav}>
+      {NAVIGATION.map((group, i) => (
+        <div key={group.title ?? i} className={styles.group}>
+          {group.title && (
+            <p className={styles.groupTitle} id={`nav-group-${i}`}>
+              {group.title}
+            </p>
+          )}
+          <ul aria-labelledby={group.title ? `nav-group-${i}` : undefined}>
+            {group.items.map((item) => (
+              <li key={item.to}>
+                <NavLink to={item.to} end={item.end} className={styles.link} onClick={onNavigate}>
+                  {item.label}
+                </NavLink>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </nav>
+  );
+}
+
+function UserBlock({ user, onNavigate }: { user: User; onNavigate?: () => void }) {
+  const logout = useLogout();
+  const navigate = useNavigate();
+  return (
+    <div className={styles.user}>
+      <NavLink to="/app/settings" className={styles.link} onClick={onNavigate}>
+        Paramètres
+      </NavLink>
+      <div className={styles.identity}>
+        {user.avatar_url ? (
+          <img className={styles.avatar} src={user.avatar_url} alt="" width={36} height={36} />
+        ) : (
+          <span className={styles.avatar} aria-hidden="true">
+            {initials(user.display_name)}
+          </span>
+        )}
+        <div className={styles.identityText}>
+          <span className={styles.name}>{user.display_name}</span>
+          <button
+            type="button"
+            className={styles.logout}
+            disabled={logout.isPending}
+            onClick={() =>
+              logout.mutate(undefined, { onSettled: () => void navigate('/', { replace: true }) })
+            }
+          >
+            Se déconnecter
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function AppShell() {
+  const { data: user } = useMe();
+  const { data: config } = useConfig();
+  const [menuOpen, setMenuOpen] = useState(false);
+  // Le menu mobile se referme dès qu'une page est choisie.
+  const closeMenu = () => setMenuOpen(false);
+
+  if (!user) return null;
+
+  return (
+    <div className={styles.shell}>
+      <a className="skip-link" href="#contenu">
+        Aller au contenu
+      </a>
+
+      <aside className={styles.rail}>
+        <Link to="/app" className={styles.brand} aria-label="Hublot, tableau de bord">
+          <Logo />
+        </Link>
+        <Navigation />
+        <UserBlock user={user} />
+      </aside>
+
+      <header className={styles.topbar}>
+        <Link to="/app" className={styles.brand} aria-label="Hublot, tableau de bord">
+          <Logo size={28} />
+        </Link>
+        <button
+          type="button"
+          className={styles.menuButton}
+          aria-expanded={menuOpen}
+          onClick={() => setMenuOpen(true)}
+        >
+          <MenuIcon size={20} />
+          Menu
+        </button>
+      </header>
+      <Drawer open={menuOpen} onClose={closeMenu} title="Menu">
+        <div className={styles.drawerNav}>
+          <Navigation onNavigate={closeMenu} />
+          <UserBlock user={user} onNavigate={closeMenu} />
+        </div>
+      </Drawer>
+
+      <main id="contenu" className={styles.main} tabIndex={-1}>
+        {config?.ai.mock_mode && (
+          <p className={styles.demo}>
+            <SparkIcon size={16} />
+            Mode démo IA : les analyses, les questions et les évaluations sont simulées.
+          </p>
+        )}
+        <div className={styles.content}>
+          <Outlet />
+        </div>
+      </main>
+    </div>
+  );
+}
