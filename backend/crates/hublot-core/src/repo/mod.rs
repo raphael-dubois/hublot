@@ -15,6 +15,7 @@ pub mod notes;
 pub mod pg_types;
 pub mod profiles;
 pub mod sessions;
+pub mod stories;
 pub mod users;
 
 use sqlx::PgPool;

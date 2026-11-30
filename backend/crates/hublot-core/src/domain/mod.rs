@@ -11,6 +11,7 @@ pub mod enums;
 pub mod note;
 pub mod profile;
 pub mod serde_ext;
+pub mod story;
 pub mod user;
 pub mod validate;
 
