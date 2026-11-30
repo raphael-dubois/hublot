@@ -1,0 +1,86 @@
+/*
+ * Jetons de la direction artistique « Ligne d'horizon » (voir DESIGN.md).
+ * Toute couleur, taille ou durée utilisée dans l'interface vient d'ici.
+ */
+:root {
+  /* Couleurs : interface claire */
+  --ink: #10293a;
+  --ink-muted: #4a6272;
+  --sea: #1b5e7b;
+  --sea-deep: #134a62;
+  --sky: #e4eef1;
+  --sky-deep: #d3e3e8;
+  --paper: #ffffff;
+  --foam: #f4f7f7;
+  --cire: #ffc933;
+  --cire-soft: #fff2c7;
+  --cire-ink: #8a5a00;
+  --port: #b13a2b;
+  --port-soft: #fbe9e6;
+  --starboard: #1e7a55;
+  --starboard-soft: #e2f2ea;
+  --line: #c9dae0;
+  --control: #6b8794;
+
+  /* Couleurs : salle d'entretien (mode nuit) */
+  --night: #0f2535;
+  --night-raised: #163246;
+  --night-line: #26465b;
+  --night-text: #e8f0f2;
+  --night-muted: #9db4c0;
+
+  /* Typographie */
+  --font-voice: 'Spectral', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+  --font-instrument: 'Atkinson Hyperlegible Next', 'Segoe UI', system-ui, sans-serif;
+
+  --step--1: 0.875rem;
+  --step-0: 1rem;
+  --step-1: 1.125rem;
+  --step-2: 1.3125rem;
+  --step-3: 1.5rem;
+  --step-4: clamp(1.875rem, 1.4rem + 1.6vw, 2.25rem);
+  --step-5: clamp(2.5rem, 1.9rem + 2.4vw, 3rem);
+  --step-6: clamp(3rem, 1.6rem + 5vw, 4.5rem);
+
+  --measure: 66ch;
+
+  /* Espace (base 4 px) */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --space-8: 4rem;
+  --space-9: 6rem;
+
+  /* Formes : cercle (instruments), stade (actions), surface */
+  --radius-pill: 999px;
+  --radius-surface: 10px;
+
+  /* Profondeur : une seule ombre, réservée à ce qui flotte */
+  --shadow-float: 0 18px 40px -18px rgb(16 41 58 / 0.45);
+
+  /* Mouvement */
+  --ease-tide: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --dur-quick: 160ms;
+  --dur-panel: 320ms;
+  --dur-signature: 1200ms;
+
+  /* Focus */
+  --focus-ring: 3px solid var(--sea);
+  --focus-offset: 2px;
+
+  /* Coque de l'application */
+  --shell-rail: 15.5rem;
+  --content-max: 70rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-quick: 0ms;
+    --dur-panel: 0ms;
+    --dur-signature: 0ms;
+  }
+}

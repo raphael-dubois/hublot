@@ -1,0 +1,427 @@
+/**
+ * Types TypeScript recopiés fidèlement du contrat d'API v1
+ * (`docs/API_CONTRACT.md`). Ce fichier ne contient aucune logique : il est la
+ * traduction du contrat. Toute divergence avec le contrat est un bug.
+ */
+
+// ---------------------------------------------------------------------------
+// Énumérations (contrat, section 2)
+// ---------------------------------------------------------------------------
+
+export type Situation = 'student' | 'job_seeking' | 'employed' | 'career_change';
+export type ContractType = 'cdi' | 'cdd' | 'internship' | 'apprenticeship' | 'freelance' | 'other';
+export type ExperienceLevel = 'none' | 'junior' | 'intermediate' | 'senior';
+export type ApplicationStatus =
+  'wishlist' | 'applied' | 'interview' | 'offer' | 'rejected' | 'accepted';
+export type ApplicationSource =
+  'linkedin' | 'indeed' | 'welcome_to_the_jungle' | 'company_site' | 'referral' | 'other';
+export type RemotePolicy = 'onsite' | 'hybrid' | 'remote';
+export type NoteKind = 'work_journal' | 'interview_prep' | 'application' | 'general';
+export type RealInterviewKind = 'hr' | 'technical' | 'manager' | 'case_study' | 'other';
+export type RealInterviewOutcome = 'pending' | 'next_round' | 'rejected' | 'offer';
+export type MockKind = 'hr' | 'technical' | 'mixed' | 'annual_review' | 'salary_negotiation';
+export type MockDifficulty = 'easy' | 'standard' | 'hard';
+export type MockStatus = 'in_progress' | 'completed' | 'abandoned';
+export type AiProvider = 'hublot' | 'own_key' | 'local';
+export type Language = 'fr' | 'en';
+export type CriterionKey =
+  | 'structure'
+  | 'relevance'
+  | 'concrete_examples'
+  | 'clarity'
+  | 'technical_depth'
+  | 'motivation_fit'
+  | 'negotiation';
+export type AnswerMode = 'voice' | 'text';
+
+/** Codes d'erreur du contrat (section 1.2). */
+export type ErrorCode =
+  | 'VALIDATION_ERROR'
+  | 'UNAUTHENTICATED'
+  | 'NOT_FOUND'
+  | 'CONFLICT'
+  | 'NOTE_PRIVATE'
+  | 'INTERVIEW_FINISHED'
+  | 'LINKEDIN_DISABLED'
+  | 'LINKEDIN_ALREADY_LINKED'
+  | 'CANNOT_UNLINK_ONLY_LOGIN'
+  | 'LOCAL_AI_DESKTOP_ONLY'
+  | 'AI_NOT_CONFIGURED'
+  | 'AI_KEY_INVALID'
+  | 'AI_QUOTA_EXCEEDED'
+  | 'AI_PROVIDER_ERROR'
+  | 'PAYLOAD_TOO_LARGE'
+  | 'UNSUPPORTED_MEDIA'
+  | 'INTERNAL';
+
+/** Corps d'erreur unique de l'API. */
+export interface ApiErrorBody {
+  error: {
+    code: ErrorCode;
+    message: string;
+    details: Record<string, string> | null;
+  };
+}
+
+/** Enveloppe des listes. */
+export interface Paginated<T> {
+  items: T[];
+  total: number;
+}
+
+// ---------------------------------------------------------------------------
+// Objets (contrat, section 3)
+// ---------------------------------------------------------------------------
+
+export interface User {
+  id: string;
+  email: string;
+  display_name: string;
+  avatar_url: string | null;
+  has_password: boolean;
+  linkedin_connected: boolean;
+  onboarding_completed: boolean;
+  created_at: string;
+}
+
+export interface Experience {
+  title: string;
+  company: string;
+  /** Mois seul, format `YYYY-MM`. */
+  start_date: string;
+  /** Mois seul, format `YYYY-MM`, ou `null` pour un poste en cours. */
+  end_date: string | null;
+  description: string | null;
+}
+
+export interface Education {
+  degree: string;
+  school: string;
+  year: number | null;
+}
+
+export interface CurrentJob {
+  title: string;
+  company: string;
+  /** Mois seul, format `YYYY-MM`. */
+  since: string;
+}
+
+export interface Profile {
+  situation: Situation;
+  contract_types: ContractType[];
+  target_role: string | null;
+  experience_level: ExperienceLevel | null;
+  location: string | null;
+  skills: string[];
+  experiences: Experience[];
+  education: Education[];
+  summary: string | null;
+  current_job: CurrentJob | null;
+  interview_language: Language;
+  updated_at: string;
+}
+
+/** Corps de `PUT /api/profile` : le profil complet sans `updated_at`. */
+export type ProfileInput = Omit<Profile, 'updated_at'>;
+
+export interface AiQuota {
+  used: number;
+  limit: number;
+  resets_at: string;
+}
+
+export interface AiSettings {
+  provider: AiProvider;
+  has_own_key: boolean;
+  key_last4: string | null;
+  local_available: boolean;
+  mock_mode: boolean;
+  quota: AiQuota | null;
+}
+
+export type AiSettingsInput = { provider: 'hublot' } | { provider: 'own_key'; api_key?: string };
+
+export interface MatchAnalysis {
+  score: number;
+  summary: string;
+  strengths: string[];
+  gaps: string[];
+  likely_questions: string[];
+  advice: string[];
+  analyzed_at: string;
+}
+
+export interface Application {
+  id: string;
+  company: string;
+  job_title: string;
+  contract_type: ContractType | null;
+  source: ApplicationSource | null;
+  offer_url: string | null;
+  offer_text: string | null;
+  location: string | null;
+  remote_policy: RemotePolicy | null;
+  salary: string | null;
+  status: ApplicationStatus;
+  /** Date seule, format `YYYY-MM-DD`. */
+  applied_at: string | null;
+  /** Date seule, format `YYYY-MM-DD`. */
+  follow_up_at: string | null;
+  notes: string | null;
+  match_analysis: MatchAnalysis | null;
+  created_at: string;
+  updated_at: string;
+}
+
+/** Champs modifiables d'une candidature (création et `PATCH`). */
+export type ApplicationFields = Omit<
+  Application,
+  'id' | 'match_analysis' | 'created_at' | 'updated_at'
+>;
+
+/** Création : `company` et `job_title` obligatoires, le reste facultatif. */
+export type ApplicationCreate = Pick<ApplicationFields, 'company' | 'job_title'> &
+  Partial<Omit<ApplicationFields, 'company' | 'job_title'>>;
+
+export type ApplicationPatch = Partial<ApplicationFields>;
+
+export interface Note {
+  id: string;
+  title: string;
+  content: string;
+  kind: NoteKind;
+  application_id: string | null;
+  is_private: boolean;
+  tags: string[];
+  stories_extracted_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export type NoteFields = Pick<
+  Note,
+  'title' | 'content' | 'kind' | 'application_id' | 'is_private' | 'tags'
+>;
+
+/** Création : `title` et `content` obligatoires. */
+export type NoteCreate = Pick<NoteFields, 'title' | 'content'> &
+  Partial<Omit<NoteFields, 'title' | 'content'>>;
+
+export type NotePatch = Partial<NoteFields>;
+
+export interface CareerStory {
+  id: string;
+  title: string;
+  situation: string;
+  task: string;
+  action: string;
+  result: string;
+  skills: string[];
+  source_note_id: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export type StoryFields = Pick<
+  CareerStory,
+  'title' | 'situation' | 'task' | 'action' | 'result' | 'skills'
+>;
+export type StoryCreate = Pick<StoryFields, 'title' | 'situation' | 'task' | 'action' | 'result'> &
+  Partial<Pick<StoryFields, 'skills'>>;
+export type StoryPatch = Partial<StoryFields>;
+
+export interface RealInterview {
+  id: string;
+  application_id: string | null;
+  company: string;
+  /** Date seule, format `YYYY-MM-DD`. */
+  date: string;
+  round_number: number;
+  kind: RealInterviewKind;
+  questions_asked: string | null;
+  went_well: string | null;
+  went_badly: string | null;
+  /** De 1 à 5. */
+  feeling: number | null;
+  outcome: RealInterviewOutcome;
+  created_at: string;
+  updated_at: string;
+}
+
+export type RealInterviewFields = Omit<RealInterview, 'id' | 'created_at' | 'updated_at'>;
+
+/** Création : `date` et `kind` obligatoires ; `company` obligatoire sans candidature liée. */
+export type RealInterviewCreate = Pick<RealInterviewFields, 'date' | 'kind'> &
+  Partial<Omit<RealInterviewFields, 'date' | 'kind'>>;
+
+export type RealInterviewPatch = Partial<RealInterviewFields>;
+
+export interface Interviewer {
+  name: string;
+  role: string;
+}
+
+export interface MockInterview {
+  id: string;
+  application_id: string | null;
+  kind: MockKind;
+  difficulty: MockDifficulty;
+  question_count: number;
+  language: Language;
+  target_round: number;
+  interviewer: Interviewer;
+  status: MockStatus;
+  current_index: number;
+  overall_score: number | null;
+  started_at: string;
+  ended_at: string | null;
+}
+
+export interface QuestionAudio {
+  mime_type: string;
+  base64: string;
+}
+
+export interface Turn {
+  index: number;
+  question_text: string;
+  question_audio: QuestionAudio | null;
+  answer_transcript: string | null;
+  answer_mode: AnswerMode | null;
+  answer_duration_ms: number | null;
+}
+
+export interface EvaluationCriterion {
+  key: CriterionKey;
+  label: string;
+  score: number;
+  comment: string;
+}
+
+export interface EvaluationQuestion {
+  index: number;
+  question: string;
+  answer_summary: string;
+  score: number;
+  feedback: string;
+  better_answer: string;
+}
+
+export interface Evaluation {
+  overall_score: number;
+  verdict: string;
+  criteria: EvaluationCriterion[];
+  per_question: EvaluationQuestion[];
+  strengths: string[];
+  improvements: string[];
+  next_steps: string[];
+}
+
+/** Réponse de `GET /api/mock-interviews/{id}`. */
+export type MockInterviewDetail = MockInterview & {
+  turns: Turn[];
+  evaluation: Evaluation | null;
+};
+
+export interface MockInterviewCreate {
+  kind: MockKind;
+  difficulty: MockDifficulty;
+  question_count: number;
+  application_id: string | null;
+  language: Language;
+}
+
+export interface MockInterviewStart {
+  interview: MockInterview;
+  turn: Turn;
+}
+
+export interface AnswerResult {
+  answered_turn: Turn;
+  next_turn: Turn | null;
+  is_last: boolean;
+}
+
+export interface FinishResult {
+  interview: MockInterview;
+  evaluation: Evaluation | null;
+}
+
+// ---------------------------------------------------------------------------
+// Système, tableau de bord, progression (contrat, sections 4.1 et 4.10)
+// ---------------------------------------------------------------------------
+
+export interface HealthStatus {
+  status: string;
+  database: 'ok' | 'down';
+}
+
+export interface AppConfig {
+  app_name: string;
+  version: string;
+  linkedin_enabled: boolean;
+  ai: {
+    hublot_key_available: boolean;
+    mock_mode: boolean;
+    daily_quota: number;
+  };
+  interview: {
+    max_answer_seconds: number;
+    max_audio_bytes: number;
+    min_questions: number;
+    max_questions: number;
+  };
+}
+
+export interface Dashboard {
+  applications_by_status: Record<ApplicationStatus, number>;
+  follow_ups_due: Application[];
+  upcoming_real_interviews: RealInterview[];
+  last_mock_interview: MockInterview | null;
+  stories_count: number;
+  notes_this_week: number;
+}
+
+export interface ProgressInterview {
+  id: string;
+  kind: MockKind;
+  overall_score: number;
+  ended_at: string;
+}
+
+export interface CriterionAverage {
+  key: CriterionKey;
+  label: string;
+  average: number;
+}
+
+export interface ProgressStats {
+  interviews: ProgressInterview[];
+  criteria_averages: CriterionAverage[];
+  trend: number | null;
+}
+
+// ---------------------------------------------------------------------------
+// Corps de requêtes divers
+// ---------------------------------------------------------------------------
+
+export interface RegisterInput {
+  email: string;
+  password: string;
+  display_name: string;
+}
+
+export interface LoginInput {
+  email: string;
+  password: string;
+}
+
+export interface PasswordChangeInput {
+  current_password: string | null;
+  new_password: string;
+}
+
+export interface AccountPatch {
+  display_name?: string;
+}
