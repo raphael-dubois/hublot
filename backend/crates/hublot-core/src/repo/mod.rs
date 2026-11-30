@@ -10,6 +10,7 @@
 //! Ce module est volontairement isolé : la future app desktop pourra fournir
 //! une implémentation SQLite des mêmes fonctions sans toucher au reste.
 
+pub mod applications;
 pub mod pg_types;
 pub mod profiles;
 pub mod sessions;
