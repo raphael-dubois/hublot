@@ -1,7 +1,7 @@
 /**
- * Paramètres (`/app/settings`) : profil et IA. Un lien
- * `/app/settings?section=ai` ouvre directement la section IA (par exemple
- * depuis le message « Ajouter ma clé Gemini »).
+ * Paramètres (`/app/settings`) : profil, IA, compte et données personnelles.
+ * Un lien `/app/settings?section=ai` ouvre directement la section IA (par
+ * exemple depuis le message « Ajouter ma clé Gemini »).
  */
 import { useEffect } from 'react';
 import { useSearchParams } from 'react-router';
@@ -12,12 +12,16 @@ import { ErrorState, LoadingState } from '../../design/components/States';
 import { errorMessage } from '../../lib/errors';
 import { useDocumentTitle } from '../../lib/useDocumentTitle';
 import { AiProviderPicker } from '../ai/AiProviderPicker';
+import { AccountSection } from './AccountSection';
+import { DataSection } from './DataSection';
 import { ProfileSection } from './ProfileSection';
 import styles from './Settings.module.css';
 
 const SECTIONS = [
   { id: 'profile', label: 'Profil' },
   { id: 'ai', label: 'IA' },
+  { id: 'account', label: 'Compte' },
+  { id: 'data', label: 'Données' },
 ] as const;
 
 export function SettingsPage() {
@@ -39,7 +43,10 @@ export function SettingsPage() {
 
   return (
     <>
-      <PageHeader title="Paramètres" description="Votre profil et l'IA qui vous accompagne." />
+      <PageHeader
+        title="Paramètres"
+        description="Votre profil, votre IA, votre compte et vos données."
+      />
       <div className={styles.layout}>
         <nav aria-label="Sections des paramètres" className={styles.nav}>
           <ul>
@@ -76,6 +83,20 @@ export function SettingsPage() {
               Choisissez qui fait tourner l'IA. Vos notes privées ne lui sont jamais envoyées.
             </p>
             <AiProviderPicker />
+          </section>
+
+          <section className={styles.section} aria-labelledby="settings-account">
+            <h2 id="settings-account" tabIndex={-1} className={styles.sectionTitle}>
+              Compte
+            </h2>
+            {user && <AccountSection user={user} />}
+          </section>
+
+          <section className={styles.section} aria-labelledby="settings-data">
+            <h2 id="settings-data" tabIndex={-1} className={styles.sectionTitle}>
+              Données
+            </h2>
+            <DataSection />
           </section>
         </div>
       </div>
