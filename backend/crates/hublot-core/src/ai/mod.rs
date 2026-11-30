@@ -24,6 +24,7 @@
 //!   appel → enregistrement).
 
 pub mod context;
+pub mod mock;
 pub mod prompts;
 pub mod schema;
 
