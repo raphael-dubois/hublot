@@ -2,6 +2,7 @@
 //! puis traitée par un handler du sous-module correspondant.
 
 pub mod auth;
+pub mod profile;
 pub mod system;
 
 use axum::Router;
@@ -35,6 +36,16 @@ pub fn router(state: AppState) -> Router {
         .route("/api/auth/login", post(auth::login))
         .route("/api/auth/logout", post(auth::logout))
         .route("/api/auth/me", get(auth::me))
+        // Profil, compte et onboarding
+        .route(
+            "/api/profile",
+            get(profile::get_profile).put(profile::put_profile),
+        )
+        .route("/api/account", patch(profile::patch_account))
+        .route(
+            "/api/onboarding/complete",
+            post(profile::complete_onboarding),
+        )
         .layer(DefaultBodyLimit::max(DEFAULT_BODY_LIMIT))
         .layer(RequestBodyLimitLayer::new(DEFAULT_BODY_LIMIT));
 
