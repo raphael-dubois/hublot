@@ -17,6 +17,7 @@ import { applyServerErrors } from '../../lib/forms';
 import { useDocumentTitle } from '../../lib/useDocumentTitle';
 import styles from './authForm.module.css';
 import { AuthLayout } from './AuthLayout';
+import { LinkedinButton } from './LinkedinButton';
 
 const schema = z.object({
   display_name: z
@@ -69,6 +70,7 @@ export function RegisterPage() {
         </p>
       }
     >
+      <LinkedinButton />
       <form className={styles.form} onSubmit={onSubmit} noValidate>
         <FormAlert>{formError}</FormAlert>
         <Field
