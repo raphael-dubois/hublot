@@ -3,6 +3,7 @@
 use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
+use hublot_core::ai::tasks;
 use hublot_core::domain::Page;
 use hublot_core::domain::application::{
     Application, ApplicationPatch, ApplicationQuery, NewApplication,
@@ -68,4 +69,16 @@ pub async fn delete(
 ) -> ApiResult<StatusCode> {
     repo::applications::delete(&state.pool, auth_user.id(), id).await?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// `POST /api/applications/{id}/analyze` 🤖 : analyse IA de l'offre par
+/// rapport au profil ; renvoie la candidature avec `match_analysis` rempli.
+pub async fn analyze(
+    State(state): State<AppState>,
+    auth_user: AuthUser,
+    ResourceId(id): ResourceId,
+) -> ApiResult<Json<Application>> {
+    Ok(Json(
+        tasks::analyze_application(&state.pool, &state.ai, &auth_user.user, id).await?,
+    ))
 }

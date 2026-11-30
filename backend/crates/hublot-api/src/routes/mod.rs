@@ -67,6 +67,10 @@ pub fn router(state: AppState) -> Router {
                 .patch(applications::patch)
                 .delete(applications::delete),
         )
+        .route(
+            "/api/applications/{id}/analyze",
+            post(applications::analyze),
+        )
         // Journal de bord
         .route("/api/notes", get(notes::list).post(notes::create))
         .route(
