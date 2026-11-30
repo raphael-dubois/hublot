@@ -106,6 +106,18 @@ Seule exception : un utilisateur qui a enregistré sa propre clé Gemini utilise
 Le moteur est dans `hublot-core/src/interview/engine.rs` ; les prompts du recruteur et du jury dans
 `hublot-core/src/ai/prompts/{fr,en}/interviewer.md` et `evaluate.md`.
 
+## Compte, RGPD et LinkedIn
+
+- `POST /api/auth/password` : le mot de passe actuel est exigé quand le compte en a un ; les autres sessions sont
+  fermées. Un compte créé via LinkedIn peut définir son premier mot de passe avec `current_password: null`.
+- `GET /api/account/export` : fichier `hublot-export.json` avec toutes les données de l'utilisateur, **sans** hash de
+  mot de passe ni clé IA.
+- `DELETE /api/account` avec `{ "confirm": "SUPPRIMER" }` : suppression du compte et de toutes ses données (cascade).
+- **LinkedIn** (OpenID Connect, scopes `openid profile email`) : désactivé tant que `LINKEDIN_CLIENT_ID` est vide
+  (`404 LINKEDIN_DISABLED`). Guide de configuration : [`docs/LINKEDIN_SETUP.md`](../docs/LINKEDIN_SETUP.md).
+
+Pour comprendre chaque fichier et préparer l'oral : [`docs/BACKEND_EXPLAINED.md`](../docs/BACKEND_EXPLAINED.md).
+
 ## Tests
 
 Les tests d'intégration ont besoin de PostgreSQL : chaque test crée sa propre base temporaire
@@ -147,6 +159,7 @@ backend/
     │       ├── repo/         accès PostgreSQL, une fonction par requête
     │       ├── ai/           trait AiProvider, Gemini, mode démo, contexte, prompts, quota
     │       ├── interview/    limites, personnages, notation et déroulé des simulations
+    │       ├── account.rs    export RGPD des données
     │       ├── auth.rs       Argon2id et jetons de session
     │       ├── crypto.rs     chiffrement AES-256-GCM des clés API
     │       ├── error.rs      CoreError : un code du contrat par variante
@@ -159,6 +172,7 @@ backend/
         │   ├── state.rs      état partagé (pool, configuration, service IA)
         │   ├── extract.rs    extracteurs : session, JSON validé, paramètres, identifiant
         │   ├── session.rs    cookie de session hublot_session
+        │   ├── linkedin.rs   client OpenID Connect de LinkedIn
         │   ├── startup.rs    connexion à la base avec nouvelles tentatives, migrations
         │   └── routes/       un fichier par groupe de routes du contrat
         └── tests/            tests d'intégration HTTP (base temporaire par test)
@@ -200,6 +214,8 @@ Les énumérations du contrat sont stockées en `text` avec une contrainte `CHEC
 | `tests/real_interviews.rs` | CRUD, entreprise recopiée depuis la candidature, validation, isolation, entretiens à venir |
 | `tests/mock_interviews.rs` | parcours complet (réponse texte, réponse audio WAV générée dans le test, fin, score 0–100), `415`, `413`, `409`, index faux, abandon, tour visé, isolation, relance, voix WAV en base64 ou `null` |
 | `tests/progress.rs` | progression vide, puis scores, moyennes par critère et tendance |
+| `tests/account.rs` | changement de mot de passe (ancien exigé, autres sessions fermées), export complet sans secret, suppression confirmée de toutes les données |
+| `tests/linkedin.rs` | routes désactivées sans configuration, redirection avec `state` et `nonce`, création puis reconnexion, `state`/`nonce` invalides, annulation, liaison par e-mail vérifié, refus d'un e-mail non vérifié, mode `link`, déliaison |
 
 Tests unitaires de `hublot-core` : calcul du score et du verdict, en-tête WAV, chiffrement aller-retour,
 constructeur de contexte (notes privées exclues, classement des histoires), délimiteurs anti-injection, évaluation
