@@ -440,9 +440,9 @@ export function isFollowUp(question: string): boolean {
 export function demoTranscript(durationMs: number | null, language: Language): string {
   const seconds = durationMs ? Math.max(1, Math.round(durationMs / 1000)) : null;
   if (language === 'en') {
-    return `Spoken answer${seconds ? ` of ${seconds} seconds` : ''} (transcript simulated in demo mode). I described the situation, my role, the actions I took and a measurable result.`;
+    return `Spoken answer${seconds ? ` of ${seconds} second${seconds > 1 ? 's' : ''}` : ''} (transcript simulated in demo mode). I described the situation, my role, the actions I took and a measurable result.`;
   }
-  return `Réponse orale${seconds ? ` de ${seconds} secondes` : ''} (transcription simulée en mode démo). J'ai décrit la situation, mon rôle, les actions menées et un résultat chiffré.`;
+  return `Réponse orale${seconds ? ` de ${seconds} seconde${seconds > 1 ? 's' : ''}` : ''} (transcription simulée en mode démo). J'ai décrit la situation, mon rôle, les actions menées et un résultat chiffré.`;
 }
 
 // ---------------------------------------------------------------------------
@@ -551,8 +551,9 @@ export function evaluate(kind: MockKind, turns: Turn[]): Evaluation {
         better_answer: betterAnswerFor(turn.question_text),
       };
     }),
-    strengths: best.slice(0, 2).map((c) => `${c.label} : ${c.comment}`),
-    improvements: worst.slice(0, 2).map((c) => `${c.label} : ${c.comment}`),
+    // Les forces reprennent toujours le commentaire positif, les axes le conseil.
+    strengths: best.slice(0, 2).map((c) => `${c.label} : ${CRITERION_COMMENTS[c.key][0]}`),
+    improvements: worst.slice(0, 2).map((c) => `${c.label} : ${CRITERION_COMMENTS[c.key][1]}`),
     next_steps: [
       'Relisez la réponse suggérée de votre question la moins bien notée et répétez-la à voix haute.',
       'Ajoutez une réalisation chiffrée à votre mémoire de carrière.',

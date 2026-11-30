@@ -20,7 +20,7 @@ import {
   formatShortDay,
   todayValue,
 } from '../../lib/dates';
-import { mockKindLabels, realInterviewKindLabels } from '../../lib/labels';
+import { mockKindInSentence, mockKindLabels, realInterviewKindInSentence } from '../../lib/labels';
 import styles from './Dashboard.module.css';
 import { trendSentence } from './personalization';
 
@@ -95,7 +95,7 @@ export function UpcomingInterviews({ items }: { items: RealInterview[] }) {
                 <span className={styles.rowTitle}>{interview.company}</span>
                 <span className={styles.rowMeta}>
                   {interview.round_number === 1 ? '1er tour' : `${interview.round_number}ᵉ tour`},{' '}
-                  {realInterviewKindLabels[interview.kind].toLowerCase()}
+                  {realInterviewKindInSentence[interview.kind]}
                 </span>
               </div>
               <ButtonLink
@@ -162,16 +162,38 @@ export function LastScore({
       <h3 id="score-title" className={styles.blockTitle}>
         Dernier entraînement
       </h3>
-      {!interview || interview.overall_score === null ? (
+      {!interview && (
         <>
           <p className={styles.quiet}>
-            Aucun entraînement terminé. Un entretien simulé prend une dizaine de minutes.
+            Aucun entraînement pour l'instant. Un entretien simulé prend une dizaine de minutes.
           </p>
           <ButtonLink to="/app/interviews" size="sm">
             Lancer une simulation
           </ButtonLink>
         </>
-      ) : (
+      )}
+      {interview?.status === 'in_progress' && (
+        <>
+          <p className={styles.quiet}>
+            Votre {mockKindInSentence[interview.kind]} avec {interview.interviewer.name} est en
+            cours.
+          </p>
+          <ButtonLink to={`/app/interviews/${interview.id}`} size="sm">
+            Reprendre l'entretien
+          </ButtonLink>
+        </>
+      )}
+      {interview?.status === 'abandoned' && (
+        <>
+          <p className={styles.quiet}>
+            Votre dernier entretien a été arrêté avant la première réponse.
+          </p>
+          <ButtonLink to="/app/interviews" size="sm">
+            Lancer une simulation
+          </ButtonLink>
+        </>
+      )}
+      {interview?.status === 'completed' && interview.overall_score !== null && (
         <>
           <div className={styles.score}>
             <ScoreRing score={interview.overall_score} size={88} />

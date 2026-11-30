@@ -57,7 +57,11 @@ export const router = createBrowserRouter([
             children: [
               {
                 path: 'app/interviews/:id',
-                Component: () => <ComingSoon title="Salle d'entretien" />,
+                lazy: {
+                  Component: async () =>
+                    (await import('./features/interviews/room/InterviewRoomPage'))
+                      .InterviewRoomPage,
+                },
               },
               {
                 path: 'app',
@@ -99,10 +103,19 @@ export const router = createBrowserRouter([
                         (await import('./features/memory/MemoryPage')).MemoryPage,
                     },
                   },
-                  { path: 'interviews', Component: () => <ComingSoon title="Entretiens" /> },
+                  {
+                    path: 'interviews',
+                    lazy: {
+                      Component: async () =>
+                        (await import('./features/interviews/InterviewsPage')).InterviewsPage,
+                    },
+                  },
                   {
                     path: 'interviews/:id/results',
-                    Component: () => <ComingSoon title="Résultats" />,
+                    lazy: {
+                      Component: async () =>
+                        (await import('./features/interviews/ResultsPage')).ResultsPage,
+                    },
                   },
                   {
                     path: 'settings',

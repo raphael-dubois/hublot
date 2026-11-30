@@ -1,21 +1,23 @@
 /**
  * Détail d'une candidature (`/app/applications/:id`) : l'analyse IA de
- * l'offre, l'offre elle-même, le suivi et les notes liées. Les entretiens
- * réels liés (P3) viennent compléter cette page.
+ * l'offre, l'offre elle-même, le suivi, les notes et les entretiens réels
+ * liés, et le raccourci « M'entraîner pour cette offre ».
  */
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useApplication, useDeleteApplication, useUpdateApplication } from '../../api/applications';
 import { isApiError } from '../../api/client';
+import { useRealInterviews } from '../../api/interviews';
 import { useNotes } from '../../api/notes';
-import type { ApplicationStatus, Note } from '../../api/types';
-import { Button } from '../../design/components/Button';
+import type { ApplicationStatus, Note, RealInterview } from '../../api/types';
+import { Button, ButtonLink } from '../../design/components/Button';
 import { ConfirmDialog } from '../../design/components/ConfirmDialog';
 import { Field, Select } from '../../design/components/Field';
 import {
   ArrowLeftIcon,
   ExternalIcon,
   LockIcon,
+  MicIcon,
   PencilIcon,
   PlusIcon,
   TrashIcon,
@@ -34,6 +36,8 @@ import {
   remotePolicyLabels,
 } from '../../lib/labels';
 import { useDocumentTitle } from '../../lib/useDocumentTitle';
+import { RealInterviewList } from '../interviews/InterviewsPage';
+import { RealInterviewDrawer } from '../interviews/RealInterviewDrawer';
 import { NoteEditorDrawer } from '../journal/NoteEditorDrawer';
 import { ApplicationFormDrawer } from './ApplicationFormDrawer';
 import { statusSideEffects } from './applicationForm';
@@ -45,6 +49,8 @@ export function ApplicationDetailPage() {
   const navigate = useNavigate();
   const application = useApplication(id);
   const notes = useNotes({ application_id: id });
+  const realInterviews = useRealInterviews(id ?? null, { forApplication: true });
+  const [realDrawer, setRealDrawer] = useState<{ interview: RealInterview | null } | null>(null);
   const update = useUpdateApplication();
   const remove = useDeleteApplication();
   const toast = useToast();
@@ -111,6 +117,9 @@ export function ApplicationDetailPage() {
         description={app.job_title}
         actions={
           <>
+            <ButtonLink to={`/app/interviews?application=${app.id}`} icon={<MicIcon />}>
+              M'entraîner pour cette offre
+            </ButtonLink>
             <Button variant="secondary" icon={<PencilIcon />} onClick={() => setEditing(true)}>
               Modifier
             </Button>
@@ -208,6 +217,39 @@ export function ApplicationDetailPage() {
               </ul>
             )}
           </section>
+          <section className={styles.section} aria-labelledby="real-interviews-title">
+            <div className={styles.sectionHead}>
+              <h2 id="real-interviews-title" className={styles.sectionTitle}>
+                Entretiens réels
+              </h2>
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={<PlusIcon />}
+                onClick={() => setRealDrawer({ interview: null })}
+              >
+                Déclarer un entretien
+              </Button>
+            </div>
+            {realInterviews.isPending && <LoadingState />}
+            {realInterviews.isError && (
+              <ErrorState
+                message={errorMessage(realInterviews.error)}
+                onRetry={() => void realInterviews.refetch()}
+              />
+            )}
+            {realInterviews.isSuccess && realInterviews.data.items.length === 0 && (
+              <p className={styles.quiet}>
+                Aucun entretien déclaré. Notez chaque tour : vos simulations viseront le suivant.
+              </p>
+            )}
+            {realInterviews.isSuccess && realInterviews.data.items.length > 0 && (
+              <RealInterviewList
+                items={realInterviews.data.items}
+                onEdit={(interview) => setRealDrawer({ interview })}
+              />
+            )}
+          </section>
         </div>
 
         <aside className={styles.detailAside} aria-label="Suivi de la candidature">
@@ -244,6 +286,12 @@ export function ApplicationDetailPage() {
       </div>
 
       <ApplicationFormDrawer open={editing} onClose={() => setEditing(false)} application={app} />
+      <RealInterviewDrawer
+        open={realDrawer !== null}
+        interview={realDrawer?.interview ?? null}
+        applicationId={app.id}
+        onClose={() => setRealDrawer(null)}
+      />
       <NoteEditorDrawer
         open={noteDrawer !== null}
         note={noteDrawer?.note ?? null}
