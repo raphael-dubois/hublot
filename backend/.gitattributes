@@ -1,0 +1,15 @@
+# Fins de ligne du backend : toujours LF, y compris sous Windows.
+#
+# Pourquoi : `sqlx::migrate!` enregistre en base une somme de contrôle de chaque
+# migration. Avec `core.autocrlf=true` (réglage courant sous Windows), Git
+# extrait les fichiers en CRLF : la somme change et l'API refuse de démarrer
+# (« migration 1 was previously applied but has been modified ») dès qu'une même
+# base a déjà été migrée depuis une autre copie du dépôt, Docker ou la CI.
+*.sql        text eol=lf
+*.rs         text eol=lf
+*.md         text eol=lf
+*.toml       text eol=lf
+*.lock       text eol=lf
+*.example    text eol=lf
+Dockerfile   text eol=lf
+.dockerignore text eol=lf

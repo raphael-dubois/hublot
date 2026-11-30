@@ -302,3 +302,10 @@ Claude, et la façon dont ils ont été corrigés.
 12. **Identité Git.** La configuration Git globale de la machine portait un autre nom et une autre adresse :
     l'identité `Sushi38` (adresse noreply GitHub) a été configurée **dans le dépôt uniquement**, et vérifiée avant
     chaque push.
+13. **Migrations refusées après un nouveau clone sous Windows.** La vérification finale sur une copie propre du
+    dépôt a échoué au démarrage : « migration 1 was previously applied but has been modified ». Avec
+    `core.autocrlf=true`, Git avait extrait les fichiers `.sql` en fins de ligne CRLF, alors que la base (volume
+    `hublot_pgdata`) avait été migrée depuis des fichiers en LF : la somme de contrôle enregistrée par SQLx ne
+    correspondait plus. Correction : `backend/.gitattributes` impose LF pour les migrations et le code, sur toutes
+    les machines. Ce bogue n'apparaissait ni en CI ni dans les tests (chaque test crée une base neuve) : seule la
+    vérification sur un clone propre l'a révélé.
