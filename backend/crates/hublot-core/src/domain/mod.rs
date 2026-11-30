@@ -6,6 +6,7 @@
 //! et exposent une méthode `validate()`/`apply()` qui renvoie des champs propres.
 
 pub mod enums;
+pub mod profile;
 pub mod serde_ext;
 pub mod user;
 pub mod validate;
