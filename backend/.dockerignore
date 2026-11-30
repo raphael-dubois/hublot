@@ -1,0 +1,3 @@
+# Contexte Docker minimal : ni les artefacts de compilation ni les secrets.
+target/
+.env

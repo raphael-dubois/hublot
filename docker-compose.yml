@@ -1,6 +1,7 @@
 # Services Docker de Hublot.
 #
 #   docker compose up -d db              -> PostgreSQL seul (développement : l'API tourne avec cargo)
+#   docker compose --profile full up     -> PostgreSQL + API compilée dans Docker (sans installer Rust)
 #
 # Les données vivent dans le volume nommé `hublot_pgdata` :
 #   `docker compose down` les conserve, seul `docker compose down -v` les efface.
@@ -23,6 +24,26 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+
+  api:
+    profiles: ["full"]
+    build:
+      context: ./backend
+    restart: unless-stopped
+    env_file:
+      # Facultatif : reprend la clé Gemini, LinkedIn, etc. si backend/.env existe.
+      - path: ./backend/.env
+        required: false
+    environment:
+      # Dans le réseau Docker, la base s'appelle `db` et écoute sur 5432.
+      DATABASE_URL: postgres://hublot:hublot@db:5432/hublot
+      API_HOST: 0.0.0.0
+      API_PORT: "8080"
+    ports:
+      - "8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
 
 volumes:
   hublot_pgdata:
