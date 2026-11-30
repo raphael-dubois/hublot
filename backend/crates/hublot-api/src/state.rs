@@ -1,19 +1,23 @@
 //! État partagé par tous les handlers (pool de connexions, configuration,
-//! service IA…).
+//! service IA, client LinkedIn…).
 //!
 //! `AppState` est cloné à chaque requête : il ne contient que des `Arc` ou des
 //! types déjà partagés en interne (comme `PgPool`), donc le clone est gratuit.
 
 use std::sync::Arc;
 
+use axum::extract::FromRef;
+use axum_extra::extract::cookie::Key;
 use hublot_core::ai::AiProvider;
 use hublot_core::ai::gemini::{GeminiModels, GeminiProvider};
 use hublot_core::ai::http::build_client;
 use hublot_core::ai::service::{AiService, KeyedProviderFactory};
 use hublot_core::crypto::SecretBox;
+use sha2::{Digest, Sha512};
 use sqlx::PgPool;
 
 use crate::config::Config;
+use crate::linkedin::{LinkedInClient, OidcClient};
 
 /// État de l'application injecté dans les handlers via `State<AppState>`.
 #[derive(Clone)]
@@ -23,6 +27,10 @@ pub struct AppState {
     pub ai: Arc<AiService>,
     /// Client HTTPS partagé pour les appels sortants.
     pub http: reqwest::Client,
+    /// Client LinkedIn ; `None` quand LinkedIn n'est pas configuré.
+    pub linkedin: Option<Arc<dyn OidcClient>>,
+    /// Clé de signature du cookie temporaire `state`/`nonce` de LinkedIn.
+    pub cookie_key: Key,
 }
 
 impl AppState {
@@ -55,11 +63,39 @@ impl AppState {
 
     /// Construit l'état avec un service IA fourni (tests : fournisseurs simulés).
     pub fn with_ai(pool: PgPool, config: Config, ai: AiService, http: reqwest::Client) -> Self {
+        let linkedin = config.linkedin.clone().map(|linkedin| {
+            Arc::new(LinkedInClient::new(http.clone(), linkedin)) as Arc<dyn OidcClient>
+        });
+        let cookie_key = derive_cookie_key(&config.encryption_key);
         Self {
             pool,
             config: Arc::new(config),
             ai: Arc::new(ai),
             http,
+            linkedin,
+            cookie_key,
         }
+    }
+
+    /// Remplace le client LinkedIn (tests : faux fournisseur OpenID Connect).
+    pub fn with_linkedin_client(mut self, client: Arc<dyn OidcClient>) -> Self {
+        self.linkedin = Some(client);
+        self
+    }
+}
+
+/// Clé de 64 octets dérivée de `ENCRYPTION_KEY` (avec un libellé distinct,
+/// pour ne jamais réutiliser la même clé à deux usages).
+fn derive_cookie_key(encryption_key: &[u8; 32]) -> Key {
+    let mut hasher = Sha512::new();
+    hasher.update(b"hublot/oauth-state-cookie/v1");
+    hasher.update(encryption_key);
+    Key::from(hasher.finalize().as_slice())
+}
+
+/// Permet à `SignedCookieJar` de trouver sa clé dans l'état.
+impl FromRef<AppState> for Key {
+    fn from_ref(state: &AppState) -> Self {
+        state.cookie_key.clone()
     }
 }

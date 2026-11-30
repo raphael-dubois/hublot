@@ -6,6 +6,7 @@ pub mod ai_settings;
 pub mod applications;
 pub mod auth;
 pub mod dashboard;
+pub mod linkedin;
 pub mod mock_interviews;
 pub mod notes;
 pub mod profile;
@@ -46,6 +47,10 @@ pub fn router(state: AppState) -> Router {
         .route("/api/auth/logout", post(auth::logout))
         .route("/api/auth/me", get(auth::me))
         .route("/api/auth/password", post(account::change_password))
+        // Connexion LinkedIn (OpenID Connect)
+        .route("/api/auth/linkedin/start", get(linkedin::start))
+        .route("/api/auth/linkedin/callback", get(linkedin::callback))
+        .route("/api/auth/linkedin", delete(linkedin::unlink))
         // Profil, compte et onboarding
         .route(
             "/api/profile",

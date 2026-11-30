@@ -256,10 +256,16 @@ impl Client {
     /// Envoie une requête brute et met à jour le cookie de session.
     pub async fn send(&self, mut request: Request<Body>) -> TestResponse {
         if let Some(token) = self.session.lock().unwrap().clone() {
-            request.headers_mut().insert(
-                header::COOKIE,
-                format!("{SESSION_COOKIE}={token}").parse().unwrap(),
-            );
+            // Ajoute le cookie de session aux cookies déjà fournis par le test.
+            let cookies = match request.headers().get(header::COOKIE) {
+                Some(existing) => {
+                    format!("{}; {SESSION_COOKIE}={token}", existing.to_str().unwrap())
+                }
+                None => format!("{SESSION_COOKIE}={token}"),
+            };
+            request
+                .headers_mut()
+                .insert(header::COOKIE, cookies.parse().unwrap());
         }
         let response = self.router.clone().oneshot(request).await.unwrap();
         let status = response.status();
