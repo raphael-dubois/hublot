@@ -7,6 +7,7 @@
 
 pub mod personas;
 pub mod scoring;
+pub mod wav;
 
 /// Durée maximale d'une réponse orale (contrat : `interview.max_answer_seconds`).
 pub const MAX_ANSWER_SECONDS: u32 = 180;
