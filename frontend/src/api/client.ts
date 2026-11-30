@@ -191,6 +191,37 @@ export async function request<T>(
   }
 }
 
+/** Fichier téléchargé : son contenu et le nom proposé par le serveur. */
+export interface DownloadedFile {
+  blob: Blob;
+  filename: string;
+}
+
+/** Nom de fichier de l'en-tête `Content-Disposition`, ou la valeur par défaut. */
+export function filenameFromDisposition(header: string | null, fallback: string): string {
+  const match = header ? /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(header) : null;
+  return match?.[1] ? decodeURIComponent(match[1]) : fallback;
+}
+
+/** Télécharge un fichier (export RGPD) ; les erreurs suivent le même format que `request`. */
+export async function download(path: string, fallbackName: string): Promise<DownloadedFile> {
+  let response: Response;
+  try {
+    response = await fetch(buildUrl(path), { credentials: 'include' });
+  } catch {
+    throw new ApiError(0, 'NETWORK_ERROR', FALLBACK_MESSAGES.network);
+  }
+  if (!response.ok) {
+    const error = await parseApiError(response);
+    if (error.status === 401) unauthenticatedHandler?.();
+    throw error;
+  }
+  return {
+    blob: await response.blob(),
+    filename: filenameFromDisposition(response.headers.get('Content-Disposition'), fallbackName),
+  };
+}
+
 /** Raccourcis par méthode HTTP. */
 export const api = {
   get: <T>(path: string, options?: Omit<RequestOptions, 'json' | 'form'>) =>

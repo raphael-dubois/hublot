@@ -5,7 +5,6 @@
  */
 import { createBrowserRouter } from 'react-router';
 import { AppShell } from './components/AppShell';
-import { ComingSoon } from './components/ComingSoon';
 import { FullPageLoader } from './components/FullPageLoader';
 import { RootLayout } from './components/RootLayout';
 import { RouteError } from './components/RouteError';
@@ -40,7 +39,10 @@ export const router = createBrowserRouter([
       },
       {
         path: 'auth/linkedin/done',
-        Component: () => <ComingSoon title="Connexion avec LinkedIn" />,
+        lazy: {
+          Component: async () =>
+            (await import('./features/auth/LinkedinDonePage')).LinkedinDonePage,
+        },
       },
       {
         Component: RequireAuth,

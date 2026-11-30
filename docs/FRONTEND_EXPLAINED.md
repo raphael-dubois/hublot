@@ -1,0 +1,241 @@
+# Le frontend de Hublot, expliqué
+
+Ce document explique le frontend en français simple, pour pouvoir présenter chaque dossier et chaque fichier important à l'oral. Il suit le trajet d'une action, du clic jusqu'à l'API, puis détaille les deux parties les plus techniques : l'enregistrement audio et la salle d'entretien. Il se termine par les erreurs réellement commises pendant le développement et leur correction.
+
+Pour la direction artistique (couleurs, polices, règles), voir [`frontend/DESIGN.md`](../frontend/DESIGN.md). Pour l'API, la seule référence est [`docs/API_CONTRACT.md`](API_CONTRACT.md).
+
+## 1. En une phrase
+
+Le frontend est une **application monopage** (SPA) en React, TypeScript strict et Vite. Il n'appelle que des URL relatives `/api/...` : en développement, Vite les transmet au backend Rust ; en mode simulé, MSW y répond à la place du backend.
+
+## 2. Lancer le frontend
+
+```bash
+cd frontend
+cp .env.example .env
+npm install
+npm run dev            # http://localhost:5173
+```
+
+Deux réglages dans `frontend/.env` :
+
+| Variable | Rôle |
+|---|---|
+| `VITE_API_PROXY_TARGET` | adresse du backend vers laquelle Vite transmet `/api` (par défaut `http://localhost:8080`) |
+| `VITE_USE_MOCKS` | `true` : l'API est simulée dans le navigateur par MSW, aucun backend n'est nécessaire |
+
+En mode simulé, le compte de démonstration `alex@example.com` / `hublot-demo` contient déjà des candidatures, des notes, des réalisations et des entretiens.
+
+Commandes de qualité, toutes exécutées par la CI :
+
+```bash
+npm run lint        # ESLint, zéro avertissement
+npm run typecheck   # tsc --noEmit
+npm test            # Vitest (tests unitaires et de composants)
+npm run build       # build de production dans dist/
+npm run e2e         # Playwright, contre l'API simulée
+```
+
+## 3. L'arborescence
+
+```
+frontend/
+├── DESIGN.md              la direction artistique « Ligne d'horizon »
+├── index.html             page unique de l'application (langue fr, favicon)
+├── public/                fichiers servis tels quels : logo, favicons, mockServiceWorker.js
+├── scripts/build-logo.mjs export reproductible du logo (npm run build:logo)
+├── src/
+│   ├── main.tsx           point d'entrée : styles, MSW si VITE_USE_MOCKS=true, rendu
+│   ├── App.tsx            fournisseurs (TanStack Query, toasts, routeur), session expirée
+│   ├── router.tsx         table des routes, pages chargées à la demande
+│   ├── platform.ts        tout ce qui dépend de la plateforme (web ou future app Tauri)
+│   ├── api/               client HTTP, types du contrat, hooks par ressource
+│   ├── mocks/             backend simulé (MSW) : base en mémoire, IA de démo
+│   ├── design/            jetons CSS, styles globaux, polices, composants de base
+│   ├── components/        composants partagés : hublot, logo, coque, jauges
+│   ├── features/          une page ou un parcours par dossier
+│   ├── lib/               utilitaires : dates, libellés, typographie, formulaires
+│   └── test/              préparation des tests Vitest
+├── tests/e2e/             tests Playwright (et captures d'écran du README)
+└── .env.example           variables d'environnement documentées
+```
+
+### `src/api/` : parler à l'API
+
+| Fichier | Rôle |
+|---|---|
+| `types.ts` | traduction fidèle du contrat : objets, énumérations (unions de chaînes), corps de requête. Aucun champ inventé. |
+| `client.ts` | `request()` et ses raccourcis `api.get/post/put/patch/delete/postForm`. Ajoute `credentials: 'include'` (cookie de session), sérialise le JSON, et transforme toute réponse non 2xx en `ApiError { status, code, message, details }`. Un 401 hors connexion appelle le gestionnaire de session expirée. `download()` sert à l'export RGPD. |
+| `keys.ts` | clés de cache de TanStack Query, toutes au même endroit. |
+| `queryClient.ts` | réglages du cache : nouvelle tentative seulement pour les erreurs passagères (réseau, 5xx). |
+| `auth.ts`, `profile.ts`, `ai.ts`, `applications.ts`, `notes.ts`, `stories.ts`, `interviews.ts`, `dashboard.ts`, `account.ts`, `system.ts` | un fichier par ressource du contrat, avec ses hooks `useQuery` (lecture) et `useMutation` (écriture). |
+
+### `src/mocks/` : le backend simulé
+
+| Fichier | Rôle |
+|---|---|
+| `handlers.ts` | toutes les routes du contrat, avec leurs codes d'erreur, l'isolation des données (404 sur la ressource d'un autre), le cookie de session, le quota IA et la validation des WAV. |
+| `db.ts` | base en mémoire, persistée dans `sessionStorage`, avec le compte de démonstration. |
+| `demoAi.ts` | l'« IA de démo » : analyses d'offre, histoires STAR, questions et évaluations **déterministes**. `question_audio` vaut toujours `null`. |
+| `validation.ts`, `time.ts` | validation des corps de requête et dates aux formats du contrat. |
+| `browser.ts` / `node.ts` | démarrage de MSW dans le navigateur ou dans les tests. |
+
+### `src/design/` et `src/components/`
+
+- `design/tokens.css` : toutes les couleurs, tailles, espacements et durées (les « jetons »). `global.css` : remise à zéro, focus visible, réduction des animations.
+- `design/components/` : boutons, champs de formulaire, interrupteur, cartes de choix, saisie de tags, panneau latéral (`<dialog>` natif), confirmation, toasts, états de chargement, d'erreur et vides.
+- `components/Porthole.tsx` : **le hublot vivant**, composant signature. Un SVG dont l'horizon ondule quand le recruteur parle, entouré d'anneaux qui suivent le micro quand il écoute, avec un soleil qui glisse quand il réfléchit. L'animation modifie directement le SVG dans une boucle `requestAnimationFrame`, sans rendu React à chaque image.
+- `components/AppShell.tsx` : la coque des pages connectées, avec la navigation groupée par les trois temps du produit (Chercher, Décrocher, Évoluer).
+- `components/ScoreRing.tsx`, `StatusBar.tsx`, `QuotaIndicator.tsx`, `AiErrorNotice.tsx` : jauge de score, répartition des candidatures, quota IA, erreurs IA avec la bonne sortie (« Ajouter ma clé Gemini »…).
+
+### `src/features/` : une page par dossier
+
+| Dossier | Contenu |
+|---|---|
+| `landing/` | page d'accueil, avec un hublot qui lit une question à voix haute |
+| `auth/` | connexion, inscription, bouton LinkedIn, page de retour LinkedIn, gardes de navigation |
+| `onboarding/` | assistant en 5 étapes (`schema.ts` : schéma zod et conversion vers `PUT /api/profile`) |
+| `dashboard/` | tableau de bord selon la situation, phrases personnalisées (`personalization.ts`) |
+| `applications/` | kanban, liste, formulaire en panneau latéral, détail, analyse IA |
+| `journal/` | journal de bord, éditeur, note privée, extraction STAR |
+| `memory/` | mémoire de carrière (cartes STAR) |
+| `interviews/` | préparation, salle d'entretien (`room/`), audio (`audio/`), résultats, progression, entretiens réels |
+| `ai/` | choix de l'IA, partagé par l'onboarding et les paramètres |
+| `settings/` | paramètres : profil, IA, compte, données |
+
+## 4. Le trajet d'un clic : ajouter une candidature
+
+1. **Le formulaire** (`features/applications/ApplicationFormDrawer.tsx`) est géré par **react-hook-form** et validé par un **schéma zod** (`applicationForm.ts`) : l'entreprise et le poste sont obligatoires. Une erreur s'affiche sous le champ, reliée par `aria-describedby`.
+2. À l'envoi, les champs vides deviennent `null` (règle du contrat), puis le hook **`useCreateApplication`** (`api/applications.ts`) lance la mutation.
+3. La mutation appelle **`api.post('/applications', corps)`** (`api/client.ts`), qui fait `fetch('/api/applications')` avec le cookie de session.
+4. En développement, **le proxy de Vite** (`vite.config.ts`) transmet la requête à `http://localhost:8080`. Le navigateur ne voit qu'une seule origine, `localhost:5173`, donc le cookie `hublot_session` circule sans configuration CORS. En mode simulé, c'est **MSW** qui répond.
+5. **Réponse 201** : TanStack Query met la candidature en cache et **invalide** la liste et le tableau de bord, qui se rechargent seuls. Un toast confirme « Candidature ajoutée. ».
+6. **Réponse 422** : `applyServerErrors()` (`lib/forms.ts`) place chaque message de `details` sous le champ concerné. Toute autre erreur affiche le `message` du backend, déjà en français.
+
+## 5. TanStack Query, en pratique
+
+TanStack Query garde en **cache** les données du serveur. Chaque lecture a une **clé** (par exemple `['applications', 'list', { status: 'applied' }]`).
+
+- `useQuery` lit les données et gère seul les états de chargement et d'erreur ; deux composants qui demandent la même clé partagent une seule requête.
+- `useMutation` écrit, puis **invalide** les clés concernées : le cache se recharge.
+- **Mise à jour optimiste** dans le kanban : quand on déplace une carte, la colonne change avant même la réponse du serveur (`onMutate`). En cas d'erreur, on revient à l'état précédent (`onError`).
+- `placeholderData: keepPreviousData` garde la liste affichée pendant qu'un nouveau filtre se charge.
+- Les erreurs métier (4xx) ne sont jamais réessayées ; les erreurs réseau et 5xx le sont deux fois.
+
+## 6. MSW : développer sans backend
+
+**MSW** (Mock Service Worker) intercepte les requêtes `fetch` au niveau du réseau : l'application ne sait pas qu'elle parle à un faux backend.
+
+- Dans le navigateur, un service worker (`public/mockServiceWorker.js`) reçoit les requêtes et les fait traiter par `src/mocks/handlers.ts`. Il ne démarre que si `VITE_USE_MOCKS=true`, et le code des mocks n'est pas inclus dans le build de production (import dynamique éliminé par Vite).
+- Dans les tests Vitest, les **mêmes handlers** tournent dans Node (`src/mocks/node.ts`).
+- La base simulée vit dans `sessionStorage` : elle survit à un rechargement et disparaît à la fermeture de l'onglet.
+- Pour essayer le parcours LinkedIn sans configuration, exécutez `sessionStorage.setItem('hublot.mock-linkedin', 'true')` dans la console du navigateur, rechargez, puis ouvrez `/login` : le bouton apparaît et une connexion LinkedIn est simulée.
+
+## 7. Sessions et gardes de navigation
+
+- Le cookie `hublot_session` est `HttpOnly` : le JavaScript ne peut pas le lire. On sait si l'on est connecté en appelant `GET /api/auth/me` (`useMe()`), qui renvoie l'utilisateur ou `null`.
+- Les gardes de `features/auth/guards.tsx` sont des routes « layout » :
+  - `RequireAuth` renvoie vers `/login?next=...` sans session ;
+  - `RequireOnboarded` renvoie vers `/onboarding` tant que l'assistant n'est pas terminé ;
+  - `PublicOnly` renvoie les personnes connectées vers l'application.
+- Si une session expire en cours d'usage, le client reçoit un 401, vide le cache et renvoie vers `/login` en gardant la page demandée. `safeNext()` n'accepte que des chemins internes, pour qu'un lien piégé ne redirige jamais vers un autre site.
+
+## 8. L'enregistrement audio et l'encodage WAV
+
+Le contrat impose pour les réponses orales un fichier **WAV mono, 16 kHz, PCM 16 bits**. Il est produit sans bibliothèque d'enregistrement :
+
+1. `getUserMedia` ouvre le micro avec l'annulation d'écho et la réduction de bruit (`audio/recorder.ts`).
+2. Un `AudioContext` reçoit le son, et un **AudioWorklet** (`audio/recorderWorklet.js`, exécuté dans le fil audio du navigateur) renvoie les échantillons au programme principal par paquets d'environ 4 096.
+3. À l'arrêt, `audio/wavEncoder.ts` (TypeScript pur, testé) :
+   - **fusionne** les paquets ;
+   - **rééchantillonne** de la fréquence de la carte son (souvent 48 kHz) à 16 kHz, en faisant la moyenne de chaque fenêtre (cela évite des sifflements parasites) ;
+   - écrit l'**en-tête RIFF** de 44 octets, puis les échantillons convertis en entiers 16 bits.
+
+| Octets | Contenu | Valeur |
+|---|---|---|
+| 0–3 | « RIFF » | marque du format |
+| 4–7 | taille du fichier moins 8 | 36 + taille des données |
+| 8–15 | « WAVE », « fmt  » | type et début du bloc de format |
+| 20–21 | format | 1 = PCM non compressé |
+| 22–23 | canaux | 1 (mono) |
+| 24–27 | fréquence | 16 000 |
+| 28–31 | octets par seconde | 32 000 |
+| 34–35 | bits par échantillon | 16 |
+| 36–43 | « data » et taille | 2 octets par échantillon |
+
+4. Le fichier part en `FormData` : `index` (la question en cours), `audio` (un Blob `audio/wav` nommé `answer.wav`) et `duration_ms`.
+
+Pour la **lecture des questions** (`audio/playback.ts`) : si le backend envoie `question_audio`, le WAV en base64 est décodé en Blob et lu par un élément `<audio>` relié à un analyseur, qui anime le hublot. Sinon, `window.speechSynthesis` lit la question avec une voix française ou anglaise selon la langue de l'entretien.
+
+## 9. Le déroulé de la salle d'entretien
+
+La salle (`features/interviews/room/InterviewRoomPage.tsx`) suit une **machine à états** écrite comme une fonction pure, `roomMachine.ts`, couverte par des tests :
+
+```mermaid
+stateDiagram-v2
+  [*] --> intro
+  intro --> speaking: Commencer l'entretien
+  speaking --> ready: fin de la question ou « Passer »
+  ready --> recording: Répondre (barre d'espace)
+  recording --> review: J'ai terminé, difficulté easy
+  recording --> sending: J'ai terminé
+  review --> ready: Recommencer ma réponse
+  review --> sending: Envoyer ma réponse
+  ready --> sending: réponse écrite
+  sending --> speaking: question suivante
+  sending --> failed: erreur réseau ou 502
+  failed --> sending: Renvoyer ma réponse (la même)
+  sending --> deliberating: dernière réponse
+  deliberating --> [*]: POST /finish, puis résultats
+```
+
+Points clés :
+- **Pas d'écho** : l'enregistrement ne commence qu'après la fin de la question.
+- **Rien n'est perdu** : en cas d'échec, la réponse (Blob ou texte) reste en mémoire jusqu'à un envoi réussi.
+- **Pas de double envoi** : les appels réseau partent d'un geste (clic, fin d'enregistrement) et jamais d'un effet React, qui s'exécute deux fois en mode strict.
+- **Accessibilité** : les états « Claire parle », « Claire vous écoute » et « Claire réfléchit… » sont annoncés par une région `aria-live`. Tout se fait au clavier, la barre d'espace commence et termine la réponse, et le mode écrit reste toujours disponible.
+- **Fin** : quand `next_turn` vaut `null`, l'écran « Claire délibère… » s'affiche pendant `POST /finish`, puis les résultats.
+
+## 10. Accessibilité et adaptation aux écrans
+
+- Les contrastes sont vérifiés (AA) dans `DESIGN.md`, et le focus est visible partout (contour de 3 px).
+- Le glisser-déposer du kanban a une alternative : le sélecteur de statut de chaque carte, utilisable au clavier et au doigt, avec une annonce du déplacement.
+- Panneaux et confirmations utilisent l'élément natif `<dialog>` : le focus y reste piégé, la touche Échap ferme, et le focus revient au déclencheur.
+- `prefers-reduced-motion` coupe les animations signature (hublot, jauge, lever de soleil).
+- La mise en page tient de 360 px de large jusqu'au grand écran.
+
+## 11. Les tests
+
+- **Vitest** (`npm test`) : client API (analyse des erreurs, 401, réseau), encodeur WAV, envoi d'un WAV accepté et d'un WAV à 44,1 kHz refusé, machine à états de la salle, formulaire de candidature, note privée, étape IA de l'onboarding, analyse d'offre (quota épuisé), dates, typographie et personnalisation.
+- **Playwright** (`npm run e2e`, contre l'API simulée) :
+  - inscription et onboarding ;
+  - candidature déplacée au clavier puis par glisser-déposer ;
+  - note privée puis note normale, et extraction STAR ;
+  - simulation écrite jusqu'aux résultats ;
+  - réponse orale enregistrée avec le micro factice de Chromium ;
+  - LinkedIn simulé, mot de passe, export et suppression du compte.
+
+  Le même lancement produit les captures de `assets/`.
+
+## 12. Pièges rencontrés et corrections
+
+Erreurs réellement commises pendant le développement, et comment elles ont été corrigées :
+
+1. **TypeScript 7 incompatible avec le linter.** La dernière version de TypeScript (7.0) n'est pas acceptée par `typescript-eslint` (qui exige une version inférieure à 6.1). TypeScript a été épinglé en `~6.0.3`.
+2. **Deux serveurs Vite refusés.** Vite 8 interdit un second serveur de dev pour le même projet : Playwright échouait quand `npm run dev` tournait déjà. Solution : port dédié 5174 et option `--bypass-lock`.
+3. **API de MSW 3 différente.** `onUnhandledRequest` s'appelle désormais `onUnhandledFrame`, et MSW ne garde pas les cookies sous Node. La session simulée conserve donc aussi son jeton dans la base simulée, pour les tests Vitest.
+4. **`erasableSyntaxOnly`.** Cette option interdit `constructor(private body)` : le champ est déclaré explicitement.
+5. **Fast Refresh cassé.** Un fichier de composant qui exportait aussi une constante ou un hook (les heures du hublot, `useToast`, `errorMessage`) empêchait le rechargement à chaud. Ces exports ont été déplacés dans leurs propres fichiers.
+6. **`watch()` signalé par le compilateur React.** La règle `react-hooks` a signalé `watch()` de react-hook-form utilisé dans un effet ; il a été remplacé par `subscribe()`.
+7. **« DevOps » devenait « devOps ».** La phrase « Votre cap : … » mettait l'intitulé en minuscule en ne regardant que la deuxième lettre. Un test l'a révélé ; on regarde désormais tout le premier mot.
+8. **Apostrophes mélangées.** Le code mêlait apostrophes droites et typographiques. Tout a été normalisé, et les espaces insécables françaises sont ajoutées par `frenchSpacing()` pour qu'un « ? » ne se retrouve jamais seul en début de ligne.
+9. **Analyse d'offre invisible.** Le résultat ne s'affichait qu'après le rechargement de la candidature par la page parente. Le test de composant l'a révélé ; on affiche désormais directement le résultat de la mutation.
+10. **`Blob` et `FormData` de jsdom refusés par `fetch`.** Sous jsdom, ces objets viennent de jsdom, et le `fetch` natif de Node les rejette. Le test d'envoi du WAV tourne dans l'environnement `node`.
+11. **Micro factice bloqué sous macOS.** En mode headless sur macOS, la première capture micro peut rester bloquée. Le test oral vérifie d'abord la capture et se met en « skip » si elle est impossible ; la CI Linux l'exécute.
+12. **Boutons bleus sur fond nuit.** Dans la salle, la règle de variante des boutons était plus spécifique que la classe de la salle. Les sélecteurs de la salle ont été renforcés.
+13. **Salle bloquée sur « Claire parle ».** Sans voix de synthèse (navigateur headless), `speechSynthesis` ne signale jamais la fin de la lecture. Des garde-fous ont été ajoutés, et « Passer » termine toujours la lecture.
+14. **Espace insécable invisible.** La séquence `\u00a0` tapée dans une commande est devenue un vrai caractère invisible dans un gabarit de chaîne, refusé par ESLint. Elle a été remplacée par l'utilitaire `quoteFr()`.
+15. **« 1er tour rh ».** `.toLowerCase()` cassait les sigles. Des tables de libellés « en milieu de phrase » ont été créées.
+16. **Double envoi en mode strict.** Les effets React s'exécutent deux fois en développement : un envoi de réponse placé dans un effet serait parti deux fois. Les envois partent donc des gestes de l'utilisateur.
+17. **`last_mock_interview` mal compris.** La relecture du backend a montré que le dernier entretien peut être en cours. Le tableau de bord gère maintenant ce cas, et le mock imite le backend.
+18. **Worklet intégré en `data:`.** Vite intégrait le worklet audio comme URL `data:` (fichier de moins de 4 Ko), ce qu'une CSP stricte pourrait bloquer. L'import `?url&no-inline` force un vrai fichier.

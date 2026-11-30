@@ -16,6 +16,7 @@ import { safeNext } from '../../lib/navigation';
 import { useDocumentTitle } from '../../lib/useDocumentTitle';
 import styles from './authForm.module.css';
 import { AuthLayout } from './AuthLayout';
+import { LinkedinButton } from './LinkedinButton';
 
 const schema = z.object({
   email: z.email('Adresse e-mail invalide.'),
@@ -84,6 +85,7 @@ export function LoginPage() {
           </Button>
         </div>
       )}
+      <LinkedinButton />
       <form className={styles.form} onSubmit={onSubmit} noValidate>
         <FormAlert>{formError}</FormAlert>
         <Field label="Adresse e-mail" error={errors.email?.message}>

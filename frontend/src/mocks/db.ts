@@ -93,6 +93,19 @@ function storage(): Storage | null {
   }
 }
 
+/** Clé de `sessionStorage` qui active le LinkedIn simulé (désactivé par défaut, comme un serveur sans configuration). */
+export const MOCK_LINKEDIN_FLAG = 'hublot.mock-linkedin';
+
+function initialSettings(): MockSettings {
+  let linkedinEnabled = DEFAULT_SETTINGS.linkedinEnabled;
+  try {
+    linkedinEnabled = storage()?.getItem(MOCK_LINKEDIN_FLAG) === 'true' || linkedinEnabled;
+  } catch {
+    // Stockage indisponible : réglage par défaut.
+  }
+  return { ...DEFAULT_SETTINGS, linkedinEnabled };
+}
+
 function emptyState(): MockDbState {
   return {
     version: 1,
@@ -106,7 +119,7 @@ function emptyState(): MockDbState {
     mockInterviews: [],
     sessions: {},
     cookieJar: null,
-    settings: { ...DEFAULT_SETTINGS },
+    settings: initialSettings(),
   };
 }
 

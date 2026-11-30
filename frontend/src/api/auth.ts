@@ -66,7 +66,9 @@ export function useLogout() {
 export function useChangePassword() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: PasswordChangeInput) => api.post<void>('/auth/password', input),
+    // Un mot de passe actuel erroné ne doit pas fermer la session : l'erreur s'affiche sous le champ.
+    mutationFn: (input: PasswordChangeInput) =>
+      api.post<void>('/auth/password', input, { skipSessionGuard: true }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.me }),
   });
 }

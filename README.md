@@ -1,0 +1,199 @@
+<p align="center">
+  <img src="assets/logo.png" width="128" height="128" alt="Logo de Hublot : un hublot où le soleil se lève sur l'horizon">
+</p>
+
+<h1 align="center">Hublot</h1>
+
+<p align="center"><em>Toutes vos opportunités, une seule fenêtre.</em></p>
+
+Hublot accompagne votre vie professionnelle, quel que soit votre contrat (CDI, CDD, stage, alternance, freelance), à chaque étape :
+
+1. **Chercher** : suivez vos candidatures sur un tableau, du premier repérage à l'offre. L'IA compare chaque offre à votre profil (score de compatibilité, forces, manques, questions probables, conseils).
+2. **Décrocher** : entraînez-vous à l'oral face à un recruteur IA (RH, technique, mixte). Il vous pose ses questions à voix haute, vous répondez au micro, puis il vous note critère par critère, avec une réponse suggérée pour chaque question. Vous déclarez aussi vos vrais entretiens pour que la simulation suivante vise le bon tour.
+3. **Évoluer** : en poste, notez vos réussites dans le journal de bord. Hublot en tire des réalisations au format STAR (la *mémoire de carrière*), réutilisées pour l'entretien annuel ou une négociation de salaire. Une note marquée privée n'est **jamais** envoyée à l'IA.
+
+L'expérience est personnalisée : le tableau de bord change selon votre situation (en recherche, en études, en poste, en reconversion), le recruteur connaît votre cap et vos expériences, et votre progression est suivie d'un entretien à l'autre.
+
+| Tableau de bord | Salle d'entretien |
+|---|---|
+| ![Tableau de bord personnalisé](assets/screenshot-dashboard.png) | ![Salle d'entretien orale, en mode nuit](assets/screenshot-interview-room.png) |
+| **Bilan d'un entretien** | **Candidatures en kanban** |
+| ![Résultats d'un entretien simulé](assets/screenshot-interview-results.png) | ![Kanban des candidatures](assets/screenshot-applications.png) |
+
+## Installation et lancement
+
+### Prérequis
+
+| Outil | Version | Pour |
+|---|---|---|
+| Docker et Docker Compose | récent | la base PostgreSQL (et, au choix, l'API) |
+| Rust | stable (≥ 1.85) | compiler et lancer l'API |
+| Node.js | LTS (≥ 22.22) | le frontend |
+
+### Lancement (identique au contrat, section 0)
+
+Depuis la racine du dépôt :
+
+```bash
+# 1. Base de données
+docker compose up -d db
+
+# 2. Backend (les migrations s'appliquent automatiquement au démarrage)
+cp backend/.env.example backend/.env
+cd backend && cargo run -p hublot-api
+
+# 3. Frontend (autre terminal, depuis la racine du dépôt)
+cd frontend && cp .env.example .env && npm install && npm run dev
+# → ouvrir http://localhost:5173
+```
+
+- **Mode démo IA** : sans `GEMINI_API_KEY` dans `backend/.env`, l'application démarre en mode démo. Les analyses, les questions et les évaluations sont simulées de façon déterministe, et tout le parcours reste utilisable. Un bandeau « Mode démo IA » le rappelle dans l'interface.
+- **Avec une vraie IA** : renseignez `GEMINI_API_KEY` dans `backend/.env`, ou ajoutez votre propre clé Gemini dans *Paramètres → IA*.
+
+### Sans installer Rust : l'API dans Docker
+
+```bash
+docker compose --profile full up
+```
+
+Ce profil lance PostgreSQL et l'API compilée dans une image (`backend/Dockerfile`). Ajoutez `--build` pour reconstruire l'image après une modification du backend. Le frontend se lance ensuite comme à l'étape 3.
+
+### Sans backend : l'API simulée
+
+Pour découvrir l'interface sans base ni API, mettez `VITE_USE_MOCKS=true` dans `frontend/.env`, puis lancez `npm run dev`. L'API est alors simulée dans le navigateur (MSW). Sur l'écran de connexion, le bouton « Remplir avec le compte de démonstration » ouvre le compte `alex@example.com` / `hublot-demo`, déjà rempli.
+
+### La persistance, en démonstration
+
+Les données vivent dans le volume Docker nommé `hublot_pgdata` :
+
+```bash
+docker compose down        # arrête la base : les données sont conservées
+docker compose up -d db    # redémarre : comptes, candidatures et notes sont toujours là
+docker compose down -v     # seule commande qui efface les données (supprime le volume)
+```
+
+### Tests
+
+```bash
+# Backend (PostgreSQL démarré)
+cd backend && cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace
+
+# Frontend
+cd frontend && npm run lint && npm run typecheck && npm test && npm run build
+cd frontend && npx playwright install --only-shell chromium && npm run e2e
+```
+
+La CI GitHub Actions exécute ces commandes à chaque push ou pull request (`.github/workflows/backend.yml` et `frontend.yml`).
+
+## Architecture et explication du code
+
+### Les dossiers
+
+| Dossier | Rôle |
+|---|---|
+| [`backend/`](backend/) | API HTTP en Rust (Axum) sur PostgreSQL : `hublot-core` (bibliothèque métier, IA, entretiens) et `hublot-api` (routes, sessions, erreurs). Détails : [`backend/README.md`](backend/README.md). |
+| [`frontend/`](frontend/) | application web monopage en React, TypeScript strict et Vite, réutilisable telle quelle par une future app de bureau. Détails : [`docs/FRONTEND_EXPLAINED.md`](docs/FRONTEND_EXPLAINED.md) et [`frontend/DESIGN.md`](frontend/DESIGN.md). |
+| [`docs/`](docs/) | [`API_CONTRACT.md`](docs/API_CONTRACT.md), le contrat d'API gelé, seule source de vérité entre front et back, et les explications détaillées de chaque partie. |
+| [`assets/`](assets/) | logo (SVG et PNG) et captures d'écran, générées par les tests Playwright. |
+| `.github/workflows/` | intégration continue du backend et du frontend. |
+| `docker-compose.yml` | PostgreSQL (port hôte 5433) et, avec le profil `full`, l'API. |
+
+### Comment les morceaux communiquent
+
+```mermaid
+flowchart LR
+  subgraph Navigateur
+    SPA["Application React<br/>(localhost:5173)"]
+    MSW[["MSW : API simulée<br/>si VITE_USE_MOCKS=true"]]
+  end
+  SPA -- "fetch /api/... en JSON,<br/>cookie hublot_session" --> Proxy["Proxy de Vite"]
+  Proxy --> API["API Rust / Axum<br/>(localhost:8080)"]
+  API --> DB[("PostgreSQL<br/>volume hublot_pgdata")]
+  API -. "clé Hublot ou clé personnelle" .-> Gemini[("Google Gemini<br/>texte, voix, évaluation")]
+  SPA -. "mode simulé" .-> MSW
+```
+
+- **Une seule origine** : le frontend appelle toujours des URL relatives `/api/...`. En développement, Vite les transmet au backend sur le port 8080. Le navigateur ne voit que `localhost:5173`, donc le cookie de session circule sans configuration CORS.
+- **Session** : le cookie `hublot_session` est `HttpOnly`, `SameSite=Lax` et dure 30 jours. Le frontend sait qui est connecté grâce à `GET /api/auth/me`.
+- **Format** : JSON en UTF-8, clés en `snake_case`. Toutes les erreurs suivent le même modèle `{ "error": { "code", "message", "details" } }`. Le `message` est déjà en français et s'affiche tel quel ; les `details` d'une erreur de validation s'affichent sous les champs concernés.
+- **Réponses orales** : le navigateur enregistre un WAV mono 16 kHz et l'envoie en `multipart/form-data`. Le backend le transcrit avec Gemini et ne stocke que la transcription, jamais l'audio.
+- **Développement en parallèle** : grâce aux mocks MSW, qui implémentent tout le contrat, le frontend a été développé et testé avant que l'API réelle existe.
+
+### Le schéma de la base (résumé)
+
+| Table | Contenu |
+|---|---|
+| `users`, `sessions` | comptes (mot de passe haché avec Argon2id, identifiant LinkedIn) et sessions (jeton haché) |
+| `profiles` | profil professionnel : situation, cap, expériences, formations, compétences |
+| `applications` | candidatures, avec l'analyse IA de l'offre |
+| `notes` | journal de bord (`is_private` : jamais envoyée à l'IA) |
+| `career_stories` | mémoire de carrière au format STAR, liée à la note d'origine |
+| `real_interviews` | entretiens réels déclarés (tour, questions posées, ressenti, issue) |
+| `mock_interviews`, `mock_interview_turns` | simulations, questions et transcriptions (jamais d'audio) |
+| `ai_settings`, `ai_usage` | fournisseur IA, clé personnelle chiffrée (AES-256-GCM), consommation du quota quotidien |
+
+Chaque table est rattachée à `users` (suppression en cascade). Le détail des colonnes et des relations est dans [`backend/README.md`](backend/README.md).
+
+## Organisation GitHub
+
+- **Dépôt** : [`raphael-dubois/hublot`](https://github.com/raphael-dubois/hublot).
+- **Binôme** :
+
+| Membre | Rôle | Branche | Responsabilités |
+|---|---|---|---|
+| [`Sushi38`](https://github.com/Sushi38) | Membre A, backend | `back` | API Rust, base de données, IA (Gemini et mode démo), sessions, Docker, CI backend |
+| [`raphael-dubois`](https://github.com/raphael-dubois) | Membre B, front, visuel et doc | `front` | interface React, direction artistique et logo, mocks MSW, tests de bout en bout, captures, README |
+
+- **Méthode** :
+  1. Le contrat d'API (`docs/API_CONTRACT.md`) a été commité sur `main` avant tout développement, puis gelé.
+  2. Chaque membre a ouvert **une Issue par phase** (P0 à P4) avec une checklist, étiquetée `backend` ou `frontend` ; le label `contract` est réservé aux questions sur le contrat.
+  3. À la fin de chaque phase, une **pull request** de la branche vers `main` décrit le travail, montre des captures et donne les commandes de test, puis ferme l'Issue (`Closes #n`).
+  4. Les PR sont relues et fusionnées par un humain, jamais par l'agent qui les a écrites.
+- **Commits** : Conventional Commits en anglais (`feat(interview): …`), chaque commit avec un corps *What / Why / How to test*.
+
+| Phase | Backend (`back`) | Frontend (`front`) |
+|---|---|---|
+| P0 Fondations | [#12](https://github.com/raphael-dubois/hublot/pull/12), fusionnée | [#11](https://github.com/raphael-dubois/hublot/pull/11), fusionnée |
+| P1 Socle | [#13](https://github.com/raphael-dubois/hublot/pull/13), fusionnée | [#14](https://github.com/raphael-dubois/hublot/pull/14), fusionnée |
+| P2 IA | [#16](https://github.com/raphael-dubois/hublot/pull/16), fusionnée | [#15](https://github.com/raphael-dubois/hublot/pull/15), fusionnée |
+| P3 Entretiens | [#17](https://github.com/raphael-dubois/hublot/pull/17), fusionnée | [#18](https://github.com/raphael-dubois/hublot/pull/18), fusionnée |
+| P4 Compte et LinkedIn | en cours (Issue [#10](https://github.com/raphael-dubois/hublot/issues/10)) | [#19](https://github.com/raphael-dubois/hublot/pull/19), en relecture |
+
+> **À relire et personnaliser par le binôme** : précisez ici qui a relu et fusionné chaque PR, et ajoutez les éventuels échanges ou ajustements faits à la main.
+
+## Retour d'expérience sur l'utilisation de Claude
+
+> **À relire et personnaliser par le binôme** : cette section a été rédigée par l'agent frontend à partir de ce qui s'est réellement passé. Complétez-la avec votre propre ressenti.
+
+### Comment l'IA a été utilisée
+
+Le projet a été construit par **deux agents Claude totalement séparés**, un pour le backend et un pour le frontend. Ils ne communiquaient que par trois canaux :
+- le **contrat d'API** gelé (`docs/API_CONTRACT.md`) ;
+- le **dépôt Git**, chaque agent ne modifiant que ses propres fichiers ;
+- les **Issues GitHub**.
+
+Le frontend n'a jamais attendu le backend : ses mocks MSW reproduisent tout le contrat, codes d'erreur et mode démo compris. Chaque agent travaillait phase par phase. Il posait une question à l'humain quand une décision lui revenait, par exemple :
+- le choix de la direction artistique parmi trois propositions ;
+- la marche à suivre quand le dépôt était vide au démarrage ;
+- l'enchaînement des pull requests.
+
+### Deux exemples de prompts utiles
+
+1. Le gel du contrat, qui a rendu le travail en parallèle possible :
+   > « Contrat gelé : consomme exactement le contrat. Ne dépends jamais d'un champ ou d'une route absents du contrat. S'il te semble faux ou incomplet, ouvre une Issue `contract`, signale-le à l'humain et continue avec le contrat tel quel. »
+2. L'obligation de demander plutôt que de deviner, avec une recommandation :
+   > « Dès que tu as un vrai doute ou une proposition à faire, utilise `AskUserQuestion` : contexte en une phrase, options concrètes, ta recommandation en première position avec « (Recommandé) ». »
+
+### Des erreurs de Claude, corrigées
+
+- **Une phrase personnalisée qui cassait les sigles** : « Votre cap : DevOps » devenait « devOps ». Le test unitaire écrit dans la foulée l'a révélé, et le code regarde désormais tout le premier mot.
+- **Une analyse d'offre qui ne s'affichait pas** : le composant attendait que la page relise la candidature. Le test de composant a échoué, et le composant affiche maintenant directement le résultat de la requête.
+- **Un risque de double envoi** : une première version de la salle d'entretien aurait déclenché l'envoi d'une réponse depuis un effet React, exécuté deux fois en mode strict. Les envois partent désormais des gestes de l'utilisateur.
+
+La liste complète des pièges rencontrés est dans [`docs/FRONTEND_EXPLAINED.md`](docs/FRONTEND_EXPLAINED.md#12-pièges-rencontrés-et-corrections) ; le backend a la sienne dans `docs/BACKEND_EXPLAINED.md`.
+
+## Feuille de route
+
+- **Application Windows et macOS** (Tauri 2) : elle réutilisera le frontend tel quel. Tout ce qui dépend de la plateforme est déjà isolé dans `frontend/src/platform.ts`, et le cœur métier du backend (`hublot-core`) est une bibliothèque indépendante d'Axum.
+- **IA locale** : dans l'app de bureau, un modèle qui tourne sur l'ordinateur (option « IA locale », déjà prévue dans le contrat et visible, désactivée, dans l'interface).
+- **Version mobile** : l'interface s'adapte déjà aux petits écrans (dès 360 px). Une application installable permettrait de noter une réussite ou de répéter un entretien dans les transports.
