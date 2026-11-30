@@ -35,7 +35,8 @@ pub mod tasks;
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 
-use crate::domain::Language;
+use crate::domain::interview::Interviewer;
+use crate::domain::{CriterionKey, Language, MockDifficulty, MockKind};
 use crate::error::CoreError;
 
 /// Échec d'un appel au fournisseur d'IA.
@@ -104,6 +105,106 @@ pub struct StoryDraft {
     pub skills: Vec<String>,
 }
 
+/// Paramètres fixes d'une simulation, transmis à chaque appel.
+#[derive(Debug, Clone)]
+pub struct InterviewSetup<'a> {
+    pub kind: MockKind,
+    pub difficulty: MockDifficulty,
+    pub language: Language,
+    pub question_count: i32,
+    pub target_round: i32,
+    pub interviewer: &'a Interviewer,
+    /// Nom affiché du candidat (utilisé par le mode démo pour l'accueil).
+    pub candidate_name: &'a str,
+}
+
+/// Un échange déjà terminé (question posée, réponse transcrite).
+#[derive(Debug, Clone)]
+pub struct Exchange<'a> {
+    pub index: i32,
+    pub question: &'a str,
+    pub answer: &'a str,
+}
+
+/// Réponse du candidat : fichier WAV (oral) ou texte (secours clavier).
+#[derive(Debug, Clone, Copy)]
+pub enum CandidateAnswer<'a> {
+    Audio(&'a [u8]),
+    Text(&'a str),
+}
+
+/// Un tour de simulation : transcrire la réponse et préparer la suite.
+#[derive(Debug, Clone)]
+pub struct InterviewTurnRequest<'a> {
+    pub setup: InterviewSetup<'a>,
+    /// Contexte de personnalisation déjà délimité (donnée non fiable).
+    pub context: &'a str,
+    /// Échanges précédents, dans l'ordre.
+    pub history: &'a [Exchange<'a>],
+    /// Question à laquelle le candidat répond (`None` pour l'accueil).
+    pub current_question: Option<&'a str>,
+    /// Réponse du candidat (`None` pour l'accueil).
+    pub answer: Option<CandidateAnswer<'a>>,
+    /// Index (à partir de 0) de la question à produire.
+    pub next_index: i32,
+    /// `false` quand le candidat vient de répondre à la dernière question.
+    pub wants_next_question: bool,
+}
+
+/// Réponse de l'IA pour un tour (un seul appel multimodal).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct InterviewTurnReply {
+    /// Transcription de la réponse orale (vide pour l'accueil).
+    #[serde(default)]
+    pub transcript: String,
+    /// Question suivante (vide s'il n'y en a pas).
+    #[serde(default)]
+    pub next_question: String,
+    /// Note interne courte, jamais exposée par l'API.
+    #[serde(default)]
+    pub interviewer_note: String,
+}
+
+/// Demande d'évaluation finale d'une simulation.
+#[derive(Debug, Clone)]
+pub struct EvaluationRequest<'a> {
+    pub setup: InterviewSetup<'a>,
+    /// Contexte de personnalisation déjà délimité (donnée non fiable).
+    pub context: &'a str,
+    /// Questions posées et réponses transcrites.
+    pub exchanges: &'a [Exchange<'a>],
+    /// Critères à noter (grille fixe selon le type).
+    pub criteria: &'a [CriterionKey],
+}
+
+/// Note d'un critère proposée par l'IA.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CriterionDraft {
+    pub key: CriterionKey,
+    pub score: i32,
+    pub comment: String,
+}
+
+/// Retour sur une question proposé par l'IA.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct QuestionDraft {
+    pub index: i32,
+    pub answer_summary: String,
+    pub score: i32,
+    pub feedback: String,
+    pub better_answer: String,
+}
+
+/// Évaluation proposée par l'IA (le backend calcule score global et verdict).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct EvaluationDraft {
+    pub criteria: Vec<CriterionDraft>,
+    pub per_question: Vec<QuestionDraft>,
+    pub strengths: Vec<String>,
+    pub improvements: Vec<String>,
+    pub next_steps: Vec<String>,
+}
+
 /// Fournisseur d'IA : opérations de haut niveau utilisées par Hublot.
 ///
 /// Les méthodes sont asynchrones et l'objet est partagé entre requêtes
@@ -126,6 +227,28 @@ pub trait AiProvider: Send + Sync {
         &self,
         request: &StoryExtractionRequest<'_>,
     ) -> Result<Vec<StoryDraft>, AiError>;
+
+    /// Un tour de simulation : transcrit la réponse (audio ou texte) et
+    /// produit la question suivante, en un seul appel.
+    async fn interview_next(
+        &self,
+        request: &InterviewTurnRequest<'_>,
+    ) -> Result<InterviewTurnReply, AiError>;
+
+    /// Évalue une simulation terminée selon la grille fournie.
+    async fn evaluate_interview(
+        &self,
+        request: &EvaluationRequest<'_>,
+    ) -> Result<EvaluationDraft, AiError>;
+
+    /// Synthèse vocale d'une question : fichier WAV complet, ou `None` quand
+    /// le fournisseur ne produit pas d'audio (le navigateur lira le texte).
+    async fn synthesize_speech(
+        &self,
+        text: &str,
+        voice: &str,
+        language: Language,
+    ) -> Result<Option<Vec<u8>>, AiError>;
 
     /// Vérifie la clé API par un appel peu coûteux (liste des modèles).
     async fn validate_key(&self) -> Result<(), AiError>;

@@ -51,3 +51,56 @@ pub fn story_extraction() -> Value {
         "required": ["stories"]
     })
 }
+
+/// Réponse de `interview_next` (voir `InterviewTurnReply`).
+pub fn interview_turn() -> Value {
+    json!({
+        "type": "object",
+        "properties": {
+            "transcript": { "type": "string" },
+            "next_question": { "type": "string" },
+            "interviewer_note": { "type": "string" }
+        },
+        "required": ["transcript", "next_question", "interviewer_note"]
+    })
+}
+
+/// Réponse de `evaluate_interview` : seuls les critères demandés sont permis.
+pub fn evaluation(criteria: &[crate::domain::CriterionKey]) -> Value {
+    let keys: Vec<&str> = criteria.iter().map(|key| key.as_str()).collect();
+    json!({
+        "type": "object",
+        "properties": {
+            "criteria": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "key": { "type": "string", "enum": keys },
+                        "score": { "type": "integer", "minimum": 0, "maximum": 100 },
+                        "comment": { "type": "string" }
+                    },
+                    "required": ["key", "score", "comment"]
+                }
+            },
+            "per_question": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "index": { "type": "integer", "minimum": 0 },
+                        "answer_summary": { "type": "string" },
+                        "score": { "type": "integer", "minimum": 0, "maximum": 100 },
+                        "feedback": { "type": "string" },
+                        "better_answer": { "type": "string" }
+                    },
+                    "required": ["index", "answer_summary", "score", "feedback", "better_answer"]
+                }
+            },
+            "strengths": string_list(1, 5),
+            "improvements": string_list(1, 5),
+            "next_steps": string_list(1, 5)
+        },
+        "required": ["criteria", "per_question", "strengths", "improvements", "next_steps"]
+    })
+}
