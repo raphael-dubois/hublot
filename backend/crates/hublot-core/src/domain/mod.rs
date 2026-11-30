@@ -7,6 +7,7 @@
 
 pub mod enums;
 pub mod serde_ext;
+pub mod user;
 pub mod validate;
 
 pub use enums::*;

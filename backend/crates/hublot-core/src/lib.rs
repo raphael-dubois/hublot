@@ -13,6 +13,7 @@
 //! - [`repo`] : l'accès à PostgreSQL, une fonction par requête ;
 //! - [`interview`] : simulations d'entretien (limites, notation, déroulé).
 
+pub mod auth;
 pub mod domain;
 pub mod error;
 pub mod interview;

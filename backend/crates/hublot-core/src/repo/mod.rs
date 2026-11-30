@@ -11,6 +11,8 @@
 //! une implémentation SQLite des mêmes fonctions sans toucher au reste.
 
 pub mod pg_types;
+pub mod sessions;
+pub mod users;
 
 use sqlx::PgPool;
 use sqlx::migrate::Migrator;
