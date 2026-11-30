@@ -1,0 +1,87 @@
+//! Textes affichés à l'utilisateur (en français), séparés de la logique.
+//!
+//! Toute chaîne qui peut finir à l'écran passe par ce module : le code métier
+//! ne manipule que des constantes, ce qui facilite la relecture et une future
+//! traduction. Les logs techniques, eux, restent en anglais dans le code.
+
+/// Messages associés aux codes d'erreur du contrat (`error.message`).
+pub mod error {
+    pub const VALIDATION: &str = "Certains champs sont invalides. Corrigez-les puis réessayez.";
+    pub const UNAUTHENTICATED: &str = "Vous devez être connecté pour continuer.";
+    /// Même message pour un e-mail inconnu et un mot de passe faux (pas d'énumération de comptes).
+    pub const INVALID_CREDENTIALS: &str = "Adresse e-mail ou mot de passe incorrect.";
+    pub const NOT_FOUND: &str = "Élément introuvable.";
+    pub const EMAIL_TAKEN: &str = "Un compte existe déjà avec cette adresse e-mail.";
+    pub const NOTE_PRIVATE: &str = "Cette note est privée : elle n'est jamais envoyée à l'IA. Rendez-la publique pour en extraire des réalisations.";
+    pub const INTERVIEW_FINISHED: &str =
+        "Cet entretien est terminé : il n'est plus possible d'y répondre.";
+    pub const LINKEDIN_DISABLED: &str =
+        "La connexion avec LinkedIn n'est pas activée sur ce serveur.";
+    pub const LINKEDIN_ALREADY_LINKED: &str =
+        "Ce compte LinkedIn est déjà lié à un autre utilisateur Hublot.";
+    pub const CANNOT_UNLINK_ONLY_LOGIN: &str = "Définissez d'abord un mot de passe : LinkedIn est actuellement votre seul moyen de connexion.";
+    pub const LOCAL_AI_DESKTOP_ONLY: &str =
+        "L'IA locale n'est disponible que dans l'application de bureau Hublot.";
+    pub const AI_NOT_CONFIGURED: &str =
+        "Aucune clé API personnelle n'est enregistrée. Ajoutez-en une dans les paramètres IA.";
+    pub const AI_KEY_INVALID: &str =
+        "Google a refusé cette clé API Gemini. Vérifiez-la puis réessayez.";
+    pub const AI_QUOTA_EXCEEDED: &str =
+        "Vous avez atteint votre quota IA du jour. Il est remis à zéro à minuit (UTC).";
+    pub const AI_PROVIDER_ERROR: &str =
+        "Le service d'IA n'a pas pu répondre correctement. Réessayez dans quelques instants.";
+    pub const PAYLOAD_TOO_LARGE: &str = "Le fichier envoyé est trop volumineux.";
+    pub const UNSUPPORTED_MEDIA: &str =
+        "Format audio non pris en charge : envoyez un fichier WAV mono, 16 kHz, 16 bits.";
+    pub const INTERNAL: &str = "Une erreur inattendue est survenue. Réessayez plus tard.";
+}
+
+/// Messages de validation, associés à un champ dans `error.details`.
+pub mod field {
+    pub const REQUIRED: &str = "Ce champ est obligatoire.";
+    pub const INVALID_VALUE: &str = "Valeur invalide.";
+    pub const INVALID_JSON: &str = "Le corps de la requête n'est pas un JSON valide.";
+    pub const INVALID_EMAIL: &str = "Adresse e-mail invalide.";
+    pub const PASSWORD_TOO_SHORT: &str = "Le mot de passe doit contenir au moins 10 caractères.";
+    pub const PASSWORD_TOO_LONG: &str = "Le mot de passe ne doit pas dépasser 256 caractères.";
+    pub const CURRENT_PASSWORD_WRONG: &str = "Le mot de passe actuel est incorrect.";
+    pub const DISPLAY_NAME_LENGTH: &str = "Le nom affiché doit contenir entre 1 et 80 caractères.";
+    pub const TEXT_TOO_LONG: &str = "Ce texte est trop long.";
+    pub const INVALID_MONTH: &str = "Format attendu : AAAA-MM.";
+    pub const INVALID_YEAR: &str = "Année invalide.";
+    pub const INVALID_URL: &str = "Adresse web invalide (http:// ou https://).";
+    pub const APPLICATION_NOT_FOUND: &str = "Candidature introuvable.";
+    pub const QUESTION_COUNT_RANGE: &str =
+        "Le nombre de questions doit être compris entre 3 et 12.";
+    pub const FEELING_RANGE: &str = "Le ressenti doit être compris entre 1 et 5.";
+    pub const ROUND_NUMBER_RANGE: &str = "Le numéro de tour doit être compris entre 1 et 20.";
+    pub const COMPANY_REQUIRED_WITHOUT_APPLICATION: &str =
+        "L'entreprise est obligatoire quand l'entretien n'est lié à aucune candidature.";
+    pub const WRONG_QUESTION_INDEX: &str = "Cette question n'est pas la question en cours.";
+    pub const ANSWER_REQUIRED: &str = "Envoyez soit un fichier audio, soit une réponse écrite.";
+    pub const ANSWER_EXCLUSIVE: &str =
+        "Envoyez un fichier audio OU une réponse écrite, pas les deux.";
+    pub const API_KEY_REQUIRED: &str = "Saisissez votre clé API Gemini.";
+    pub const CONFIRM_DELETE: &str = "Tapez SUPPRIMER pour confirmer la suppression du compte.";
+    pub const OFFER_OR_TITLE_REQUIRED: &str =
+        "Ajoutez le texte de l'offre ou au moins l'intitulé du poste avant l'analyse.";
+}
+
+/// Verdicts affichés à la fin d'une simulation (barème fixe du contrat).
+pub mod verdict {
+    pub const READY: &str = "Prêt pour le jour J";
+    pub const ALMOST_READY: &str = "Prêt, avec quelques ajustements";
+    pub const MORE_PRACTICE: &str = "Encore un peu d'entraînement";
+    pub const PRIORITY_WORK: &str = "À retravailler en priorité";
+}
+
+/// Libellés des critères d'évaluation (grille fixe du contrat).
+pub mod criterion {
+    pub const STRUCTURE: &str = "Structure (méthode STAR)";
+    pub const RELEVANCE: &str = "Pertinence des réponses";
+    pub const CONCRETE_EXAMPLES: &str = "Exemples concrets";
+    pub const CLARITY: &str = "Clarté et aisance";
+    pub const TECHNICAL_DEPTH: &str = "Profondeur technique";
+    pub const MOTIVATION_FIT: &str = "Motivation et adéquation au poste";
+    pub const NEGOTIATION: &str = "Argumentation et négociation";
+}
