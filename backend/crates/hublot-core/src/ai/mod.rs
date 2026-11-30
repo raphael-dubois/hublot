@@ -29,6 +29,7 @@ pub mod http;
 pub mod mock;
 pub mod prompts;
 pub mod schema;
+pub mod service;
 
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
