@@ -3,6 +3,7 @@
 
 pub mod applications;
 pub mod auth;
+pub mod dashboard;
 pub mod notes;
 pub mod profile;
 pub mod system;
@@ -65,6 +66,8 @@ pub fn router(state: AppState) -> Router {
             "/api/notes/{id}",
             get(notes::get).patch(notes::patch).delete(notes::delete),
         )
+        // Tableau de bord
+        .route("/api/dashboard", get(dashboard::dashboard))
         .layer(DefaultBodyLimit::max(DEFAULT_BODY_LIMIT))
         .layer(RequestBodyLimitLayer::new(DEFAULT_BODY_LIMIT));
 
