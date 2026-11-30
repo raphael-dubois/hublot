@@ -7,6 +7,7 @@
 
 pub mod application;
 pub mod enums;
+pub mod note;
 pub mod profile;
 pub mod serde_ext;
 pub mod user;

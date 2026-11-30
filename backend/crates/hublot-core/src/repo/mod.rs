@@ -11,6 +11,7 @@
 //! une implémentation SQLite des mêmes fonctions sans toucher au reste.
 
 pub mod applications;
+pub mod notes;
 pub mod pg_types;
 pub mod profiles;
 pub mod sessions;
