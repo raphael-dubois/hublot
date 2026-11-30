@@ -1,0 +1,387 @@
+.page {
+  --gutter: clamp(1rem, 4vw, 3rem);
+  --page-max: 76rem;
+
+  min-height: 100dvh;
+  background: var(--paper);
+}
+
+/* En-tête ------------------------------------------------------------------ */
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  max-width: var(--page-max);
+  margin: 0 auto;
+  padding: var(--space-5) var(--gutter);
+}
+
+.home {
+  color: inherit;
+  text-decoration: none;
+}
+
+.account {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+}
+
+.quietLink {
+  color: var(--ink);
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.3em;
+}
+
+.quietLink:hover {
+  color: var(--ink);
+  text-decoration-color: var(--cire);
+}
+
+/* Héros --------------------------------------------------------------------- */
+
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
+  align-items: center;
+  gap: var(--space-8);
+  max-width: var(--page-max);
+  margin: 0 auto;
+  padding: var(--space-8) var(--gutter);
+}
+
+.heroTitle {
+  max-width: 15ch;
+  font-weight: 300;
+  font-size: var(--step-6);
+  line-height: 1.02;
+  letter-spacing: -0.025em;
+}
+
+.lead {
+  max-width: 34rem;
+  margin-top: var(--space-5);
+  color: var(--ink-muted);
+  font-size: var(--step-1);
+  line-height: 1.55;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-5);
+  margin-top: var(--space-6);
+}
+
+/* La démonstration reprend la mise en page centrée de la salle d'entretien. */
+.demo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  max-width: 25rem;
+  justify-self: end;
+  text-align: center;
+}
+
+.demoPorthole {
+  width: 100%;
+  margin-bottom: var(--space-2);
+}
+
+.demoCaption {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.demoName {
+  font-weight: 700;
+}
+
+.demoNote {
+  color: var(--ink-muted);
+  font-size: var(--step--1);
+}
+
+.demoQuote p {
+  font-family: var(--font-voice);
+  font-style: italic;
+  font-size: var(--step-2);
+  line-height: 1.35;
+}
+
+/* L'horizon : se trace une fois au chargement, de gauche à droite. */
+.horizon {
+  height: 2px;
+  background: var(--ink);
+  transform-origin: left center;
+  animation: draw 900ms var(--ease-tide) both;
+}
+
+@keyframes draw {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+/* Les trois temps -------------------------------------------------------- */
+
+.stages {
+  max-width: var(--page-max);
+  margin: 0 auto;
+  padding: var(--space-8) var(--gutter) var(--space-9);
+}
+
+.sectionTitle {
+  max-width: 22ch;
+  font-family: var(--font-voice);
+  font-size: var(--step-4);
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+
+.stageList {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-7);
+  margin-top: var(--space-7);
+  padding: 0;
+  list-style: none;
+}
+
+.stage p {
+  margin-top: var(--space-2);
+  color: var(--ink-muted);
+}
+
+.stagePorthole {
+  width: 5.5rem;
+}
+
+.stageTitle {
+  margin-top: var(--space-4);
+  font-family: var(--font-voice);
+  font-size: var(--step-3);
+  font-weight: 600;
+}
+
+/* La salle d'entretien, en mode nuit ----------------------------------------- */
+
+.room {
+  background: var(--night);
+  color: var(--night-text);
+}
+
+.roomInner {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  align-items: center;
+  gap: var(--space-8);
+  max-width: var(--page-max);
+  margin: 0 auto;
+  padding: var(--space-9) var(--gutter);
+}
+
+.roomTitle {
+  font-family: var(--font-voice);
+  font-size: var(--step-4);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.roomText > p {
+  margin-top: var(--space-4);
+  color: var(--night-muted);
+  font-size: var(--step-1);
+}
+
+.roomList {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-5);
+  padding-left: 1.1em;
+}
+
+.roomList li::marker {
+  color: var(--cire);
+}
+
+.previewFigure {
+  width: 100%;
+}
+
+.preview {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-5) var(--space-5) var(--space-6);
+  border: 1px solid var(--night-line);
+  border-radius: var(--radius-surface);
+  background: var(--night-raised);
+  text-align: center;
+  user-select: none;
+}
+
+.previewTop {
+  display: flex;
+  justify-content: space-between;
+  align-self: stretch;
+  color: var(--night-muted);
+  font-size: var(--step--1);
+}
+
+.previewPorthole {
+  width: min(13.5rem, 62%);
+  margin-top: var(--space-3);
+}
+
+.previewName {
+  font-weight: 700;
+}
+
+.previewState {
+  color: var(--cire);
+  font-size: var(--step--1);
+}
+
+.previewSubtitle {
+  max-width: 30ch;
+  margin-top: var(--space-3);
+  font-family: var(--font-voice);
+  font-style: italic;
+  font-size: var(--step-2);
+  line-height: 1.35;
+}
+
+.previewMeter {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 1.75rem;
+  margin-top: var(--space-4);
+}
+
+.previewMeter span {
+  width: 4px;
+  border-radius: 2px;
+  background: var(--cire);
+}
+
+.previewControls {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.previewRecord {
+  display: inline-flex;
+  align-items: center;
+  min-height: 3rem;
+  padding: 0 var(--space-6);
+  border-radius: var(--radius-pill);
+  background: var(--cire);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.previewTimer {
+  color: var(--night-muted);
+  font-size: var(--step--1);
+}
+
+/* Appel final -------------------------------------------------------------- */
+
+.closing {
+  max-width: var(--page-max);
+  margin: 0 auto;
+  padding: var(--space-9) var(--gutter);
+}
+
+.closingTitle {
+  font-family: var(--font-voice);
+  font-size: var(--step-5);
+  font-weight: 300;
+  letter-spacing: -0.015em;
+}
+
+.closingText {
+  margin: var(--space-4) 0 var(--space-6);
+  color: var(--ink-muted);
+  font-size: var(--step-1);
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+  max-width: var(--page-max);
+  margin: 0 auto;
+  padding: var(--space-6) var(--gutter) var(--space-7);
+  border-top: 1px solid var(--line);
+  color: var(--ink-muted);
+  font-size: var(--step--1);
+}
+
+/* Adaptation aux petits écrans --------------------------------------------- */
+
+@media (max-width: 56rem) {
+  .hero,
+  .roomInner {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-7);
+  }
+
+  .hero {
+    padding-top: var(--space-6);
+  }
+
+  .demo {
+    justify-self: center;
+  }
+
+  .demoPorthole {
+    max-width: 18rem;
+  }
+
+  .stageList {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-6);
+  }
+
+  .stage {
+    display: grid;
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+    column-gap: var(--space-4);
+  }
+
+  .stagePorthole {
+    grid-row: span 2;
+    width: 4.5rem;
+  }
+
+  .stageTitle {
+    margin-top: 0;
+  }
+}
+
+@media (max-width: 30rem) {
+  .account a[data-variant] {
+    display: none;
+  }
+}

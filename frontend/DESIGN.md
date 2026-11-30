@@ -1,0 +1,219 @@
+# Hublot : direction artistique « Ligne d'horizon »
+
+Ce document fixe l'identité visuelle du frontend. Toute nouvelle page s'y conforme ; tout écart se discute ici d'abord.
+
+## 1. Intention
+
+Un hublot est une fenêtre ronde : on y voit le ciel, la mer et la ligne qui les sépare. Hublot montre à chacun **ce qui vient** (au-dessus de l'horizon) et **ce qu'il a déjà construit** (en dessous). L'interface est claire, calme et précise, presque silencieuse. Un seul élément porte toute l'audace visuelle : **le hublot vivant**, un cercle traversé par une ligne d'horizon. Il sert de logo, il incarne le recruteur pendant l'entretien (l'horizon devient l'onde de sa voix) et il sert de jauge sur l'écran des résultats.
+
+Le public : des étudiants, des personnes en recherche, en poste ou en reconversion, souvent sous tension avant un entretien. L'interface doit rassurer par sa clarté, jamais impressionner par sa décoration.
+
+### Ce que nous refusons
+
+- Les clichés marins : ancres, barres, cordages, vagues en SVG entre les sections, rayures de marinière, polices « pochoir ».
+- Le kit SaaS : des cartes identiques à coins arrondis avec la même ombre grise, des dégradés décoratifs.
+- La chrome de gabarit : surtitres en capitales espacées, méta-données reliées par des points médians (« A · B · C »), flèches « → » ajoutées aux boutons, police à chasse fixe pour les petites étiquettes.
+- Un mot mis en italique ou en couleur dans un titre pour « faire design ».
+
+## 2. Couleurs
+
+| Jeton | Hex | Rôle | Contraste |
+|---|---|---|---|
+| `--ink` (Encre) | `#10293A` | Texte principal, contours du hublot | 15:1 sur Papier |
+| `--ink-muted` | `#4A6272` | Texte secondaire, légendes | 6,4:1 sur Papier, 5,4:1 sur Ciel |
+| `--sea` (Large) | `#1B5E7B` | Actions, liens, focus, mer du logo | 7,2:1 sur Papier ; texte blanc 7,2:1 |
+| `--sea-deep` | `#134A62` | Survol et état pressé des actions | texte blanc 9,6:1 |
+| `--sky` (Ciel) | `#E4EEF1` | Zones teintées (« au-dessus de l'horizon »), panneaux | fond |
+| `--paper` (Papier) | `#FFFFFF` | Surfaces de contenu | fond |
+| `--foam` (Écume) | `#F4F7F7` | Fond de l'application derrière les surfaces | fond |
+| `--cire` (Ciré) | `#FFC933` | **La lumière** : soleil du hublot, repère de navigation actif, mise en avant | jamais en texte sur clair (1,5:1) ; texte Encre dessus 9,8:1 |
+| `--cire-ink` | `#8A5A00` | Texte d'avertissement (quota bas) | 5,9:1 |
+| `--port` (Bâbord) | `#B13A2B` | Erreurs, statut « Sans suite » | 6:1 |
+| `--starboard` (Tribord) | `#1E7A55` | Succès, offre, acceptée | 5,3:1 |
+| `--line` | `#C9DAE0` | Filets de séparation **décoratifs** uniquement | n/a |
+| `--control` | `#6B8794` | Bordure des champs et contrôles | 3,8:1 (≥ 3:1 exigé) |
+
+Le jaune Ciré évoque le ciré du marin et la lumière qui entre par le hublot. C'est la seule couleur chaude de l'interface claire, et elle reste rare : un soleil, un repère, une mise en avant par écran au maximum.
+
+Rouge Bâbord et vert Tribord reprennent les marques latérales du balisage maritime : la convention reste discrète, mais elle a un sens.
+
+### La salle d'entretien (mode nuit)
+
+| Jeton | Hex | Rôle |
+|---|---|---|
+| `--night` | `#0F2535` | Fond de la salle |
+| `--night-raised` | `#163246` | Panneaux et commandes |
+| `--night-text` | `#E8F0F2` | Texte (13,6:1) |
+| `--night-muted` | `#9DB4C0` | Texte secondaire (7,3:1) |
+| `--cire` | `#FFC933` | Focus, enregistrement en cours, minuteur (10,2:1) |
+
+### Les heures du hublot
+
+Chaque recruteur fictif est une **heure du jour vue par le hublot** (dégradé du ciel, position et couleur du soleil). L'heure dépend du `kind` de l'entretien et ne représente jamais une personne réelle.
+
+| `kind` | Heure | Ciel (haut → horizon) | Mer (horizon → bas) | Soleil |
+|---|---|---|---|---|
+| `hr` | Matin | `#F6D7A7` → `#FCEBD2` | `#3D7A92` → `#1F4F66` | `#FFC933`, bas |
+| `technical` | Midi | `#B9DCE8` → `#E8F4F7` | `#1B6E8A` → `#0E465C` | `#FFE68A`, haut |
+| `mixed` | Après-midi | `#CFE0EA` → `#F2E6CF` | `#2D6E7E` → `#164859` | `#FFD45C`, mi-hauteur |
+| `annual_review` | Fin de journée | `#F1C59B` → `#F8E0C1` | `#2F5F78` → `#183D52` | `#FFB547`, bas |
+| `salary_negotiation` | Crépuscule | `#B9A2C8` → `#F3C9A4` | `#26405F` → `#152842` | `#FF9F5A`, au ras de l'eau |
+
+Ces dégradés n'existent **qu'à l'intérieur** du hublot.
+
+## 3. Typographie
+
+Deux familles aux rôles nets, auto-hébergées avec Fontsource (aucun CDN : l'app reste utilisable hors ligne et respecte le RGPD) :
+
+- **Spectral** (Production Type, Paris) est **la voix**. On l'emploie pour ce que Hublot ou le recruteur *dit* à la personne : salutations, titres de page, sous-titres des questions, verdicts, scores, titres des réalisations STAR, invitations des états vides. Graisses 300, 500 et 600, plus l'italique 400 pour les sous-titres.
+- **Atkinson Hyperlegible Next** (Braille Institute) est **l'instrument** : interface, données, formulaires, navigation, texte courant. Elle a été dessinée pour la lisibilité maximale, ce qui convient à des utilisateurs stressés. Graisses 400, 500 et 700. Chiffres tabulaires (`tabular-nums`) pour les compteurs, minuteurs et scores en liste.
+
+Règle simple : si la phrase pourrait être prononcée à voix haute par Hublot, elle est en Spectral ; si c'est une donnée ou une commande, elle est en Atkinson.
+
+### Échelle (inspirée de *The Elements of Typographic Style*)
+
+| Jeton | Taille | Interligne | Usage |
+|---|---|---|---|
+| `--step--1` | 0,875 rem (14 px) | 1,45 | Légendes, aides de champ, méta-données |
+| `--step-0` | 1 rem (16 px) | 1,55 | Texte courant, contrôles |
+| `--step-1` | 1,125 rem (18 px) | 1,5 | Chapeaux, texte Spectral courant |
+| `--step-2` | 1,3125 rem (21 px) | 1,35 | Titres de section (Atkinson 700) |
+| `--step-3` | 1,5 rem (24 px) | 1,3 | Sous-titres de l'entretien (Spectral italique) |
+| `--step-4` | clamp(1,875 rem, 3vw, 2,25 rem) (30 à 36 px) | 1,15 | Titres de page (Spectral 500) |
+| `--step-5` | clamp(2,5 rem, 5vw, 3 rem) (40 à 48 px) | 1,08 | Salutation du tableau de bord |
+| `--step-6` | clamp(3 rem, 8vw, 4,5 rem) (48 à 72 px) | 1 | Titre de l'accueil, score central |
+
+- Longueur de ligne : 65 caractères en moyenne (`max-width: 66ch`), 72 au maximum pour Spectral.
+- Pas de capitales pour les étiquettes. Casse de phrase partout.
+- Les titres Spectral sont serrés (`letter-spacing: -0.01em` à partir de `--step-4`) ; le texte Atkinson n'est jamais espacé artificiellement.
+
+## 4. Espace, formes, profondeur
+
+- **Espacement** sur une base 4 px : `--space-1` (4), `--space-2` (8), `--space-3` (12), `--space-4` (16), `--space-5` (24), `--space-6` (32), `--space-7` (48), `--space-8` (64), `--space-9` (96).
+- **Les formes ont une hiérarchie, pas un rayon unique :**
+  - le **cercle** est réservé aux instruments (hublot, avatar, jauge, pastille d'état) ;
+  - le **stade** (`--radius-pill: 999px`) est réservé aux actions (boutons, filtres, onglets segmentés), comme un hublot d'avion ;
+  - les **surfaces** (champs, panneaux, cartes de candidature) ont un petit rayon de `--radius-surface: 10px`.
+- **Profondeur** : aucune ombre au repos. Une seule ombre, teintée d'Encre, réservée à ce qui flotte : panneau latéral, boîte de dialogue, toast, carte en cours de déplacement (`--shadow-float: 0 18px 40px -18px rgb(16 41 58 / 0.45)`).
+- **Séparation** : on préfère une teinte (Ciel sur Écume) ou de l'espace à une bordure. Un filet `--line` sépare des régions de lecture, jamais des champs.
+
+## 5. Mise en page
+
+Alignement à gauche partout (texte en drapeau). Seule la salle d'entretien et la jauge des résultats sont centrées, parce qu'elles demandent toute l'attention.
+
+### Coque de l'application (≥ 1024 px)
+
+```
+┌───────────────┬──────────────────────────────────────────────────┐
+│ ◐ Hublot      │  Bonjour Alex.                                   │
+│               │  Votre cap : développeur backend, à Lyon.        │
+│ Aujourd'hui   │                                                  │
+│               │  À venir                                         │
+│ Chercher      │   Relances à faire        Prochains entretiens   │
+│  Candidatures │                                                  │
+│ Décrocher     │ ─────────────────── horizon ──────────────────── │
+│  Entretiens   │                                                  │
+│ Évoluer       │  Votre parcours                                  │
+│  Journal      │   Candidatures par statut   Dernier score  (◐72) │
+│  Mémoire      │                                                  │
+│               │                                                  │
+│ Paramètres    │                                                  │
+└───────────────┴──────────────────────────────────────────────────┘
+```
+
+- La navigation est **groupée par les trois temps du produit** : Chercher (Candidatures), Décrocher (Entretiens), Évoluer (Journal de bord, Mémoire de carrière). Les groupes portent une information réelle : ils ne servent pas de décor.
+- L'élément actif est marqué par un trait Ciré à gauche, comme un feu de position.
+- Sous 1024 px, le menu devient une barre supérieure avec un panneau de navigation ; à 360 px, tout tient sur une colonne.
+- Contenu : largeur maximale de 1120 px, marges de `--space-7`, ramenées à `--space-4` sur mobile.
+
+### L'horizon comme structure
+
+Sur le tableau de bord, un seul filet horizontal (l'horizon) sépare **ce qui vient** (relances, entretiens à venir, invitation à noter sa semaine) de **ce qui est acquis** (candidatures par statut, scores, mémoire de carrière). Ce filet est le seul séparateur appuyé de l'écran.
+
+### Salle d'entretien
+
+```
+┌───────────────────────────────────────────────────────────────┐
+│ Arrêter l'entretien               Question 3 sur 6     01:12 │
+│                                                               │
+│                         ╭───────╮                             │
+│                       ╭╯  ciel   ╰╮                           │
+│                       │ ~~~~~~~~~ │  ← l'horizon devient       │
+│                       ╰╮  mer    ╭╯    l'onde de la voix       │
+│                         ╰───────╯                             │
+│                   Claire, chargée de recrutement              │
+│                        Claire vous écoute                     │
+│                                                               │
+│      « Pouvez-vous me parler d'un projet dont vous êtes fier ? »│
+│                                                               │
+│              [ J'ai terminé ]   barre d'espace                │
+│              ▁▂▃▅▃▂▁   2 min 48 restantes                     │
+│                       Répondre par écrit                      │
+└───────────────────────────────────────────────────────────────┘
+```
+
+## 6. Composants signature
+
+### Le hublot (`<Porthole>`)
+
+Un cercle cerclé d'Encre (ou de `--night-raised` en mode nuit), découpé par une ligne d'horizon légèrement sous le centre. Ciel et mer prennent les couleurs de l'heure du recruteur. Le hublot a trois états animés, toujours doublés d'un texte annoncé via `aria-live` :
+
+| État | Animation | Annonce |
+|---|---|---|
+| `speaking` | l'horizon ondule selon l'amplitude de la voix (analyseur Web Audio pour l'audio du backend, onde synthétique pour `speechSynthesis`) | « Claire parle » |
+| `listening` | l'horizon se calme ; des rides concentriques suivent le volume du micro de la personne | « Claire vous écoute » |
+| `thinking` | le soleil glisse lentement le long de l'horizon, comme une marée | « Claire réfléchit » |
+| `idle` | immobile | aucune |
+
+Avec `prefers-reduced-motion`, l'horizon reste droit : seule l'intensité du soleil change, et le texte d'état porte l'information.
+
+### La jauge des résultats
+
+Le cadre du hublot se remplit en arc (de 0 à 100), le score s'affiche au centre en Spectral 300, en très grand. C'est **le** moment orchestré de l'écran des résultats (1,2 s, une seule fois).
+
+### Le logo
+
+Un anneau Encre, un ciel Ciel, une mer Large sous l'horizon et un soleil Ciré à moitié levé. Le soleil levant dit « la suite de votre carrière » sans un mot. Source : `assets/logo.svg`, export PNG reproductible (`npm run build:logo`).
+
+## 7. Mouvement
+
+- Une seule séquence orchestrée par écran au maximum : sur l'accueil, l'horizon se trace puis le soleil se lève ; sur les résultats, la jauge se remplit.
+- Tout le reste répond à une action : ouverture d'un panneau (320 ms), confirmation, déplacement d'une carte.
+- Pas d'apparition en fondu glissé sur chaque section, ni d'effet au survol sur chaque carte.
+- Courbe `--ease-tide: cubic-bezier(0.2, 0.7, 0.2, 1)` ; durées `--dur-quick` 160 ms, `--dur-panel` 320 ms, `--dur-signature` 1200 ms.
+- `prefers-reduced-motion: reduce` : animations signature désactivées, transitions ramenées à 0 ms.
+
+## 8. Écriture
+
+- On vouvoie la personne ; les boutons parlent à la première personne : « M'entraîner pour cette offre », « Extraire mes réalisations », « Ajouter ma clé Gemini ».
+- Un bouton dit exactement ce qu'il fait, et le message de confirmation reprend son verbe : « Enregistrer » produit « Enregistré ».
+- Les erreurs expliquent ce qui s'est passé et comment s'en sortir. Elles ne s'excusent pas et ne restent jamais vagues.
+- Un écran vide invite à agir : « Ajoutez votre première candidature ».
+- Le vocabulaire marin reste rare et utile : « Journal de bord », « Cap ». Rien d'autre.
+- Personnalisation sobre : le prénom, le cap, la progression (`trend`), écrits en phrases (« Votre cap : développeur backend, à Lyon. ») plutôt qu'en étiquettes.
+
+### Vocabulaire des énumérations
+
+- `application_status` : `wishlist` « À postuler », `applied` « Envoyée », `interview` « Entretien », `offer` « Offre », `rejected` « Sans suite », `accepted` « Acceptée ».
+- `situation` : `student` « En études », `job_seeking` « En recherche d'emploi », `employed` « En poste », `career_change` « En reconversion ». Ces formulations évitent l'accord en genre.
+- `experience_level` : `none` « Sans expérience », `junior` « Junior », `intermediate` « Intermédiaire », `senior` « Senior ».
+- `mock_difficulty` : `easy` « Accessible », `standard` « Standard », `hard` « Exigeant ».
+
+Tous les libellés vivent dans `src/lib/labels.ts`, séparés de la logique.
+
+## 9. Accessibilité (plancher, pas option)
+
+- Contrastes AA vérifiés (voir le tableau des couleurs) ; le Ciré n'est jamais le seul porteur d'une information sur fond clair.
+- Focus visible partout : contour de 3 px `--sea` décalé de 2 px (`--cire` en mode nuit).
+- Tout est utilisable au clavier, y compris le kanban (déplacement par menu ou raccourci) et la salle d'entretien (barre d'espace).
+- États annoncés (`aria-live`) pour l'entretien, les toasts et les déplacements de cartes.
+- Cibles tactiles d'au moins 44 px sur mobile.
+
+## 10. Revue de la proposition
+
+Avant de coder, la première version du plan a été confrontée au brief, en cherchant ce qui ressemblait à une réponse par défaut :
+
+1. **Jaune trop « or »** : le premier accent (`#F2B807`) évoquait le laiton et le luxe nautique, un cliché. Il a été remplacé par un jaune ciré plus franc (`#FFC933`), qui évoque la lumière plutôt que la richesse.
+2. **Méta-données à points médians** : la première maquette affichait « Cap : Développeur backend · Lyon ». Elle a été réécrite en phrase dans la voix Spectral, ce qui renforce aussi la personnalisation.
+3. **Motifs marins** : les vagues entre sections et les icônes nautiques ont été retirées. Seuls restent le cercle et la ligne droite de l'horizon, et ils ont chacun une fonction.
+4. **Cartes uniformes** : le tableau de bord n'est pas une grille de cartes. Il est organisé par l'horizon, avec des teintes et de l'espace plutôt que des boîtes ombrées.
