@@ -220,6 +220,14 @@ text_enum! {
     }
 }
 
+text_enum! {
+    /// Mode de réponse à une question de simulation (`Turn.answer_mode`).
+    pub enum AnswerMode {
+        Voice => "voice",
+        Text => "text",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

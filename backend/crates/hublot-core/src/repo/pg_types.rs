@@ -11,7 +11,7 @@ use sqlx::postgres::{PgArgumentBuffer, PgHasArrayType, PgTypeInfo, PgValueRef};
 use sqlx::{Decode, Encode, Postgres, Type};
 
 use crate::domain::enums::{
-    AiProviderKind, ApplicationSource, ApplicationStatus, ContractType, CriterionKey,
+    AiProviderKind, AnswerMode, ApplicationSource, ApplicationStatus, ContractType, CriterionKey,
     ExperienceLevel, Language, MockDifficulty, MockKind, MockStatus, NoteKind, RealInterviewKind,
     RealInterviewOutcome, RemotePolicy, Situation,
 };
@@ -71,4 +71,5 @@ pg_text_enum!(
     AiProviderKind,
     Language,
     CriterionKey,
+    AnswerMode,
 );
