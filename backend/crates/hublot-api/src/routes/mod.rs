@@ -5,6 +5,7 @@ pub mod ai_settings;
 pub mod applications;
 pub mod auth;
 pub mod dashboard;
+pub mod mock_interviews;
 pub mod notes;
 pub mod profile;
 pub mod real_interviews;
@@ -102,15 +103,38 @@ pub fn router(state: AppState) -> Router {
                 .patch(real_interviews::patch)
                 .delete(real_interviews::delete),
         )
+        // Simulations d'entretien (hors envoi de réponse, voir plus bas)
+        .route(
+            "/api/mock-interviews",
+            get(mock_interviews::list).post(mock_interviews::create),
+        )
+        .route(
+            "/api/mock-interviews/{id}",
+            get(mock_interviews::get).delete(mock_interviews::delete),
+        )
+        .route(
+            "/api/mock-interviews/{id}/finish",
+            post(mock_interviews::finish),
+        )
         // Tableau de bord et progression
         .route("/api/dashboard", get(dashboard::dashboard))
         .layer(DefaultBodyLimit::max(DEFAULT_BODY_LIMIT))
         .layer(RequestBodyLimitLayer::new(DEFAULT_BODY_LIMIT));
 
+    // L'envoi d'une réponse audio a sa propre limite de taille (12 Mo).
+    let uploads = Router::new()
+        .route(
+            "/api/mock-interviews/{id}/answer",
+            post(mock_interviews::answer),
+        )
+        .layer(DefaultBodyLimit::max(UPLOAD_BODY_LIMIT))
+        .layer(RequestBodyLimitLayer::new(UPLOAD_BODY_LIMIT));
+
     let cors = cors_layer(&state.config.frontend_url);
 
     Router::new()
         .merge(routes)
+        .merge(uploads)
         .fallback(fallback)
         .layer(middleware::map_response(normalize_payload_too_large))
         .layer(
