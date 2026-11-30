@@ -4,10 +4,13 @@
 //! - une fonction publique = une requête SQL, facile à relire et à tester ;
 //! - requêtes non vérifiées à la compilation (`sqlx::query_as::<_, T>`), pour
 //!   que `cargo build` fonctionne sans base de données ;
-//! - toute requête sur une donnée utilisateur filtre par `user_id` (isolation).
+//! - toute requête sur une donnée utilisateur filtre par `user_id` (isolation :
+//!   la donnée d'un autre utilisateur est introuvable, donc `404`).
 //!
 //! Ce module est volontairement isolé : la future app desktop pourra fournir
 //! une implémentation SQLite des mêmes fonctions sans toucher au reste.
+
+pub mod pg_types;
 
 use sqlx::PgPool;
 use sqlx::migrate::Migrator;
@@ -19,4 +22,30 @@ pub static MIGRATOR: Migrator = sqlx::migrate!("../../migrations");
 /// Vérifie que la base répond (utilisé par `GET /api/health`).
 pub async fn ping(pool: &PgPool) -> Result<(), sqlx::Error> {
     sqlx::query("SELECT 1").execute(pool).await.map(|_| ())
+}
+
+/// Motif `ILIKE` « contient » : les caractères spéciaux `%`, `_` et `\`
+/// saisis par l'utilisateur sont échappés pour être cherchés tels quels.
+pub(crate) fn like_pattern(search: &str) -> String {
+    let mut pattern = String::with_capacity(search.len() + 2);
+    pattern.push('%');
+    for c in search.trim().chars() {
+        if matches!(c, '%' | '_' | '\\') {
+            pattern.push('\\');
+        }
+        pattern.push(c);
+    }
+    pattern.push('%');
+    pattern
+}
+
+#[cfg(test)]
+mod tests {
+    use super::like_pattern;
+
+    #[test]
+    fn like_pattern_escapes_wildcards() {
+        assert_eq!(like_pattern(" rust "), "%rust%");
+        assert_eq!(like_pattern("100%_ok"), "%100\\%\\_ok%");
+    }
 }

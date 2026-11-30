@@ -47,6 +47,7 @@ pub mod field {
     pub const CURRENT_PASSWORD_WRONG: &str = "Le mot de passe actuel est incorrect.";
     pub const DISPLAY_NAME_LENGTH: &str = "Le nom affiché doit contenir entre 1 et 80 caractères.";
     pub const TEXT_TOO_LONG: &str = "Ce texte est trop long.";
+    pub const TOO_MANY_ITEMS: &str = "Cette liste contient trop d'éléments.";
     pub const INVALID_MONTH: &str = "Format attendu : AAAA-MM.";
     pub const INVALID_YEAR: &str = "Année invalide.";
     pub const INVALID_URL: &str = "Adresse web invalide (http:// ou https://).";
