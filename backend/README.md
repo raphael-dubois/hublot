@@ -68,6 +68,27 @@ fournisseur simulé (`MockProvider`) : réponses **déterministes, réalistes et
 (analyse d'offre, extraction STAR, simulation d'entretien, évaluation) reste testable sans aucune clé.
 Seule exception : un utilisateur qui a enregistré sa propre clé Gemini utilise toujours le vrai Gemini.
 
+## IA : clé Hublot, clé personnelle et quota
+
+| Réglage de l'utilisateur | Fournisseur | Quota |
+|---|---|---|
+| `hublot` (défaut), serveur avec `GEMINI_API_KEY` | Gemini avec la clé du serveur | `AI_DAILY_QUOTA` appels par jour (UTC), `429 AI_QUOTA_EXCEEDED` au-delà |
+| `hublot`, serveur sans clé | mode démo (`MockProvider`) | aucun |
+| `own_key` | Gemini avec la clé de l'utilisateur | aucun |
+| `local` | refusé sur le web (`400 LOCAL_AI_DESKTOP_ONLY`), réservé à la future app desktop | – |
+
+- La clé personnelle est **testée auprès de Google** avant d'être enregistrée, puis **chiffrée en AES-256-GCM**
+  (nonce aléatoire, identifiant de l'utilisateur en données associées). Seuls ses 4 derniers caractères sont renvoyés.
+- Un appel IA qui échoue rend son unité de quota ; une requête refusée (note privée, ressource introuvable) n'en consomme pas.
+- Chaque appel est personnalisé par un **contexte** (`hublot-core/src/ai/context.rs`) : profil, candidature et offre,
+  8 histoires STAR les plus pertinentes, entretiens réels, axes d'amélioration, notes liées. **Les notes privées
+  n'y entrent jamais.**
+- Les prompts système sont des fichiers lisibles : `hublot-core/src/ai/prompts/fr/*.md` et `.../en/*.md`. Les données
+  de l'utilisateur sont délimitées (`<<<USER_DATA>>>`) et le modèle a pour consigne d'ignorer toute instruction
+  qu'elles contiennent (protection contre l'injection de prompt).
+- Gemini est appelé en REST (`generateContent`) avec une sortie JSON structurée (`responseJsonSchema`), validée par
+  serde, avec un seul nouvel essai avant `502 AI_PROVIDER_ERROR`.
+
 ## Tests
 
 Les tests d'intégration ont besoin de PostgreSQL : chaque test crée sa propre base temporaire
@@ -105,16 +126,22 @@ backend/
 └── crates/
     ├── hublot-core/      BIBLIOTHÈQUE métier, sans Axum (réutilisable par la future app desktop Tauri)
     │   └── src/
-    │       ├── error.rs      CoreError : un code du contrat par variante
-    │       ├── messages.rs   textes français affichés à l'utilisateur
+    │       ├── domain/       objets du contrat, saisies validées, énumérations
+    │       ├── repo/         accès PostgreSQL, une fonction par requête
+    │       ├── ai/           trait AiProvider, Gemini, mode démo, contexte, prompts, quota
     │       ├── interview/    limites, personnages, notation et déroulé des simulations
-    │       └── repo/         accès PostgreSQL, une fonction par requête
+    │       ├── auth.rs       Argon2id et jetons de session
+    │       ├── crypto.rs     chiffrement AES-256-GCM des clés API
+    │       ├── error.rs      CoreError : un code du contrat par variante
+    │       └── messages.rs   textes français affichés à l'utilisateur
     └── hublot-api/       BINAIRE Axum : config, routes, extracteurs, conversion des erreurs
         ├── src/
         │   ├── main.rs       démarrage (config → base → migrations → serveur)
         │   ├── config.rs     lecture et validation des variables d'environnement
         │   ├── error.rs      CoreError → statut HTTP + JSON du contrat
-        │   ├── state.rs      état partagé (pool, configuration)
+        │   ├── state.rs      état partagé (pool, configuration, service IA)
+        │   ├── extract.rs    extracteurs : session, JSON validé, paramètres, identifiant
+        │   ├── session.rs    cookie de session hublot_session
         │   ├── startup.rs    connexion à la base avec nouvelles tentatives, migrations
         │   └── routes/       un fichier par groupe de routes du contrat
         └── tests/            tests d'intégration HTTP (base temporaire par test)
@@ -129,6 +156,9 @@ backend/
 | `profiles` | profil professionnel (1-1), JSONB pour expériences / formations / emploi actuel | `user_id` → `users` (cascade) |
 | `applications` | candidatures (statut, dates de candidature et de relance, analyse IA en JSONB) | `user_id` → `users` (cascade) |
 | `notes` | journal de bord (`is_private` : jamais envoyée à l'IA, tags `text[]`) | `user_id` → `users` (cascade), `application_id` → `applications` (mis à NULL) |
+| `ai_settings` | fournisseur IA, clé personnelle chiffrée (nonce + texte chiffré), 4 derniers caractères | `user_id` → `users` (cascade) |
+| `ai_usage` | appels IA consommés par jour (UTC) avec la clé Hublot | `user_id` → `users` (cascade) |
+| `career_stories` | mémoire de carrière au format STAR | `user_id` → `users` (cascade), `source_note_id` → `notes` (mis à NULL) |
 
 Les énumérations du contrat sont stockées en `text` avec une contrainte `CHECK` ; `updated_at` est mis à jour par l'application.
 
@@ -144,3 +174,9 @@ Les énumérations du contrat sont stockées en `text` avec une contrainte `CHEC
 | `tests/dashboard.rs` | compteurs par statut, relances dues, notes de la semaine |
 | `tests/isolation.rs` | l'utilisateur B reçoit `404` sur toutes les données de A |
 | `tests/persistence.rs` | données et session toujours là après fermeture du pool et reconstruction complète de l'application |
+| `tests/ai_settings.rs` | clé Hublot par défaut, clé personnelle testée, chiffrée, jamais renvoyée ; clé refusée, IA locale refusée |
+| `tests/ai_features.rs` | analyse d'offre, extraction STAR, `403 NOTE_PRIVATE`, CRUD de la mémoire de carrière (mode démo) |
+| `tests/quota.rs` | `429` au-delà du quota, quota par utilisateur, remboursement si l'IA échoue, clé perso sans quota |
+
+Tests unitaires de `hublot-core` : chiffrement aller-retour, constructeur de contexte (notes privées exclues,
+classement des histoires), délimiteurs anti-injection, mode démo déterministe, validation des saisies, etc.

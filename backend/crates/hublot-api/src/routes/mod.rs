@@ -1,11 +1,13 @@
 //! Table de routage de l'API : chaque route du contrat est déclarée ici,
 //! puis traitée par un handler du sous-module correspondant.
 
+pub mod ai_settings;
 pub mod applications;
 pub mod auth;
 pub mod dashboard;
 pub mod notes;
 pub mod profile;
+pub mod stories;
 pub mod system;
 
 use axum::Router;
@@ -13,7 +15,7 @@ use axum::extract::DefaultBodyLimit;
 use axum::http::{HeaderValue, Method, Request, StatusCode, header};
 use axum::middleware;
 use axum::response::{IntoResponse, Response};
-use axum::routing::{get, patch, post};
+use axum::routing::{delete, get, patch, post};
 use hublot_core::CoreError;
 use tower_http::cors::CorsLayer;
 use tower_http::limit::RequestBodyLimitLayer;
@@ -49,6 +51,12 @@ pub fn router(state: AppState) -> Router {
             "/api/onboarding/complete",
             post(profile::complete_onboarding),
         )
+        // Réglages IA
+        .route(
+            "/api/ai/settings",
+            get(ai_settings::get_settings).put(ai_settings::put_settings),
+        )
+        .route("/api/ai/settings/key", delete(ai_settings::delete_key))
         // Candidatures
         .route(
             "/api/applications",
@@ -60,11 +68,27 @@ pub fn router(state: AppState) -> Router {
                 .patch(applications::patch)
                 .delete(applications::delete),
         )
+        .route(
+            "/api/applications/{id}/analyze",
+            post(applications::analyze),
+        )
         // Journal de bord
         .route("/api/notes", get(notes::list).post(notes::create))
         .route(
             "/api/notes/{id}",
             get(notes::get).patch(notes::patch).delete(notes::delete),
+        )
+        .route(
+            "/api/notes/{id}/extract-stories",
+            post(notes::extract_stories),
+        )
+        // Mémoire de carrière
+        .route("/api/stories", get(stories::list).post(stories::create))
+        .route(
+            "/api/stories/{id}",
+            get(stories::get)
+                .patch(stories::patch)
+                .delete(stories::delete),
         )
         // Tableau de bord
         .route("/api/dashboard", get(dashboard::dashboard))

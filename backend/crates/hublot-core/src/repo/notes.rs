@@ -145,3 +145,42 @@ pub async fn count_created_since(
     .fetch_one(pool)
     .await?)
 }
+
+/// Notes **non privées** liées à une candidature, pour le contexte IA.
+/// Le filtre `is_private = false` est la garantie côté base : une note
+/// privée ne peut pas sortir de cette fonction.
+pub async fn list_shareable_for_application(
+    pool: &PgPool,
+    user_id: Uuid,
+    application_id: Uuid,
+    limit: i64,
+) -> CoreResult<Vec<Note>> {
+    Ok(sqlx::query_as::<_, Note>(concat!(
+        "SELECT ",
+        note_columns!(),
+        " FROM notes WHERE user_id = $1 AND application_id = $2 AND is_private = false \
+         ORDER BY updated_at DESC, id LIMIT $3"
+    ))
+    .bind(user_id)
+    .bind(application_id)
+    .bind(limit)
+    .fetch_all(pool)
+    .await?)
+}
+
+/// Mémorise la date de la dernière extraction d'histoires STAR.
+pub async fn mark_stories_extracted(
+    executor: impl sqlx::PgExecutor<'_>,
+    user_id: Uuid,
+    id: Uuid,
+) -> CoreResult<Note> {
+    sqlx::query_as::<_, Note>(concat!(
+        "UPDATE notes SET stories_extracted_at = now() WHERE id = $1 AND user_id = $2 RETURNING ",
+        note_columns!()
+    ))
+    .bind(id)
+    .bind(user_id)
+    .fetch_optional(executor)
+    .await?
+    .ok_or(CoreError::NotFound)
+}

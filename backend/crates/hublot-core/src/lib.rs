@@ -7,13 +7,17 @@
 //!
 //! Organisation :
 //! - [`domain`] : objets du contrat, saisies validées, énumérations ;
+//! - [`ai`] : fournisseurs d'IA (Gemini, démo), contexte, prompts, quota ;
+//! - [`crypto`] : chiffrement AES-256-GCM des clés API personnelles ;
 //! - [`auth`] : hachage des mots de passe (Argon2id) et jetons de session ;
 //! - [`error`] : l'erreur métier unique et ses codes du contrat ;
 //! - [`messages`] : les textes français affichés à l'utilisateur ;
 //! - [`repo`] : l'accès à PostgreSQL, une fonction par requête ;
 //! - [`interview`] : simulations d'entretien (limites, notation, déroulé).
 
+pub mod ai;
 pub mod auth;
+pub mod crypto;
 pub mod domain;
 pub mod error;
 pub mod interview;

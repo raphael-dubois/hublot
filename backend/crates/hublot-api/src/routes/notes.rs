@@ -3,10 +3,13 @@
 use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
+use hublot_core::ai::tasks;
 use hublot_core::domain::Page;
 use hublot_core::domain::note::{NewNote, Note, NotePatch, NoteQuery};
+use hublot_core::domain::story::CareerStory;
 use hublot_core::messages::field as msg;
 use hublot_core::{CoreError, repo};
+use serde::Serialize;
 use uuid::Uuid;
 
 use crate::error::ApiResult;
@@ -87,4 +90,21 @@ pub async fn delete(
 ) -> ApiResult<StatusCode> {
     repo::notes::delete(&state.pool, auth_user.id(), id).await?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// Réponse de l'extraction : `{ "items": CareerStory[] }` (sans `total`).
+#[derive(Debug, Serialize)]
+pub struct ExtractedStories {
+    pub items: Vec<CareerStory>,
+}
+
+/// `POST /api/notes/{id}/extract-stories` 🤖 → `201` avec 0 à 3 histoires
+/// STAR. `403 NOTE_PRIVATE` si la note est privée (sans consommer de quota).
+pub async fn extract_stories(
+    State(state): State<AppState>,
+    auth_user: AuthUser,
+    ResourceId(id): ResourceId,
+) -> ApiResult<(StatusCode, Json<ExtractedStories>)> {
+    let items = tasks::extract_note_stories(&state.pool, &state.ai, &auth_user.user, id).await?;
+    Ok((StatusCode::CREATED, Json(ExtractedStories { items })))
 }

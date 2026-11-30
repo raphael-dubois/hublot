@@ -10,11 +10,13 @@
 //! Ce module est volontairement isolé : la future app desktop pourra fournir
 //! une implémentation SQLite des mêmes fonctions sans toucher au reste.
 
+pub mod ai_settings;
 pub mod applications;
 pub mod notes;
 pub mod pg_types;
 pub mod profiles;
 pub mod sessions;
+pub mod stories;
 pub mod users;
 
 use sqlx::PgPool;

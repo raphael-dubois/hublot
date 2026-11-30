@@ -10,13 +10,22 @@
 #![allow(dead_code)]
 
 use std::collections::HashMap;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
+use async_trait::async_trait;
 use axum::Router;
 use axum::body::{Body, Bytes};
 use axum::http::{HeaderMap, Method, Request, StatusCode, header};
 use http_body_util::BodyExt;
 use hublot_api::{AppState, Config, routes};
+use hublot_core::ai::http::build_client;
+use hublot_core::ai::mock::MockProvider;
+use hublot_core::ai::service::{AiService, KeyedProviderFactory};
+use hublot_core::ai::{
+    AiError, AiProvider, OfferAnalysisDraft, OfferAnalysisRequest, StoryDraft,
+    StoryExtractionRequest,
+};
+use hublot_core::crypto::SecretBox;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use tower::ServiceExt;
@@ -67,12 +76,85 @@ impl TestApp {
         }
     }
 
+    /// Application avec un service IA de test :
+    /// - `hublot` : fournisseur utilisé avec « la clé Hublot » (soumis au
+    ///   quota) ; `None` = mode démo ;
+    /// - les clés personnelles commençant par `AIza` sont acceptées, les
+    ///   autres refusées, sans aucun appel réseau.
+    pub fn with_ai(pool: PgPool, config: Config, hublot: Option<Arc<dyn AiProvider>>) -> Self {
+        let factory: KeyedProviderFactory =
+            Arc::new(|key: String| Arc::new(KeyCheckingProvider { key }) as Arc<dyn AiProvider>);
+        let ai = AiService::new(
+            hublot,
+            factory,
+            SecretBox::new(&config.encryption_key),
+            config.ai_daily_quota,
+        );
+        let state = AppState::with_ai(pool.clone(), config, ai, build_client());
+        Self::from_state(state, pool)
+    }
+
     /// Nouveau « navigateur » sans cookie.
     pub fn client(&self) -> Client {
         Client {
             router: self.router.clone(),
             session: Mutex::new(None),
         }
+    }
+}
+
+/// Fournisseur de test pour les clés personnelles : se comporte comme le
+/// mode démo, mais refuse les clés qui ne commencent pas par `AIza`.
+pub struct KeyCheckingProvider {
+    pub key: String,
+}
+
+#[async_trait]
+impl AiProvider for KeyCheckingProvider {
+    async fn analyze_offer(
+        &self,
+        request: &OfferAnalysisRequest<'_>,
+    ) -> Result<OfferAnalysisDraft, AiError> {
+        MockProvider.analyze_offer(request).await
+    }
+
+    async fn extract_stories(
+        &self,
+        request: &StoryExtractionRequest<'_>,
+    ) -> Result<Vec<StoryDraft>, AiError> {
+        MockProvider.extract_stories(request).await
+    }
+
+    async fn validate_key(&self) -> Result<(), AiError> {
+        if self.key.starts_with("AIza") {
+            Ok(())
+        } else {
+            Err(AiError::KeyInvalid)
+        }
+    }
+}
+
+/// Fournisseur qui échoue toujours (pour vérifier le remboursement du quota).
+pub struct FailingProvider;
+
+#[async_trait]
+impl AiProvider for FailingProvider {
+    async fn analyze_offer(
+        &self,
+        _request: &OfferAnalysisRequest<'_>,
+    ) -> Result<OfferAnalysisDraft, AiError> {
+        Err(AiError::Provider("simulated outage".to_owned()))
+    }
+
+    async fn extract_stories(
+        &self,
+        _request: &StoryExtractionRequest<'_>,
+    ) -> Result<Vec<StoryDraft>, AiError> {
+        Err(AiError::Provider("simulated outage".to_owned()))
+    }
+
+    async fn validate_key(&self) -> Result<(), AiError> {
+        Ok(())
     }
 }
 

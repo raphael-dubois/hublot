@@ -41,7 +41,7 @@ pub async fn dashboard(
         follow_ups_due: repo::applications::follow_ups_due(&state.pool, user_id, today).await?,
         upcoming_real_interviews: Vec::new(),
         last_mock_interview: None,
-        stories_count: 0,
+        stories_count: repo::stories::count(&state.pool, user_id).await?,
         notes_this_week: repo::notes::count_created_since(&state.pool, user_id, week_start).await?,
     }))
 }
