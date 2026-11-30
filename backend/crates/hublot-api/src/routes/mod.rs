@@ -1,6 +1,7 @@
 //! Table de routage de l'API : chaque route du contrat est déclarée ici,
 //! puis traitée par un handler du sous-module correspondant.
 
+pub mod auth;
 pub mod system;
 
 use axum::Router;
@@ -8,7 +9,7 @@ use axum::extract::DefaultBodyLimit;
 use axum::http::{HeaderValue, Method, Request, StatusCode, header};
 use axum::middleware;
 use axum::response::{IntoResponse, Response};
-use axum::routing::get;
+use axum::routing::{get, patch, post};
 use hublot_core::CoreError;
 use tower_http::cors::CorsLayer;
 use tower_http::limit::RequestBodyLimitLayer;
@@ -26,8 +27,14 @@ pub const UPLOAD_BODY_LIMIT: usize = 12 * 1024 * 1024;
 /// Construit le routeur complet de l'API, prêt à être servi.
 pub fn router(state: AppState) -> Router {
     let routes = Router::new()
+        // Système (public)
         .route("/api/health", get(system::health))
         .route("/api/config", get(system::config))
+        // Authentification
+        .route("/api/auth/register", post(auth::register))
+        .route("/api/auth/login", post(auth::login))
+        .route("/api/auth/logout", post(auth::logout))
+        .route("/api/auth/me", get(auth::me))
         .layer(DefaultBodyLimit::max(DEFAULT_BODY_LIMIT))
         .layer(RequestBodyLimitLayer::new(DEFAULT_BODY_LIMIT));
 
