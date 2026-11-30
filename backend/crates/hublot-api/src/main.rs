@@ -1,6 +1,7 @@
 //! Point d'entrée du serveur Hublot : lit la configuration, prépare la base
 //! (migrations automatiques), puis sert l'API jusqu'à Ctrl+C / SIGTERM.
 
+use std::io::IsTerminal;
 use std::net::SocketAddr;
 use std::process::ExitCode;
 
@@ -62,10 +63,14 @@ async fn main() -> ExitCode {
 }
 
 /// Logs lisibles ; niveau réglable avec `RUST_LOG` (par exemple `RUST_LOG=debug`).
+/// Les couleurs ne sont activées que dans un vrai terminal (pas dans `docker logs`).
 fn init_tracing() {
     let filter = EnvFilter::try_from_default_env()
         .unwrap_or_else(|_| EnvFilter::new("hublot_api=info,hublot_core=info,tower_http=info"));
-    tracing_subscriber::fmt().with_env_filter(filter).init();
+    tracing_subscriber::fmt()
+        .with_env_filter(filter)
+        .with_ansi(std::io::stdout().is_terminal())
+        .init();
 }
 
 /// Attend Ctrl+C (ou SIGTERM sous Unix, envoyé par `docker stop`).
