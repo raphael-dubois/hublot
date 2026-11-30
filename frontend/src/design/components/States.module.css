@@ -1,0 +1,69 @@
+.loading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-6) 0;
+  color: var(--ink-muted);
+}
+
+.error {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-5);
+  border-left: 4px solid var(--port);
+  border-radius: 0 var(--radius-surface) var(--radius-surface) 0;
+  background: var(--port-soft);
+}
+
+.errorTitle {
+  font-weight: 700;
+}
+
+.empty {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  padding: var(--space-7) var(--space-6);
+  border-radius: var(--radius-surface);
+  background: var(--sky);
+}
+
+.emptyPorthole {
+  flex: none;
+  width: 6rem;
+}
+
+.emptyText {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.emptyTitle {
+  font-family: var(--font-voice);
+  font-size: var(--step-3);
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+.emptyBody {
+  color: var(--ink-muted);
+}
+
+.emptyAction {
+  margin-top: var(--space-2);
+}
+
+@media (max-width: 36rem) {
+  .empty {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: var(--space-5);
+  }
+
+  .emptyPorthole {
+    width: 4.5rem;
+  }
+}
