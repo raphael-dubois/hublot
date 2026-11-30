@@ -12,9 +12,11 @@
 
 pub mod ai_settings;
 pub mod applications;
+pub mod mock_interviews;
 pub mod notes;
 pub mod pg_types;
 pub mod profiles;
+pub mod real_interviews;
 pub mod sessions;
 pub mod stories;
 pub mod users;
