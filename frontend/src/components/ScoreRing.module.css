@@ -1,0 +1,50 @@
+.ring {
+  flex: none;
+  overflow: visible;
+}
+
+.track {
+  fill: none;
+  stroke: var(--sky-deep);
+  stroke-width: 9;
+}
+
+.arc {
+  fill: none;
+  stroke: var(--sea);
+  stroke-width: 9;
+  stroke-linecap: round;
+}
+
+.value {
+  fill: var(--ink);
+  font-family: var(--font-voice);
+  font-size: 38px;
+  font-weight: 300;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.ring[data-tone='night'] .track {
+  stroke: var(--night-line);
+}
+
+.ring[data-tone='night'] .arc {
+  stroke: var(--cire);
+}
+
+.ring[data-tone='night'] .value {
+  fill: var(--night-text);
+}
+
+.ring[data-animate] .arc {
+  animation: fill var(--dur-signature) var(--ease-tide) 200ms both;
+}
+
+@keyframes fill {
+  from {
+    stroke-dashoffset: var(--circumference);
+  }
+  to {
+    stroke-dashoffset: var(--offset);
+  }
+}
