@@ -1,0 +1,293 @@
+.page {
+  --gutter: clamp(1rem, 4vw, 3rem);
+
+  min-height: 100dvh;
+  background: var(--paper);
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: var(--space-5) var(--gutter);
+}
+
+.counter {
+  color: var(--ink-muted);
+  font-size: var(--step--1);
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: 15rem minmax(0, 44rem);
+  gap: var(--space-8);
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: var(--space-6) var(--gutter) var(--space-9);
+}
+
+.aside {
+  position: sticky;
+  top: var(--space-6);
+  align-self: start;
+}
+
+.asidePorthole {
+  width: 8.5rem;
+  margin-bottom: var(--space-5);
+}
+
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stepButton {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 2.5rem;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-surface);
+  background: none;
+  color: var(--ink-muted);
+  text-align: left;
+}
+
+button.stepButton:hover {
+  background: var(--sky);
+  color: var(--ink);
+}
+
+.stepMark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 1.5px solid var(--control);
+  border-radius: 50%;
+  font-size: var(--step--1);
+  font-weight: 700;
+}
+
+.stepItem[data-state='current'] .stepButton {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.stepItem[data-state='current'] .stepMark {
+  border-color: var(--ink);
+  background: var(--cire);
+  color: var(--ink);
+}
+
+.stepItem[data-state='done'] .stepButton {
+  color: var(--ink);
+}
+
+.stepItem[data-state='done'] .stepMark {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.progress {
+  display: none;
+  height: 4px;
+  margin-top: var(--space-3);
+  border-radius: 2px;
+  background: var(--sky);
+}
+
+.progress span {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--ink);
+  transition: width var(--dur-panel) var(--ease-tide);
+}
+
+.content {
+  min-width: 0;
+}
+
+.stepLabel {
+  color: var(--ink-muted);
+  font-size: var(--step--1);
+}
+
+.title {
+  margin-top: var(--space-1);
+  font-size: var(--step-5);
+  font-weight: 300;
+  letter-spacing: -0.02em;
+  outline: none;
+}
+
+.intro {
+  margin: var(--space-3) 0 var(--space-6);
+  color: var(--ink-muted);
+  font-size: var(--step-1);
+}
+
+.stepBody {
+  margin-top: var(--space-5);
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-top: var(--space-7);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--line);
+}
+
+/* Styles partagés par les étapes */
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.groupTitle {
+  padding: 0;
+  font-size: var(--step-1);
+  font-weight: 700;
+}
+
+.grid2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.grid3 {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.2fr) minmax(0, 0.6fr);
+  gap: var(--space-4);
+}
+
+.entry {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-left: 3px solid var(--sky-deep);
+  background: var(--foam);
+}
+
+.entry > div {
+  align-self: stretch;
+}
+
+.checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 500;
+}
+
+.checkbox input {
+  width: 1.125rem;
+  height: 1.125rem;
+  accent-color: var(--ink);
+}
+
+.muted {
+  color: var(--ink-muted);
+}
+
+.notice {
+  padding: var(--space-3) var(--space-4);
+  border-left: 4px solid var(--cire);
+  border-radius: 0 var(--radius-surface) var(--radius-surface) 0;
+  background: var(--cire-soft);
+}
+
+.summarySection {
+  padding-bottom: var(--space-5);
+  border-bottom: 1px solid var(--line);
+}
+
+.summaryHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-3);
+}
+
+.summaryRow {
+  display: grid;
+  grid-template-columns: 12rem minmax(0, 1fr);
+  gap: var(--space-4);
+  padding: var(--space-2) 0;
+}
+
+.summaryRow dt {
+  color: var(--ink-muted);
+}
+
+.summaryRow dd {
+  margin: 0;
+}
+
+.errorBox {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: var(--space-9) var(--space-4);
+}
+
+@media (max-width: 56rem) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-5);
+    padding-top: 0;
+  }
+
+  .aside {
+    position: static;
+  }
+
+  .asidePorthole,
+  .steps {
+    display: none;
+  }
+
+  .progress {
+    display: block;
+  }
+
+  .grid2,
+  .grid3,
+  .summaryRow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .summaryRow {
+    gap: 0;
+  }
+}

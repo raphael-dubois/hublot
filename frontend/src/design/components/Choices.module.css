@@ -1,0 +1,152 @@
+.fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.legend {
+  padding: 0;
+  font-weight: 700;
+  font-size: 0.9375rem;
+}
+
+.hint {
+  color: var(--ink-muted);
+  font-size: var(--step--1);
+}
+
+/* Le contrôle natif, invisible, couvre toute la carte ou la puce : il reçoit
+   clics, focus et clavier, et reste annoncé par les lecteurs d'écran. */
+.input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(var(--columns, 2), minmax(0, 1fr));
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.cards[data-columns='1'] {
+  --columns: 1;
+}
+
+.cards[data-columns='3'] {
+  --columns: 3;
+}
+
+.card {
+  position: relative;
+  display: flex;
+  padding: var(--space-4);
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-surface);
+  background: var(--paper);
+  cursor: pointer;
+  transition:
+    border-color var(--dur-quick) var(--ease-tide),
+    background-color var(--dur-quick) var(--ease-tide);
+}
+
+.card:hover {
+  border-color: var(--control);
+}
+
+.card:has(.input:checked) {
+  border-color: var(--ink);
+  background: var(--sky);
+  box-shadow: inset 4px 0 0 var(--cire);
+}
+
+.card:has(.input:focus-visible) {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.card[data-disabled] {
+  cursor: not-allowed;
+  opacity: 0.85;
+  background: var(--foam);
+  color: var(--ink-muted);
+}
+
+.cardBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.cardLabel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 700;
+}
+
+.cardDescription {
+  color: var(--ink-muted);
+  font-size: var(--step--1);
+}
+
+.badge {
+  padding: 0.125rem var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--cire-soft);
+  color: var(--cire-ink);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.5rem;
+  padding: 0 var(--space-4);
+  border: 1.5px solid var(--control);
+  border-radius: var(--radius-pill);
+  background: var(--paper);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.chip:has(.input:checked) {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.chip:has(.input:focus-visible) {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.error {
+  margin-top: var(--space-2);
+  color: var(--port);
+  font-size: var(--step--1);
+  font-weight: 700;
+}
+
+@media (max-width: 40rem) {
+  .cards,
+  .cards[data-columns='3'] {
+    --columns: 1;
+  }
+}

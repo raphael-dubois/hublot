@@ -1,0 +1,271 @@
+/**
+ * Détail d'une candidature (`/app/applications/:id`) : l'offre, le suivi,
+ * les notes liées. L'analyse IA (P2) et les entretiens réels liés (P3)
+ * viennent compléter cette page.
+ */
+import { useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router';
+import { useApplication, useDeleteApplication, useUpdateApplication } from '../../api/applications';
+import { isApiError } from '../../api/client';
+import { useNotes } from '../../api/notes';
+import type { ApplicationStatus, Note } from '../../api/types';
+import { Button } from '../../design/components/Button';
+import { ConfirmDialog } from '../../design/components/ConfirmDialog';
+import { Field, Select } from '../../design/components/Field';
+import {
+  ArrowLeftIcon,
+  ExternalIcon,
+  LockIcon,
+  PencilIcon,
+  PlusIcon,
+  TrashIcon,
+} from '../../design/components/icons';
+import { PageHeader } from '../../design/components/PageHeader';
+import { EmptyState, ErrorState, LoadingState } from '../../design/components/States';
+import { errorMessage } from '../../lib/errors';
+import { useToast } from '../../design/components/toastContext';
+import { formatDate } from '../../lib/dates';
+import { APPLICATION_STATUSES } from '../../lib/enums';
+import {
+  applicationSourceLabels,
+  applicationStatusLabels,
+  contractTypeLabels,
+  noteKindLabels,
+  remotePolicyLabels,
+} from '../../lib/labels';
+import { useDocumentTitle } from '../../lib/useDocumentTitle';
+import { NoteEditorDrawer } from '../journal/NoteEditorDrawer';
+import { ApplicationFormDrawer } from './ApplicationFormDrawer';
+import { statusSideEffects } from './applicationForm';
+import styles from './Applications.module.css';
+
+export function ApplicationDetailPage() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const application = useApplication(id);
+  const notes = useNotes({ application_id: id });
+  const update = useUpdateApplication();
+  const remove = useDeleteApplication();
+  const toast = useToast();
+  const [editing, setEditing] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [noteDrawer, setNoteDrawer] = useState<{ note: Note | null } | null>(null);
+  useDocumentTitle(
+    application.data ? `${application.data.company}, ${application.data.job_title}` : 'Candidature',
+  );
+
+  const back = (
+    <Link to="/app/applications" className={styles.back}>
+      <ArrowLeftIcon size={16} />
+      Candidatures
+    </Link>
+  );
+
+  if (application.isPending) return <LoadingState label="Chargement de la candidature…" />;
+  if (application.isError) {
+    return (
+      <>
+        <div className={styles.backRow}>{back}</div>
+        {isApiError(application.error, 'NOT_FOUND') ? (
+          <EmptyState title="Cette candidature est introuvable." hour="dusk">
+            Elle a peut-être été supprimée. Retrouvez les autres dans{' '}
+            <Link to="/app/applications">vos candidatures</Link>.
+          </EmptyState>
+        ) : (
+          <ErrorState
+            message={errorMessage(application.error)}
+            onRetry={() => void application.refetch()}
+          />
+        )}
+      </>
+    );
+  }
+
+  const app = application.data;
+  const changeStatus = (status: ApplicationStatus) =>
+    update.mutate(
+      { id: app.id, patch: { status, ...statusSideEffects(app, status) } },
+      {
+        onSuccess: () => toast.success(`Statut mis à jour : ${applicationStatusLabels[status]}.`),
+        onError: (error) => toast.error(errorMessage(error)),
+      },
+    );
+
+  const facts: [string, string | null][] = [
+    ['Contrat', app.contract_type ? contractTypeLabels[app.contract_type] : null],
+    ['Lieu', app.location],
+    ['Télétravail', app.remote_policy ? remotePolicyLabels[app.remote_policy] : null],
+    ['Salaire', app.salary],
+    ['Source', app.source ? applicationSourceLabels[app.source] : null],
+    ['Candidature envoyée le', app.applied_at ? formatDate(app.applied_at) : null],
+    ['Relance prévue le', app.follow_up_at ? formatDate(app.follow_up_at) : null],
+    ['Ajoutée le', formatDate(app.created_at)],
+  ];
+
+  return (
+    <>
+      <PageHeader
+        back={back}
+        title={app.company}
+        description={app.job_title}
+        actions={
+          <>
+            <Button variant="secondary" icon={<PencilIcon />} onClick={() => setEditing(true)}>
+              Modifier
+            </Button>
+            <Button variant="ghost" icon={<TrashIcon />} onClick={() => setConfirmDelete(true)}>
+              Supprimer
+            </Button>
+          </>
+        }
+      />
+
+      <div className={styles.detail}>
+        <div className={styles.detailMain}>
+          <section className={styles.section} aria-labelledby="offer-title">
+            <h2 id="offer-title" className={styles.sectionTitle}>
+              L'offre
+            </h2>
+            {app.offer_url && (
+              <p>
+                <a
+                  href={app.offer_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={styles.external}
+                >
+                  Voir l'annonce en ligne
+                  <ExternalIcon size={16} />
+                  <span className="visually-hidden"> (nouvel onglet)</span>
+                </a>
+              </p>
+            )}
+            {app.offer_text ? (
+              <div className={styles.offerText}>{app.offer_text}</div>
+            ) : (
+              <p className={styles.quiet}>
+                Collez le texte de l'annonce pour garder l'offre sous la main et permettre son
+                analyse.{' '}
+                <button
+                  type="button"
+                  className={styles.linkButton}
+                  onClick={() => setEditing(true)}
+                >
+                  Ajouter le texte de l'offre
+                </button>
+              </p>
+            )}
+          </section>
+
+          <section className={styles.section} aria-labelledby="notes-title">
+            <div className={styles.sectionHead}>
+              <h2 id="notes-title" className={styles.sectionTitle}>
+                Notes liées
+              </h2>
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={<PlusIcon />}
+                onClick={() => setNoteDrawer({ note: null })}
+              >
+                Ajouter une note
+              </Button>
+            </div>
+            {notes.isPending && <LoadingState />}
+            {notes.isError && (
+              <ErrorState
+                message={errorMessage(notes.error)}
+                onRetry={() => void notes.refetch()}
+              />
+            )}
+            {notes.isSuccess && notes.data.items.length === 0 && (
+              <p className={styles.quiet}>
+                Aucune note pour cette candidature : préparation, questions à poser, ressenti…
+              </p>
+            )}
+            {notes.isSuccess && notes.data.items.length > 0 && (
+              <ul className={styles.noteList}>
+                {notes.data.items.map((note) => (
+                  <li key={note.id}>
+                    <button
+                      type="button"
+                      className={styles.noteItem}
+                      onClick={() => setNoteDrawer({ note })}
+                    >
+                      <span className={styles.noteTitle}>
+                        {note.title}
+                        {note.is_private && <LockIcon size={14} aria-label="Note privée" />}
+                      </span>
+                      <span className={styles.quiet}>
+                        {noteKindLabels[note.kind]}, modifiée le {formatDate(note.updated_at)}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
+
+        <aside className={styles.detailAside} aria-label="Suivi de la candidature">
+          <Field label="Statut">
+            {(c) => (
+              <Select
+                {...c}
+                value={app.status}
+                onChange={(event) => changeStatus(event.target.value as ApplicationStatus)}
+              >
+                {APPLICATION_STATUSES.map((s) => (
+                  <option key={s} value={s}>
+                    {applicationStatusLabels[s]}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+          <dl className={styles.facts}>
+            {facts.map(([label, value]) => (
+              <div key={label} className={styles.fact}>
+                <dt>{label}</dt>
+                <dd>{value ?? <span className={styles.quiet}>Non renseigné</span>}</dd>
+              </div>
+            ))}
+          </dl>
+          {app.notes && (
+            <div className={styles.freeNotes}>
+              <h2 className={styles.asideTitle}>Notes</h2>
+              <p>{app.notes}</p>
+            </div>
+          )}
+        </aside>
+      </div>
+
+      <ApplicationFormDrawer open={editing} onClose={() => setEditing(false)} application={app} />
+      <NoteEditorDrawer
+        open={noteDrawer !== null}
+        note={noteDrawer?.note ?? null}
+        defaults={{ kind: 'application', application_id: app.id }}
+        onClose={() => setNoteDrawer(null)}
+      />
+      <ConfirmDialog
+        open={confirmDelete}
+        title="Supprimer cette candidature ?"
+        confirmLabel="Supprimer la candidature"
+        loading={remove.isPending}
+        onCancel={() => setConfirmDelete(false)}
+        onConfirm={() =>
+          remove.mutate(app.id, {
+            onSuccess: () => {
+              toast.success(`Candidature ${app.company} supprimée.`);
+              void navigate('/app/applications', { replace: true });
+            },
+            onError: (error) => toast.error(errorMessage(error)),
+          })
+        }
+      >
+        Les notes et les entretiens liés sont conservés, mais ils ne seront plus rattachés à cette
+        candidature.
+      </ConfirmDialog>
+    </>
+  );
+}

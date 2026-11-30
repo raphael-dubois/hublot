@@ -4,6 +4,7 @@
  * et `PublicOnly` sont des routes « layout » sans chemin.
  */
 import { createBrowserRouter } from 'react-router';
+import { AppShell } from './components/AppShell';
 import { ComingSoon } from './components/ComingSoon';
 import { FullPageLoader } from './components/FullPageLoader';
 import { RootLayout } from './components/RootLayout';
@@ -25,8 +26,16 @@ export const router = createBrowserRouter([
       {
         Component: PublicOnly,
         children: [
-          { path: 'login', Component: () => <ComingSoon title="Connexion" /> },
-          { path: 'register', Component: () => <ComingSoon title="Inscription" /> },
+          {
+            path: 'login',
+            lazy: { Component: async () => (await import('./features/auth/LoginPage')).LoginPage },
+          },
+          {
+            path: 'register',
+            lazy: {
+              Component: async () => (await import('./features/auth/RegisterPage')).RegisterPage,
+            },
+          },
         ],
       },
       {
@@ -36,7 +45,13 @@ export const router = createBrowserRouter([
       {
         Component: RequireAuth,
         children: [
-          { path: 'onboarding', Component: () => <ComingSoon title="Bienvenue" /> },
+          {
+            path: 'onboarding',
+            lazy: {
+              Component: async () =>
+                (await import('./features/onboarding/OnboardingPage')).OnboardingPage,
+            },
+          },
           {
             Component: RequireOnboarded,
             children: [
@@ -46,11 +61,37 @@ export const router = createBrowserRouter([
               },
               {
                 path: 'app',
+                Component: AppShell,
                 children: [
-                  { index: true, Component: () => <ComingSoon title="Tableau de bord" /> },
-                  { path: 'applications', Component: () => <ComingSoon title="Candidatures" /> },
-                  { path: 'applications/:id', Component: () => <ComingSoon title="Candidature" /> },
-                  { path: 'journal', Component: () => <ComingSoon title="Journal de bord" /> },
+                  {
+                    index: true,
+                    lazy: {
+                      Component: async () =>
+                        (await import('./features/dashboard/DashboardPage')).DashboardPage,
+                    },
+                  },
+                  {
+                    path: 'applications',
+                    lazy: {
+                      Component: async () =>
+                        (await import('./features/applications/ApplicationsPage')).ApplicationsPage,
+                    },
+                  },
+                  {
+                    path: 'applications/:id',
+                    lazy: {
+                      Component: async () =>
+                        (await import('./features/applications/ApplicationDetailPage'))
+                          .ApplicationDetailPage,
+                    },
+                  },
+                  {
+                    path: 'journal',
+                    lazy: {
+                      Component: async () =>
+                        (await import('./features/journal/JournalPage')).JournalPage,
+                    },
+                  },
                   { path: 'memory', Component: () => <ComingSoon title="Mémoire de carrière" /> },
                   { path: 'interviews', Component: () => <ComingSoon title="Entretiens" /> },
                   {

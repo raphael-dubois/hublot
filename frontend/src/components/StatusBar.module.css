@@ -1,0 +1,76 @@
+.wrapper {
+  display: flex;
+  align-self: stretch;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.bar {
+  display: flex;
+  gap: 2px;
+  height: 0.75rem;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--sky);
+}
+
+.segment {
+  flex-basis: 0;
+  min-width: 0.5rem;
+}
+
+[data-status='wishlist'] {
+  background: #9fbfca;
+}
+
+[data-status='applied'] {
+  background: var(--sea);
+}
+
+[data-status='interview'] {
+  background: var(--cire);
+}
+
+[data-status='offer'] {
+  background: var(--starboard);
+}
+
+[data-status='rejected'] {
+  background: #d98b80;
+}
+
+[data-status='accepted'] {
+  background: var(--ink);
+}
+
+.legend {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--step--1);
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.dot {
+  flex: none;
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 50%;
+}
+
+.label {
+  color: var(--ink-muted);
+}
+
+.count {
+  margin-left: auto;
+  font-weight: 700;
+}

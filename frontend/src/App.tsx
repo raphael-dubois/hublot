@@ -8,6 +8,7 @@ import { RouterProvider } from 'react-router/dom';
 import { onSessionExpired } from './api/client';
 import { queryKeys } from './api/keys';
 import { createQueryClient } from './api/queryClient';
+import { ToastProvider } from './design/components/Toast';
 import { loginUrlFor } from './lib/navigation';
 import { router } from './router';
 
@@ -27,7 +28,9 @@ export function App() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
+      <ToastProvider>
+        <RouterProvider router={router} />
+      </ToastProvider>
     </QueryClientProvider>
   );
 }

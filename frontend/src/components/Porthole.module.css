@@ -37,6 +37,11 @@
   stroke: var(--cire);
 }
 
+/* Progression : le soleil glisse quand sa hauteur imposée change. */
+.elevation {
+  transition: transform 700ms var(--ease-tide);
+}
+
 /* Lever de soleil : la seule séquence orchestrée de la page d'accueil. */
 .sunrise {
   animation: sunrise var(--dur-signature) var(--ease-tide) 240ms both;

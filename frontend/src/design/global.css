@@ -59,8 +59,9 @@ button:disabled {
   cursor: not-allowed;
 }
 
+/* Longueur de ligne confortable pour les paragraphes ; les listes d'interface
+   (registre, kanban, navigation) gèrent leur propre largeur. */
 p,
-li,
 dd {
   max-width: var(--measure);
   overflow-wrap: break-word;

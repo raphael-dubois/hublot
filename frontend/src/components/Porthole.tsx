@@ -73,6 +73,11 @@ export interface PortholeProps {
   tone?: 'light' | 'night';
   /** Fait lever le soleil au montage (séquence d'ouverture de l'accueil). */
   sunrise?: boolean;
+  /**
+   * Hauteur du soleil (0 à 1) imposée par l'appelant, par exemple pour
+   * figurer une progression ; le soleil glisse jusqu'à sa nouvelle position.
+   */
+  sunElevation?: number;
   /** Texte alternatif ; sans lui, le hublot est décoratif. */
   label?: string;
   className?: string;
@@ -84,6 +89,7 @@ export function Porthole({
   getLevel,
   tone = 'light',
   sunrise = false,
+  sunElevation,
   label,
   className,
 }: PortholeProps) {
@@ -169,6 +175,11 @@ export function Porthole({
   const sunX = CENTER + (palette.sunX - 0.5) * 120;
   const sunY = HORIZON_Y - 6 - palette.elevation * 56;
   const riseDistance = HORIZON_Y + SUN_R + 4 - sunY;
+  // Décalage vertical quand l'appelant impose une hauteur de soleil.
+  const elevationOffset =
+    sunElevation === undefined
+      ? 0
+      : (palette.elevation - Math.min(1, Math.max(0, sunElevation))) * 56;
 
   return (
     <svg
@@ -211,9 +222,11 @@ export function Porthole({
           className={sunrise ? styles.sunrise : undefined}
           style={sunrise ? ({ '--rise': `${riseDistance}px` } as CSSProperties) : undefined}
         >
-          <g ref={sunRef} className={styles.sun}>
-            <circle cx={sunX} cy={sunY} r={SUN_R * 2.4} fill={`url(#${id}-glow)`} />
-            <circle cx={sunX} cy={sunY} r={SUN_R} fill={palette.sun} />
+          <g className={styles.elevation} style={{ transform: `translateY(${elevationOffset}px)` }}>
+            <g ref={sunRef} className={styles.sun}>
+              <circle cx={sunX} cy={sunY} r={SUN_R * 2.4} fill={`url(#${id}-glow)`} />
+              <circle cx={sunX} cy={sunY} r={SUN_R} fill={palette.sun} />
+            </g>
           </g>
         </g>
         <path ref={seaRef} d={seaPath(0, 0)} fill={`url(#${id}-sea)`} />
