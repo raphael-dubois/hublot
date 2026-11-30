@@ -3,7 +3,7 @@
  * actions (DESIGN.md, section 4). `ButtonLink` rend un lien de navigation
  * avec la même apparence.
  */
-import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { Link, type LinkProps } from 'react-router';
 import styles from './Button.module.css';
 import { Spinner } from './Spinner';
@@ -18,7 +18,7 @@ interface ButtonLookProps {
   icon?: ReactNode;
 }
 
-export interface ButtonProps extends ButtonLookProps, ButtonHTMLAttributes<HTMLButtonElement> {
+export interface ButtonProps extends ButtonLookProps, ComponentProps<'button'> {
   /** Affiche un indicateur et désactive le bouton pendant une action. */
   loading?: boolean;
 }

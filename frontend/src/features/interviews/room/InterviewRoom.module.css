@@ -1,0 +1,235 @@
+/* Salle d'entretien : plein écran, mode nuit, tout est centré sur le hublot. */
+.room {
+  --focus-ring: 3px solid var(--cire);
+
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  background: radial-gradient(ellipse 80% 60% at 50% 28%, #183a50 0%, var(--night) 62%);
+  color: var(--night-text);
+  color-scheme: dark;
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+}
+
+.progress {
+  color: var(--night-muted);
+  font-size: var(--step--1);
+}
+
+/* Spécificité renforcée : ces réglages doivent l'emporter sur les variantes du bouton. */
+.room .ghost[data-variant] {
+  --button-fg: var(--night-text);
+}
+
+.room .ghost[data-variant]:hover {
+  --button-bg: rgb(255 255 255 / 0.08);
+  --button-fg: var(--night-text);
+}
+
+.stage {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  max-width: 46rem;
+  margin: 0 auto;
+  padding: var(--space-3) var(--space-5) var(--space-8);
+  text-align: center;
+}
+
+.porthole {
+  width: min(19rem, 40vh, 72vw);
+}
+
+.portholeSmall {
+  width: 8rem;
+}
+
+.interviewer {
+  margin-top: var(--space-2);
+  font-weight: 700;
+}
+
+.status {
+  min-height: 1.5em;
+  max-width: none;
+  color: var(--cire);
+  font-size: var(--step--1);
+}
+
+.subtitle {
+  max-width: 34ch;
+  margin-top: var(--space-4);
+  font-family: var(--font-voice);
+  font-size: var(--step-3);
+  font-style: italic;
+  line-height: 1.4;
+}
+
+.controls {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  margin-top: var(--space-5);
+}
+
+.room .primary[data-variant] {
+  --button-bg: var(--cire);
+  --button-fg: var(--ink);
+  --button-border: var(--cire);
+}
+
+.room .primary[data-variant]:hover {
+  --button-bg: #ffd866;
+  --button-fg: var(--ink);
+  --button-border: #ffd866;
+}
+
+.room .secondary[data-variant] {
+  --button-bg: transparent;
+  --button-fg: var(--night-text);
+  --button-border: var(--night-muted);
+}
+
+.room .secondary[data-variant]:hover {
+  --button-bg: rgb(255 255 255 / 0.08);
+  --button-fg: var(--night-text);
+  --button-border: var(--night-text);
+}
+
+.secondaryRow {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-3);
+}
+
+.hint,
+.muted {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 46ch;
+  color: var(--night-muted);
+  font-size: var(--step--1);
+}
+
+.lightLink {
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  background: none;
+  color: var(--night-text);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.lightLink:hover {
+  color: var(--cire);
+}
+
+.intro {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+  margin-top: var(--space-4);
+}
+
+.introTitle {
+  font-size: var(--step-4);
+  font-weight: 300;
+}
+
+.textForm {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+}
+
+.textLabel {
+  align-self: flex-start;
+  font-weight: 700;
+}
+
+.textarea {
+  width: 100%;
+  min-height: 9rem;
+  padding: var(--space-3);
+  border: 1.5px solid var(--night-line);
+  border-radius: var(--radius-surface);
+  background: var(--night-raised);
+  color: var(--night-text);
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.textarea::placeholder {
+  color: var(--night-muted);
+}
+
+.errorBox {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-4);
+  border-left: 4px solid #e07a6c;
+  border-radius: 0 var(--radius-surface) var(--radius-surface) 0;
+  background: rgb(224 122 108 / 0.14);
+}
+
+.notice {
+  max-width: 46ch;
+  color: var(--night-text);
+  font-size: var(--step--1);
+}
+
+.preview {
+  width: min(22rem, 100%);
+}
+
+.center {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  align-content: center;
+  gap: var(--space-4);
+  padding: var(--space-7) var(--space-5);
+  text-align: center;
+}
+
+.bigLine {
+  max-width: 24ch;
+  font-family: var(--font-voice);
+  font-size: var(--step-4);
+  font-style: italic;
+  font-weight: 300;
+}
+
+@media (max-height: 40rem) {
+  .porthole {
+    width: min(12rem, 30vh);
+  }
+
+  .subtitle {
+    font-size: var(--step-2);
+  }
+}
