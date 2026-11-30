@@ -1,6 +1,7 @@
 //! Table de routage de l'API : chaque route du contrat est déclarée ici,
 //! puis traitée par un handler du sous-module correspondant.
 
+pub mod applications;
 pub mod auth;
 pub mod profile;
 pub mod system;
@@ -45,6 +46,17 @@ pub fn router(state: AppState) -> Router {
         .route(
             "/api/onboarding/complete",
             post(profile::complete_onboarding),
+        )
+        // Candidatures
+        .route(
+            "/api/applications",
+            get(applications::list).post(applications::create),
+        )
+        .route(
+            "/api/applications/{id}",
+            get(applications::get)
+                .patch(applications::patch)
+                .delete(applications::delete),
         )
         .layer(DefaultBodyLimit::max(DEFAULT_BODY_LIMIT))
         .layer(RequestBodyLimitLayer::new(DEFAULT_BODY_LIMIT));
