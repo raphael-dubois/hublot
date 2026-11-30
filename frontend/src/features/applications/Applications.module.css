@@ -487,3 +487,87 @@
     font-size: var(--step--1);
   }
 }
+
+/* Analyse IA --------------------------------------------------------------- */
+
+.analysis {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  border-radius: var(--radius-surface);
+  background: var(--paper);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.analysisEmpty {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.analysisActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.analysisResult {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.analysisScore {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+}
+
+.analysisSummary {
+  font-family: var(--font-voice);
+  font-size: var(--step-2);
+  line-height: 1.4;
+}
+
+.analysisGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-5) var(--space-6);
+}
+
+.analysisList ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+  padding-left: 1.1em;
+}
+
+.analysisList li::marker {
+  color: var(--sea);
+}
+
+.analysisList[data-tone='strength'] li::marker {
+  color: var(--starboard);
+}
+
+.analysisList[data-tone='gap'] li::marker {
+  color: var(--port);
+}
+
+.analysisListTitle {
+  font-size: var(--step-0);
+}
+
+@media (max-width: 48rem) {
+  .analysisGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .analysisScore {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
