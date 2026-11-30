@@ -1,0 +1,33 @@
+.picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.notice {
+  padding: var(--space-3) var(--space-4);
+  border-left: 4px solid var(--cire);
+  border-radius: 0 var(--radius-surface) var(--radius-surface) 0;
+  background: var(--cire-soft);
+}
+
+.keyBox {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-left: 3px solid var(--ink);
+  background: var(--foam);
+}
+
+.keyActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.external {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.125rem;
+}
