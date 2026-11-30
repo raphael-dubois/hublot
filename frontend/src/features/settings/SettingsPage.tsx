@@ -1,0 +1,84 @@
+/**
+ * Paramètres (`/app/settings`) : profil et IA. Un lien
+ * `/app/settings?section=ai` ouvre directement la section IA (par exemple
+ * depuis le message « Ajouter ma clé Gemini »).
+ */
+import { useEffect } from 'react';
+import { useSearchParams } from 'react-router';
+import { useMe } from '../../api/auth';
+import { useProfile } from '../../api/profile';
+import { PageHeader } from '../../design/components/PageHeader';
+import { ErrorState, LoadingState } from '../../design/components/States';
+import { errorMessage } from '../../lib/errors';
+import { useDocumentTitle } from '../../lib/useDocumentTitle';
+import { AiProviderPicker } from '../ai/AiProviderPicker';
+import { ProfileSection } from './ProfileSection';
+import styles from './Settings.module.css';
+
+const SECTIONS = [
+  { id: 'profile', label: 'Profil' },
+  { id: 'ai', label: 'IA' },
+] as const;
+
+export function SettingsPage() {
+  useDocumentTitle('Paramètres');
+  const [params] = useSearchParams();
+  const requested = params.get('section');
+  const { data: user } = useMe();
+  const profile = useProfile();
+
+  // Ouvre la section demandée dans l'URL et y place le focus.
+  useEffect(() => {
+    if (!requested) return;
+    const heading = document.getElementById(`settings-${requested}`);
+    if (heading) {
+      heading.scrollIntoView({ block: 'start' });
+      heading.focus({ preventScroll: true });
+    }
+  }, [requested, profile.isSuccess]);
+
+  return (
+    <>
+      <PageHeader title="Paramètres" description="Votre profil et l'IA qui vous accompagne." />
+      <div className={styles.layout}>
+        <nav aria-label="Sections des paramètres" className={styles.nav}>
+          <ul>
+            {SECTIONS.map((section) => (
+              <li key={section.id}>
+                <a href={`#settings-${section.id}`}>{section.label}</a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        <div className={styles.sections}>
+          <section className={styles.section} aria-labelledby="settings-profile">
+            <h2 id="settings-profile" tabIndex={-1} className={styles.sectionTitle}>
+              Profil
+            </h2>
+            <p className={styles.sectionIntro}>
+              Ces informations personnalisent les questions du recruteur IA et l'analyse des offres.
+            </p>
+            {profile.isPending && <LoadingState />}
+            {profile.isError && (
+              <ErrorState
+                message={errorMessage(profile.error)}
+                onRetry={() => void profile.refetch()}
+              />
+            )}
+            {profile.isSuccess && user && <ProfileSection profile={profile.data} user={user} />}
+          </section>
+
+          <section className={styles.section} aria-labelledby="settings-ai">
+            <h2 id="settings-ai" tabIndex={-1} className={styles.sectionTitle}>
+              IA
+            </h2>
+            <p className={styles.sectionIntro}>
+              Choisissez qui fait tourner l'IA. Vos notes privées ne lui sont jamais envoyées.
+            </p>
+            <AiProviderPicker />
+          </section>
+        </div>
+      </div>
+    </>
+  );
+}

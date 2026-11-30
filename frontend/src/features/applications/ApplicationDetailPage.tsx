@@ -1,7 +1,7 @@
 /**
- * Détail d'une candidature (`/app/applications/:id`) : l'offre, le suivi,
- * les notes liées. L'analyse IA (P2) et les entretiens réels liés (P3)
- * viennent compléter cette page.
+ * Détail d'une candidature (`/app/applications/:id`) : l'analyse IA de
+ * l'offre, l'offre elle-même, le suivi et les notes liées. Les entretiens
+ * réels liés (P3) viennent compléter cette page.
  */
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
@@ -38,6 +38,7 @@ import { NoteEditorDrawer } from '../journal/NoteEditorDrawer';
 import { ApplicationFormDrawer } from './ApplicationFormDrawer';
 import { statusSideEffects } from './applicationForm';
 import styles from './Applications.module.css';
+import { OfferAnalysis } from './OfferAnalysis';
 
 export function ApplicationDetailPage() {
   const { id } = useParams();
@@ -122,6 +123,8 @@ export function ApplicationDetailPage() {
 
       <div className={styles.detail}>
         <div className={styles.detailMain}>
+          <OfferAnalysis application={app} />
+
           <section className={styles.section} aria-labelledby="offer-title">
             <h2 id="offer-title" className={styles.sectionTitle}>
               L'offre

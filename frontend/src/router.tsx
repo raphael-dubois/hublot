@@ -92,13 +92,25 @@ export const router = createBrowserRouter([
                         (await import('./features/journal/JournalPage')).JournalPage,
                     },
                   },
-                  { path: 'memory', Component: () => <ComingSoon title="Mémoire de carrière" /> },
+                  {
+                    path: 'memory',
+                    lazy: {
+                      Component: async () =>
+                        (await import('./features/memory/MemoryPage')).MemoryPage,
+                    },
+                  },
                   { path: 'interviews', Component: () => <ComingSoon title="Entretiens" /> },
                   {
                     path: 'interviews/:id/results',
                     Component: () => <ComingSoon title="Résultats" />,
                   },
-                  { path: 'settings', Component: () => <ComingSoon title="Paramètres" /> },
+                  {
+                    path: 'settings',
+                    lazy: {
+                      Component: async () =>
+                        (await import('./features/settings/SettingsPage')).SettingsPage,
+                    },
+                  },
                 ],
               },
             ],

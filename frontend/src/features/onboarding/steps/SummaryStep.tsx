@@ -3,6 +3,7 @@
  * vers chaque étape.
  */
 import { useFormContext } from 'react-hook-form';
+import { useAiSettings } from '../../../api/ai';
 import { Button } from '../../../design/components/Button';
 import { formatMonth } from '../../../lib/dates';
 import {
@@ -30,6 +31,14 @@ function Row({ label, value }: { label: string; value: string }) {
 export function SummaryStep({ onEdit }: SummaryStepProps) {
   const { getValues } = useFormContext<OnboardingValues>();
   const v = getValues();
+  const { data: ai } = useAiSettings();
+  const aiLabel = !ai
+    ? ''
+    : ai.provider === 'own_key'
+      ? `Votre clé Gemini (…${ai.key_last4 ?? ''})`
+      : ai.provider === 'local'
+        ? 'IA locale'
+        : 'IA Hublot';
 
   return (
     <div className={styles.stack}>
@@ -101,6 +110,20 @@ export function SummaryStep({ onEdit }: SummaryStepProps) {
             value={v.education.map((e) => `${e.degree}, ${e.school}`).join(' ; ')}
           />
           <Row label="Compétences" value={v.skills.join(', ')} />
+        </dl>
+      </section>
+
+      <section className={styles.summarySection} aria-labelledby="summary-ai">
+        <div className={styles.summaryHeader}>
+          <h2 id="summary-ai" className={styles.groupTitle}>
+            Votre IA
+          </h2>
+          <Button variant="ghost" size="sm" onClick={() => onEdit('ai')}>
+            Modifier
+          </Button>
+        </div>
+        <dl>
+          <Row label="Fournisseur" value={aiLabel} />
         </dl>
       </section>
     </div>
