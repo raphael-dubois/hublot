@@ -1,0 +1,69 @@
+# Intégration continue du backend : formatage, lint et tests (avec PostgreSQL).
+# Déclenchée uniquement quand le backend (ou ce fichier) change.
+name: backend
+
+on:
+  push:
+    paths:
+      - "backend/**"
+      - ".github/workflows/backend.yml"
+  pull_request:
+    paths:
+      - "backend/**"
+      - ".github/workflows/backend.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: fmt, clippy, tests
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: hublot
+          POSTGRES_USER: hublot
+          POSTGRES_PASSWORD: hublot
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U hublot -d hublot"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      CARGO_TERM_COLOR: always
+      # `#[sqlx::test]` crée une base temporaire par test à partir de cette URL.
+      DATABASE_URL: postgres://hublot:hublot@localhost:5432/hublot
+
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: backend
+
+      - name: Format
+        run: cargo fmt --all --check
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      - name: Tests
+        run: cargo test --workspace --locked

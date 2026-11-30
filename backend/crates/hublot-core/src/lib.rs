@@ -1,0 +1,19 @@
+//! # hublot-core
+//!
+//! Cœur métier de Hublot, **indépendant du web** : aucun type d'Axum ici.
+//! Cette bibliothèque est pensée pour être réutilisée telle quelle par la
+//! future application desktop (Tauri 2), qui n'aura qu'à fournir sa propre
+//! couche d'accès aux données (SQLite) et un fournisseur d'IA locale.
+//!
+//! Organisation :
+//! - [`error`] : l'erreur métier unique et ses codes du contrat ;
+//! - [`messages`] : les textes français affichés à l'utilisateur ;
+//! - [`repo`] : l'accès à PostgreSQL, une fonction par requête ;
+//! - [`interview`] : simulations d'entretien (limites, notation, déroulé).
+
+pub mod error;
+pub mod interview;
+pub mod messages;
+pub mod repo;
+
+pub use error::{CoreError, CoreResult, FieldErrors, Validator};

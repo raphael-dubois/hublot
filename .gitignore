@@ -1,0 +1,18 @@
+# --- Rust (backend) ---
+target/
+
+# --- Secrets : seul backend/.env.example est versionné ---
+.env
+.env.*
+!.env.example
+
+# --- Node (frontend) : partagé ici pour que la racine reste propre ---
+node_modules/
+dist/
+
+# --- Systèmes et éditeurs ---
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
