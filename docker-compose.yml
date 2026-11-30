@@ -1,0 +1,30 @@
+# Services Docker de Hublot.
+#
+#   docker compose up -d db              -> PostgreSQL seul (développement : l'API tourne avec cargo)
+#
+# Les données vivent dans le volume nommé `hublot_pgdata` :
+#   `docker compose down` les conserve, seul `docker compose down -v` les efface.
+name: hublot
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: hublot
+      POSTGRES_USER: hublot
+      POSTGRES_PASSWORD: hublot
+    ports:
+      - "5433:5432"
+    volumes:
+      - hublot_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hublot -d hublot"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  hublot_pgdata:
+    # Nom fixe (sans préfixe de projet) : c'est celui que cite le contrat d'API.
+    name: hublot_pgdata
