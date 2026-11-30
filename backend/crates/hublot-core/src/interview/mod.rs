@@ -5,6 +5,7 @@
 //! - [`scoring`] : grille fixe, score global et verdict ;
 //! - [`wav`] : vérification des réponses audio et emballage de la voix TTS.
 
+pub mod engine;
 pub mod personas;
 pub mod scoring;
 pub mod wav;
