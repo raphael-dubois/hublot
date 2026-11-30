@@ -1454,10 +1454,11 @@ export const handlers = [
         number
       >;
       for (const a of apps) byStatus[a.status] += 1;
+      // Comme le backend : la simulation la plus récente, quel que soit son statut.
       const mocks = s.mockInterviews
-        .filter((m) => m.user_id === user.id && m.interview.status === 'completed')
+        .filter((m) => m.user_id === user.id)
         .map((m) => m.interview)
-        .sort((a, b) => (b.ended_at ?? '').localeCompare(a.ended_at ?? ''));
+        .sort((a, b) => b.started_at.localeCompare(a.started_at));
       const weekAgo = Date.now() - 7 * 24 * 3600 * 1000;
       const dashboard: Dashboard = {
         applications_by_status: byStatus,

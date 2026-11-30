@@ -54,8 +54,18 @@ export function speak(text: string, language: Language): SpeechHandle {
   let sawBoundary = false;
   let speaking = false;
   const startedAt = performance.now();
+  let finish: () => void = () => undefined;
 
   const done = new Promise<void>((resolve) => {
+    let settled = false;
+    const timers: number[] = [];
+    finish = () => {
+      if (settled) return;
+      settled = true;
+      speaking = false;
+      timers.forEach((t) => window.clearTimeout(t));
+      resolve();
+    };
     utterance.onstart = () => {
       speaking = true;
     };
@@ -63,14 +73,16 @@ export function speak(text: string, language: Language): SpeechHandle {
       sawBoundary = true;
       lastBoundary = performance.now();
     };
-    utterance.onend = () => {
-      speaking = false;
-      resolve();
-    };
-    utterance.onerror = () => {
-      speaking = false;
-      resolve();
-    };
+    utterance.onend = finish;
+    utterance.onerror = finish;
+    // Garde-fous : certains navigateurs (sans voix, en mode headless) ne lisent
+    // rien et n'émettent jamais « end » ; d'autres restent bloqués en cours de phrase.
+    timers.push(
+      window.setTimeout(() => {
+        if (!speaking) finish();
+      }, 2500),
+      window.setTimeout(finish, 5000 + text.length * 120),
+    );
   });
 
   synth.speak(utterance);
@@ -78,8 +90,8 @@ export function speak(text: string, language: Language): SpeechHandle {
   return {
     done,
     cancel: () => {
-      speaking = false;
       synth.cancel();
+      finish();
     },
     getLevel: () => {
       if (!speaking) return 0;
