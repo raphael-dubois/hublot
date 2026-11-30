@@ -194,3 +194,15 @@ pub async fn delete(pool: &PgPool, user_id: Uuid, id: Uuid) -> CoreResult<()> {
     }
     Ok(())
 }
+
+/// Tous les entretiens réels (export RGPD).
+pub async fn list_all(pool: &PgPool, user_id: Uuid) -> CoreResult<Vec<RealInterview>> {
+    Ok(sqlx::query_as::<_, RealInterview>(concat!(
+        "SELECT ",
+        real_interview_columns!(),
+        " FROM real_interviews WHERE user_id = $1 ORDER BY date, round_number, id"
+    ))
+    .bind(user_id)
+    .fetch_all(pool)
+    .await?)
+}

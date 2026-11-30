@@ -1,10 +1,12 @@
 //! Table de routage de l'API : chaque route du contrat est déclarée ici,
 //! puis traitée par un handler du sous-module correspondant.
 
+pub mod account;
 pub mod ai_settings;
 pub mod applications;
 pub mod auth;
 pub mod dashboard;
+pub mod linkedin;
 pub mod mock_interviews;
 pub mod notes;
 pub mod profile;
@@ -44,12 +46,21 @@ pub fn router(state: AppState) -> Router {
         .route("/api/auth/login", post(auth::login))
         .route("/api/auth/logout", post(auth::logout))
         .route("/api/auth/me", get(auth::me))
+        .route("/api/auth/password", post(account::change_password))
+        // Connexion LinkedIn (OpenID Connect)
+        .route("/api/auth/linkedin/start", get(linkedin::start))
+        .route("/api/auth/linkedin/callback", get(linkedin::callback))
+        .route("/api/auth/linkedin", delete(linkedin::unlink))
         // Profil, compte et onboarding
         .route(
             "/api/profile",
             get(profile::get_profile).put(profile::put_profile),
         )
-        .route("/api/account", patch(profile::patch_account))
+        .route(
+            "/api/account",
+            patch(profile::patch_account).delete(account::delete_account),
+        )
+        .route("/api/account/export", get(account::export))
         .route(
             "/api/onboarding/complete",
             post(profile::complete_onboarding),

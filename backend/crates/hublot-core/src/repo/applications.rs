@@ -238,3 +238,15 @@ pub async fn follow_ups_due(
     .fetch_all(pool)
     .await?)
 }
+
+/// Toutes les candidatures (export RGPD), des plus anciennes aux plus récentes.
+pub async fn list_all(pool: &PgPool, user_id: Uuid) -> CoreResult<Vec<Application>> {
+    Ok(sqlx::query_as::<_, Application>(concat!(
+        "SELECT ",
+        application_columns!(),
+        " FROM applications WHERE user_id = $1 ORDER BY created_at, id"
+    ))
+    .bind(user_id)
+    .fetch_all(pool)
+    .await?)
+}

@@ -337,3 +337,15 @@ pub async fn criteria_averages(
     .fetch_all(pool)
     .await?)
 }
+
+/// Toutes les simulations (export RGPD), des plus anciennes aux plus récentes.
+pub async fn list_all(pool: &PgPool, user_id: Uuid) -> CoreResult<Vec<MockInterview>> {
+    Ok(sqlx::query_as::<_, MockInterview>(concat!(
+        "SELECT ",
+        mock_columns!(),
+        " FROM mock_interviews WHERE user_id = $1 ORDER BY started_at, id"
+    ))
+    .bind(user_id)
+    .fetch_all(pool)
+    .await?)
+}

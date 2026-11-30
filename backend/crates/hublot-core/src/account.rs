@@ -1,0 +1,81 @@
+//! Données personnelles (RGPD) : export complet du compte.
+//!
+//! L'export contient **toutes** les données de l'utilisateur (y compris ses
+//! notes privées : ce sont ses données), mais **jamais** le hash du mot de
+//! passe ni la clé API personnelle (même chiffrée).
+
+use chrono::{DateTime, NaiveDate, SubsecRound, Utc};
+use serde::Serialize;
+use sqlx::PgPool;
+
+use crate::domain::AiProviderKind;
+use crate::domain::application::Application;
+use crate::domain::interview::{MockInterviewDetail, RealInterview};
+use crate::domain::note::Note;
+use crate::domain::profile::Profile;
+use crate::domain::serde_ext::utc_seconds;
+use crate::domain::story::CareerStory;
+use crate::domain::user::User;
+use crate::error::CoreResult;
+use crate::interview::engine;
+use crate::repo;
+
+/// Contenu du fichier `hublot-export.json`.
+#[derive(Debug, Serialize)]
+pub struct AccountExport {
+    pub format: &'static str,
+    #[serde(serialize_with = "utc_seconds")]
+    pub exported_at: DateTime<Utc>,
+    pub user: User,
+    pub profile: Option<Profile>,
+    pub ai_settings: ExportedAiSettings,
+    pub ai_usage: Vec<ExportedAiUsage>,
+    pub applications: Vec<Application>,
+    pub notes: Vec<Note>,
+    pub career_stories: Vec<CareerStory>,
+    pub real_interviews: Vec<RealInterview>,
+    pub mock_interviews: Vec<MockInterviewDetail>,
+}
+
+/// Réglages IA exportés : jamais la clé, même chiffrée.
+#[derive(Debug, Serialize)]
+pub struct ExportedAiSettings {
+    pub provider: AiProviderKind,
+    pub has_own_key: bool,
+}
+
+/// Consommation de l'IA pour un jour donné.
+#[derive(Debug, Serialize)]
+pub struct ExportedAiUsage {
+    pub day: NaiveDate,
+    pub count: i32,
+}
+
+/// Rassemble toutes les données d'un utilisateur.
+pub async fn export(pool: &PgPool, user: &User) -> CoreResult<AccountExport> {
+    let ai = repo::ai_settings::get(pool, user.id).await?;
+    let mut mock_interviews = Vec::new();
+    for interview in repo::mock_interviews::list_all(pool, user.id).await? {
+        mock_interviews.push(engine::detail(pool, user.id, interview.id).await?);
+    }
+    Ok(AccountExport {
+        format: "hublot-export-v1",
+        exported_at: Utc::now().trunc_subsecs(0),
+        user: user.clone(),
+        profile: repo::profiles::get(pool, user.id).await.ok(),
+        ai_settings: ExportedAiSettings {
+            provider: ai.provider,
+            has_own_key: ai.sealed_key().is_some(),
+        },
+        ai_usage: repo::ai_settings::usage_history(pool, user.id)
+            .await?
+            .into_iter()
+            .map(|(day, count)| ExportedAiUsage { day, count })
+            .collect(),
+        applications: repo::applications::list_all(pool, user.id).await?,
+        notes: repo::notes::list_all(pool, user.id).await?,
+        career_stories: repo::stories::list_recent(pool, user.id, i64::MAX).await?,
+        real_interviews: repo::real_interviews::list_all(pool, user.id).await?,
+        mock_interviews,
+    })
+}
