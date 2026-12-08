@@ -21,7 +21,9 @@
     "vitest.config.ts",
     "playwright.config.ts",
     "playwright.integration.config.ts",
+    "playwright.smoke.config.ts",
     "tests/e2e",
-    "tests/integration"
+    "tests/integration",
+    "tests/smoke"
   ]
 }

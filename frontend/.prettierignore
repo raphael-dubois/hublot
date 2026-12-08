@@ -2,8 +2,10 @@ dist
 coverage
 playwright-report
 playwright-report-integration
+playwright-report-smoke
 test-results
 test-results-integration
+test-results-smoke
 public/mockServiceWorker.js
 package-lock.json
 *.md
