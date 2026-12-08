@@ -166,6 +166,7 @@ Chaque table est rattachée à `users` (suppression en cascade). Le détail des 
   2. Chaque membre a ouvert **une Issue par phase** (P0 à P4) avec une checklist, étiquetée `backend` ou `frontend` ; le label `contract` est réservé aux questions sur le contrat.
   3. À la fin de chaque phase, une **pull request** de la branche vers `main` décrit le travail, montre des captures et donne les commandes de test, puis ferme l'Issue (`Closes #n`).
   4. Les PR sont relues et fusionnées par un humain, jamais par l'agent qui les a écrites.
+  5. La phase **P5** (intégration front/back et mise en production) a suivi la même méthode : un agent a vérifié que les deux parties se comprennent, ouvert **une Issue par problème** (labels `bug`, `contract`, `devops`…), puis tout réglé dans **une PR finale**.
 - **Commits** : Conventional Commits en anglais (`feat(interview): …`), chaque commit avec un corps *What / Why / How to test*.
 
 | Phase | Backend (`back`) | Frontend (`front`) |
@@ -174,7 +175,8 @@ Chaque table est rattachée à `users` (suppression en cascade). Le détail des 
 | P1 Socle | [#13](https://github.com/raphael-dubois/hublot/pull/13), fusionnée | [#14](https://github.com/raphael-dubois/hublot/pull/14), fusionnée |
 | P2 IA | [#16](https://github.com/raphael-dubois/hublot/pull/16), fusionnée | [#15](https://github.com/raphael-dubois/hublot/pull/15), fusionnée |
 | P3 Entretiens | [#17](https://github.com/raphael-dubois/hublot/pull/17), fusionnée | [#18](https://github.com/raphael-dubois/hublot/pull/18), fusionnée |
-| P4 Compte et LinkedIn | en cours (Issue [#10](https://github.com/raphael-dubois/hublot/issues/10)) | [#19](https://github.com/raphael-dubois/hublot/pull/19), en relecture |
+| P4 Compte et LinkedIn | [#20](https://github.com/raphael-dubois/hublot/pull/20), fusionnée | [#19](https://github.com/raphael-dubois/hublot/pull/19), fusionnée |
+| P5 Intégration et déploiement | une Issue par problème ([#21](https://github.com/raphael-dubois/hublot/issues/21) à [#28](https://github.com/raphael-dubois/hublot/issues/28)), réglées ensemble par [#29](https://github.com/raphael-dubois/hublot/pull/29), en relecture | (même PR) |
 
 > **À relire et personnaliser par le binôme** : précisez ici qui a relu et fusionné chaque PR, et ajoutez les éventuels échanges ou ajustements faits à la main.
 
