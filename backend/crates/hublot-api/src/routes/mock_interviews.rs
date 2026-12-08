@@ -88,14 +88,21 @@ pub async fn delete(
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// Lit les champs multipart. L'audio est lu morceau par morceau : dès qu'il
-/// dépasse `max_audio_bytes`, la requête est refusée (`413`) sans attendre la
-/// fin du transfert. Il n'est jamais écrit sur disque ni en base.
+/// Lit les champs multipart. L'audio est lu morceau par morceau et n'est
+/// jamais écrit sur disque ni en base.
+///
+/// Au-delà de `max_audio_bytes`, la suite de l'envoi est **lue puis jetée**
+/// (sans être gardée en mémoire) avant de répondre `413`. Répondre en plein
+/// envoi ferait fermer la connexion pendant que le client écrit encore : un
+/// proxy (Vite, nginx, cloudflared) le vit comme une panne et renvoie un `502`
+/// vide au navigateur. La limite de corps de la route (`UPLOAD_BODY_LIMIT`)
+/// borne ce qui est ainsi lu.
 async fn read_submission(mut multipart: Multipart) -> ApiResult<AnswerSubmission> {
     let mut index: Option<String> = None;
     let mut audio: Option<Vec<u8>> = None;
     let mut text: Option<String> = None;
     let mut duration: Option<String> = None;
+    let mut audio_too_large = false;
 
     while let Some(mut field) = multipart.next_field().await.map_err(multipart_error)? {
         match field.name().unwrap_or_default() {
@@ -105,16 +112,26 @@ async fn read_submission(mut multipart: Multipart) -> ApiResult<AnswerSubmission
             "audio" => {
                 let mut bytes = Vec::new();
                 while let Some(chunk) = field.chunk().await.map_err(multipart_error)? {
+                    if audio_too_large {
+                        continue;
+                    }
                     if bytes.len() + chunk.len() > MAX_AUDIO_BYTES {
-                        return Err(CoreError::PayloadTooLarge.into());
+                        audio_too_large = true;
+                        bytes = Vec::new();
+                        continue;
                     }
                     bytes.extend_from_slice(&chunk);
                 }
-                audio = Some(bytes);
+                if !audio_too_large {
+                    audio = Some(bytes);
+                }
             }
             // Champ inconnu : ignoré (compatibilité ascendante).
             _ => {}
         }
+    }
+    if audio_too_large {
+        return Err(CoreError::PayloadTooLarge.into());
     }
 
     let mut v = Validator::new();
