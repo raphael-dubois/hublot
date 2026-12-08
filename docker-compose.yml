@@ -1,7 +1,11 @@
-# Services Docker de Hublot.
+# Services Docker de Hublot, pour le développement.
 #
-#   docker compose up -d db              -> PostgreSQL seul (développement : l'API tourne avec cargo)
-#   docker compose --profile full up     -> PostgreSQL + API compilée dans Docker (sans installer Rust)
+#   docker compose up -d db              -> PostgreSQL seul (l'API tourne avec cargo)
+#   docker compose --profile full up     -> PostgreSQL + API + frontend (nginx), comme en
+#                                           production : http://localhost:8081
+#
+# La production (serveur Debian derrière Cloudflare Tunnel) a son propre
+# fichier : deploy/docker-compose.yml (voir docs/DEPLOYMENT.md).
 #
 # Les données vivent dans le volume nommé `hublot_pgdata` :
 #   `docker compose down` les conserve, seul `docker compose down -v` les efface.
@@ -43,6 +47,29 @@ services:
       - "8080:8080"
     depends_on:
       db:
+        condition: service_healthy
+    networks:
+      default:
+        # Nom utilisé par nginx (frontend/nginx/default.conf), comme en production.
+        aliases:
+          - hublot-api
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8080/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  web:
+    profiles: ["full"]
+    # Image de production du frontend : SPA servie par nginx, /api relayé à l'API.
+    build:
+      context: ./frontend
+    restart: unless-stopped
+    ports:
+      - "8081:8080"
+    depends_on:
+      api:
         condition: service_healthy
 
 volumes:
