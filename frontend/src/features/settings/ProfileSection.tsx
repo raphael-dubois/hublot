@@ -4,7 +4,7 @@
  */
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
-import { Controller, FormProvider, type Path, useForm } from 'react-hook-form';
+import { Controller, FormProvider, useForm } from 'react-hook-form';
 import { isApiError } from '../../api/client';
 import { useSaveProfile } from '../../api/profile';
 import type { Profile, Situation, User } from '../../api/types';
@@ -21,6 +21,7 @@ import {
   toFormValues,
   toProfileInput,
 } from '../onboarding/schema';
+import { placeProfileErrors, profileErrorSummary } from '../onboarding/serverErrors';
 import { BackgroundStep } from '../onboarding/steps/BackgroundStep';
 import { CapStep } from '../onboarding/steps/CapStep';
 import styles from './Settings.module.css';
@@ -42,10 +43,8 @@ export function ProfileSection({ profile, user }: { profile: Profile; user: User
       toast.success('Profil enregistré.');
     } catch (error) {
       if (isApiError(error, 'VALIDATION_ERROR') && error.details) {
-        for (const [field, message] of Object.entries(error.details)) {
-          methods.setError(field as Path<OnboardingValues>, { type: 'server', message });
-        }
-        setFormError('Certaines informations sont à corriger.');
+        const { leftovers } = placeProfileErrors(error.details, methods.setError);
+        setFormError(profileErrorSummary('Certaines informations sont à corriger.', leftovers));
         return;
       }
       setFormError(errorMessage(error));

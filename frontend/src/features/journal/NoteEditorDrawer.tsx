@@ -147,6 +147,8 @@ export function NoteEditor({ note, defaults, onDone }: NoteEditorProps) {
                 {...c}
                 value={field.value}
                 onChange={field.onChange}
+                maxTags={20}
+                maxTagLength={40}
                 placeholder="postgres, management…"
               />
             )}

@@ -11,7 +11,10 @@ interface TagInputProps extends ControlProps {
   value: string[];
   onChange: (tags: string[]) => void;
   placeholder?: string;
+  /** Nombre maximal de mots (celui de l'API pour ce champ). */
   maxTags?: number;
+  /** Longueur maximale d'un mot (celle de l'API pour ce champ). */
+  maxTagLength?: number;
 }
 
 export function TagInput({
@@ -19,6 +22,7 @@ export function TagInput({
   onChange,
   placeholder,
   maxTags = 30,
+  maxTagLength,
   ...control
 }: TagInputProps) {
   const [draft, setDraft] = useState('');
@@ -69,6 +73,7 @@ export function TagInput({
         {...control}
         className={styles.input}
         value={draft}
+        maxLength={maxTagLength}
         placeholder={placeholder}
         onChange={(event) => setDraft(event.target.value)}
         onKeyDown={onKeyDown}

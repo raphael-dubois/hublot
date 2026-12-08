@@ -17,10 +17,27 @@ import { CONTRACT_TYPES, EXPERIENCE_LEVELS, LANGUAGES, SITUATIONS } from '../../
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 const monthMessage = 'Mois attendu au format AAAA-MM.';
 
+/**
+ * Limites du profil, identiques à celles de l'API (contrat, objet `Profile`) :
+ * un profil accepté ici n'est jamais refusé par le serveur.
+ */
+export const PROFILE_LIMITS = {
+  /** Intitulé, entreprise, diplôme, établissement. */
+  shortText: 200,
+  /** Expériences ou formations au maximum. */
+  maxItems: 50,
+  /** Caractères par compétence. */
+  skillLength: 80,
+  yearMin: 1950,
+  yearMax: 2100,
+} as const;
+const shortTextMessage = `${PROFILE_LIMITS.shortText} caractères au maximum.`;
+const shortText = () => z.string().trim().max(PROFILE_LIMITS.shortText, shortTextMessage);
+
 const experienceSchema = z
   .object({
-    title: z.string().trim().min(1, "Indiquez l'intitulé du poste."),
-    company: z.string().trim().min(1, "Indiquez l'entreprise."),
+    title: shortText().min(1, "Indiquez l'intitulé du poste."),
+    company: shortText().min(1, "Indiquez l'entreprise."),
     start_date: z.string().regex(MONTH, monthMessage),
     ongoing: z.boolean(),
     end_date: z.string(),
@@ -37,9 +54,18 @@ const experienceSchema = z
   });
 
 const educationSchema = z.object({
-  degree: z.string().trim().min(1, 'Indiquez le diplôme.'),
-  school: z.string().trim().min(1, "Indiquez l'établissement."),
-  year: z.string().regex(/^(\d{4})?$/, 'Année sur quatre chiffres.'),
+  degree: shortText().min(1, 'Indiquez le diplôme.'),
+  school: shortText().min(1, "Indiquez l'établissement."),
+  year: z
+    .string()
+    .trim()
+    .regex(/^(\d{4})?$/, 'Année sur quatre chiffres.')
+    .refine(
+      (year) =>
+        year === '' ||
+        (Number(year) >= PROFILE_LIMITS.yearMin && Number(year) <= PROFILE_LIMITS.yearMax),
+      `Année entre ${PROFILE_LIMITS.yearMin} et ${PROFILE_LIMITS.yearMax}.`,
+    ),
 });
 
 export const onboardingSchema = z
@@ -59,8 +85,8 @@ export const onboardingSchema = z
     location: z.string().trim().max(120, '120 caractères au maximum.'),
     interview_language: z.enum(LANGUAGES as [Language, ...Language[]]),
     current_job: z.object({
-      title: z.string().trim(),
-      company: z.string().trim(),
+      title: shortText(),
+      company: shortText(),
       since: z.string(),
     }),
     experiences: z.array(experienceSchema),
