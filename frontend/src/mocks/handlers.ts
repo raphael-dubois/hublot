@@ -372,84 +372,119 @@ function realInterviewFields(
   return out;
 }
 
+/**
+ * Messages et limites du profil, identiques au backend (`hublot-core`,
+ * `domain/profile.rs`) : le backend simulé doit refuser exactement ce que
+ * refuse le vrai, avec les mêmes clés d'erreur.
+ */
+const PROFILE_MESSAGES = {
+  required: 'Ce champ est obligatoire.',
+  tooLong: 'Ce texte est trop long.',
+  tooMany: "Cette liste contient trop d'éléments.",
+  month: 'Format attendu : AAAA-MM.',
+  year: "L'année doit être comprise entre 1950 et 2100.",
+} as const;
+const PROFILE_MAX_ITEMS = 50;
+
+/**
+ * `PUT /api/profile`. Comme le backend, une erreur dans une expérience, une
+ * formation ou l'emploi actuel est rattachée au champ de premier niveau
+ * (`education`, et non `education.2.year`), et un sous-champ facultatif vide
+ * devient `null`.
+ */
 function validateProfile(body: Record<string, unknown>): { profile?: Profile; details: Details } {
   const v = new Validator(body);
-  const situation = v.enumValue('situation', SITUATIONS, { required: true });
-  const contractTypes = v.raw('contract_types');
-  if (!Array.isArray(contractTypes) || !contractTypes.every((c) => isOneOf(CONTRACT_TYPES, c))) {
-    v.fail('contract_types', 'Liste de types de contrat attendue.');
+  const situation = v.enumValue('situation', SITUATIONS) ?? 'job_seeking';
+  const rawContracts = v.raw('contract_types') ?? [];
+  if (!Array.isArray(rawContracts) || !rawContracts.every((c) => isOneOf(CONTRACT_TYPES, c))) {
+    v.fail('contract_types', 'Valeur non reconnue.');
   }
   const level = v.enumValue('experience_level', EXPERIENCE_LEVELS, { nullable: true });
-  const language = v.enumValue('interview_language', LANGUAGES, { required: true });
-  const skills = v.optionalStringList('skills', 50, 40) ?? [];
-  if (!v.has('skills')) v.fail('skills', 'Liste de compétences attendue.');
+  const language = v.enumValue('interview_language', LANGUAGES) ?? 'fr';
 
-  const experiences: Experience[] = [];
-  const rawExperiences = v.raw('experiences');
-  if (!Array.isArray(rawExperiences)) v.fail('experiences', 'Liste attendue.');
-  else
-    rawExperiences.forEach((raw: unknown, i) => {
-      const e = (raw ?? {}) as Record<string, unknown>;
-      const title = typeof e.title === 'string' ? e.title.trim() : '';
-      const company = typeof e.company === 'string' ? e.company.trim() : '';
-      if (!title) v.fail(`experiences.${i}.title`, "L'intitulé est obligatoire.");
-      if (!company) v.fail(`experiences.${i}.company`, "L'entreprise est obligatoire.");
-      if (!isMonth(e.start_date))
-        v.fail(`experiences.${i}.start_date`, 'Mois de début invalide (AAAA-MM).');
-      if (e.end_date !== null && e.end_date !== undefined && !isMonth(e.end_date))
-        v.fail(`experiences.${i}.end_date`, 'Mois de fin invalide (AAAA-MM).');
-      experiences.push({
-        title,
-        company,
-        start_date: typeof e.start_date === 'string' ? e.start_date : '',
-        end_date: typeof e.end_date === 'string' ? e.end_date : null,
-        description:
-          typeof e.description === 'string' && e.description.trim() ? e.description.trim() : null,
-      });
-    });
+  /** Texte nettoyé, `null` s'il est vide (ou obligatoire et absent : erreur). */
+  const text = (key: string, value: unknown, max: number, required = false): string | null => {
+    const trimmed = typeof value === 'string' ? value.trim() : '';
+    if (!trimmed) {
+      if (required) v.fail(key, PROFILE_MESSAGES.required);
+      return null;
+    }
+    if ([...trimmed].length > max) v.fail(key, PROFILE_MESSAGES.tooLong);
+    return trimmed;
+  };
+  const month = (key: string, value: unknown): string | null => {
+    const cleaned = text(key, value, 7);
+    if (cleaned !== null && !isMonth(cleaned)) v.fail(key, PROFILE_MESSAGES.month);
+    return cleaned;
+  };
+  const items = (key: string): Record<string, unknown>[] => {
+    const raw = v.raw(key) ?? [];
+    if (!Array.isArray(raw)) {
+      v.fail(key, 'Liste attendue.');
+      return [];
+    }
+    if (raw.length > PROFILE_MAX_ITEMS) v.fail(key, PROFILE_MESSAGES.tooMany);
+    return raw.map((item: unknown) => (item ?? {}) as Record<string, unknown>);
+  };
 
-  const education: Education[] = [];
-  const rawEducation = v.raw('education');
-  if (!Array.isArray(rawEducation)) v.fail('education', 'Liste attendue.');
-  else
-    rawEducation.forEach((raw: unknown, i) => {
-      const e = (raw ?? {}) as Record<string, unknown>;
-      const degree = typeof e.degree === 'string' ? e.degree.trim() : '';
-      const school = typeof e.school === 'string' ? e.school.trim() : '';
-      if (!degree) v.fail(`education.${i}.degree`, 'Le diplôme est obligatoire.');
-      if (!school) v.fail(`education.${i}.school`, "L'établissement est obligatoire.");
-      const year = e.year === null || e.year === undefined ? null : Number(e.year);
-      if (year !== null && (!Number.isInteger(year) || year < 1950 || year > 2100))
-        v.fail(`education.${i}.year`, 'Année invalide.');
-      education.push({ degree, school, year });
-    });
+  const targetRole = text('target_role', v.raw('target_role'), 200);
+  const location = text('location', v.raw('location'), 200);
+  const summary = text('summary', v.raw('summary'), 5000);
+
+  const skills: string[] = [];
+  const rawSkills = v.raw('skills') ?? [];
+  if (!Array.isArray(rawSkills) || rawSkills.some((skill) => typeof skill !== 'string')) {
+    v.fail('skills', 'Liste de textes attendue.');
+  } else {
+    for (const raw of rawSkills as string[]) {
+      const skill = raw.trim();
+      if (!skill) continue;
+      if ([...skill].length > 80) {
+        v.fail('skills', PROFILE_MESSAGES.tooLong);
+        continue;
+      }
+      if (!skills.some((known) => known.toLowerCase() === skill.toLowerCase())) skills.push(skill);
+    }
+    if (skills.length > PROFILE_MAX_ITEMS) v.fail('skills', PROFILE_MESSAGES.tooMany);
+  }
+
+  const experiences: Experience[] = items('experiences').map((e) => ({
+    title: text('experiences', e.title, 200, true) ?? '',
+    company: text('experiences', e.company, 200),
+    start_date: month('experiences', e.start_date),
+    end_date: month('experiences', e.end_date),
+    description: text('experiences', e.description, 5000),
+  }));
+
+  const education: Education[] = items('education').map((e) => {
+    const year = e.year === null || e.year === undefined ? null : Number(e.year);
+    if (year !== null && !(Number.isInteger(year) && year >= 1950 && year <= 2100)) {
+      v.fail('education', PROFILE_MESSAGES.year);
+    }
+    return {
+      degree: text('education', e.degree, 200, true) ?? '',
+      school: text('education', e.school, 200),
+      year,
+    };
+  });
 
   let currentJob: Profile['current_job'] = null;
   const rawJob = v.raw('current_job');
   if (rawJob !== null && rawJob !== undefined) {
-    const j = rawJob as Record<string, unknown>;
-    if (typeof j.title !== 'string' || !j.title.trim())
-      v.fail('current_job.title', "L'intitulé est obligatoire.");
-    if (typeof j.company !== 'string' || !j.company.trim())
-      v.fail('current_job.company', "L'entreprise est obligatoire.");
-    if (!isMonth(j.since)) v.fail('current_job.since', 'Mois invalide (AAAA-MM).');
+    const job = rawJob as Record<string, unknown>;
     currentJob = {
-      title: typeof j.title === 'string' ? j.title.trim() : '',
-      company: typeof j.company === 'string' ? j.company.trim() : '',
-      since: typeof j.since === 'string' ? j.since : '',
+      title: text('current_job', job.title, 200, true) ?? '',
+      company: text('current_job', job.company, 200),
+      since: month('current_job', job.since),
     };
   }
 
-  const targetRole = v.optionalString('target_role', 120) ?? null;
-  const location = v.optionalString('location', 120) ?? null;
-  const summary = v.optionalString('summary', 2000) ?? null;
-
-  if (!v.ok || !situation || !language) return { details: v.details };
+  if (!v.ok) return { details: v.details };
   return {
     details: {},
     profile: {
       situation,
-      contract_types: Array.from(new Set(contractTypes as Profile['contract_types'])),
+      contract_types: Array.from(new Set(rawContracts as Profile['contract_types'])),
       target_role: targetRole,
       experience_level: level ?? null,
       location,
@@ -622,7 +657,7 @@ export const handlers = [
         if (typeof current !== 'string' || current.length === 0) {
           v.fail('current_password', 'Saisissez votre mot de passe actuel.');
         } else if (current !== user.password) {
-          v.fail('current_password', 'Mot de passe actuel incorrect.');
+          v.fail('current_password', 'Le mot de passe actuel est incorrect.');
         }
       }
       if (!v.ok) return errors.validation(v.details);

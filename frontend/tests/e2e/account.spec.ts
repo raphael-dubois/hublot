@@ -52,7 +52,7 @@ test('the password is changed, the data exported and the account deleted', async
   await password.getByLabel('Nouveau mot de passe', { exact: true }).fill('nouveau-mot-de-passe');
   await password.getByLabel('Confirmez le nouveau mot de passe').fill('nouveau-mot-de-passe');
   await password.getByRole('button', { name: 'Modifier le mot de passe' }).click();
-  await expect(password.getByText('Mot de passe actuel incorrect.')).toBeVisible();
+  await expect(password.getByText('Le mot de passe actuel est incorrect.')).toBeVisible();
   await expect(page).toHaveURL(/\/app\/settings/);
 
   await password.getByLabel('Mot de passe actuel').fill('ancien-mot-de-passe');

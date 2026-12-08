@@ -13,7 +13,7 @@ export function RoomPreview() {
   return (
     <figure className={styles.previewFigure}>
       <figcaption className="visually-hidden">
-        Aperçu de la salle d'entretien : le hublot de Karim, lead développeur, la question en
+        Aperçu de la salle d'entretien : le hublot de Thomas, lead développeur, la question en
         sous-titre et le bouton « J'ai terminé ».
       </figcaption>
       <div className={styles.preview} inert aria-hidden="true">
@@ -24,8 +24,8 @@ export function RoomPreview() {
         <div className={styles.previewPorthole}>
           <Porthole hour="noon" tone="night" />
         </div>
-        <p className={styles.previewName}>Karim, lead développeur</p>
-        <p className={styles.previewState}>Karim vous écoute</p>
+        <p className={styles.previewName}>Thomas, lead développeur</p>
+        <p className={styles.previewState}>Thomas vous écoute</p>
         <p className={styles.previewSubtitle}>
           {quoteFr(
             'Comment concevriez-vous une API de réservation capable de tenir un pic de trafic ?',
