@@ -133,6 +133,8 @@ export function toFormValues(profile: Profile | undefined, user: User): Onboardi
     experience_level: profile?.experience_level ?? '',
     location: profile?.location ?? '',
     interview_language: profile?.interview_language ?? 'fr',
+    // Seuls les intitulés et les diplômes sont garantis par l'API : tout
+    // le reste peut valoir `null` et devient un champ vide.
     current_job: {
       title: profile?.current_job?.title ?? '',
       company: profile?.current_job?.company ?? '',
@@ -140,15 +142,15 @@ export function toFormValues(profile: Profile | undefined, user: User): Onboardi
     },
     experiences: (profile?.experiences ?? []).map((e) => ({
       title: e.title,
-      company: e.company,
-      start_date: e.start_date,
+      company: e.company ?? '',
+      start_date: e.start_date ?? '',
       ongoing: e.end_date === null,
       end_date: e.end_date ?? '',
       description: e.description ?? '',
     })),
     education: (profile?.education ?? []).map((e) => ({
       degree: e.degree,
-      school: e.school,
+      school: e.school ?? '',
       year: e.year === null ? '' : String(e.year),
     })),
     skills: profile?.skills ?? [],

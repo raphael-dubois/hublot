@@ -46,6 +46,23 @@ describe('personalization', () => {
     ).toBe('Vous êtes développeuse chez Acme depuis mars 2025.');
   });
 
+  it('skips the company and the start month when the API sends null', () => {
+    expect(
+      capSentence({
+        ...base,
+        situation: 'employed',
+        current_job: { title: 'Développeuse', company: null, since: null },
+      }),
+    ).toBe('Vous êtes développeuse.');
+    expect(
+      capSentence({
+        ...base,
+        situation: 'employed',
+        current_job: { title: 'Développeuse', company: 'Acme', since: null },
+      }),
+    ).toBe('Vous êtes développeuse chez Acme.');
+  });
+
   it('returns null without a target role', () => {
     expect(capSentence({ ...base, target_role: null })).toBeNull();
   });
