@@ -229,4 +229,39 @@ mod tests {
         let err = input.validate().unwrap_err();
         assert_eq!(err.details().unwrap()["experiences"], msg::INVALID_MONTH);
     }
+
+    /// Contrat, section 1.2 : l'erreur d'un élément de liste est rattachée à
+    /// la liste, et son message suffit à la comprendre (plage attendue).
+    #[test]
+    fn invalid_year_is_reported_on_the_education_list_with_the_range() {
+        let input: ProfileInput = serde_json::from_value(serde_json::json!({
+            "education": [
+                { "degree": "Licence", "school": "Lyon", "year": 2020 },
+                { "degree": "Master", "school": "Lyon", "year": 1949 }
+            ]
+        }))
+        .unwrap();
+        let err = input.validate().unwrap_err();
+        let details = err.details().unwrap();
+        assert_eq!(details.len(), 1);
+        assert_eq!(details["education"], msg::INVALID_YEAR);
+        assert!(msg::INVALID_YEAR.contains("1950") && msg::INVALID_YEAR.contains("2100"));
+    }
+
+    #[test]
+    fn empty_optional_sub_fields_become_null() {
+        let input: ProfileInput = serde_json::from_value(serde_json::json!({
+            "experiences": [{ "title": "Dev", "company": " ", "start_date": "" }],
+            "education": [{ "degree": "Master", "school": "" }],
+            "current_job": { "title": "Dev", "company": null }
+        }))
+        .unwrap();
+        let profile = input.validate().unwrap();
+        assert_eq!(profile.experiences[0].company, None);
+        assert_eq!(profile.experiences[0].start_date, None);
+        assert_eq!(profile.education[0].school, None);
+        assert_eq!(profile.education[0].year, None);
+        let job = profile.current_job.unwrap();
+        assert_eq!((job.company, job.since), (None, None));
+    }
 }
