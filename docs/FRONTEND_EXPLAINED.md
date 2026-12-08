@@ -34,6 +34,8 @@ npm run typecheck   # tsc --noEmit
 npm test            # Vitest (tests unitaires et de composants)
 npm run build       # build de production dans dist/
 npm run e2e         # Playwright, contre l'API simulée
+npm run e2e:integration   # Playwright, contre la vraie API (section 11)
+npm run e2e:smoke   # vérification d'une instance en ligne, en lecture seule
 ```
 
 ## 3. L'arborescence
@@ -56,7 +58,11 @@ frontend/
 │   ├── features/          une page ou un parcours par dossier
 │   ├── lib/               utilitaires : dates, libellés, typographie, formulaires
 │   └── test/              préparation des tests Vitest
-├── tests/e2e/             tests Playwright (et captures d'écran du README)
+├── tests/e2e/             tests Playwright contre l'API simulée (et captures du README)
+├── tests/integration/     tests Playwright contre la vraie API (playwright.integration.config.ts)
+├── tests/smoke/           vérification après déploiement (playwright.smoke.config.ts)
+├── Dockerfile             image de production : build Vite, puis nginx
+├── nginx/                 configuration nginx : SPA, relais /api, en-têtes de sécurité
 └── .env.example           variables d'environnement documentées
 ```
 
@@ -130,6 +136,7 @@ TanStack Query garde en **cache** les données du serveur. Chaque lecture a une 
 - Dans les tests Vitest, les **mêmes handlers** tournent dans Node (`src/mocks/node.ts`).
 - La base simulée vit dans `sessionStorage` : elle survit à un rechargement et disparaît à la fermeture de l'onglet.
 - Pour essayer le parcours LinkedIn sans configuration, exécutez `sessionStorage.setItem('hublot.mock-linkedin', 'true')` dans la console du navigateur, rechargez, puis ouvrez `/login` : le bouton apparaît et une connexion LinkedIn est simulée.
+- Le backend simulé doit répondre **comme le vrai** : mêmes règles, mêmes messages, mêmes clés d'erreur, mêmes recruteurs. Sinon, une erreur que l'interface gère mal passe inaperçue (pièges 19 et 20). La suite d'intégration (section 11) joue les mêmes parcours contre l'API Rust et sert de garde-fou.
 
 ## 7. Sessions et gardes de navigation
 
@@ -206,7 +213,7 @@ Points clés :
 
 ## 11. Les tests
 
-- **Vitest** (`npm test`) : client API (analyse des erreurs, 401, réseau), encodeur WAV, envoi d'un WAV accepté et d'un WAV à 44,1 kHz refusé, machine à états de la salle, formulaire de candidature, note privée, étape IA de l'onboarding, analyse d'offre (quota épuisé), dates, typographie et personnalisation.
+- **Vitest** (`npm test`) : client API (analyse des erreurs, 401, réseau), encodeur WAV, envoi d'un WAV accepté et d'un WAV à 44,1 kHz refusé, taille maximale d'une réponse orale, machine à états de la salle, formulaire de candidature, note privée, étape IA de l'onboarding, règles du profil et placement des erreurs du serveur, validation du profil par le backend simulé, page de retour LinkedIn (un message par code), analyse d'offre (quota épuisé), dates, typographie et personnalisation (y compris un emploi actuel sans entreprise).
 - **Playwright** (`npm run e2e`, contre l'API simulée) :
   - inscription et onboarding ;
   - candidature déplacée au clavier puis par glisser-déposer ;
@@ -216,6 +223,16 @@ Points clés :
   - LinkedIn simulé, mot de passe, export et suppression du compte.
 
   Le même lancement produit les captures de `assets/`.
+- **Playwright contre la vraie API** (`npm run e2e:integration`, `tests/integration/`). La configuration `playwright.integration.config.ts` démarre l'API (`cargo run`, port 8090, mode démo IA, LinkedIn avec des identifiants factices) et Vite (port 5175, mocks coupés, proxy `/api`). Il suffit que PostgreSQL tourne. Les 21 scénarios passent tous par l'interface ; l'API ne sert qu'à semer des données ou à vérifier ce que le backend a enregistré :
+  - inscription, onboarding, messages `409` et `401`, déconnexion et session expirée ;
+  - candidatures : filtres et tri appliqués par l'API, analyse d'offre, statut, entretien réel déclaré depuis la fiche, suppression, page introuvable ;
+  - journal : note privée jamais envoyée à l'IA, extraction STAR, modification, filtres, suppression ; mémoire de carrière ;
+  - entretien écrit jusqu'au bilan, réponse orale acceptée en WAV, reprise et suppression, entretien réel modifié ;
+  - profil (règles de l'API vérifiées avant l'envoi), nom, mot de passe, export, suppression du compte, tableau de bord ;
+  - LinkedIn : départ vers LinkedIn, connexion annulée et demande expirée, avec les vrais codes du backend.
+
+  Chaque test échoue si l'API a renvoyé une erreur 5xx, même masquée par l'interface. Avec `E2E_BASE_URL`, la suite vise une instance déjà lancée, par exemple la pile Docker derrière nginx, au lieu de démarrer l'API et Vite. La CI la lance à chaque PR (`.github/workflows/integration.yml`).
+- **Vérification après déploiement** (`npm run e2e:smoke`, `tests/smoke/`) : en lecture seule contre `SMOKE_URL` (la production par défaut). Elle vérifie l'API et sa base sur le même domaine, les erreurs au format du contrat, les en-têtes de sécurité, le routage côté client et l'absence d'erreur dans la console. Le workflow `deploy` la lance après chaque mise en production.
 
 ## 12. Pièges rencontrés et corrections
 
@@ -239,3 +256,11 @@ Erreurs réellement commises pendant le développement, et comment elles ont ét
 16. **Double envoi en mode strict.** Les effets React s'exécutent deux fois en développement : un envoi de réponse placé dans un effet serait parti deux fois. Les envois partent donc des gestes de l'utilisateur.
 17. **`last_mock_interview` mal compris.** La relecture du backend a montré que le dernier entretien peut être en cours. Le tableau de bord gère maintenant ce cas, et le mock imite le backend.
 18. **Worklet intégré en `data:`.** Vite intégrait le worklet audio comme URL `data:` (fichier de moins de 4 Ko), ce qu'une CSP stricte pourrait bloquer. L'import `?url&no-inline` force un vrai fichier.
+
+Pièges trouvés en faisant tourner le frontend contre la vraie API (phase P5) :
+
+19. **Des mocks trop arrangeants.** Pour une année de formation invalide, le backend simulé renvoyait `details: { "education.2.year": … }` ; le vrai renvoie `details: { "education": … }`, comme le permet le contrat. Contre MSW, l'erreur s'affichait sous le champ. Contre l'API, elle disparaissait, et il ne restait que « Certaines informations sont à corriger ». Le backend simulé imite désormais le vrai, et `placeProfileErrors()` montre dans l'alerte l'erreur d'une liste, avec le nom de la section. Les règles du formulaire reprennent celles de l'API (`PROFILE_LIMITS`), pour que l'erreur n'arrive presque jamais.
+20. **Des sous-champs `null`.** Le contrat ne disait pas que l'entreprise d'une expérience ou l'établissement d'une formation pouvaient valoir `null`. Le front les typait en `string`, et le tableau de bord aurait écrit « chez null ». Les types suivent désormais l'API, et le contrat le précise.
+21. **Un `413` devenu `502`.** Un fichier audio trop lourd recevait bien `413` en appel direct, mais un `502` vide à travers le proxy Vite : le backend répondait avant d'avoir lu tout l'envoi, puis fermait la connexion pendant que le proxy écrivait encore. Le backend lit maintenant l'envoi jusqu'au bout, et la salle compare la taille de l'enregistrement à `max_audio_bytes` avant de l'envoyer.
+22. **Des codes LinkedIn inconnus.** Le backend renvoie six codes d'erreur LinkedIn que le contrat ne listait pas (annulation, demande expirée, e-mail absent ou déjà utilisé…). La page de retour affichait pour tous le même message vague. Chaque code a maintenant son message, et le contrat les liste.
+23. **`check()` trop pressé.** Les boutons radio de la vue « Liste » et des filtres du journal suivent l'URL, que React Router met à jour dans une transition. Juste après le clic, le bouton n'est pas encore coché, et le `check()` de Playwright échoue. Les tests cliquent donc, puis attendent la requête envoyée à l'API.

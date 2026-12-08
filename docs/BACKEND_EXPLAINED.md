@@ -41,9 +41,11 @@ Le backend est un **workspace Cargo** avec deux « crates » (paquets Rust) :
 
 | Fichier | Rôle |
 |---|---|
-| `docker-compose.yml` | Service `db` (PostgreSQL 17, port 5433, volume nommé `hublot_pgdata`, healthcheck) et service `api` (profil `full`, pour tout lancer sans installer Rust). |
+| `docker-compose.yml` | Service `db` (PostgreSQL 17, port 5433, volume nommé `hublot_pgdata`, healthcheck) et, avec le profil `full`, l'API et le frontend servi par nginx (http://localhost:8081), pour tout lancer sans installer Rust ni Node. |
+| `deploy/docker-compose.yml` | Production derrière Cloudflare Tunnel : `db`, `api`, `web` ; l'API est jointe par nginx sous l'alias `hublot-api`, la base reste sur un réseau sans Internet. Pas-à-pas : `docs/DEPLOYMENT.md`. |
 | `.gitignore` | Ignore `target/`, les `.env` (secrets) et `node_modules/`. Seul `backend/.env.example` est versionné. |
 | `.github/workflows/backend.yml` | Intégration continue : PostgreSQL de test, `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test`. |
+| `.github/workflows/integration.yml`, `docker.yml`, `deploy.yml` | Tests de bout en bout du frontend contre cette API, images Docker publiées sur GHCR, déploiement par un runner installé sur le serveur. |
 | `docs/LINKEDIN_SETUP.md` | Guide pour créer l'application LinkedIn. |
 | `docs/BACKEND_EXPLAINED.md` | Ce document. |
 
@@ -230,7 +232,8 @@ donc introuvable : `404 NOT_FOUND` (et pas `403`, pour ne même pas révéler qu
    voix Gemini du personnage : Gemini renvoie du son brut (PCM), le backend ajoute un en-tête WAV et l'encode en
    base64.
 2. **Réponse** (`POST /api/mock-interviews/{id}/answer`, multipart) : le candidat répond à l'oral (fichier WAV
-   mono 16 kHz) ou au clavier. Le backend vérifie l'en-tête du WAV (sinon `415`) et sa taille (sinon `413`), puis
+   mono 16 kHz) ou au clavier. Le backend vérifie l'en-tête du WAV (sinon `415`) et sa taille : au-delà de 10 Mio,
+   il lit la fin de l'envoi sans la garder, puis répond `413`, pour qu'un proxy transmette bien la réponse. Ensuite, il
    fait **un seul appel** à Gemini avec l'audio : Gemini renvoie la transcription et la question suivante (il peut
    relancer si la réponse est vague). **L'audio n'est jamais enregistré**, seulement la transcription. Si la voix
    ne peut pas être générée, `question_audio` vaut `null` et le navigateur lit la question lui-même.
@@ -253,10 +256,13 @@ crée le compte. Détails et erreurs fréquentes : [`LINKEDIN_SETUP.md`](LINKEDI
 
 ## 8. Tests et qualité
 
-- **124 tests** : tests unitaires dans `hublot-core` (score, verdict, WAV, chiffrement, contexte sans notes
-  privées…) et tests d'intégration HTTP dans `hublot-api/tests` (une base neuve par test, IA en mode démo ou
-  simulée, aucun appel réseau).
+- **127 tests** : tests unitaires dans `hublot-core` (score, verdict, WAV, chiffrement, contexte sans notes
+  privées, règles du profil…) et tests d'intégration HTTP dans `hublot-api/tests` (une base neuve par test, IA
+  en mode démo ou simulée, aucun appel réseau). Un test passe par un vrai port TCP : un audio trop lourd est lu
+  jusqu'au bout avant le `413`.
 - **CI GitHub Actions** sur chaque push et PR : formatage, clippy sans avertissement, tests avec PostgreSQL.
+- **Suite d'intégration** (`frontend/tests/integration`, workflow `integration.yml`) : le vrai frontend, dans
+  Chromium, contre cette API compilée, pour vérifier que les deux parties se comprennent.
 
 ---
 
@@ -309,3 +315,10 @@ Claude, et la façon dont ils ont été corrigés.
     correspondait plus. Correction : `backend/.gitattributes` impose LF pour les migrations et le code, sur toutes
     les machines. Ce bogue n'apparaissait ni en CI ni dans les tests (chaque test crée une base neuve) : seule la
     vérification sur un clone propre l'a révélé.
+14. **Un `413` transformé en `502` par les proxys.** Dès qu'un audio dépassait 10 Mio, la route répondait `413`
+    sans lire la fin de l'envoi. hyper fermait alors la connexion pendant que le client écrivait encore. En appel
+    direct, le navigateur recevait bien le `413`. À travers le proxy Vite, comme derrière nginx ou cloudflared, il
+    recevait un `502` vide (`write EPIPE` côté proxy). Correction : `read_submission` lit et jette la fin de
+    l'envoi, dans la limite de 12 Mio de la route, avant de répondre. Le test sur un vrai port TCP, avec de petits
+    tampons, échouait sur l'ancien code (« Broken pipe ») ; les tests en mémoire (`oneshot`) ne pouvaient pas le
+    voir.
