@@ -1,0 +1,148 @@
+# Déploiement en production sur le serveur Debian.
+#
+# Le serveur est derrière Cloudflare Tunnel, sans port entrant : le travail
+# est fait par un runner GitHub Actions AUTO-HÉBERGÉ sur le serveur (label
+# `hublot-prod`), qui va lui-même chercher ses tâches chez GitHub.
+#
+# INACTIF tant que la variable de dépôt DEPLOY_ENABLED ne vaut pas `true`
+# (Settings > Secrets and variables > Actions > Variables). Mise en place :
+# docs/DEPLOYMENT.md, étape 6.
+#
+# - Automatique : après la publication des images sur main (workflow
+#   `docker`), déploie le tag sha-<commit> correspondant.
+# - Manuel (Actions > deploy > Run workflow) : déploie le tag choisi, par
+#   exemple un sha-xxxxxxx précédent pour revenir en arrière.
+# Chaque déploiement sauvegarde d'abord la base, puis vérifie le site public.
+name: deploy
+
+on:
+  workflow_run:
+    workflows: [docker]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag des images (latest, ou sha-xxxxxxx pour revenir en arrière)"
+        required: true
+        default: latest
+
+permissions:
+  contents: read
+  packages: read
+
+# Un seul déploiement à la fois, jamais annulé en cours de route.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy on the Debian server
+    if: >-
+      vars.DEPLOY_ENABLED == 'true' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event == 'push'))
+    runs-on: [self-hosted, linux, hublot-prod]
+    environment:
+      name: production
+      url: ${{ vars.PUBLIC_URL || 'https://hublot.rdubois.eu' }}
+    timeout-minutes: 20
+    env:
+      ENV_FILE: ${{ vars.HUBLOT_ENV_FILE || '/srv/hublot/.env' }}
+      BACKUP_DIR: ${{ vars.HUBLOT_BACKUP_DIR || '/srv/hublot/backups' }}
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # Le fichier compose de la version déployée.
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Choose the image tag
+        id: tag
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          if [ -n "$INPUT_TAG" ]; then tag="$INPUT_TAG"; else tag="sha-${HEAD_SHA::7}"; fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "Déploiement des images $tag"
+
+      - name: Log in to GHCR
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Back up the database
+        run: |
+          compose() { docker compose -p hublot --env-file "$ENV_FILE" -f deploy/docker-compose.yml "$@"; }
+          mkdir -p "$BACKUP_DIR"
+          if compose ps --status running --services | grep -qx db; then
+            file="$BACKUP_DIR/hublot-$(date -u +%Y%m%dT%H%M%SZ).sql.gz"
+            compose exec -T db pg_dump -U hublot -d hublot | gzip > "$file"
+            echo "Sauvegarde : $file"
+            # Les sauvegardes de plus de 14 jours sont supprimées.
+            find "$BACKUP_DIR" -name 'hublot-*.sql.gz' -mtime +14 -delete
+          else
+            echo "Pas de base en cours d'exécution : premier déploiement."
+          fi
+
+      - name: Pull the images and restart the stack
+        env:
+          # Prioritaire sur la valeur du fichier .env.
+          HUBLOT_TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          compose() { docker compose -p hublot --env-file "$ENV_FILE" -f deploy/docker-compose.yml "$@"; }
+          compose pull
+          compose up -d --no-build --remove-orphans --wait --wait-timeout 180
+          compose ps
+          docker image prune -f
+
+      - name: Log out of GHCR
+        if: always()
+        run: docker logout ghcr.io
+
+  verify:
+    name: Check the public site
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SMOKE_URL: ${{ vars.PUBLIC_URL || 'https://hublot.rdubois.eu' }}
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps --only-shell chromium
+
+      - name: Wait for the site through Cloudflare
+        run: |
+          for attempt in $(seq 1 12); do
+            if curl -fsS --max-time 10 "$SMOKE_URL/api/health"; then exit 0; fi
+            sleep 10
+          done
+          echo "Le site ne répond pas après 2 minutes." >&2
+          exit 1
+
+      - name: Read-only checks of the public site
+        run: npm run e2e:smoke
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report-smoke
+          path: frontend/playwright-report-smoke/
+          retention-days: 7
