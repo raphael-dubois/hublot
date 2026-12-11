@@ -126,7 +126,7 @@ test.describe('voice answers', () => {
     if (await skip.isVisible()) await skip.click();
 
     await answer.click();
-    await expect(page.getByText('Karim vous écoute')).toBeVisible();
+    await expect(page.getByText('Thomas vous écoute')).toBeVisible();
     await expect(page.getByText(/min \d{2} restantes/)).toBeVisible();
     await page.waitForTimeout(1500);
     await page.getByRole('button', { name: "J'ai terminé" }).click();

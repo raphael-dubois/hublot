@@ -18,6 +18,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "e2e": "playwright test",
+    "e2e:integration": "playwright test -c playwright.integration.config.ts",
+    "e2e:smoke": "playwright test -c playwright.smoke.config.ts",
     "build:logo": "node scripts/build-logo.mjs"
   },
   "dependencies": {

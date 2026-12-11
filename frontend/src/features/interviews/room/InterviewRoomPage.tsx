@@ -32,6 +32,7 @@ import { useDocumentTitle } from '../../../lib/useDocumentTitle';
 import { platform } from '../../../platform';
 import { type PlaybackHandle, playQuestion } from '../audio/playback';
 import { AnswerRecorder, MicrophoneError } from '../audio/recorder';
+import { DEFAULT_MAX_AUDIO_BYTES, oversizedAnswerError } from '../audio/sizeLimit';
 import { LevelMeter } from '../LevelMeter';
 import styles from './InterviewRoom.module.css';
 import { type AnswerMode, initialRoomState, roomReducer } from './roomMachine';
@@ -97,6 +98,7 @@ export function InterviewRoomPage() {
       initialTurn={turn}
       initialMode={mode}
       maxAnswerSeconds={config?.interview.max_answer_seconds ?? 180}
+      maxAudioBytes={config?.interview.max_audio_bytes ?? DEFAULT_MAX_AUDIO_BYTES}
     />
   );
 }
@@ -106,9 +108,11 @@ interface RoomProps {
   initialTurn: Turn;
   initialMode: AnswerMode;
   maxAnswerSeconds: number;
+  /** `config.interview.max_audio_bytes` : au-delà, la réponse n'est pas envoyée. */
+  maxAudioBytes: number;
 }
 
-function Room({ interview, initialTurn, initialMode, maxAnswerSeconds }: RoomProps) {
+function Room({ interview, initialTurn, initialMode, maxAnswerSeconds, maxAudioBytes }: RoomProps) {
   const navigate = useNavigate();
   const toast = useToast();
   const finishMutation = useFinishMockInterview();
@@ -190,6 +194,12 @@ function Room({ interview, initialTurn, initialMode, maxAnswerSeconds }: RoomPro
   const send = useCallback(
     async (answer: AnswerPayload | null, index: number) => {
       if (!answer) return;
+      // Un fichier trop lourd n'est pas envoyé : même erreur que le `413` du serveur.
+      const tooLarge = oversizedAnswerError(answer, maxAudioBytes);
+      if (tooLarge) {
+        dispatch({ type: 'failed', error: tooLarge });
+        return;
+      }
       try {
         const result = await sendAnswer(interview.id, index, answer);
         dispatch({ type: 'answered', result });
@@ -206,7 +216,7 @@ function Room({ interview, initialTurn, initialMode, maxAnswerSeconds }: RoomPro
         });
       }
     },
-    [finish, interview.id, navigate, results],
+    [finish, interview.id, maxAudioBytes, navigate, results],
   );
 
   const submit = (answer: AnswerPayload) => {

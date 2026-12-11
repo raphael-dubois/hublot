@@ -1,0 +1,40 @@
+# Conteneur cloudflared : relie le serveur à Cloudflare par un tunnel sortant,
+# sans aucun port ouvert. Il est partagé par toutes les applications du
+# serveur, qu'il joint par le réseau Docker `cloudflare-net`.
+#
+# Mise en place (détails dans docs/DEPLOYMENT.md, étape 3) :
+#   docker network create cloudflare-net                       # une seule fois
+#   sudo mkdir -p /srv/cloudflared && sudo cp deploy/cloudflared/.env.example /srv/cloudflared/.env
+#   (coller le jeton du tunnel dans TUNNEL_TOKEN)
+#   docker compose -p cloudflared --env-file /srv/cloudflared/.env \
+#     -f deploy/cloudflared/docker-compose.yml up -d
+#
+# Puis, dans Cloudflare Zero Trust > Networks > Tunnels > ce tunnel >
+# Published application routes (ou Public hostnames) :
+#   hublot.rdubois.eu  ->  Service HTTP  ->  hublot-web:8080
+name: cloudflared
+
+services:
+  cloudflared:
+    image: cloudflare/cloudflared:${CLOUDFLARED_VERSION:-latest}
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      # Jeton du tunnel géré depuis le tableau de bord Cloudflare.
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?collez le jeton du tunnel dans le fichier .env}
+    networks:
+      - cloudflare-net
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  # Créé à la main pour qu'aucune pile ne le possède : chaque application
+  # (comme deploy/docker-compose.yml) s'y branche en réseau externe.
+  cloudflare-net:
+    external: true

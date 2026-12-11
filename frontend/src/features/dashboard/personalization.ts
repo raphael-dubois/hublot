@@ -33,8 +33,11 @@ function lowerFirst(text: string): string {
 export function capSentence(profile: Profile | undefined): string | null {
   if (!profile) return null;
   if (profile.situation === 'employed' && profile.current_job) {
+    // `company` et `since` sont facultatifs côté API (contrat, objet Profile).
     const { title, company, since } = profile.current_job;
-    return `Vous êtes ${lowerFirst(title)} chez ${company} depuis ${formatMonth(since)}.`;
+    const companyPart = company ? ` chez ${company}` : '';
+    const sincePart = since ? ` depuis ${formatMonth(since)}` : '';
+    return `Vous êtes ${lowerFirst(title)}${companyPart}${sincePart}.`;
   }
   if (!profile.target_role) return null;
   const contracts = profile.contract_types

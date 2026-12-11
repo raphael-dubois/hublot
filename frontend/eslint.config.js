@@ -12,7 +12,11 @@ export default defineConfig([
     'dist',
     'coverage',
     'playwright-report',
+    'playwright-report-integration',
+    'playwright-report-smoke',
     'test-results',
+    'test-results-integration',
+    'test-results-smoke',
     'public/mockServiceWorker.js',
     'scripts/**',
     'eslint.config.js',
@@ -46,7 +50,7 @@ export default defineConfig([
     },
   },
   {
-    files: ['*.config.ts', 'tests/e2e/**/*.ts'],
+    files: ['*.config.ts', 'tests/e2e/**/*.ts', 'tests/integration/**/*.ts', 'tests/smoke/**/*.ts'],
     languageOptions: { globals: globals.node },
   },
   {

@@ -1,0 +1,12 @@
+# Contexte Docker minimal : ni dépendances installées, ni sorties de build,
+# ni rapports de test, ni secrets.
+node_modules/
+dist/
+coverage/
+playwright-report*/
+test-results*/
+blob-report/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example

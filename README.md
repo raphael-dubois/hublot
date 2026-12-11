@@ -50,13 +50,13 @@ cd frontend && cp .env.example .env && npm install && npm run dev
 - **Mode démo IA** : sans `GEMINI_API_KEY` dans `backend/.env`, l'application démarre en mode démo. Les analyses, les questions et les évaluations sont simulées de façon déterministe, et tout le parcours reste utilisable. Un bandeau « Mode démo IA » le rappelle dans l'interface.
 - **Avec une vraie IA** : renseignez `GEMINI_API_KEY` dans `backend/.env`, ou ajoutez votre propre clé Gemini dans *Paramètres → IA*.
 
-### Sans installer Rust : l'API dans Docker
+### Sans installer Rust ni Node : tout dans Docker
 
 ```bash
-docker compose --profile full up
+docker compose --profile full up --build
 ```
 
-Ce profil lance PostgreSQL et l'API compilée dans une image (`backend/Dockerfile`). Ajoutez `--build` pour reconstruire l'image après une modification du backend. Le frontend se lance ensuite comme à l'étape 3.
+Ce profil lance PostgreSQL, l'API compilée dans une image (`backend/Dockerfile`) et le frontend servi par nginx (`frontend/Dockerfile`), exactement comme en production : ouvrez http://localhost:8081. Gardez `--build` après une modification pour reconstruire les images. Pour travailler le frontend avec le rechargement à chaud, lancez plutôt `npm run dev` (étape 3), qui vise l'API du port 8080.
 
 ### Sans backend : l'API simulée
 
@@ -81,9 +81,25 @@ cd backend && cargo fmt --all --check && cargo clippy --workspace --all-targets 
 # Frontend
 cd frontend && npm run lint && npm run typecheck && npm test && npm run build
 cd frontend && npx playwright install --only-shell chromium && npm run e2e
+
+# Frontend contre la VRAIE API (PostgreSQL démarré : Playwright lance lui-même l'API et Vite)
+cd frontend && npm run e2e:integration
 ```
 
-La CI GitHub Actions exécute ces commandes à chaque push ou pull request (`.github/workflows/backend.yml` et `frontend.yml`).
+- `npm run e2e` teste l'interface contre l'API simulée (MSW) ; `npm run e2e:integration` vérifie que le frontend et l'API Rust se comprennent vraiment (21 scénarios, voir [`docs/FRONTEND_EXPLAINED.md`](docs/FRONTEND_EXPLAINED.md#11-les-tests)).
+- La CI GitHub Actions exécute ces commandes à chaque push ou pull request : `backend.yml`, `frontend.yml`, `integration.yml`, et `docker.yml` qui construit les images de production.
+
+### Mise en production
+
+En production, Hublot tourne dans Docker sur un serveur Debian, publié sur https://hublot.rdubois.eu par un tunnel Cloudflare, sans aucun port ouvert :
+
+`Serveur Debian <-> Docker <-> réseau cloudflare-net <-> conteneur cloudflared <-> hublot.rdubois.eu`
+
+- `deploy/docker-compose.yml` : la base, l'API et le frontend (nginx). Seul le frontend rejoint `cloudflare-net`, sous l'alias `hublot-web` ; la base n'a pas accès à Internet.
+- `deploy/cloudflared/` : le conteneur du tunnel, partagé par les applications du serveur.
+- Chaque push sur `main` publie les images sur GHCR (`docker.yml`). `deploy.yml` les déploie ensuite par un runner GitHub installé sur le serveur, après une sauvegarde de la base, puis vérifie le site public (`npm run e2e:smoke`).
+
+Le pas-à-pas, avec la liste de ce qu'il reste à configurer (serveur, Cloudflare, GitHub), est dans [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
 
 ## Architecture et explication du code
 
@@ -95,8 +111,9 @@ La CI GitHub Actions exécute ces commandes à chaque push ou pull request (`.gi
 | [`frontend/`](frontend/) | application web monopage en React, TypeScript strict et Vite, réutilisable telle quelle par une future app de bureau. Détails : [`docs/FRONTEND_EXPLAINED.md`](docs/FRONTEND_EXPLAINED.md) et [`frontend/DESIGN.md`](frontend/DESIGN.md). |
 | [`docs/`](docs/) | [`API_CONTRACT.md`](docs/API_CONTRACT.md), le contrat d'API gelé, seule source de vérité entre front et back, et les explications détaillées de chaque partie. |
 | [`assets/`](assets/) | logo (SVG et PNG) et captures d'écran, générées par les tests Playwright. |
-| `.github/workflows/` | intégration continue du backend et du frontend. |
-| `docker-compose.yml` | PostgreSQL (port hôte 5433) et, avec le profil `full`, l'API. |
+| [`deploy/`](deploy/) | production : pile Docker derrière Cloudflare Tunnel, conteneur cloudflared, modèle de configuration. Pas-à-pas : [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md). |
+| `.github/workflows/` | intégration continue (backend, frontend, intégration front + API), images Docker et déploiement. |
+| `docker-compose.yml` | PostgreSQL (port hôte 5433) et, avec le profil `full`, l'API et le frontend servi par nginx (http://localhost:8081). |
 
 ### Comment les morceaux communiquent
 
@@ -113,7 +130,7 @@ flowchart LR
   SPA -. "mode simulé" .-> MSW
 ```
 
-- **Une seule origine** : le frontend appelle toujours des URL relatives `/api/...`. En développement, Vite les transmet au backend sur le port 8080. Le navigateur ne voit que `localhost:5173`, donc le cookie de session circule sans configuration CORS.
+- **Une seule origine** : le frontend appelle toujours des URL relatives `/api/...`. En développement, Vite les transmet au backend sur le port 8080. Le navigateur ne voit que `localhost:5173`, donc le cookie de session circule sans configuration CORS. En production, nginx joue le même rôle derrière `https://hublot.rdubois.eu`.
 - **Session** : le cookie `hublot_session` est `HttpOnly`, `SameSite=Lax` et dure 30 jours. Le frontend sait qui est connecté grâce à `GET /api/auth/me`.
 - **Format** : JSON en UTF-8, clés en `snake_case`. Toutes les erreurs suivent le même modèle `{ "error": { "code", "message", "details" } }`. Le `message` est déjà en français et s'affiche tel quel ; les `details` d'une erreur de validation s'affichent sous les champs concernés.
 - **Réponses orales** : le navigateur enregistre un WAV mono 16 kHz et l'envoie en `multipart/form-data`. Le backend le transcrit avec Gemini et ne stocke que la transcription, jamais l'audio.
@@ -149,6 +166,7 @@ Chaque table est rattachée à `users` (suppression en cascade). Le détail des 
   2. Chaque membre a ouvert **une Issue par phase** (P0 à P4) avec une checklist, étiquetée `backend` ou `frontend` ; le label `contract` est réservé aux questions sur le contrat.
   3. À la fin de chaque phase, une **pull request** de la branche vers `main` décrit le travail, montre des captures et donne les commandes de test, puis ferme l'Issue (`Closes #n`).
   4. Les PR sont relues et fusionnées par un humain, jamais par l'agent qui les a écrites.
+  5. La phase **P5** (intégration front/back et mise en production) a suivi la même méthode : un agent a vérifié que les deux parties se comprennent, ouvert **une Issue par problème** (labels `bug`, `contract`, `devops`…), puis tout réglé dans **une PR finale**.
 - **Commits** : Conventional Commits en anglais (`feat(interview): …`), chaque commit avec un corps *What / Why / How to test*.
 
 | Phase | Backend (`back`) | Frontend (`front`) |
@@ -157,7 +175,8 @@ Chaque table est rattachée à `users` (suppression en cascade). Le détail des 
 | P1 Socle | [#13](https://github.com/raphael-dubois/hublot/pull/13), fusionnée | [#14](https://github.com/raphael-dubois/hublot/pull/14), fusionnée |
 | P2 IA | [#16](https://github.com/raphael-dubois/hublot/pull/16), fusionnée | [#15](https://github.com/raphael-dubois/hublot/pull/15), fusionnée |
 | P3 Entretiens | [#17](https://github.com/raphael-dubois/hublot/pull/17), fusionnée | [#18](https://github.com/raphael-dubois/hublot/pull/18), fusionnée |
-| P4 Compte et LinkedIn | en cours (Issue [#10](https://github.com/raphael-dubois/hublot/issues/10)) | [#19](https://github.com/raphael-dubois/hublot/pull/19), en relecture |
+| P4 Compte et LinkedIn | [#20](https://github.com/raphael-dubois/hublot/pull/20), fusionnée | [#19](https://github.com/raphael-dubois/hublot/pull/19), fusionnée |
+| P5 Intégration et déploiement | une Issue par problème ([#21](https://github.com/raphael-dubois/hublot/issues/21) à [#28](https://github.com/raphael-dubois/hublot/issues/28)), réglées ensemble par [#29](https://github.com/raphael-dubois/hublot/pull/29), en relecture | (même PR) |
 
 > **À relire et personnaliser par le binôme** : précisez ici qui a relu et fusionné chaque PR, et ajoutez les éventuels échanges ou ajustements faits à la main.
 

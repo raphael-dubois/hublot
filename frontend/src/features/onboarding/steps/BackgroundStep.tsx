@@ -6,7 +6,7 @@ import { Button } from '../../../design/components/Button';
 import { Field, TextArea, TextInput } from '../../../design/components/Field';
 import { PlusIcon } from '../../../design/components/icons';
 import { TagInput } from '../../../design/components/TagInput';
-import type { OnboardingValues } from '../schema';
+import { type OnboardingValues, PROFILE_LIMITS } from '../schema';
 import styles from '../Onboarding.module.css';
 
 export function BackgroundStep() {
@@ -83,6 +83,7 @@ export function BackgroundStep() {
           variant="secondary"
           size="sm"
           icon={<PlusIcon />}
+          disabled={experiences.fields.length >= PROFILE_LIMITS.maxItems}
           onClick={() =>
             experiences.append({
               title: '',
@@ -131,6 +132,7 @@ export function BackgroundStep() {
           variant="secondary"
           size="sm"
           icon={<PlusIcon />}
+          disabled={education.fields.length >= PROFILE_LIMITS.maxItems}
           onClick={() => education.append({ degree: '', school: '', year: '' })}
         >
           Ajouter une formation
@@ -140,16 +142,18 @@ export function BackgroundStep() {
       <Controller
         control={control}
         name="skills"
-        render={({ field }) => (
+        render={({ field, fieldState }) => (
           <Field
             label="Compétences"
             hint="Appuyez sur Entrée ou tapez une virgule après chaque compétence."
+            error={fieldState.error?.message}
           >
             {(c) => (
               <TagInput
                 {...c}
                 value={field.value}
                 onChange={field.onChange}
+                maxTagLength={PROFILE_LIMITS.skillLength}
                 placeholder="Rust, gestion de projet, anglais…"
               />
             )}

@@ -468,7 +468,7 @@ function seedDemo(s: MockDbState): void {
         interviewer:
           i % 2 === 0
             ? { name: 'Claire', role: 'Chargée de recrutement' }
-            : { name: 'Karim', role: 'Lead développeur' },
+            : { name: 'Thomas', role: 'Lead développeur' },
         status: 'completed',
         current_index: 3,
         overall_score: score,

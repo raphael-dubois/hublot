@@ -1,0 +1,92 @@
+# Tests de bout en bout CONTRE LE VRAI BACKEND : PostgreSQL, API Rust
+# compilée et Vite (proxy /api), puis la suite Playwright de
+# frontend/tests/integration. C'est la CI qui vérifie que le frontend et
+# l'API se comprennent (les autres testent chaque partie séparément).
+name: integration
+
+on:
+  push:
+    paths:
+      - "backend/**"
+      - "frontend/**"
+      - "docs/API_CONTRACT.md"
+      - ".github/workflows/integration.yml"
+  pull_request:
+    paths:
+      - "backend/**"
+      - "frontend/**"
+      - "docs/API_CONTRACT.md"
+      - ".github/workflows/integration.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: integration-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    name: Frontend + API (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: hublot
+          POSTGRES_USER: hublot
+          POSTGRES_PASSWORD: hublot
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U hublot -d hublot"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      CARGO_TERM_COLOR: always
+      # Lu par playwright.integration.config.ts, qui démarre l'API dessus.
+      DATABASE_URL: postgres://hublot:hublot@localhost:5432/hublot
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: backend
+
+      # Compilée d'avance : Playwright lance ensuite `cargo run` sans attendre.
+      - name: Build the API
+        working-directory: backend
+        run: cargo build --locked -p hublot-api
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Install Playwright browser
+        working-directory: frontend
+        run: npx playwright install --with-deps --only-shell chromium
+
+      - name: Integration tests (real API, demo AI, fake LinkedIn credentials)
+        working-directory: frontend
+        run: npm run e2e:integration
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report-integration
+          path: frontend/playwright-report-integration/
+          retention-days: 7

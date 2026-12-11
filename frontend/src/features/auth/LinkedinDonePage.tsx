@@ -13,17 +13,7 @@ import { Porthole } from '../../components/Porthole';
 import { ButtonLink } from '../../design/components/Button';
 import styles from '../../components/FullPageStates.module.css';
 import { useDocumentTitle } from '../../lib/useDocumentTitle';
-
-const ERROR_MESSAGES: Record<string, string> = {
-  LINKEDIN_DISABLED:
-    "La connexion avec LinkedIn n'est pas disponible sur ce serveur. Connectez-vous avec votre adresse e-mail.",
-  LINKEDIN_ALREADY_LINKED:
-    'Ce compte LinkedIn est déjà lié à un autre compte Hublot. Connectez-vous avec ce compte, ou utilisez un autre profil LinkedIn.',
-  UNAUTHENTICATED:
-    'Votre session a expiré pendant la liaison. Reconnectez-vous, puis recommencez depuis les paramètres.',
-};
-const DEFAULT_ERROR =
-  "La connexion avec LinkedIn n'a pas abouti. Réessayez, ou connectez-vous avec votre adresse e-mail.";
+import { linkedinError } from './linkedinErrors';
 
 export function LinkedinDonePage() {
   useDocumentTitle('Connexion avec LinkedIn');
@@ -51,14 +41,14 @@ export function LinkedinDonePage() {
     }
   }
 
-  const code = params.get('code') ?? '';
+  const error = linkedinError(success ? null : params.get('code'));
   return (
     <main className={styles.screen}>
       <div className={styles.porthole}>
         <Porthole hour="dusk" />
       </div>
-      <h1 className={styles.title}>La connexion avec LinkedIn a échoué.</h1>
-      <p className={styles.text}>{(success ? null : ERROR_MESSAGES[code]) ?? DEFAULT_ERROR}</p>
+      <h1 className={styles.title}>{error.title}</h1>
+      <p className={styles.text}>{error.text}</p>
       <div className={styles.actions}>
         {mode === 'link' ? (
           <ButtonLink to="/app/settings?section=account">Revenir aux paramètres</ButtonLink>

@@ -1,7 +1,8 @@
 # Image Docker de l'API Hublot, construite en deux étapes :
 # 1. « builder » : compile le binaire en mode release avec la chaîne Rust officielle ;
 # 2. « runtime » : image Debian minimale qui ne contient que le binaire.
-# Utilisée par `docker compose --profile full up` (voir docker-compose.yml).
+# Utilisée par `docker compose --profile full up` (docker-compose.yml) et en
+# production par deploy/docker-compose.yml.
 
 FROM rust:1-trixie AS builder
 WORKDIR /app
@@ -17,8 +18,9 @@ RUN cargo build --release --locked -p hublot-api
 FROM debian:trixie-slim AS runtime
 
 # Certificats racine : nécessaires pour appeler Gemini et LinkedIn en HTTPS.
+# curl : sonde de santé du conteneur (`GET /api/health`, voir les fichiers compose).
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates \
+    && apt-get install -y --no-install-recommends ca-certificates curl \
     && rm -rf /var/lib/apt/lists/* \
     && useradd --system --uid 10001 --no-create-home hublot
 

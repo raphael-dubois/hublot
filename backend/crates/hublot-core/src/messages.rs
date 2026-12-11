@@ -49,7 +49,7 @@ pub mod field {
     pub const TEXT_TOO_LONG: &str = "Ce texte est trop long.";
     pub const TOO_MANY_ITEMS: &str = "Cette liste contient trop d'éléments.";
     pub const INVALID_MONTH: &str = "Format attendu : AAAA-MM.";
-    pub const INVALID_YEAR: &str = "Année invalide.";
+    pub const INVALID_YEAR: &str = "L'année doit être comprise entre 1950 et 2100.";
     pub const INVALID_URL: &str = "Adresse web invalide (http:// ou https://).";
     pub const APPLICATION_NOT_FOUND: &str = "Candidature introuvable.";
     pub const QUESTION_COUNT_RANGE: &str =

@@ -84,11 +84,17 @@ export interface User {
   created_at: string;
 }
 
+/**
+ * Sous-objets du profil. Seuls `title` (expérience, emploi actuel) et
+ * `degree` (formation) sont obligatoires côté API : les autres champs
+ * peuvent valoir `null` (contrat, objet `Profile`), même si les formulaires
+ * de Hublot les demandent.
+ */
 export interface Experience {
   title: string;
-  company: string;
+  company: string | null;
   /** Mois seul, format `YYYY-MM`. */
-  start_date: string;
+  start_date: string | null;
   /** Mois seul, format `YYYY-MM`, ou `null` pour un poste en cours. */
   end_date: string | null;
   description: string | null;
@@ -96,15 +102,16 @@ export interface Experience {
 
 export interface Education {
   degree: string;
-  school: string;
+  school: string | null;
+  /** Entre 1950 et 2100. */
   year: number | null;
 }
 
 export interface CurrentJob {
   title: string;
-  company: string;
+  company: string | null;
   /** Mois seul, format `YYYY-MM`. */
-  since: string;
+  since: string | null;
 }
 
 export interface Profile {

@@ -16,6 +16,7 @@
 | PostgreSQL (Docker) | port hôte `5433` → conteneur `5432`, base `hublot`, utilisateur `hublot`, mot de passe `hublot` |
 | Préfixe API | `/api` |
 | Proxy de dev | Vite redirige `/api/*` vers `http://localhost:8080` → le navigateur ne voit **qu'une seule origine** (`localhost:5173`), les cookies fonctionnent sans configuration CORS côté front |
+| Production (Docker) | `https://hublot.rdubois.eu` : nginx sert le frontend et relaie `/api/*` vers l'API, donc **une seule origine** comme en développement (voir `docs/DEPLOYMENT.md`) |
 
 ### Lancement attendu (doit fonctionner tel quel sur une machine neuve avec Docker, Rust et Node LTS)
 
@@ -63,6 +64,8 @@ cd frontend && cp .env.example .env && npm install && npm run dev
 }
 ```
 `details` vaut `null` sauf pour `VALIDATION_ERROR`, où il associe le nom de chaque champ à son message.
+
+Ce nom est celui du champ **de premier niveau** du corps. Une erreur dans un élément de liste ou dans un objet imbriqué est rattachée à la liste ou à l'objet : une année invalide dans la deuxième formation donne `"details": { "education": "L'année doit être comprise entre 1950 et 2100." }`. Le message doit donc se comprendre seul.
 
 | Code | HTTP | Quand |
 |---|---|---|
@@ -146,6 +149,23 @@ cd frontend && cp .env.example .env && npm install && npm run dev
 }
 ```
 `current_job` vaut `{ "title": "...", "company": "...", "since": "YYYY-MM" }` ou `null`. Un profil vide existe dès l'inscription, avec des valeurs par défaut : `situation: "job_seeking"`, des tableaux vides, `interview_language: "fr"`, le reste à `null`.
+
+Règles de `PUT /api/profile` (au-delà : `422 VALIDATION_ERROR`, sur le champ de premier niveau). Un texte facultatif vide est enregistré, puis renvoyé, comme `null`.
+
+| Champ | Règle |
+|---|---|
+| `target_role`, `location` | facultatif, 200 caractères au plus |
+| `summary` | facultatif, 5 000 caractères au plus |
+| `skills` | 50 compétences au plus, 80 caractères chacune (doublons retirés) |
+| `experiences`, `education` | 50 éléments au plus |
+| `experiences[].title`, `education[].degree` | **obligatoire**, 200 caractères au plus |
+| `experiences[].company`, `education[].school` | facultatif (`null`), 200 caractères au plus |
+| `experiences[].start_date`, `experiences[].end_date` | facultatif (`null`), `"YYYY-MM"` ; `end_date: null` = poste en cours |
+| `experiences[].description` | facultatif (`null`), 5 000 caractères au plus |
+| `education[].year` | facultatif (`null`), entier de 1950 à 2100 |
+| `current_job.title` | **obligatoire** quand `current_job` n'est pas `null`, 200 caractères au plus |
+| `current_job.company` | facultatif (`null`), 200 caractères au plus |
+| `current_job.since` | facultatif (`null`), `"YYYY-MM"` |
 
 ### AiSettings
 ```json
@@ -351,6 +371,20 @@ Critères évalués selon `kind` :
 - `mode=login` : on cherche l'utilisateur par son identifiant LinkedIn (`sub`). Sinon, par e-mail si LinkedIn le déclare vérifié, et on lie les comptes. Sinon, on crée un compte sans mot de passe. `display_name` et `avatar_url` sont remplis depuis LinkedIn s'ils sont vides.
 - `mode=link` (depuis les paramètres) : on lie le compte LinkedIn à l'utilisateur connecté.
 
+**Codes de la redirection d'erreur** (`/auth/linkedin/done?status=error&code=<CODE>`) :
+
+| `code` | Quand |
+|---|---|
+| `LINKEDIN_CANCELLED` | la personne a annulé sur LinkedIn (`error=user_cancelled_…`) |
+| `LINKEDIN_STATE_INVALID` | demande expirée (cookie d'état de 10 minutes absent ou invalide, par exemple dans un autre navigateur), `state` ou `nonce` différent |
+| `LINKEDIN_ERROR` | autre refus de LinkedIn, `code` absent, échange du code ou lecture de l'identité impossible |
+| `LINKEDIN_EMAIL_MISSING` | `mode=login` : nouveau compte impossible, LinkedIn ne transmet aucun e-mail |
+| `CONFLICT` | `mode=login` : l'e-mail LinkedIn est déjà celui d'un compte Hublot, mais LinkedIn ne le déclare pas vérifié (se connecter avec l'e-mail, puis lier LinkedIn) |
+| `LINKEDIN_ALREADY_LINKED` | `mode=link` : ce compte LinkedIn est déjà lié à un autre utilisateur |
+| `UNAUTHENTICATED` | `mode=link` sans la session qui a lancé la liaison |
+| `LINKEDIN_DISABLED` | LinkedIn n'est pas configuré côté serveur |
+| `INTERNAL` | erreur inattendue (base de données, session) |
+
 ### 4.3 Profil et onboarding
 | Méthode | Route | Corps | Réponse |
 |---|---|---|---|
@@ -469,5 +503,6 @@ L'audio des réponses **n'est jamais stocké** : seules les transcriptions le so
 | **P2 IA** | Réglages IA (clé Hublot ou personnelle, chiffrement, quota, mode démo), analyse d'offre, extraction STAR, CRUD mémoire de carrière | Étape IA de l'onboarding et des paramètres, analyse d'offre, extraction STAR, mémoire de carrière |
 | **P3 Entretiens** | Simulations orales tour par tour, évaluation, entretiens réels, progression | Salle d'entretien vocale, résultats, historique et progression, déclaration d'entretiens réels |
 | **P4 Compte et LinkedIn** | Connexion LinkedIn (désactivée si non configurée), mot de passe, export et suppression du compte, finitions | Bouton LinkedIn, paramètres du compte, RGPD, tests de bout en bout, captures d'écran, README final |
+| **P5 Intégration et déploiement** | Lecture complète d'un audio trop lourd avant le `413`, message d'année explicite, images Docker de production | Contrôle de taille audio, erreurs du profil visibles, messages LinkedIn, types nullables, mocks réalignés, suite de bout en bout contre le vrai backend ; DevOps : stack derrière Cloudflare Tunnel, GHCR, déploiement par runner |
 
 À la fin de **P1**, tout ce que le barème du TP exige est fonctionnel : CRUD, persistance, branches et PR.

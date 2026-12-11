@@ -42,6 +42,7 @@ import {
   toFormValues,
   toProfileInput,
 } from './schema';
+import { placeProfileErrors, profileErrorSummary } from './serverErrors';
 import { AiStep } from './steps/AiStep';
 import { BackgroundStep } from './steps/BackgroundStep';
 import { CapStep } from './steps/CapStep';
@@ -180,13 +181,15 @@ function OnboardingWizard({ user, profile }: { user: User; profile: Profile }) {
       await navigate('/app', { replace: true });
     } catch (error) {
       if (isApiError(error, 'VALIDATION_ERROR') && error.details) {
-        const entries = Object.entries(error.details);
-        for (const [field, message] of entries) {
-          methods.setError(field as Path<OnboardingValues>, { type: 'server', message });
-        }
-        const target = STEPS.findIndex((s) => s.id === stepOfField(entries[0]?.[0] ?? ''));
+        const { leftovers, firstKey } = placeProfileErrors(error.details, methods.setError);
+        const target = STEPS.findIndex((s) => s.id === stepOfField(firstKey ?? ''));
         goTo(Math.max(0, target));
-        setFormError('Certaines informations sont à corriger avant de terminer.');
+        setFormError(
+          profileErrorSummary(
+            'Certaines informations sont à corriger avant de terminer.',
+            leftovers,
+          ),
+        );
         return;
       }
       setFormError(errorMessage(error));

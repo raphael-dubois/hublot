@@ -106,7 +106,15 @@ function StoryEditor({ story, onDone }: { story?: CareerStory | null; onDone: ()
         name="skills"
         render={({ field }) => (
           <Field label="Compétences mobilisées" hint="Entrée ou virgule après chaque compétence.">
-            {(c) => <TagInput {...c} value={field.value} onChange={field.onChange} />}
+            {(c) => (
+              <TagInput
+                {...c}
+                value={field.value}
+                onChange={field.onChange}
+                maxTags={20}
+                maxTagLength={80}
+              />
+            )}
           </Field>
         )}
       />

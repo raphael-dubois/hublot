@@ -96,10 +96,10 @@ Seule exception : un utilisateur qui a enregistré sa propre clé Gemini utilise
    réel de la candidature + 1) et la question 0, générée avec le contexte personnalisé puis lue par la voix Gemini
    du personnage (PCM 24 kHz emballé en WAV, encodé en base64).
 2. **Réponse** (`POST /api/mock-interviews/{id}/answer`, multipart, limite 12 Mo) : WAV PCM 16 bits mono 16 kHz
-   (sinon `415`, au-delà de 10 Mio `413`) ou texte. **Un seul appel** multimodal transcrit la réponse et produit la
-   question suivante ; le recruteur peut relancer, mais le nombre de questions est respecté. Seule la transcription
-   est stockée, **jamais l'audio**. Si la synthèse vocale échoue, `question_audio` vaut `null` et le navigateur lit
-   la question.
+   (sinon `415` ; au-delà de 10 Mio, l'envoi est lu jusqu'au bout puis refusé en `413`) ou texte. **Un seul
+   appel** multimodal transcrit la réponse et produit la question suivante ; le recruteur peut relancer, mais le
+   nombre de questions est respecté. Seule la transcription est stockée, **jamais l'audio**. Si la synthèse vocale
+   échoue, `question_audio` vaut `null` et le navigateur lit la question.
 3. **Fin** (`POST /api/mock-interviews/{id}/finish`) : évaluation selon la grille fixe du type ; le backend calcule
    lui-même le score global (moyenne des critères) et le verdict. Sans aucune réponse, la simulation est `abandoned`.
 
@@ -212,7 +212,7 @@ Les énumérations du contrat sont stockées en `text` avec une contrainte `CHEC
 | `tests/ai_features.rs` | analyse d'offre, extraction STAR, `403 NOTE_PRIVATE`, CRUD de la mémoire de carrière (mode démo) |
 | `tests/quota.rs` | `429` au-delà du quota, quota par utilisateur, remboursement si l'IA échoue, clé perso sans quota |
 | `tests/real_interviews.rs` | CRUD, entreprise recopiée depuis la candidature, validation, isolation, entretiens à venir |
-| `tests/mock_interviews.rs` | parcours complet (réponse texte, réponse audio WAV générée dans le test, fin, score 0–100), `415`, `413`, `409`, index faux, abandon, tour visé, isolation, relance, voix WAV en base64 ou `null` |
+| `tests/mock_interviews.rs` | parcours complet (réponse texte, réponse audio WAV générée dans le test, fin, score 0–100), `415`, `413` (y compris sur un vrai port TCP : l'envoi trop lourd est lu jusqu'au bout avant la réponse), `409`, index faux, abandon, tour visé, isolation, relance, voix WAV en base64 ou `null` |
 | `tests/progress.rs` | progression vide, puis scores, moyennes par critère et tendance |
 | `tests/account.rs` | changement de mot de passe (ancien exigé, autres sessions fermées), export complet sans secret, suppression confirmée de toutes les données |
 | `tests/linkedin.rs` | routes désactivées sans configuration, redirection avec `state` et `nonce`, création puis reconnexion, `state`/`nonce` invalides, annulation, liaison par e-mail vérifié, refus d'un e-mail non vérifié, mode `link`, déliaison |

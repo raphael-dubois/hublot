@@ -1,0 +1,133 @@
+# Production de Hublot sur le serveur Debian, derrière Cloudflare Tunnel :
+#
+#   navigateur ─HTTPS─> Cloudflare ─tunnel─> cloudflared ─réseau cloudflare-net─>
+#     web (nginx : SPA + relais /api) ─réseau app─> api (Rust) ─réseau database─> db
+#
+# Aucun port n'est publié sur le serveur. Seul `web` rejoint le réseau externe
+# `cloudflare-net`, partagé avec le conteneur cloudflared, sous l'alias
+# `hublot-web` : le tunnel envoie https://hublot.rdubois.eu vers
+# http://hublot-web:8080. L'API et la base restent sur des réseaux propres au
+# projet ; la base n'a même pas d'accès à Internet.
+#
+# Depuis la racine du dépôt cloné sur le serveur :
+#   docker network create cloudflare-net             # une seule fois
+#   cp deploy/.env.example /srv/hublot/.env           # puis remplir les secrets
+#   docker compose -p hublot --env-file /srv/hublot/.env -f deploy/docker-compose.yml pull
+#   docker compose -p hublot --env-file /srv/hublot/.env -f deploy/docker-compose.yml up -d --wait
+# (`build` à la place de `pull` pour compiler les images sur le serveur.)
+# Guide complet : docs/DEPLOYMENT.md
+name: hublot
+
+x-logging: &logging
+  # Journaux limités à 3 x 10 Mo par conteneur : le disque ne se remplit pas.
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-hardening: &hardening
+  # Système de fichiers en lecture seule, aucun privilège : un conteneur
+  # compromis ne peut ni s'installer ni s'élever.
+  read_only: true
+  tmpfs:
+    - /tmp
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: hublot
+      POSTGRES_USER: hublot
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?définissez POSTGRES_PASSWORD dans le fichier .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks:
+      - database
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hublot -d hublot"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    logging: *logging
+
+  api:
+    image: ghcr.io/raphael-dubois/hublot-api:${HUBLOT_TAG:-latest}
+    build:
+      context: ../backend
+    restart: unless-stopped
+    environment:
+      APP_ENV: production
+      API_HOST: 0.0.0.0
+      API_PORT: "8080"
+      DATABASE_URL: postgres://hublot:${POSTGRES_PASSWORD}@db:5432/hublot
+      # Origine publique : CORS, et cible des redirections LinkedIn.
+      FRONTEND_URL: ${PUBLIC_URL:-https://hublot.rdubois.eu}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?générez une clé avec openssl rand -base64 32}
+      SESSION_TTL_DAYS: ${SESSION_TTL_DAYS:-30}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_TEXT_MODEL: ${GEMINI_TEXT_MODEL:-}
+      GEMINI_TTS_MODEL: ${GEMINI_TTS_MODEL:-}
+      AI_DAILY_QUOTA: ${AI_DAILY_QUOTA:-30}
+      LINKEDIN_CLIENT_ID: ${LINKEDIN_CLIENT_ID:-}
+      LINKEDIN_CLIENT_SECRET: ${LINKEDIN_CLIENT_SECRET:-}
+      LINKEDIN_REDIRECT_URI: ${PUBLIC_URL:-https://hublot.rdubois.eu}/api/auth/linkedin/callback
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      database: {}
+      app:
+        # Nom fixe utilisé par nginx (frontend/nginx/default.conf).
+        aliases:
+          - hublot-api
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8080/api/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    <<: *hardening
+    logging: *logging
+
+  web:
+    image: ghcr.io/raphael-dubois/hublot-web:${HUBLOT_TAG:-latest}
+    build:
+      context: ../frontend
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    networks:
+      app: {}
+      cloudflare-net:
+        # Le nom que le tunnel vise : unique sur ce réseau partagé (un simple
+        # `web` pourrait désigner le conteneur d'une autre application).
+        aliases:
+          - hublot-web
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    <<: *hardening
+    logging: *logging
+
+networks:
+  # PostgreSQL et l'API : réseau interne, sans accès à Internet.
+  database:
+    internal: true
+  # nginx et l'API ; l'API sort par ce réseau vers Gemini et LinkedIn.
+  app: {}
+  # Partagé avec cloudflared, créé une fois pour toutes sur le serveur.
+  cloudflare-net:
+    external: true
+
+volumes:
+  pgdata:
+    # Nom distinct du volume de développement (hublot_pgdata).
+    name: hublot_prod_pgdata

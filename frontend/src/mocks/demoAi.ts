@@ -211,21 +211,24 @@ function capitalize(text: string): string {
 // Simulations d'entretien
 // ---------------------------------------------------------------------------
 
-/** Recruteur fictif choisi selon le type d'entretien (contrat, objet Interviewer). */
+/**
+ * Recruteur fictif choisi selon le type d'entretien (contrat, objet Interviewer).
+ * Mêmes personnages que le backend (`hublot-core`, `interview/personas.rs`).
+ */
 export function interviewerFor(kind: MockKind, language: Language): Interviewer {
   const fr: Record<MockKind, Interviewer> = {
     hr: { name: 'Claire', role: 'Chargée de recrutement' },
-    technical: { name: 'Karim', role: 'Lead développeur' },
-    mixed: { name: 'Inès', role: "Responsable d'équipe" },
-    annual_review: { name: 'Sophie', role: 'Manager' },
-    salary_negotiation: { name: 'Hélène', role: 'Directrice des ressources humaines' },
+    technical: { name: 'Thomas', role: 'Lead développeur' },
+    mixed: { name: 'Nadia', role: "Responsable d'équipe" },
+    annual_review: { name: 'Marc', role: 'Manager' },
+    salary_negotiation: { name: 'Isabelle', role: 'Directrice des ressources humaines' },
   };
   const en: Record<MockKind, Interviewer> = {
     hr: { name: 'Claire', role: 'Recruiter' },
-    technical: { name: 'Karim', role: 'Lead developer' },
-    mixed: { name: 'Inès', role: 'Team lead' },
-    annual_review: { name: 'Sophie', role: 'Manager' },
-    salary_negotiation: { name: 'Hélène', role: 'HR director' },
+    technical: { name: 'Thomas', role: 'Lead developer' },
+    mixed: { name: 'Nadia', role: 'Team manager' },
+    annual_review: { name: 'Marc', role: 'Manager' },
+    salary_negotiation: { name: 'Isabelle', role: 'HR director' },
   };
   return (language === 'en' ? en : fr)[kind];
 }
