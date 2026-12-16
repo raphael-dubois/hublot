@@ -63,15 +63,15 @@ if [ "${#parents[@]}" -eq 0 ] || ! git merge-base --is-ancestor "$source_sha" "$
   parents+=(-p "$source_sha")
 fi
 
-commit="$(
-  GIT_AUTHOR_NAME="github-actions[bot]" \
-  GIT_AUTHOR_EMAIL="41898282+github-actions[bot]@users.noreply.github.com" \
-  GIT_COMMITTER_NAME="github-actions[bot]" \
-  GIT_COMMITTER_EMAIL="41898282+github-actions[bot]@users.noreply.github.com" \
-  git commit-tree "$tree" "${parents[@]}" \
-    -m "chore(deploy): release ${tag}" \
-    -m "Source : ${source_sha}"
-)"
+# En CI, le commit est signé du bot ; sur un poste, de l'identité Git locale.
+if [ "${GITHUB_ACTIONS:-}" = true ]; then
+  export GIT_AUTHOR_NAME="github-actions[bot]" GIT_COMMITTER_NAME="github-actions[bot]"
+  export GIT_AUTHOR_EMAIL="41898282+github-actions[bot]@users.noreply.github.com"
+  export GIT_COMMITTER_EMAIL="$GIT_AUTHOR_EMAIL"
+fi
+commit="$(git commit-tree "$tree" "${parents[@]}" \
+  -m "chore(deploy): release ${tag}" \
+  -m "Source : ${source_sha}")"
 
 # Sans --force : refusé par GitHub si production a bougé entre-temps.
 git push "$remote" "${commit}:refs/heads/production"
