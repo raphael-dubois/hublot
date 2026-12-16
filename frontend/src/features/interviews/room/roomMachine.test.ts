@@ -61,7 +61,7 @@ describe('roomReducer', () => {
     const sending = roomReducer(readyState(), { type: 'submit', answer: voice });
     const failed = roomReducer(sending, {
       type: 'failed',
-      error: new ApiError(502, 'AI_PROVIDER_ERROR', 'Le service IA ne répond pas.'),
+      error: new ApiError(503, 'AI_PROVIDER_ERROR', 'Le service IA ne répond pas.'),
     });
     expect(failed.phase).toBe('failed');
     expect(failed.pending).toBe(voice);

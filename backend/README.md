@@ -87,7 +87,9 @@ Seule exception : un utilisateur qui a enregistré sa propre clé Gemini utilise
   de l'utilisateur sont délimitées (`<<<USER_DATA>>>`) et le modèle a pour consigne d'ignorer toute instruction
   qu'elles contiennent (protection contre l'injection de prompt).
 - Gemini est appelé en REST (`generateContent`) avec une sortie JSON structurée (`responseJsonSchema`), validée par
-  serde, avec un seul nouvel essai avant `502 AI_PROVIDER_ERROR`.
+  serde, avec un seul nouvel essai avant `503 AI_PROVIDER_ERROR`. `GEMINI_TEXT_MODEL` et `GEMINI_TTS_MODEL` sont
+  des listes ordonnées : un modèle saturé (`429`), introuvable, en panne ou trop lent passe la main au suivant et
+  reste quelque temps « au repos » pour cette clé (`hublot-core/src/ai/routing.rs`).
 
 ## Simulations orales (cœur du produit)
 

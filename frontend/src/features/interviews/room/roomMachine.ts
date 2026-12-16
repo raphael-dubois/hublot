@@ -8,7 +8,7 @@
  *   dernière réponse ou arrêt → deliberating
  *
  * La réponse en attente (`pending`) n'est effacée qu'après un envoi réussi :
- * en cas d'erreur réseau ou de `502`, on peut renvoyer exactement la même.
+ * en cas d'erreur réseau ou d'erreur IA (`503`), on peut renvoyer exactement la même.
  */
 import type { ApiError } from '../../../api/client';
 import type { AnswerPayload } from '../../../api/interviews';

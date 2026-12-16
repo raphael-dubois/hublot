@@ -220,7 +220,7 @@ donc introuvable : `404 NOT_FOUND` (et pas `403`, pour ne même pas révéler qu
   présents dans les données sont neutralisés) et chaque prompt système demande d'ignorer toute instruction
   qu'elles contiennent. De plus, le **score global est recalculé par le backend**.
 - **Réponses fiables** : Gemini doit répondre en JSON selon un schéma ; le backend vérifie avec serde, refait un
-  seul essai, sinon `502 AI_PROVIDER_ERROR`.
+  seul essai, sinon `503 AI_PROVIDER_ERROR`.
 
 ---
 

@@ -104,7 +104,10 @@ function codeFromStatus(status: number): ErrorCode {
       return 'VALIDATION_ERROR';
     case 429:
       return 'AI_QUOTA_EXCEEDED';
+    // 503 : statut actuel de l'erreur IA ; 502 : ancien statut, et page d'un
+    // proxy quand l'API ne répond pas.
     case 502:
+    case 503:
       return 'AI_PROVIDER_ERROR';
     default:
       return 'INTERNAL';

@@ -67,7 +67,7 @@ services:
       # Change à chaque nouvelle version publiée sur refs/heads/production :
       # Docker Compose recrée alors db-backup et réalise une sauvegarde fraîche
       # avant d'autoriser le démarrage de la nouvelle API.
-      DEPLOYED_TAG: ${HUBLOT_TAG:-sha-4f4f65b}
+      DEPLOYED_TAG: ${HUBLOT_TAG:-sha-6779bcf}
     entrypoint:
       - /bin/bash
       - -ec
@@ -113,7 +113,7 @@ services:
     logging: *logging
 
   api:
-    image: ghcr.io/raphael-dubois/hublot-api:${HUBLOT_TAG:-sha-4f4f65b}
+    image: ghcr.io/raphael-dubois/hublot-api:${HUBLOT_TAG:-sha-6779bcf}
     pull_policy: always
     restart: unless-stopped
     environment:
@@ -153,7 +153,7 @@ services:
     logging: *logging
 
   web:
-    image: ghcr.io/raphael-dubois/hublot-web:${HUBLOT_TAG:-sha-4f4f65b}
+    image: ghcr.io/raphael-dubois/hublot-web:${HUBLOT_TAG:-sha-6779bcf}
     pull_policy: always
     restart: unless-stopped
     depends_on:
