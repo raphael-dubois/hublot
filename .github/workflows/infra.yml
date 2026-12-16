@@ -1,0 +1,67 @@
+# Contrôles statiques des fichiers d'infrastructure et d'automatisation :
+# - validation Docker Compose (développement, profil full, production Portainer
+#   et conteneur dédié cloudflared) ;
+# - hadolint sur les Dockerfiles backend et frontend ;
+# - shellcheck sur les scripts Bash de .github/scripts/ ;
+# - actionlint sur l'ensemble des workflows GitHub Actions.
+name: infra
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: infra-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Infra lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Validate Docker Compose configurations
+        run: |
+          docker compose -f docker-compose.yml config -q
+          docker compose --profile full -f docker-compose.yml config -q
+          POSTGRES_PASSWORD=dummysecretpassword123456 \
+            ENCRYPTION_KEY=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= \
+            docker compose -f deploy/docker-compose.yml config -q
+          TUNNEL_TOKEN=dummytunneltoken \
+            docker compose -f deploy/cloudflared/docker-compose.yml config -q
+
+      - name: Lint backend/Dockerfile (hadolint)
+        uses: hadolint/hadolint-action@v3
+        with:
+          dockerfile: backend/Dockerfile
+
+      - name: Lint frontend/Dockerfile (hadolint)
+        uses: hadolint/hadolint-action@v3
+        with:
+          dockerfile: frontend/Dockerfile
+
+      - name: Lint shell scripts (shellcheck)
+        run: |
+          shopt -s nullglob
+          scripts=(.github/scripts/*.sh)
+          if [ "${#scripts[@]}" -gt 0 ]; then
+            shellcheck "${scripts[@]}"
+          else
+            echo "Aucun script dans .github/scripts/ à contrôler sur ce sprint."
+          fi
+
+      - name: Install latest actionlint
+        run: |
+          mkdir -p /tmp/actionlint
+          curl -fsSL https://raw.githubusercontent.com/rhysd/actionlint/main/scripts/download-actionlint.bash \
+            | bash -s -- latest /tmp/actionlint
+          echo "/tmp/actionlint" >> "$GITHUB_PATH"
+
+      - name: Lint GitHub Actions workflows (actionlint)
+        run: actionlint -color

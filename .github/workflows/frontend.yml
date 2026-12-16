@@ -1,16 +1,16 @@
 # CI du frontend : lint, types, tests unitaires, build et tests de bout en bout
 # (Playwright contre l'API simulée par MSW, donc sans backend).
+# Sur une PR, un job `changes` saute proprement la suite quand `frontend/` n'a
+# pas bougé, afin que `Lint, types, tests, build, e2e` soit exigible sur `main`.
 name: Frontend
 
 on:
   push:
+    branches: [main]
     paths:
       - 'frontend/**'
       - '.github/workflows/frontend.yml'
   pull_request:
-    paths:
-      - 'frontend/**'
-      - '.github/workflows/frontend.yml'
 
 permissions:
   contents: read
@@ -20,8 +20,26 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    name: Detect frontend changes
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    outputs:
+      frontend: ${{ steps.filter.outputs.frontend }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dorny/paths-filter@v4
+        id: filter
+        with:
+          filters: |
+            frontend:
+              - 'frontend/**'
+              - '.github/workflows/frontend.yml'
+
   checks:
     name: Lint, types, tests, build, e2e
+    needs: [changes]
+    if: always() && (github.event_name != 'pull_request' || needs.changes.outputs.frontend == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
