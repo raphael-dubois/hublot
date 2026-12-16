@@ -6,7 +6,11 @@
 //!   La réponse est validée avec serde ; si elle est inexploitable, **un seul
 //!   nouvel essai** est fait, puis on renvoie `AI_PROVIDER_ERROR`.
 //! - Les noms des modèles viennent de la configuration (`GEMINI_TEXT_MODEL`,
-//!   `GEMINI_TTS_MODEL`) : ils ne sont pas codés en dur ici.
+//!   `GEMINI_TTS_MODEL`) : ils ne sont pas codés en dur ici. Chacune est une
+//!   liste ordonnée ; si un modèle est saturé, introuvable, en panne ou trop
+//!   lent, l'appel repart aussitôt sur le suivant (voir [`crate::ai::routing`]).
+
+use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
 use base64::Engine;
@@ -17,6 +21,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::ai::context::{render_exchanges, wrap_untrusted};
+use crate::ai::routing::{self, Fallback, ModelCooldowns};
 use crate::ai::{
     AiError, AiProvider, CandidateAnswer, EvaluationDraft, EvaluationRequest, InterviewTurnReply,
     InterviewTurnRequest, OfferAnalysisDraft, OfferAnalysisRequest, StoryDraft,
@@ -31,13 +36,56 @@ pub const DEFAULT_BASE_URL: &str = "https://generativelanguage.googleapis.com/v1
 /// Nombre maximal de caractères d'un corps d'erreur recopié dans les logs.
 const ERROR_BODY_LOG_CHARS: usize = 300;
 
-/// Modèles Gemini utilisés (issus de la configuration).
+/// Délai d'une tentative sur un modèle texte, avant de passer au suivant.
+///
+/// Assez court pour qu'une bascule tienne dans les délais du moteur
+/// d'entretien (60 s pour une question), assez long pour un appel avec audio.
+pub const TEXT_ATTEMPT_TIMEOUT: Duration = Duration::from_secs(25);
+
+/// Délai d'une tentative de synthèse vocale (le moteur abandonne la voix
+/// Gemini après 20 s et laisse le navigateur lire la question).
+pub const TTS_ATTEMPT_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// Modèles Gemini utilisés (issus de la configuration), du plus rapide au
+/// plus lourd, et mémoire partagée de ceux qui sont au repos.
 #[derive(Debug, Clone)]
 pub struct GeminiModels {
-    /// Modèle Flash multimodal (texte + audio en entrée).
-    pub text: String,
-    /// Modèle de synthèse vocale.
-    pub tts: String,
+    /// Modèles multimodaux (texte + audio en entrée), dans l'ordre d'essai.
+    pub text: Vec<String>,
+    /// Modèles de synthèse vocale, dans l'ordre d'essai.
+    pub tts: Vec<String>,
+    /// Modèles saturés récemment, par clé (partagé entre les clones).
+    pub cooldowns: ModelCooldowns,
+}
+
+impl GeminiModels {
+    /// Listes de modèles avec une mémoire des repos vide.
+    pub fn new(text: Vec<String>, tts: Vec<String>) -> Self {
+        Self {
+            text,
+            tts,
+            cooldowns: ModelCooldowns::default(),
+        }
+    }
+}
+
+/// Famille de modèles visée par un appel.
+#[derive(Debug, Clone, Copy)]
+enum ModelKind {
+    Text,
+    Speech,
+}
+
+/// Échec d'un appel sur un modèle précis.
+enum CallError {
+    /// La clé est refusée : aucun autre modèle n'y changera rien.
+    KeyInvalid,
+    /// Réponse d'erreur HTTP de Gemini (corps complet, pour la décision).
+    Http { status: StatusCode, body: String },
+    /// Délai de la tentative dépassé.
+    Slow,
+    /// Coupure réseau ou réponse illisible.
+    Other(String),
 }
 
 /// Client Gemini lié à une clé API (celle de Hublot ou celle de l'utilisateur).
@@ -45,8 +93,12 @@ pub struct GeminiModels {
 pub struct GeminiProvider {
     http: reqwest::Client,
     api_key: String,
+    /// Empreinte de la clé, pour la mémoire des modèles au repos.
+    key_id: String,
     models: GeminiModels,
     base_url: String,
+    text_timeout: Duration,
+    tts_timeout: Duration,
 }
 
 impl GeminiProvider {
@@ -54,9 +106,12 @@ impl GeminiProvider {
     pub fn new(http: reqwest::Client, api_key: String, models: GeminiModels) -> Self {
         Self {
             http,
+            key_id: routing::key_fingerprint(&api_key),
             api_key,
             models,
             base_url: DEFAULT_BASE_URL.to_owned(),
+            text_timeout: TEXT_ATTEMPT_TIMEOUT,
+            tts_timeout: TTS_ATTEMPT_TIMEOUT,
         }
     }
 
@@ -66,17 +121,24 @@ impl GeminiProvider {
         self
     }
 
+    /// Change le délai d'une tentative par modèle (utile pour les tests).
+    pub fn with_attempt_timeouts(mut self, text: Duration, tts: Duration) -> Self {
+        self.text_timeout = text;
+        self.tts_timeout = tts;
+        self
+    }
+
     /// Modèles configurés.
     pub fn models(&self) -> &GeminiModels {
         &self.models
     }
 
-    /// Envoie une requête `generateContent` et renvoie la réponse brute.
-    pub(crate) async fn generate(
+    /// Envoie une requête `generateContent` à un modèle précis.
+    async fn call(
         &self,
         model: &str,
         request: &GenerateRequest,
-    ) -> Result<GenerateResponse, AiError> {
+    ) -> Result<GenerateResponse, CallError> {
         let url = format!("{}/models/{model}:generateContent", self.base_url);
         let response = self
             .http
@@ -85,16 +147,69 @@ impl GeminiProvider {
             .json(request)
             .send()
             .await
-            .map_err(|err| AiError::Provider(format!("gemini request failed: {err}")))?;
+            .map_err(|err| CallError::Other(format!("gemini request failed: {err}")))?;
         let status = response.status();
         if !status.is_success() {
             let body = response.text().await.unwrap_or_default();
-            return Err(classify_error(status, &body));
+            if key_rejected(status, &body) {
+                return Err(CallError::KeyInvalid);
+            }
+            return Err(CallError::Http { status, body });
         }
         response
             .json::<GenerateResponse>()
             .await
-            .map_err(|err| AiError::Provider(format!("gemini response is not valid JSON: {err}")))
+            .map_err(|err| CallError::Other(format!("gemini response is not valid JSON: {err}")))
+    }
+
+    /// Envoie la requête au premier modèle disponible de la famille `kind`,
+    /// puis aux suivants tant que l'échec vient du modèle et pas de la clé.
+    async fn generate(
+        &self,
+        kind: ModelKind,
+        request: &GenerateRequest,
+    ) -> Result<GenerateResponse, AiError> {
+        let (models, timeout) = match kind {
+            ModelKind::Text => (&self.models.text, self.text_timeout),
+            ModelKind::Speech => (&self.models.tts, self.tts_timeout),
+        };
+        let cooldowns = &self.models.cooldowns;
+        let mut last_error = format!("no gemini model configured for {kind:?}");
+        for model in cooldowns.usable(&self.key_id, models) {
+            let started = Instant::now();
+            let outcome = tokio::time::timeout(timeout, self.call(model, request))
+                .await
+                .unwrap_or(Err(CallError::Slow));
+            let elapsed_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
+            let cooldown = match outcome {
+                Ok(response) => {
+                    tracing::info!(model, ?kind, elapsed_ms, "gemini model answered");
+                    return Ok(response);
+                }
+                Err(CallError::KeyInvalid) => return Err(AiError::KeyInvalid),
+                Err(CallError::Http { status, body }) => {
+                    let excerpt: String = body.chars().take(ERROR_BODY_LOG_CHARS).collect();
+                    last_error = format!("gemini returned {status} for {model}: {excerpt}");
+                    match routing::after_http_error(status, &body) {
+                        Fallback::NextModel { cooldown } => Some(cooldown),
+                        Fallback::Stop => return Err(AiError::Provider(last_error)),
+                    }
+                }
+                Err(CallError::Slow) => {
+                    last_error = format!("{model} took more than {}s", timeout.as_secs());
+                    Some(routing::SLOW_COOLDOWN)
+                }
+                Err(CallError::Other(message)) => {
+                    last_error = format!("{model}: {message}");
+                    None
+                }
+            };
+            tracing::warn!(model, ?kind, elapsed_ms, error = %last_error, "gemini model skipped");
+            if let Some(cooldown) = cooldown.filter(|cooldown| !cooldown.is_zero()) {
+                cooldowns.rest(&self.key_id, model, cooldown);
+            }
+        }
+        Err(AiError::Provider(last_error))
     }
 
     /// Appel texte → JSON structuré, désérialisé en `T`, avec un seul nouvel
@@ -118,7 +233,7 @@ impl GeminiProvider {
         };
         let mut last_error = String::new();
         for attempt in 1..=2 {
-            let response = self.generate(&self.models.text, &request).await?;
+            let response = self.generate(ModelKind::Text, &request).await?;
             match response.text().map(|text| serde_json::from_str::<T>(&text)) {
                 Some(Ok(value)) => return Ok(value),
                 Some(Err(err)) => last_error = format!("invalid structured output: {err}"),
@@ -130,12 +245,16 @@ impl GeminiProvider {
     }
 }
 
+/// Vrai si Gemini refuse la clé elle-même (et pas le modèle demandé).
+fn key_rejected(status: StatusCode, body: &str) -> bool {
+    matches!(status, StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN)
+        || (status == StatusCode::BAD_REQUEST
+            && (body.contains("API_KEY_INVALID") || body.contains("API key not valid")))
+}
+
 /// Classe une réponse HTTP en erreur : clé refusée ou erreur du fournisseur.
 fn classify_error(status: StatusCode, body: &str) -> AiError {
-    let key_rejected = matches!(status, StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN)
-        || (status == StatusCode::BAD_REQUEST
-            && (body.contains("API_KEY_INVALID") || body.contains("API key not valid")));
-    if key_rejected {
+    if key_rejected(status, body) {
         return AiError::KeyInvalid;
     }
     let excerpt: String = body.chars().take(ERROR_BODY_LOG_CHARS).collect();
@@ -282,7 +401,7 @@ impl AiProvider for GeminiProvider {
                 ..GenerationConfig::default()
             },
         };
-        let response = self.generate(&self.models.tts, &request).await?;
+        let response = self.generate(ModelKind::Speech, &request).await?;
         let blob = response
             .inline_data()
             .ok_or_else(|| AiError::Provider("tts answer contains no audio".to_owned()))?;
@@ -519,6 +638,190 @@ mod tests {
         let json = serde_json::to_value(&part).unwrap();
         assert_eq!(json["inlineData"]["mimeType"], "audio/wav");
         assert_eq!(json["inlineData"]["data"], "UklGRg==");
+    }
+
+    // --- Bascule entre modèles, contre un faux serveur Gemini local ---------
+
+    /// Réponse du faux serveur pour un modèle : code HTTP, corps, attente.
+    #[derive(Clone, Copy)]
+    struct FakeAnswer {
+        status: u16,
+        body: &'static str,
+        delay_ms: u64,
+    }
+
+    const OK_BODY: &str = r#"{"candidates":[{"content":{"parts":[{"text":"{\"ok\":true}"}]},"finishReason":"STOP"}]}"#;
+
+    fn answer(status: u16, body: &'static str) -> FakeAnswer {
+        FakeAnswer {
+            status,
+            body,
+            delay_ms: 0,
+        }
+    }
+
+    /// Démarre un faux serveur HTTP (threads, sans dépendance de test) qui
+    /// répond selon le modèle de l'URL et note les modèles appelés.
+    fn fake_gemini(
+        answers: &[(&'static str, FakeAnswer)],
+    ) -> (String, std::sync::Arc<std::sync::Mutex<Vec<String>>>) {
+        use std::io::{BufRead, BufReader, Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let base_url = format!("http://{}", listener.local_addr().unwrap());
+        let calls = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let answers: Vec<(&'static str, FakeAnswer)> = answers.to_vec();
+        let log = calls.clone();
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let Ok(mut stream) = stream else { continue };
+                let answers = answers.clone();
+                let log = log.clone();
+                std::thread::spawn(move || {
+                    let mut reader = BufReader::new(stream.try_clone().unwrap());
+                    let mut request_line = String::new();
+                    reader.read_line(&mut request_line).unwrap();
+                    let mut length = 0usize;
+                    loop {
+                        let mut header = String::new();
+                        reader.read_line(&mut header).unwrap();
+                        if header.trim().is_empty() {
+                            break;
+                        }
+                        if let Some(value) =
+                            header.to_ascii_lowercase().strip_prefix("content-length:")
+                        {
+                            length = value.trim().parse().unwrap_or(0);
+                        }
+                    }
+                    let mut body = vec![0; length];
+                    reader.read_exact(&mut body).unwrap();
+                    let model = request_line
+                        .split("/models/")
+                        .nth(1)
+                        .and_then(|rest| rest.split(':').next())
+                        .unwrap_or_default()
+                        .to_owned();
+                    log.lock().unwrap().push(model.clone());
+                    let reply = answers
+                        .iter()
+                        .find(|(name, _)| *name == model)
+                        .map(|(_, reply)| *reply)
+                        .unwrap_or(answer(404, "{}"));
+                    std::thread::sleep(Duration::from_millis(reply.delay_ms));
+                    let _ = write!(
+                        stream,
+                        "HTTP/1.1 {} X\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{}",
+                        reply.status,
+                        reply.body.len(),
+                        reply.body
+                    );
+                });
+            }
+        });
+        (base_url, calls)
+    }
+
+    fn provider(base_url: &str, text: &[&str]) -> GeminiProvider {
+        let models = GeminiModels::new(
+            text.iter().map(|model| (*model).to_owned()).collect(),
+            vec!["tts".to_owned()],
+        );
+        GeminiProvider::new(
+            crate::ai::http::build_client(),
+            "AIzaTestKey".to_owned(),
+            models,
+        )
+        .with_base_url(base_url)
+        .with_attempt_timeouts(Duration::from_millis(300), Duration::from_millis(300))
+    }
+
+    fn text_request() -> GenerateRequest {
+        GenerateRequest {
+            system_instruction: None,
+            contents: vec![Content::user(vec![Part::text("hello")])],
+            generation_config: GenerationConfig::default(),
+        }
+    }
+
+    fn called(calls: &std::sync::Mutex<Vec<String>>) -> Vec<String> {
+        std::mem::take(&mut *calls.lock().unwrap())
+    }
+
+    #[tokio::test]
+    async fn a_saturated_model_hands_over_to_the_next_one_and_is_then_skipped() {
+        let (base_url, calls) = fake_gemini(&[
+            (
+                "lite",
+                answer(429, r#"{"error":{"status":"RESOURCE_EXHAUSTED"}}"#),
+            ),
+            ("flash", answer(200, OK_BODY)),
+        ]);
+        let gemini = provider(&base_url, &["lite", "flash"]);
+        let response = gemini
+            .generate(ModelKind::Text, &text_request())
+            .await
+            .unwrap();
+        assert_eq!(response.text().as_deref(), Some(r#"{"ok":true}"#));
+        assert_eq!(called(&calls), ["lite", "flash"]);
+
+        // Le modèle saturé est au repos : l'appel suivant va droit au second.
+        gemini
+            .generate(ModelKind::Text, &text_request())
+            .await
+            .unwrap();
+        assert_eq!(called(&calls), ["flash"]);
+    }
+
+    #[tokio::test]
+    async fn a_slow_model_hands_over_to_the_next_one() {
+        let (base_url, calls) = fake_gemini(&[
+            (
+                "lite",
+                FakeAnswer {
+                    status: 200,
+                    body: OK_BODY,
+                    delay_ms: 2_000,
+                },
+            ),
+            ("flash", answer(200, OK_BODY)),
+        ]);
+        let gemini = provider(&base_url, &["lite", "flash"]);
+        gemini
+            .generate(ModelKind::Text, &text_request())
+            .await
+            .unwrap();
+        assert_eq!(called(&calls), ["lite", "flash"]);
+    }
+
+    #[tokio::test]
+    async fn an_invalid_key_stops_at_the_first_model() {
+        let (base_url, calls) = fake_gemini(&[
+            ("lite", answer(400, r#"{"reason":"API_KEY_INVALID"}"#)),
+            ("flash", answer(200, OK_BODY)),
+        ]);
+        let gemini = provider(&base_url, &["lite", "flash"]);
+        let error = gemini.generate(ModelKind::Text, &text_request()).await;
+        assert!(matches!(error, Err(AiError::KeyInvalid)));
+        assert_eq!(called(&calls), ["lite"]);
+    }
+
+    #[tokio::test]
+    async fn when_every_model_fails_the_last_error_is_returned() {
+        let (base_url, calls) = fake_gemini(&[
+            ("lite", answer(503, "overloaded")),
+            (
+                "flash",
+                answer(429, "GenerateRequestsPerDayPerProjectPerModel-FreeTier"),
+            ),
+        ]);
+        let gemini = provider(&base_url, &["lite", "flash"]);
+        let error = gemini.generate(ModelKind::Text, &text_request()).await;
+        let Err(AiError::Provider(message)) = error else {
+            panic!("expected a provider error");
+        };
+        assert!(message.contains("429"), "{message}");
+        assert!(message.contains("flash"), "{message}");
+        assert_eq!(called(&calls), ["lite", "flash"]);
     }
 
     #[test]

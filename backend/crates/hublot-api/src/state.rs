@@ -38,10 +38,12 @@ impl AppState {
     /// Gemini si `GEMINI_API_KEY` est renseignée, sinon mode démo.
     pub fn new(pool: PgPool, config: Config) -> Self {
         let http = build_client();
-        let models = GeminiModels {
-            text: config.gemini_text_model.clone(),
-            tts: config.gemini_tts_model.clone(),
-        };
+        // Une seule mémoire des modèles saturés, partagée par la clé de Hublot
+        // et toutes les clés personnelles (chacune a ses propres entrées).
+        let models = GeminiModels::new(
+            config.gemini_text_model.clone(),
+            config.gemini_tts_model.clone(),
+        );
         let hublot: Option<Arc<dyn AiProvider>> = config.gemini_api_key.clone().map(|key| {
             Arc::new(GeminiProvider::new(http.clone(), key, models.clone())) as Arc<dyn AiProvider>
         });
