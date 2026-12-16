@@ -108,7 +108,7 @@ Légende des responsables : **H** pour l'humain, **A** pour l'agent Ops / Infra,
 | 6 | Réécrire `docs/DEPLOYMENT.md` (dépôt/GHCR publics, `daemon.json` à `1m`, `cloudflared` dédié, Portainer local, GitOps Polling) et créer `docs/RUNBOOK.md` | A | S1 | les tâches 7 et 8 |
 | 7 | Initialiser la branche `production` depuis `main`, créer la stack Git `hublot` dans Portainer (GitOps Polling `1m`, variables secrètes) | H (guidé par A) | S2 | le premier déploiement |
 | 8 | Vérifier le premier déploiement dans Portainer, puis faire le test de persistance | H (guidé par A) | S2 | la validation |
-| 9 | Remplacer `deploy.yml` (runner auto-hébergé) par la publication GitOps en fast-forward sur `refs/heads/production` + attente de `/version.json`, `/api/health` et `e2e:smoke` | B | S2 | le déploiement continu |
+| 9 | Remplacer `deploy.yml` (runner auto-hébergé) par la publication GitOps en fast-forward sur `refs/heads/production` + attente de `/version.json`, `/api/health` et `e2e:smoke` (Issue #39) | B | S2 | le déploiement continu |
 | 10 | Créer l'environnement GitHub `production` (limité à `main`), puis les variables `PUBLIC_URL` et `DEPLOY_ENABLED=true` (aucun secret requis) | H | S2 | le déploiement continu |
 
 ### 2.2 Qualité et méthode
