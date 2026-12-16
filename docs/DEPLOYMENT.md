@@ -247,7 +247,7 @@ git show origin/production:deploy/docker-compose.yml | grep 'HUBLOT_TAG:-'
 
 ## 8. Réglages conseillés
 
-- **Protéger `main`** (**Settings → Branches** ou **Rules**) : exigez une Pull Request et les 6 vérifications CI (`fmt, clippy, tests`, `Lint, types, tests, build, e2e`, `Frontend + API (Playwright)`, `hublot-api`, `hublot-web`, `Infra lint`), et bloquez le force-push.
+- **Protéger `main`** (**Settings → Branches** ou **Rules**) : exigez une Pull Request et les 7 vérifications CI (`fmt, clippy, tests`, `Lint, types, tests, build, e2e`, `Frontend + API (Playwright)`, `hublot-api`, `hublot-web`, `Infra lint`, `db-backup smoke test`), et bloquez le force-push.
 - **Protéger `production`** : interdisez le force-push et la suppression sur `refs/heads/production` (le polling Git de Portainer attend uniquement des commits fast-forward). N'y exigez **pas** de Pull Request ni de vérifications : le workflow `deploy` y pousse directement avec `GITHUB_TOKEN`.
 - **Cloudflare** :
   - *SSL/TLS → Always Use HTTPS* activé ;
