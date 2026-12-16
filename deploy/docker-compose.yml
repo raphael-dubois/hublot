@@ -85,14 +85,15 @@ services:
         find /backups -maxdepth 1 -type f -name 'hublot-*.sql.gz' -mtime "+$${BACKUP_RETENTION_DAYS:-14}" -delete
         echo "$${file}"
         EOF
-        chmod 700 /tmp/hublot-backup.sh
-        /tmp/hublot-backup.sh
+        # /tmp est un tmpfs monté noexec par Docker : on passe le script à bash
+        # au lieu de l'exécuter directement.
+        /bin/bash /tmp/hublot-backup.sh
         touch /tmp/backup-ready
         trap 'exit 0' TERM INT
         while true; do
           sleep 86400 &
           wait $$!
-          /tmp/hublot-backup.sh
+          /bin/bash /tmp/hublot-backup.sh
         done
     volumes:
       # Dossier hôte créé par l'administrateur : chown 70:70 && chmod 750.
