@@ -14,6 +14,15 @@
 //!
 //! Comme pour les autres actions IA, tout ce qui peut échouer sans coût
 //! (404, 409, 415, 422) est vérifié **avant** de consommer du quota.
+//!
+//! **Délais** : chaque appel à l'IA est borné ([`QUESTION_DEADLINE`],
+//! [`SPEECH_DEADLINE`], [`EVALUATION_DEADLINE`]) pour que la requête HTTP
+//! réponde avant la coupure à 100 s du proxy Cloudflare. Une synthèse vocale
+//! trop lente cède la place à la voix du navigateur ; une question ou une
+//! évaluation trop lente devient `AI_PROVIDER_ERROR` (quota rendu).
+
+use std::future::Future;
+use std::time::{Duration, Instant};
 
 use sqlx::PgPool;
 use uuid::Uuid;
@@ -21,8 +30,8 @@ use uuid::Uuid;
 use crate::ai::context::{self, ContextSources};
 use crate::ai::service::AiService;
 use crate::ai::{
-    AiProvider, CandidateAnswer, EvaluationDraft, EvaluationRequest, Exchange, InterviewSetup,
-    InterviewTurnRequest, mock,
+    AiError, AiProvider, CandidateAnswer, EvaluationDraft, EvaluationRequest, Exchange,
+    InterviewSetup, InterviewTurnRequest, mock,
 };
 use crate::domain::interview::{
     AnswerOutcome, CriterionAverage, CriterionScore, Evaluation, FinishedInterview, Interviewer,
@@ -39,6 +48,14 @@ use crate::repo::mock_interviews::{NewMock, RecordedAnswer};
 
 /// Longueur maximale d'une réponse écrite (caractères).
 pub const MAX_TEXT_ANSWER_CHARS: usize = 10_000;
+
+/// Délai pour obtenir la question suivante (transcription comprise).
+pub const QUESTION_DEADLINE: Duration = Duration::from_secs(60);
+/// Délai de la synthèse vocale d'une question, au-delà : voix du navigateur.
+/// Question + voix restent sous les 100 s du proxy Cloudflare.
+pub const SPEECH_DEADLINE: Duration = Duration::from_secs(20);
+/// Délai de l'évaluation finale (seul appel IA de `finish`).
+pub const EVALUATION_DEADLINE: Duration = Duration::from_secs(85);
 
 /// Contenu d'une réponse : fichier WAV (oral) ou texte (secours clavier).
 #[derive(Debug, Clone)]
@@ -98,6 +115,7 @@ pub async fn start(
         candidate_name: &user.display_name,
     };
 
+    let started = Instant::now();
     let handle = ai.acquire(pool, user.id).await?;
     let request = InterviewTurnRequest {
         setup: setup.clone(),
@@ -108,7 +126,12 @@ pub async fn start(
         next_index: 0,
         wants_next_question: true,
     };
-    let result = handle.provider.interview_next(&request).await;
+    let result = within(
+        QUESTION_DEADLINE,
+        "first_question",
+        handle.provider.interview_next(&request),
+    )
+    .await;
     let reply = handle.settle(pool, result).await?;
     let question = non_empty(reply.next_question)
         .unwrap_or_else(|| mock::fallback_question(settings.kind, language, 1));
@@ -133,7 +156,12 @@ pub async fn start(
     tx.commit().await?;
 
     turn.question_audio = audio;
-    tracing::info!(interview_id = %interview.id, kind = %settings.kind, "mock interview started");
+    tracing::info!(
+        interview_id = %interview.id,
+        kind = %settings.kind,
+        elapsed_ms = started.elapsed().as_millis(),
+        "mock interview started"
+    );
     Ok(StartedInterview { interview, turn })
 }
 
@@ -200,7 +228,12 @@ pub async fn answer(
         next_index: submission.index + 1,
         wants_next_question: !is_last,
     };
-    let result = handle.provider.interview_next(&request).await;
+    let result = within(
+        QUESTION_DEADLINE,
+        "next_question",
+        handle.provider.interview_next(&request),
+    )
+    .await;
     let reply = handle.settle(pool, result).await?;
 
     let transcript = match &submission.content {
@@ -305,7 +338,12 @@ pub async fn finish(
         exchanges: &history,
         criteria,
     };
-    let result = handle.provider.evaluate_interview(&request).await;
+    let result = within(
+        EVALUATION_DEADLINE,
+        "evaluation",
+        handle.provider.evaluate_interview(&request),
+    )
+    .await;
     let draft = handle.settle(pool, result).await?;
     let evaluation = build_evaluation(interview.kind, draft, &answered);
 
@@ -491,10 +529,8 @@ async fn speak(
     kind: MockKind,
     language: Language,
 ) -> Option<QuestionAudio> {
-    match provider
-        .synthesize_speech(text, personas::persona(kind).voice, language)
-        .await
-    {
+    let speech = provider.synthesize_speech(text, personas::persona(kind).voice, language);
+    match within(SPEECH_DEADLINE, "speech", speech).await {
         Ok(Some(wav)) => Some(QuestionAudio::wav(&wav)),
         Ok(None) => None,
         Err(err) => {
@@ -502,6 +538,32 @@ async fn speak(
             None
         }
     }
+}
+
+/// Exécute un appel à l'IA dans un délai donné et journalise sa durée.
+/// Au-delà du délai, l'appel est abandonné (la requête HTTP sortante est
+/// annulée) et devient une erreur du fournisseur.
+async fn within<T>(
+    deadline: Duration,
+    step: &'static str,
+    call: impl Future<Output = Result<T, AiError>>,
+) -> Result<T, AiError> {
+    let started = Instant::now();
+    let result = tokio::time::timeout(deadline, call)
+        .await
+        .unwrap_or_else(|_| {
+            Err(AiError::Provider(format!(
+                "{step} timed out after {}s",
+                deadline.as_secs()
+            )))
+        });
+    tracing::info!(
+        step,
+        elapsed_ms = started.elapsed().as_millis(),
+        ok = result.is_ok(),
+        "ai call finished"
+    );
+    result
 }
 
 fn non_empty(value: String) -> Option<String> {
@@ -601,6 +663,35 @@ mod tests {
             fallback::QUESTION_NOT_EVALUATED
         );
         assert_eq!(evaluation.strengths, vec!["a".to_owned()]);
+    }
+
+    #[tokio::test]
+    async fn within_returns_the_answer_of_a_fast_call() {
+        let result = within(Duration::from_secs(5), "test", async {
+            Ok::<_, AiError>(42)
+        })
+        .await;
+        assert_eq!(result.unwrap(), 42);
+    }
+
+    #[tokio::test]
+    async fn within_turns_a_slow_call_into_a_provider_error() {
+        let slow = async {
+            tokio::time::sleep(Duration::from_secs(30)).await;
+            Ok::<_, AiError>(())
+        };
+        let result = within(Duration::from_millis(20), "test", slow).await;
+        match result {
+            Err(AiError::Provider(detail)) => assert!(detail.contains("timed out"), "{detail}"),
+            other => panic!("expected a timeout, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn deadlines_stay_under_the_cloudflare_limit() {
+        let limit = Duration::from_secs(100);
+        assert!(QUESTION_DEADLINE + SPEECH_DEADLINE < limit);
+        assert!(EVALUATION_DEADLINE < limit);
     }
 
     #[test]
