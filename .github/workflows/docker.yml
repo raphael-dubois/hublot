@@ -235,5 +235,7 @@ jobs:
       - name: Inspect published multi-arch manifest
         if: github.event_name != 'pull_request'
         env:
-          FIRST_TAG: ${{ fromJSON(steps.meta.outputs.json).tags[0] }}
-        run: docker buildx imagetools inspect "$FIRST_TAG"
+          META_JSON: ${{ steps.meta.outputs.json }}
+        run: |
+          first_tag="$(jq -r '.tags[0]' <<<"$META_JSON")"
+          docker buildx imagetools inspect "$first_tag"

@@ -36,15 +36,10 @@ jobs:
           TUNNEL_TOKEN=dummytunneltoken \
             docker compose -f deploy/cloudflared/docker-compose.yml config -q
 
-      - name: Lint backend/Dockerfile (hadolint)
-        uses: hadolint/hadolint-action@v3
-        with:
-          dockerfile: backend/Dockerfile
-
-      - name: Lint frontend/Dockerfile (hadolint)
-        uses: hadolint/hadolint-action@v3
-        with:
-          dockerfile: frontend/Dockerfile
+      - name: Lint Dockerfiles (hadolint)
+        run: |
+          docker run --rm -i ghcr.io/hadolint/hadolint:latest < backend/Dockerfile
+          docker run --rm -i ghcr.io/hadolint/hadolint:latest < frontend/Dockerfile
 
       - name: Lint shell scripts (shellcheck)
         run: |
