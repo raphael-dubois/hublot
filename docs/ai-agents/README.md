@@ -4,7 +4,7 @@ Ce dossier rassemble tout ce qui sert à **piloter des agents IA** sur Hublot : 
 
 | Fichier | Pour qui | Rôle |
 |---|---|---|
-| [`DEVOPS_PORTAINER.md`](DEVOPS_PORTAINER.md) | l'humain et les deux agents DevOps | plan des phases P6 à P9 : état du projet, ce qui reste à faire, méthode Agile et DevOps, déploiement par Portainer, contrat de déploiement gelé, backlog par sprint, check-list humaine, vérifications, procédures et pièges |
+| [`DEVOPS_PORTAINER.md`](DEVOPS_PORTAINER.md) | l'humain et les deux agents DevOps | plan des phases P6 à P9 : état du projet, ce qui reste à faire, méthode Agile et DevOps, déploiement GitOps par Portainer (dépôt et GHCR publics, Portainer local, logs `1m`), contrat de déploiement gelé, backlog par sprint, check-list humaine, vérifications, procédures et pièges |
 | [`PROMPT_AGENT_A_OPS.md`](PROMPT_AGENT_A_OPS.md) | agent A « Ops / Infra » (compte `Sushi38`, branche `ops`) | prompt à coller pour démarrer l'agent A |
 | [`PROMPT_AGENT_B_CI.md`](PROMPT_AGENT_B_CI.md) | agent B « CI / Qualité / Doc » (compte `raphael-dubois`, branche `ci`) | prompt à coller pour démarrer l'agent B |
 | [`LOGO_ANTIGRAVITY.md`](LOGO_ANTIGRAVITY.md) | Antigravity (agent principal et sous-agent image) | prompt pour refaire le logo de Hublot, et intégration du résultat dans le dépôt |
@@ -18,5 +18,5 @@ Ce dossier rassemble tout ce qui sert à **piloter des agents IA** sur Hublot : 
 ## Règles du dossier
 
 - Ces fichiers sont des **contrats** : les agents les lisent mais ne les modifient pas. Un agent qui trouve une erreur ouvre une Issue avec le label `contract`, et seul l'humain corrige.
-- Aucun secret ici, ni dans les prompts : les valeurs sensibles vivent dans Portainer et dans les secrets GitHub, jamais dans le dépôt.
+- Aucun secret ici, ni dans les prompts : le dépôt est public, et les valeurs sensibles de production vivent uniquement sur le serveur (variables de la stack Portainer et fichier d'environnement du conteneur dédié `cloudflared`), jamais dans Git.
 - Un nouveau prompt d'agent rejoint ce dossier, avec une ligne dans le tableau ci-dessus.
