@@ -1,0 +1,179 @@
+# Runbook d'exploitation de Hublot
+
+Ce document rassemble les procédures opérationnelles de la production de Hublot (Raspberry Pi Debian ARM64, Portainer CE local, conteneur dédié `cloudflared`, sauvegardes dans `/var/backups/hublot`). En cas d'incident, l'objectif prioritaire est de **minimiser le temps de rétablissement (Time to Restore)**, puis d'en tirer un apprentissage collectif sans recherche de coupable.
+
+Pour l'installation initiale, voir [`docs/DEPLOYMENT.md`](DEPLOYMENT.md).
+
+---
+
+## 1. Contrôles de santé rapides
+
+### Depuis l'extérieur (sans SSH)
+
+```bash
+curl -fsS https://hublot.rdubois.eu/api/health     # attendu : {"status":"ok","database":"ok"}
+curl -fsS https://hublot.rdubois.eu/version.json   # attendu : {"version":"sha-xxxxxxx","commit":"..."}
+```
+
+### Sur le Raspberry Pi (en SSH)
+
+```bash
+# État des 4 conteneurs de la stack + cloudflared + portainer
+sudo docker ps --format 'table {{.Names}}\t{{.Status}}\t{{.Image}}'
+
+# Dernières sauvegardes PostgreSQL (une par déploiement + une toutes les 24 h)
+ls -lht /var/backups/hublot | head -n 10
+
+# Déclencher une sauvegarde immédiate à la demande
+sudo docker exec hublot-db-backup-1 /tmp/hublot-backup.sh
+```
+
+---
+
+## 2. Accéder à Portainer et consulter les journaux
+
+Portainer n'étant jamais exposé sur Internet, ouvrez un tunnel SSH depuis votre poste :
+
+```bash
+ssh -L 9443:127.0.0.1:9443 <utilisateur>@<ip-raspberry>
+# Ouvrir ensuite https://localhost:9443 dans votre navigateur
+```
+
+Pour lire les journaux directement en SSH (chaque conteneur est plafonné à 3 × 1 Mo) :
+
+```bash
+sudo docker logs --tail 100 hublot-api-1
+sudo docker logs --tail 100 hublot-web-1
+sudo docker logs --tail 100 hublot-db-1
+sudo docker logs --tail 100 hublot-db-backup-1
+sudo docker logs --tail 100 cloudflared
+```
+
+> Les journaux de `nginx` et de `hublot-api` n'enregistrent jamais les query strings (protection des codes OAuth LinkedIn) ni les secrets.
+
+---
+
+## 3. Revenir à une version précédente (Rollback)
+
+### Cas standard : via la branche GitOps `production`
+
+1. Relevez le dernier tag sain `sha-xxxxxxx` dans l'onglet **Packages → `hublot-api`** de GitHub (ou dans l'historique de la branche `production`).
+2. Dès le Sprint P7 (`deploy.yml` GitOps actif) : lancez **Actions → deploy → Run workflow** avec `tag = sha-xxxxxxx`.
+3. Avant le Sprint P7 (ou à la main en Git) : faites avancer `refs/heads/production` en **fast-forward** (sans `--force`) avec ce tag dans `deploy/docker-compose.yml`. Dans la minute, le poller Portainer bascule sur `sha-xxxxxxx`.
+
+### Cas de secours local (si GitHub est injoignable)
+
+1. Connectez-vous à Portainer via le tunnel SSH (`https://localhost:9443`).
+2. Ouvrez **Stacks → hublot → Editor / Environment variables**.
+3. Ajoutez temporairement la variable `HUBLOT_TAG=sha-xxxxxxx`, puis cliquez sur **Update the stack** (*Re-pull image and redeploy* coché).
+4. **Important :** une fois l'incident résolu et le correctif publié sur `production`, **supprimez** la variable `HUBLOT_TAG` de Portainer pour rendre le pilotage au GitOps automatique.
+
+> **Attention aux migrations SQLx :** les migrations embarquées dans `hublot-api` ne s'annulent pas automatiquement. Si la version fautive a appliqué une nouvelle migration SQL incompatible avec le code précédent, restaurez également la sauvegarde prise par `db-backup` juste avant ce déploiement (section 4).
+
+---
+
+## 4. Sauvegarde hors serveur et restauration PostgreSQL
+
+### 4.1 Copier les sauvegardes hors du Raspberry Pi
+
+Une carte SD ou un SSD local peut tomber en panne : synchronisez régulièrement `/var/backups/hublot` vers une autre machine (et conservez une copie séparée de `ENCRYPTION_KEY`) :
+
+```bash
+rsync -avz <utilisateur>@<ip-raspberry>:/var/backups/hublot/ ~/sauvegardes-hublot/
+```
+
+### 4.2 Tester une sauvegarde sans toucher à la production (non destructif)
+
+Pour vérifier qu'une archive `.sql.gz` est saine, restaurez-la dans un conteneur PostgreSQL éphémère :
+
+```bash
+ARCHIVE="/var/backups/hublot/$(ls -1t /var/backups/hublot | head -n 1)"
+sudo docker run --rm -d --name hublot-restore-check -e POSTGRES_PASSWORD=check -e POSTGRES_USER=hublot -e POSTGRES_DB=hublot postgres:17-alpine
+sleep 4
+gunzip -c "$ARCHIVE" | sudo docker exec -i hublot-restore-check psql -v ON_ERROR_STOP=1 -U hublot -d hublot >/dev/null
+sudo docker exec hublot-restore-check psql -U hublot -d hublot -c "SELECT count(*) AS users_count FROM users;"
+sudo docker stop hublot-restore-check
+```
+
+### 4.3 Restaurer la base de production (**PROCÉDURE DESTRUCTIVE**)
+
+> **AVERTISSEMENT — ACTION DESTRUCTIVE :** cette procédure **écrase l'intégralité des données actuelles** de la base `hublot` par le contenu de l'archive choisie. Exécutez toujours une sauvegarde de l'état courant à l'étape 1 avant de poursuivre.
+
+```bash
+# 1. Prendre une sauvegarde de sécurité de l'état actuel avant toute action
+sudo docker exec hublot-db-backup-1 /tmp/hublot-backup.sh
+
+# 2. Choisir l'archive à restaurer
+ARCHIVE="/var/backups/hublot/hublot-AAAAMMJJTHHMMSSZ.sql.gz"
+test -s "$ARCHIVE"
+
+# 3. Arrêter l'API pour figer les connexions applicatives
+sudo docker stop hublot-api-1
+
+# 4. Recréer la base proprement puis réinjecter l'archive
+sudo docker exec hublot-db-1 psql -U hublot -d postgres \
+  -c "DROP DATABASE hublot WITH (FORCE);" \
+  -c "CREATE DATABASE hublot OWNER hublot;"
+gunzip -c "$ARCHIVE" | sudo docker exec -i hublot-db-1 psql -v ON_ERROR_STOP=1 -U hublot -d hublot
+
+# 5. Redémarrer l'API et vérifier la santé
+sudo docker start hublot-api-1
+curl -fsS https://hublot.rdubois.eu/api/health
+```
+
+---
+
+## 5. Rotation des secrets et réinitialisation du cache GitOps
+
+- **Jeton du tunnel Cloudflare (`TUNNEL_TOKEN`)** : régénérez le jeton dans Cloudflare Zero Trust, mettez à jour `/etc/cloudflared/cloudflared.env` (`chmod 600`), puis recréez le conteneur `cloudflared` (`sudo docker rm -f cloudflared` puis relancez la commande `docker run` du guide de déploiement).
+- **Clé Gemini (`GEMINI_API_KEY`) ou secrets LinkedIn** : modifiez la variable dans Portainer (**Stacks → hublot**), puis cliquez sur **Update the stack**.
+- **Mot de passe PostgreSQL (`POSTGRES_PASSWORD`)** : changez d'abord le mot de passe SQL dans le conteneur (`sudo docker exec hublot-db-1 psql -U hublot -d hublot -c "ALTER USER hublot WITH PASSWORD 'NOUVEAU_MDP';"`), puis mettez immédiatement à jour `POSTGRES_PASSWORD` dans Portainer et redéployez la stack.
+- **Cache Git de Portainer bloqué** (après une anomalie réseau ou un force-push accidentel sur `production`) : dans Portainer (**Stacks → hublot**), désactivez **GitOps updates**, enregistrez, puis réactivez **GitOps updates** (`Polling`, `1m`, *Re-pull image* activé).
+
+---
+
+## 6. Scénario de crise : « Vendredi 16 h 00 — écriture en base bloquée »
+
+Symptôme : après une mise en production, la consultation fonctionne mais toute création de candidature ou de note renvoie `500 INTERNAL`.
+
+1. **Identifier et analyser (2 min)** :
+   - Relever le tag actif : `curl -fsS https://hublot.rdubois.eu/version.json` → ex. `sha-bad1234`.
+   - Lire les journaux de l'API : `sudo docker logs --tail 100 hublot-api-1` (repérer l'erreur SQL ou de contrainte).
+2. **Isoler le commit fautif (1 min)** :
+   - `git log --oneline -n 5 bad1234` pour identifier la PR fusionnée et vérifier si `backend/migrations/` a été modifié.
+3. **Rétablir le service — Rollback (2 min)** :
+   - Si aucune migration irréversible n'a été jouée : redéployer le tag stable précédent `sha-prev987` (section 3).
+   - Si une migration fautive a altéré le schéma : arrêter `hublot-api-1`, restaurer la sauvegarde prise automatiquement par `db-backup` juste avant `sha-bad1234` (section 4.3), puis redéployer `sha-prev987`.
+   - Vérifier `curl -fsS https://hublot.rdubois.eu/api/health` et tester une écriture.
+4. **Corriger et capitaliser** :
+   - Ouvrir une PR sur une branche dédiée avec un test d'intégration reproduisant le bogue (`backend/crates/hublot-api/tests/`), faire relire, puis rédiger le post-mortem ci-dessous.
+
+---
+
+## 7. Modèle de post-mortem (sans recherche de coupable)
+
+À copier dans l'Issue `incident` avant sa clôture :
+
+```markdown
+### Post-mortem — [Titre court de l'incident]
+
+- **Date et durée :** AAAA-MM-JJ, de HH:MM à HH:MM UTC (Time to Restore : XX min)
+- **Versions :** version fautive `sha-...` → retour arrière vers `sha-...` → correctif `sha-...`
+- **Impact :** (ex. création de candidatures indisponible pendant 6 minutes ; aucune perte de données)
+
+#### Chronologie (UTC)
+- `HH:MM` — Déploiement de `sha-...` détecté par Portainer.
+- `HH:MM` — Alerte / constat du symptôme sur `/api/...`.
+- `HH:MM` — Analyse des logs de `hublot-api-1` et décision de rollback.
+- `HH:MM` — Retour à `sha-...` confirmé sur `/version.json` et `/api/health`.
+
+#### Cause racine
+(Expliquer factuellement le mécanisme technique qui a permis au défaut de franchir la CI.)
+
+#### Ce qui a bien fonctionné
+- (ex. sauvegarde pré-déploiement `db-backup` disponible immédiatement, rollback en moins de 2 minutes.)
+
+#### Actions préventives
+- [ ] Test automatisé ajouté pour couvrir ce cas (#...)
+- [ ] Garde-fou CI ou runbook mis à jour (#...)
+```

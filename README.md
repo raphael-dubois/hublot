@@ -87,19 +87,17 @@ cd frontend && npm run e2e:integration
 ```
 
 - `npm run e2e` teste l'interface contre l'API simulée (MSW) ; `npm run e2e:integration` vérifie que le frontend et l'API Rust se comprennent vraiment (21 scénarios, voir [`docs/FRONTEND_EXPLAINED.md`](docs/FRONTEND_EXPLAINED.md#11-les-tests)).
-- La CI GitHub Actions exécute ces commandes à chaque push ou pull request : `backend.yml`, `frontend.yml`, `integration.yml`, et `docker.yml` qui construit les images de production.
+- La CI GitHub Actions exécute ces commandes à chaque push sur `main` ou pull request : `backend.yml`, `frontend.yml`, `integration.yml`, `infra.yml` (validation Compose, Dockerfiles, scripts et workflows) et `docker.yml` qui construit les images multi-architecture (`linux/amd64` et `linux/arm64`).
 
 ### Mise en production
 
-En production, Hublot tourne dans Docker sur un serveur Debian, publié sur https://hublot.rdubois.eu par un tunnel Cloudflare, sans aucun port ouvert :
+En production, Hublot tourne dans Docker sur un **Raspberry Pi (Debian ARM64)**, piloté en local par **Portainer CE** (mode **GitOps Polling**) et publié sur https://hublot.rdubois.eu par un conteneur dédié **Cloudflare Tunnel**, sans aucun port ouvert sur Internet :
 
-`Serveur Debian <-> Docker <-> réseau cloudflare-net <-> conteneur cloudflared <-> hublot.rdubois.eu`
+`Navigateur <-> Cloudflare <-> conteneur dédié cloudflared <-> réseau cloudflare-net <-> hublot-web (nginx) <-> hublot-api (Rust) <-> PostgreSQL + db-backup (/var/backups/hublot)`
 
-- `deploy/docker-compose.yml` : la base, l'API et le frontend (nginx). Seul le frontend rejoint `cloudflare-net`, sous l'alias `hublot-web` ; la base n'a pas accès à Internet.
-- `deploy/cloudflared/` : le conteneur du tunnel, partagé par les applications du serveur.
-- Chaque push sur `main` publie les images sur GHCR (`docker.yml`). `deploy.yml` les déploie ensuite par un runner GitHub installé sur le serveur, après une sauvegarde de la base, puis vérifie le site public (`npm run e2e:smoke`).
-
-Le pas-à-pas, avec la liste de ce qu'il reste à configurer (serveur, Cloudflare, GitHub), est dans [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
+- **Dépôt et images GHCR publics** : `docker.yml` compile nativement les images `linux/amd64` et `linux/arm64` sur GHCR (`ghcr.io/raphael-dubois/hublot-api` et `hublot-web`, tags `latest` et `sha-<commit>`). Portainer tire la pile et les images sans aucun jeton GitHub sur le serveur.
+- **`deploy/docker-compose.yml`** : `db`, `db-backup` (sauvegarde automatique dans `/var/backups/hublot` avant toute migration SQLx), `api` et `web` (qui expose aussi `/version.json`). Seul `web` rejoint `cloudflare-net` sous l'alias `hublot-web` ; Portainer reste strictement accessible en local / tunnel SSH, et les journaux sont plafonnés à `1m`.
+- **Guides complets** : installation pas-à-pas dans [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) et procédures d'exploitation, sauvegarde/restauration et rollback dans [`docs/RUNBOOK.md`](docs/RUNBOOK.md).
 
 ## Architecture et explication du code
 
@@ -111,8 +109,8 @@ Le pas-à-pas, avec la liste de ce qu'il reste à configurer (serveur, Cloudflar
 | [`frontend/`](frontend/) | application web monopage en React, TypeScript strict et Vite, réutilisable telle quelle par une future app de bureau. Détails : [`docs/FRONTEND_EXPLAINED.md`](docs/FRONTEND_EXPLAINED.md) et [`frontend/DESIGN.md`](frontend/DESIGN.md). |
 | [`docs/`](docs/) | [`API_CONTRACT.md`](docs/API_CONTRACT.md), le contrat d'API gelé, seule source de vérité entre front et back, et les explications détaillées de chaque partie. |
 | [`assets/`](assets/) | logo (SVG et PNG) et captures d'écran, générées par les tests Playwright. |
-| [`deploy/`](deploy/) | production : pile Docker derrière Cloudflare Tunnel, conteneur cloudflared, modèle de configuration. Pas-à-pas : [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md). |
-| `.github/workflows/` | intégration continue (backend, frontend, intégration front + API), images Docker et déploiement. |
+| [`deploy/`](deploy/) | production sur Raspberry Pi (ARM64) avec Portainer GitOps derrière un conteneur dédié `cloudflared`. Guides : [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) et [`docs/RUNBOOK.md`](docs/RUNBOOK.md). |
+| `.github/workflows/` | intégration continue (`backend`, `frontend`, `integration`, `infra`), images multi-architecture (`amd64`/`arm64`) sur GHCR et déploiement. |
 | `docker-compose.yml` | PostgreSQL (port hôte 5433) et, avec le profil `full`, l'API et le frontend servi par nginx (http://localhost:8081). |
 
 ### Comment les morceaux communiquent
@@ -166,17 +164,19 @@ Chaque table est rattachée à `users` (suppression en cascade). Le détail des 
   2. Chaque membre a ouvert **une Issue par phase** (P0 à P4) avec une checklist, étiquetée `backend` ou `frontend` ; le label `contract` est réservé aux questions sur le contrat.
   3. À la fin de chaque phase, une **pull request** de la branche vers `main` décrit le travail, montre des captures et donne les commandes de test, puis ferme l'Issue (`Closes #n`).
   4. Les PR sont relues et fusionnées par un humain, jamais par l'agent qui les a écrites.
-  5. La phase **P5** (intégration front/back et mise en production) a suivi la même méthode : un agent a vérifié que les deux parties se comprennent, ouvert **une Issue par problème** (labels `bug`, `contract`, `devops`…), puis tout réglé dans **une PR finale**.
+  5. La phase **P5** (intégration front/back, premiers Dockerfiles et refonte du logo) a suivi la même méthode : une Issue par problème, réglées par PR relues par un humain.
+  6. La phase **P6+** (industrialisation DevOps sur Raspberry Pi ARM64 avec Portainer en GitOps Polling) applique un fonctionnement par **sprints courts** : jalon GitHub, User Stories avec critères d'acceptation ([`.github/ISSUE_TEMPLATE/`](.github/ISSUE_TEMPLATE/)), commits atomiques et PR avec *Definition of Done*, procédure de rollback et rétrospective.
 - **Commits** : Conventional Commits en anglais (`feat(interview): …`), chaque commit avec un corps *What / Why / How to test*.
 
-| Phase | Backend (`back`) | Frontend (`front`) |
+| Phase | Backend / Ops | Frontend / CI & Doc |
 |---|---|---|
 | P0 Fondations | [#12](https://github.com/raphael-dubois/hublot/pull/12), fusionnée | [#11](https://github.com/raphael-dubois/hublot/pull/11), fusionnée |
 | P1 Socle | [#13](https://github.com/raphael-dubois/hublot/pull/13), fusionnée | [#14](https://github.com/raphael-dubois/hublot/pull/14), fusionnée |
 | P2 IA | [#16](https://github.com/raphael-dubois/hublot/pull/16), fusionnée | [#15](https://github.com/raphael-dubois/hublot/pull/15), fusionnée |
 | P3 Entretiens | [#17](https://github.com/raphael-dubois/hublot/pull/17), fusionnée | [#18](https://github.com/raphael-dubois/hublot/pull/18), fusionnée |
 | P4 Compte et LinkedIn | [#20](https://github.com/raphael-dubois/hublot/pull/20), fusionnée | [#19](https://github.com/raphael-dubois/hublot/pull/19), fusionnée |
-| P5 Intégration et déploiement | une Issue par problème ([#21](https://github.com/raphael-dubois/hublot/issues/21) à [#28](https://github.com/raphael-dubois/hublot/issues/28)), réglées ensemble par [#29](https://github.com/raphael-dubois/hublot/pull/29), en relecture | (même PR) |
+| P5 Intégration et identité | Issues [#21](https://github.com/raphael-dubois/hublot/issues/21) à [#28](https://github.com/raphael-dubois/hublot/issues/28) réglées par [#29](https://github.com/raphael-dubois/hublot/pull/29), fusionnée | Nouveau logo [#32](https://github.com/raphael-dubois/hublot/pull/32), plan DevOps [#31](https://github.com/raphael-dubois/hublot/pull/31) et [#33](https://github.com/raphael-dubois/hublot/pull/33), fusionnées |
+| P6 Pile Portainer & ARM64 | Pile Portainer, `/var/backups/hublot`, logs `1m` ([#34](https://github.com/raphael-dubois/hublot/issues/34)) | Images `amd64`/`arm64`, `/version.json`, `Infra lint`, guides ([#35](https://github.com/raphael-dubois/hublot/issues/35), [#36](https://github.com/raphael-dubois/hublot/issues/36)) |
 
 > **À relire et personnaliser par le binôme** : précisez ici qui a relu et fusionné chaque PR, et ajoutez les éventuels échanges ou ajustements faits à la main.
 
