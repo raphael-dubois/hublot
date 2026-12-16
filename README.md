@@ -87,7 +87,7 @@ cd frontend && npm run e2e:integration
 ```
 
 - `npm run e2e` teste l'interface contre l'API simulée (MSW) ; `npm run e2e:integration` vérifie que le frontend et l'API Rust se comprennent vraiment (21 scénarios, voir [`docs/FRONTEND_EXPLAINED.md`](docs/FRONTEND_EXPLAINED.md#11-les-tests)).
-- La CI GitHub Actions exécute ces commandes à chaque push sur `main` ou pull request : `backend.yml`, `frontend.yml`, `integration.yml`, `infra.yml` (validation Compose, Dockerfiles, scripts et workflows) et `docker.yml` qui construit les images multi-architecture (`linux/amd64` et `linux/arm64`).
+- La CI GitHub Actions exécute ces commandes à chaque push sur `main` ou pull request : `backend.yml`, `frontend.yml`, `integration.yml`, `infra.yml` (validation Compose, Dockerfiles, scripts et workflows, puis démarrage réel de `db` et `db-backup` avec contrôle de la sauvegarde) et `docker.yml` qui construit les images multi-architecture (`linux/amd64` et `linux/arm64`).
 
 ### Mise en production
 
@@ -96,6 +96,7 @@ En production, Hublot tourne dans Docker sur un **Raspberry Pi (Debian ARM64)**,
 `Navigateur <-> Cloudflare <-> conteneur dédié cloudflared <-> réseau cloudflare-net <-> hublot-web (nginx) <-> hublot-api (Rust) <-> PostgreSQL + db-backup (/var/backups/hublot)`
 
 - **Dépôt et images GHCR publics** : `docker.yml` compile nativement les images `linux/amd64` et `linux/arm64` sur GHCR (`ghcr.io/raphael-dubois/hublot-api` et `hublot-web`, tags `latest` et `sha-<commit>`). Portainer tire la pile et les images sans aucun jeton GitHub sur le serveur.
+- **Déploiement continu GitOps** : après chaque build réussi sur `main`, le workflow `deploy` fait avancer la branche `production` en fast-forward et y fige le tag immuable `sha-<commit>` ; Portainer la scrute toutes les minutes et bascule tout seul, après une sauvegarde de la base. Un retour arrière se fait par **Actions → deploy → Run workflow** avec un tag précédent.
 - **`deploy/docker-compose.yml`** : `db`, `db-backup` (sauvegarde automatique dans `/var/backups/hublot` avant toute migration SQLx), `api` et `web` (qui expose aussi `/version.json`). Seul `web` rejoint `cloudflare-net` sous l'alias `hublot-web` ; Portainer reste strictement accessible en local / tunnel SSH, et les journaux sont plafonnés à `1m`.
 - **Guides complets** : installation pas-à-pas dans [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) et procédures d'exploitation, sauvegarde/restauration et rollback dans [`docs/RUNBOOK.md`](docs/RUNBOOK.md).
 
@@ -110,7 +111,7 @@ En production, Hublot tourne dans Docker sur un **Raspberry Pi (Debian ARM64)**,
 | [`docs/`](docs/) | [`API_CONTRACT.md`](docs/API_CONTRACT.md), le contrat d'API gelé, seule source de vérité entre front et back, et les explications détaillées de chaque partie. |
 | [`assets/`](assets/) | logo (SVG et PNG) et captures d'écran, générées par les tests Playwright. |
 | [`deploy/`](deploy/) | production sur Raspberry Pi (ARM64) avec Portainer GitOps derrière un conteneur dédié `cloudflared`. Guides : [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) et [`docs/RUNBOOK.md`](docs/RUNBOOK.md). |
-| `.github/workflows/` | intégration continue (`backend`, `frontend`, `integration`, `infra`), images multi-architecture (`amd64`/`arm64`) sur GHCR et déploiement. |
+| `.github/workflows/` | intégration continue (`backend`, `frontend`, `integration`, `infra`), images multi-architecture (`amd64`/`arm64`) sur GHCR et déploiement GitOps (`deploy` fige le tag `sha-<7>` sur la branche `production`). |
 | `docker-compose.yml` | PostgreSQL (port hôte 5433) et, avec le profil `full`, l'API et le frontend servi par nginx (http://localhost:8081). |
 
 ### Comment les morceaux communiquent

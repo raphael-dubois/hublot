@@ -67,13 +67,13 @@ services:
       # Change à chaque nouvelle version publiée sur refs/heads/production :
       # Docker Compose recrée alors db-backup et réalise une sauvegarde fraîche
       # avant d'autoriser le démarrage de la nouvelle API.
-      DEPLOYED_TAG: ${HUBLOT_TAG:-latest}
+      DEPLOYED_TAG: ${HUBLOT_TAG:-sha-19e878d}
     entrypoint:
-      - /usr/local/bin/bash
+      - /bin/bash
       - -ec
       - |
         cat <<'EOF' > /tmp/hublot-backup.sh
-        #!/usr/local/bin/bash
+        #!/bin/bash
         set -euo pipefail
         ts="$$(date -u +%Y%m%dT%H%M%SZ)"
         file="/backups/hublot-$${ts}.sql.gz"
@@ -85,14 +85,15 @@ services:
         find /backups -maxdepth 1 -type f -name 'hublot-*.sql.gz' -mtime "+$${BACKUP_RETENTION_DAYS:-14}" -delete
         echo "$${file}"
         EOF
-        chmod 700 /tmp/hublot-backup.sh
-        /tmp/hublot-backup.sh
+        # /tmp est un tmpfs monté noexec par Docker : on passe le script à bash
+        # au lieu de l'exécuter directement.
+        /bin/bash /tmp/hublot-backup.sh
         touch /tmp/backup-ready
         trap 'exit 0' TERM INT
         while true; do
           sleep 86400 &
           wait $$!
-          /tmp/hublot-backup.sh
+          /bin/bash /tmp/hublot-backup.sh
         done
     volumes:
       # Dossier hôte créé par l'administrateur : chown 70:70 && chmod 750.
@@ -112,7 +113,7 @@ services:
     logging: *logging
 
   api:
-    image: ghcr.io/raphael-dubois/hublot-api:${HUBLOT_TAG:-latest}
+    image: ghcr.io/raphael-dubois/hublot-api:${HUBLOT_TAG:-sha-19e878d}
     pull_policy: always
     restart: unless-stopped
     environment:
@@ -152,7 +153,7 @@ services:
     logging: *logging
 
   web:
-    image: ghcr.io/raphael-dubois/hublot-web:${HUBLOT_TAG:-latest}
+    image: ghcr.io/raphael-dubois/hublot-web:${HUBLOT_TAG:-sha-19e878d}
     pull_policy: always
     restart: unless-stopped
     depends_on:
