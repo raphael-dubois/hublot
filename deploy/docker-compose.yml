@@ -1,28 +1,27 @@
-# Production de Hublot sur le serveur Debian, derrière Cloudflare Tunnel :
+# Production de Hublot sur le Raspberry Pi (Debian ARM64), gérée par Portainer CE
+# en GitOps Polling derrière un conteneur dédié cloudflared :
 #
 #   navigateur ─HTTPS─> Cloudflare ─tunnel─> cloudflared ─réseau cloudflare-net─>
-#     web (nginx : SPA + relais /api) ─réseau app─> api (Rust) ─réseau database─> db
+#     web (nginx : SPA + /version.json + relais /api) ─réseau app─>
+#       api (Rust) ─réseau database─> db (PostgreSQL 17) + db-backup (/var/backups/hublot)
 #
 # Aucun port n'est publié sur le serveur. Seul `web` rejoint le réseau externe
-# `cloudflare-net`, partagé avec le conteneur cloudflared, sous l'alias
+# `cloudflare-net`, partagé avec le conteneur dédié `cloudflared`, sous l'alias
 # `hublot-web` : le tunnel envoie https://hublot.rdubois.eu vers
-# http://hublot-web:8080. L'API et la base restent sur des réseaux propres au
-# projet ; la base n'a même pas d'accès à Internet.
+# http://hublot-web:8080. Portainer reste strictement local / tunnel SSH.
 #
-# Depuis la racine du dépôt cloné sur le serveur :
-#   docker network create cloudflare-net             # une seule fois
-#   cp deploy/.env.example /srv/hublot/.env           # puis remplir les secrets
-#   docker compose -p hublot --env-file /srv/hublot/.env -f deploy/docker-compose.yml pull
-#   docker compose -p hublot --env-file /srv/hublot/.env -f deploy/docker-compose.yml up -d --wait
-# (`build` à la place de `pull` pour compiler les images sur le serveur.)
-# Guide complet : docs/DEPLOYMENT.md
+# Déploiement : Portainer scrute `refs/heads/production` toutes les minutes
+# (GitOps Polling, Re-pull image activé, Force redeployment désactivé).
+# À chaque nouveau tag, `db-backup` sauvegarde la base dans `/var/backups/hublot`
+# avant que la nouvelle `api` ne démarre et n'applique ses migrations.
+# Guide complet : docs/DEPLOYMENT.md et docs/RUNBOOK.md
 name: hublot
 
 x-logging: &logging
-  # Journaux limités à 3 x 10 Mo par conteneur : le disque ne se remplit pas.
+  # Journaux limités à 3 x 1 Mo par conteneur (aligné sur /etc/docker/daemon.json).
   driver: json-file
   options:
-    max-size: "10m"
+    max-size: "1m"
     max-file: "3"
 
 x-hardening: &hardening
@@ -43,7 +42,7 @@ services:
     environment:
       POSTGRES_DB: hublot
       POSTGRES_USER: hublot
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?définissez POSTGRES_PASSWORD dans le fichier .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?définissez POSTGRES_PASSWORD dans les variables de la stack Portainer}
     volumes:
       - pgdata:/var/lib/postgresql/data
     networks:
@@ -55,10 +54,66 @@ services:
       retries: 10
     logging: *logging
 
+  db-backup:
+    image: postgres:17-alpine
+    user: "70:70"
+    restart: unless-stopped
+    environment:
+      PGHOST: db
+      PGUSER: hublot
+      PGDATABASE: hublot
+      PGPASSWORD: ${POSTGRES_PASSWORD:?définissez POSTGRES_PASSWORD dans les variables de la stack Portainer}
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-14}
+      # Change à chaque nouvelle version publiée sur refs/heads/production :
+      # Docker Compose recrée alors db-backup et réalise une sauvegarde fraîche
+      # avant d'autoriser le démarrage de la nouvelle API.
+      DEPLOYED_TAG: ${HUBLOT_TAG:-latest}
+    entrypoint:
+      - /usr/local/bin/bash
+      - -ec
+      - |
+        cat <<'EOF' > /tmp/hublot-backup.sh
+        #!/usr/local/bin/bash
+        set -euo pipefail
+        ts="$$(date -u +%Y%m%dT%H%M%SZ)"
+        file="/backups/hublot-$${ts}.sql.gz"
+        tmp="/backups/.hublot-$${ts}.sql.gz.tmp"
+        trap 'rm -f "$${tmp}"' EXIT
+        pg_dump --no-owner --no-privileges | gzip -9 > "$${tmp}"
+        mv "$${tmp}" "$${file}"
+        trap - EXIT
+        find /backups -maxdepth 1 -type f -name 'hublot-*.sql.gz' -mtime "+$${BACKUP_RETENTION_DAYS:-14}" -delete
+        echo "$${file}"
+        EOF
+        chmod 700 /tmp/hublot-backup.sh
+        /tmp/hublot-backup.sh
+        touch /tmp/backup-ready
+        trap 'exit 0' TERM INT
+        while true; do
+          sleep 86400 &
+          wait $$!
+          /tmp/hublot-backup.sh
+        done
+    volumes:
+      # Dossier hôte créé par l'administrateur : chown 70:70 && chmod 750.
+      - /var/backups/hublot:/backups
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - database
+    healthcheck:
+      test: ["CMD", "test", "-f", "/tmp/backup-ready"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 5s
+    <<: *hardening
+    logging: *logging
+
   api:
     image: ghcr.io/raphael-dubois/hublot-api:${HUBLOT_TAG:-latest}
-    build:
-      context: ../backend
+    pull_policy: always
     restart: unless-stopped
     environment:
       APP_ENV: production
@@ -79,6 +134,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      db-backup:
+        condition: service_healthy
     networks:
       database: {}
       app:
@@ -96,8 +153,7 @@ services:
 
   web:
     image: ghcr.io/raphael-dubois/hublot-web:${HUBLOT_TAG:-latest}
-    build:
-      context: ../frontend
+    pull_policy: always
     restart: unless-stopped
     depends_on:
       api:
@@ -118,12 +174,12 @@ services:
     logging: *logging
 
 networks:
-  # PostgreSQL et l'API : réseau interne, sans accès à Internet.
+  # PostgreSQL, db-backup et l'API : réseau interne, sans accès à Internet.
   database:
     internal: true
   # nginx et l'API ; l'API sort par ce réseau vers Gemini et LinkedIn.
   app: {}
-  # Partagé avec cloudflared, créé une fois pour toutes sur le serveur.
+  # Partagé avec le conteneur dédié cloudflared, créé une fois pour toutes.
   cloudflare-net:
     external: true
 

@@ -1,23 +1,31 @@
 # Image Docker du frontend Hublot, construite en deux étapes :
-# 1. « build » : compile la SPA avec Vite (Node LTS), sans les mocks MSW ;
-# 2. « runtime » : nginx sans droits root qui sert les fichiers et relaie
-#    /api vers l'API, pour que le navigateur ne voie qu'une seule origine.
-# Utilisée par deploy/docker-compose.yml (production, derrière cloudflared)
-# et par le profil `full` de docker-compose.yml.
+# 1. « build » : compile la SPA avec Vite sur l'architecture hôte du runner
+#    ($BUILDPLATFORM, sans émulation QEMU), sans les mocks MSW, et génère
+#    version.json ;
+# 2. « runtime » : nginx sans droits root (multi-architecture amd64 + arm64)
+#    qui sert les fichiers et relaie /api vers l'API.
+# Utilisée en production par Portainer (deploy/docker-compose.yml) et en local
+# par le profil `full` de docker-compose.yml.
 
-FROM node:24-alpine AS build
+# hadolint ignore=DL3029
+FROM --platform=$BUILDPLATFORM node:24-alpine AS build
 WORKDIR /app
 
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 
 COPY . .
+
+ARG GIT_SHA=dev
+ARG IMAGE_TAG=dev
+
 # Le build de production n'embarque pas l'API simulée (ni son service worker).
-# Les source maps ne sont pas publiées : le dépôt est privé.
+# Les source maps sont retirées pour alléger l'image de production.
 ENV VITE_USE_MOCKS=false
 RUN npm run build \
     && rm -f dist/mockServiceWorker.js \
-    && find dist -name '*.map' -delete
+    && find dist -name '*.map' -delete \
+    && printf '{"version":"%s","commit":"%s"}\n' "$IMAGE_TAG" "$GIT_SHA" > dist/version.json
 
 FROM nginxinc/nginx-unprivileged:stable-alpine AS runtime
 

@@ -1,93 +1,122 @@
-# Mise en production de Hublot
+# Mise en production de Hublot (Raspberry Pi ARM64 · Portainer · Cloudflare Tunnel)
 
-Ce guide décrit la production sur un serveur Debian, publiée sur **https://hublot.rdubois.eu** par un tunnel Cloudflare, puis les tests et le déploiement automatiques. Tout est prêt dans le dépôt ; il reste les réglages qui ne peuvent se faire que sur le serveur, chez Cloudflare et dans GitHub. Ils sont listés juste en dessous.
+Ce guide décrit la mise en production de Hublot sur un **Raspberry Pi sous Debian 64 bits (`linux/arm64`)**, pilotée en local par **Portainer CE** en mode **GitOps Polling**, et publiée sur **https://hublot.rdubois.eu** par un conteneur dédié **Cloudflare Tunnel** sans aucun port ouvert sur Internet.
+
+Pour les opérations courantes, les sauvegardes, les retours arrière et la gestion d'incident, consultez [`docs/RUNBOOK.md`](RUNBOOK.md).
 
 ## Ce qu'il vous reste à faire
 
-- [ ] **Serveur** : installer Docker Engine et le plugin Compose sur le Debian ([étape 1](#1-préparer-le-serveur-debian)).
-- [ ] **Réseau** : créer le réseau Docker `cloudflare-net` ([étape 2](#2-créer-le-réseau-cloudflare-net)).
-- [ ] **Cloudflare** : créer le tunnel, lancer le conteneur cloudflared, router `hublot.rdubois.eu` vers `http://hublot-web:8080` ([étape 3](#3-créer-le-tunnel-cloudflare-et-lancer-cloudflared)).
-- [ ] **Secrets** : écrire `/srv/hublot/.env` à partir de `deploy/.env.example` ([étape 4](#4-écrire-la-configuration-de-hublot)).
-- [ ] **GitHub** : installer le runner auto-hébergé `hublot-prod`, créer l'environnement `production`, puis la variable `DEPLOY_ENABLED=true` ([étape 5](#5-brancher-github-sur-le-serveur)).
-- [ ] **Premier déploiement** : fusionner la PR sur `main`, ou lancer le workflow `deploy` à la main ([étape 6](#6-premier-déploiement)).
-- [ ] **Facultatif** : LinkedIn en production, clé Gemini, règles de protection de `main`, réglages Cloudflare ([étape 7](#7-réglages-conseillés)).
+- [ ] **GitHub & GHCR publics** : vérifier que le dépôt `raphael-dubois/hublot` **et** les deux paquets GHCR (`hublot-api`, `hublot-web`) sont bien en visibilité **Public** ([étape 1](#1-rendre-publics-le-dépôt-et-les-paquets-ghcr)).
+- [ ] **Serveur Raspberry Pi** : Docker Engine, rotation globale des journaux à `1m` (`/etc/docker/daemon.json`), réseau `cloudflare-net` et dossier `/var/backups/hublot` ([étape 2](#2-préparer-le-raspberry-pi-debian-arm64)).
+- [ ] **Tunnel Cloudflare** : lancer le conteneur dédié `cloudflared` et router uniquement `hublot.rdubois.eu` vers `http://hublot-web:8080` ([étape 3](#3-lancer-le-conteneur-dédié-cloudflared)).
+- [ ] **Portainer CE (local / SSH)** : installer Portainer hors de Cloudflare et créer le compte administrateur dans les 5 minutes ([étape 4](#4-installer-portainer-ce-en-local--tunnel-ssh)).
+- [ ] **Branche `production` et Stack GitOps** : initialiser `refs/heads/production` après la publication des images `arm64`, puis créer la stack Git `hublot` dans Portainer ([étape 5](#5-créer-la-stack-gitops-hublot-dans-portainer)).
+- [ ] **Vérification et persistance** : tester `/api/health`, `/version.json`, puis vérifier la persistance après redémarrage de la stack ([étape 6](#6-vérifier-le-déploiement-et-la-persistance)).
+- [ ] **Réglages conseillés** : protection des branches `main` et `production`, Cloudflare, LinkedIn et Gemini ([étape 7](#7-réglages-conseillés)).
+
+---
 
 ## Vue d'ensemble
 
 ```
-navigateur ─HTTPS─> Cloudflare ─tunnel sortant─> cloudflared ─┐
-                                                              │ réseau Docker cloudflare-net (partagé)
-                                      hublot-web:8080 (nginx) <┘
-                                        │  SPA + relais /api        réseau app
-                                        └──────────────> hublot-api:8080 (Rust)
-                                                              │      réseau database (sans Internet)
-                                                              └────> db (PostgreSQL 17, volume hublot_prod_pgdata)
+navigateur ─HTTPS─> Cloudflare ─tunnel sortant─> cloudflared (conteneur dédié)
+                                                      │ réseau Docker cloudflare-net
+                                      hublot-web:8080 (nginx : SPA + /version.json + /api)
+                                        │ réseau app
+                                        └──────────────> hublot-api:8080 (Rust, arm64)
+                                                              │ réseau database (interne, sans Internet)
+                                                              ├────> db (PostgreSQL 17, volume hublot_prod_pgdata)
+                                                              └────> db-backup (/var/backups/hublot)
+
+portainer (127.0.0.1:9443 via tunnel SSH ou LAN, jamais exposé sur Cloudflare ni Internet)
+  └─ GitOps Polling (1 min) sortant vers https://github.com/raphael-dubois/hublot (refs/heads/production)
+  └─ docker pull sortant vers ghcr.io/raphael-dubois/hublot-{api,web} (manifestes multi-arch amd64 + arm64 publics)
 ```
 
-| Élément | Où | Rôle |
-|---|---|---|
-| `deploy/cloudflared/docker-compose.yml` | pile `cloudflared` | le tunnel, partagé par toutes les applications du serveur |
-| `deploy/docker-compose.yml` | pile `hublot` | `db`, `api` et `web` ; seul `web` est sur `cloudflare-net` |
-| `frontend/Dockerfile`, `frontend/nginx/` | image `hublot-web` | SPA et relais `/api` : une seule origine, comme le proxy Vite en développement |
-| `backend/Dockerfile` | image `hublot-api` | l'API ; les migrations s'appliquent au démarrage |
-| `.github/workflows/docker.yml` | GitHub | construit les images à chaque PR, les publie sur GHCR à chaque push sur `main` |
-| `.github/workflows/deploy.yml` | runner sur le serveur | sauvegarde la base, déploie la nouvelle version, puis vérifie le site public |
+| Élément | Rôle |
+|---|---|
+| `deploy/docker-compose.yml` | pile Portainer `hublot` (`db`, `db-backup`, `api`, `web`) ; aucun `build:` local, logs limités à `1m` |
+| Conteneur `cloudflared` | tunnel sortant indépendant de la stack `hublot` ; publie uniquement `hublot.rdubois.eu` |
+| Conteneur `portainer` | interface d'administration locale (tunnel SSH ou LAN), jamais exposée publiquement |
+| `.github/workflows/docker.yml` | compile nativement `linux/amd64` et `linux/arm64` et publie `:latest` et `:sha-<7>` sur GHCR |
+| Branche `refs/heads/production` | branche suivie par le GitOps Polling de Portainer (avancée en fast-forward une fois les images prêtes) |
 
-Aucun port n'est ouvert sur le serveur : cloudflared et le runner GitHub ouvrent eux-mêmes leurs connexions sortantes. Le HTTPS est assuré par Cloudflare ; à l'intérieur du serveur, tout circule en HTTP sur les réseaux Docker. L'API passe en `APP_ENV=production` : cookies `Secure`, clé de chiffrement obligatoire.
+Aucun port entrant public n'est ouvert sur le Raspberry Pi, et aucun jeton GitHub n'est stocké sur le serveur puisque le dépôt et les images GHCR sont publics.
 
 ---
 
-## 1. Préparer le serveur Debian
+## 1. Rendre publics le dépôt et les paquets GHCR
 
-Installez Docker Engine et le plugin Compose depuis le dépôt officiel de Docker ([documentation](https://docs.docker.com/engine/install/debian/)) :
+Passer un dépôt GitHub en public **ne rend pas automatiquement publics** les paquets conteneurs déjà créés sur GHCR. Vérifiez les deux :
 
-```bash
-sudo apt-get update && sudo apt-get install -y ca-certificates curl
-sudo install -m 0755 -d /etc/apt/keyrings
-sudo curl -fsSL https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/docker.asc
-sudo chmod a+r /etc/apt/keyrings/docker.asc
-echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/debian $(. /etc/os-release && echo "$VERSION_CODENAME") stable" | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
-sudo apt-get update && sudo apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
-docker compose version
-```
-
-Créez un utilisateur dédié au déploiement, qui fera tourner le runner GitHub :
-
-```bash
-sudo adduser --disabled-password --gecos "" hublot-deploy
-sudo usermod -aG docker hublot-deploy
-sudo mkdir -p /srv/hublot/backups /srv/cloudflared
-sudo chown -R hublot-deploy: /srv/hublot
-```
-
-> Appartenir au groupe `docker` revient à être administrateur de la machine. Réservez cet utilisateur au déploiement, sans mot de passe ni accès SSH.
-
-Le pare-feu peut tout refuser en entrée, sauf SSH : Hublot n'a besoin d'aucun port entrant.
-
-## 2. Créer le réseau `cloudflare-net`
-
-Ce réseau est créé à la main, une seule fois, pour qu'aucune pile ne le possède. cloudflared et chaque application s'y branchent comme réseau externe.
-
-```bash
-docker network create cloudflare-net
-```
-
-## 3. Créer le tunnel Cloudflare et lancer cloudflared
-
-1. Dans le tableau de bord Cloudflare : **Zero Trust > Networks > Tunnels > Create a tunnel**, type **Cloudflared**, nom `debian` (par exemple).
-2. Cloudflare affiche une commande d'installation contenant `--token eyJ…`. Copiez ce **jeton** et ignorez le reste de la commande : le conteneur de ce dépôt s'en charge.
-3. Sur le serveur, depuis une copie du dépôt (ou les deux fichiers de `deploy/cloudflared/`) :
-
+1. **Dépôt** (déjà public) :
    ```bash
-   sudo cp deploy/cloudflared/.env.example /srv/cloudflared/.env
-   sudo chmod 600 /srv/cloudflared/.env
-   sudo nano /srv/cloudflared/.env          # TUNNEL_TOKEN=eyJ…
-   sudo docker compose -p cloudflared --env-file /srv/cloudflared/.env \
-     -f deploy/cloudflared/docker-compose.yml up -d
-   sudo docker logs cloudflared-cloudflared-1 | grep -i "registered tunnel connection"
+   gh repo view raphael-dubois/hublot --json visibility
+   ```
+2. **Paquets GHCR (`hublot-api` et `hublot-web`)** :
+   - Sur GitHub, ouvrez l'onglet **Packages** du dépôt (ou de votre profil `raphael-dubois`).
+   - Cliquez sur **`hublot-api` → Package settings → Danger Zone → Change visibility → Public**.
+   - Répétez l'opération pour **`hublot-web`**.
+
+> Tant qu'un paquet reste privé, Portainer échoue au téléchargement avec `pull access denied` ou `unauthorized`. Pour vérifier depuis n'importe quelle machine non connectée à `ghcr.io` :
+> `docker manifest inspect ghcr.io/raphael-dubois/hublot-api:latest` doit afficher les deux entrées `amd64` et `arm64`.
+
+---
+
+## 2. Préparer le Raspberry Pi (Debian ARM64)
+
+1. Vérifiez que le système tourne bien en 64 bits (`aarch64`) avec Docker Engine et le plugin Compose :
+   ```bash
+   uname -m                  # doit afficher : aarch64
+   docker compose version
+   ```
+2. Plafonnez par défaut les journaux de **tous** les conteneurs du serveur à **1 Mo** (3 fichiers maximum) dans `/etc/docker/daemon.json` :
+   ```bash
+   sudo mkdir -p /etc/docker
+   sudo tee /etc/docker/daemon.json > /dev/null <<'EOF'
+   {
+     "log-driver": "json-file",
+     "log-opts": {
+       "max-size": "1m",
+       "max-file": "3"
+     }
+   }
+   EOF
+   sudo systemctl restart docker
+   ```
+3. Créez le réseau externe du tunnel et le dossier des sauvegardes PostgreSQL sous `/var/backups/hublot` (`uid 70` correspond à l'utilisateur `postgres` de l'image `postgres:17-alpine`) :
+   ```bash
+   sudo docker network create cloudflare-net
+   sudo mkdir -p /var/backups/hublot
+   sudo chown 70:70 /var/backups/hublot
+   sudo chmod 750 /var/backups/hublot
    ```
 
-4. Dans le tunnel, onglet **Published application routes** (anciennement **Public hostnames**), ajoutez :
+---
+
+## 3. Lancer le conteneur dédié `cloudflared`
+
+`cloudflared` tourne hors des stacks Portainer pour qu'une manipulation sur une stack applicative ne coupe jamais le tunnel.
+
+1. Dans **Cloudflare Zero Trust → Networks → Tunnels**, créez votre tunnel et copiez son jeton.
+2. Sur le Raspberry Pi, enregistrez le jeton dans `/etc/cloudflared/cloudflared.env` en `chmod 600` (évite d'exposer le jeton dans `ps aux` et dans l'historique shell) puis démarrez le conteneur :
+   ```bash
+   sudo mkdir -p /etc/cloudflared
+   sudo sh -c 'umask 077 && echo "TUNNEL_TOKEN=COLLEZ_VOTRE_TOKEN_ICI" > /etc/cloudflared/cloudflared.env'
+
+   sudo docker run -d \
+     --name cloudflared \
+     --restart=unless-stopped \
+     --network cloudflare-net \
+     --env-file /etc/cloudflared/cloudflared.env \
+     --read-only \
+     --security-opt no-new-privileges:true \
+     cloudflare/cloudflared:latest \
+     tunnel --no-autoupdate run
+
+   sudo docker logs cloudflared 2>&1 | grep -i "registered tunnel connection"
+   ```
+3. Dans le tunnel Cloudflare, onglet **Published application routes**, déclarez **uniquement** Hublot :
 
    | Champ | Valeur |
    |---|---|
@@ -96,163 +125,134 @@ docker network create cloudflare-net
    | Service | `HTTP` |
    | URL | `hublot-web:8080` |
 
-   Cloudflare crée lui-même l'enregistrement DNS `hublot.rdubois.eu`. Le nom `hublot-web` est l'alias du conteneur nginx sur `cloudflare-net` : il ne sera joignable qu'après le premier déploiement (étape 6). D'ici là, le site répond par une erreur Cloudflare 502.
+---
 
-## 4. Écrire la configuration de Hublot
+## 4. Installer Portainer CE en local / tunnel SSH
 
-```bash
-sudo -u hublot-deploy cp deploy/.env.example /srv/hublot/.env
-sudo chmod 600 /srv/hublot/.env
-openssl rand -hex 24        # -> POSTGRES_PASSWORD
-openssl rand -base64 32     # -> ENCRYPTION_KEY
-sudo -u hublot-deploy nano /srv/hublot/.env
-```
-
-| Variable | Valeur |
-|---|---|
-| `PUBLIC_URL` | `https://hublot.rdubois.eu` (déjà rempli) |
-| `POSTGRES_PASSWORD` | sortie de `openssl rand -hex 24` (lettres et chiffres seulement : il entre dans une URL) |
-| `ENCRYPTION_KEY` | sortie de `openssl rand -base64 32`. **Gardez-en une copie hors du serveur** : la perdre rend illisibles les clés Gemini enregistrées par les utilisateurs |
-| `GEMINI_API_KEY` | facultatif : vide = mode démo IA |
-| `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET` | facultatif (voir l'étape 7) |
-| `HUBLOT_TAG` | laisser `latest` : le déploiement automatique fixe lui-même la version |
-
-Ce fichier ne quitte jamais le serveur : GitHub ne voit aucun de ces secrets.
-
-## 5. Brancher GitHub sur le serveur
-
-### 5.1 Le runner auto-hébergé
-
-Le serveur étant sans port entrant, GitHub ne peut pas s'y connecter. C'est un **runner GitHub Actions installé sur le serveur** qui va chercher ses tâches chez GitHub, en sortie.
-
-1. Dans le dépôt : **Settings > Actions > Runners > New self-hosted runner**, choisissez **Linux** et **x64** (ou ARM64 selon le serveur).
-2. Sur le serveur, en tant que `hublot-deploy`, exécutez les commandes affichées (téléchargement puis `config.sh`), en ajoutant le label `hublot-prod` :
-
-   ```bash
-   sudo -iu hublot-deploy
-   mkdir actions-runner && cd actions-runner
-   # … commandes « Download » copiées depuis GitHub (curl + tar) …
-   ./config.sh --url https://github.com/raphael-dubois/hublot --token <JETON_AFFICHÉ> \
-     --name debian-hublot --labels hublot-prod --unattended
-   exit
-   cd /home/hublot-deploy/actions-runner
-   sudo ./svc.sh install hublot-deploy && sudo ./svc.sh start
-   ```
-
-3. Le runner apparaît **Idle** dans **Settings > Actions > Runners**, avec les labels `self-hosted`, `Linux` et `hublot-prod`.
-
-> Seul `deploy.yml` utilise ce runner, et uniquement pour `main`. Le dépôt est privé : aucun code extérieur (fork, PR d'inconnu) ne peut s'y exécuter. Ne rendez pas le dépôt public sans retirer ce runner.
-
-### 5.2 L'environnement et la variable
-
-1. **Settings > Environments > New environment** : `production`. Facultatif mais conseillé : **Deployment branches** limité à `main`, et **Required reviewers** pour valider chaque mise en production d'un clic.
-2. **Settings > Secrets and variables > Actions > Variables > New repository variable** :
-
-   | Variable | Valeur | Obligatoire |
-   |---|---|---|
-   | `DEPLOY_ENABLED` | `true` | oui : tant qu'elle manque, le workflow `deploy` ne fait rien |
-   | `PUBLIC_URL` | `https://hublot.rdubois.eu` | non (valeur par défaut) |
-   | `HUBLOT_ENV_FILE` | `/srv/hublot/.env` | non (valeur par défaut) |
-   | `HUBLOT_BACKUP_DIR` | `/srv/hublot/backups` | non (valeur par défaut) |
-
-Aucun secret GitHub n'est nécessaire : le job se connecte à GHCR avec le jeton temporaire de GitHub Actions.
-
-## 6. Premier déploiement
-
-Fusionnez la PR sur `main`. Ensuite, tout s'enchaîne :
-
-1. **docker** construit `hublot-api` et `hublot-web`, puis les publie sur GHCR (`latest` et `sha-<commit>`).
-2. **deploy / Deploy on the Debian server**, sur le runner, s'exécute en quatre temps :
-   - il sauvegarde la base, s'il y en a déjà une ;
-   - il télécharge les images ;
-   - il lance `docker compose up --wait`, qui attend que les trois conteneurs soient en bonne santé ;
-   - il supprime les anciennes images.
-3. **deploy / Check the public site** attend que `https://hublot.rdubois.eu/api/health` réponde, puis lance `npm run e2e:smoke`. Ces tests sont en lecture seule et ne créent aucun compte. Ils vérifient :
-   - l'API et sa base, à travers Cloudflare ;
-   - les erreurs au format du contrat ;
-   - les en-têtes de sécurité, dont la CSP ;
-   - le routage côté client ;
-   - l'absence de toute erreur dans la console du navigateur.
-
-Pour déployer sans attendre une fusion : **Actions > deploy > Run workflow**, tag `latest`.
-
-Vérifications sur le serveur :
+Portainer n'est branché ni sur `cloudflare-net` ni sur Cloudflare Access.
 
 ```bash
-sudo docker ps --filter name=hublot          # trois conteneurs « healthy »
-sudo docker run --rm --network cloudflare-net alpine wget -qO- http://hublot-web:8080/api/health
+sudo docker volume create portainer_data
+
+# 127.0.0.1:9443:9443 : accessible uniquement par tunnel SSH (remplacez par 9443:9443 pour un accès LAN local)
+sudo docker run -d \
+  --name portainer \
+  --restart=always \
+  -p 127.0.0.1:9443:9443 \
+  -v /var/run/docker.sock:/var/run/docker.sock \
+  -v portainer_data:/data \
+  portainer/portainer-ce:lts
 ```
 
-La dernière commande imite cloudflared. Elle doit afficher `{"status":"ok","database":"ok"}`.
-
-### Sans runner (déploiement à la main)
-
-Les images sont privées sur GHCR. Connectez-vous avec un jeton GitHub classique portant la seule permission `read:packages`, puis lancez la pile depuis une copie du dépôt :
-
-```bash
-echo <JETON> | docker login ghcr.io -u <utilisateur> --password-stdin
-docker compose -p hublot --env-file /srv/hublot/.env -f deploy/docker-compose.yml pull
-docker compose -p hublot --env-file /srv/hublot/.env -f deploy/docker-compose.yml up -d --wait
-```
-
-Sans GHCR, remplacez `pull` par `build` : les images sont alors compilées sur le serveur (quelques minutes, au moins 2 Go de mémoire).
-
-## 7. Réglages conseillés
-
-- **LinkedIn** : dans l'application LinkedIn ([guide](LINKEDIN_SETUP.md)), ajoutez l'URL de redirection `https://hublot.rdubois.eu/api/auth/linkedin/callback`. Ensuite, remplissez `LINKEDIN_CLIENT_ID` et `LINKEDIN_CLIENT_SECRET` dans `/srv/hublot/.env`, puis relancez le workflow `deploy`.
-- **Gemini** : `GEMINI_API_KEY` dans `/srv/hublot/.env` désactive le mode démo.
-- **Protéger `main`** : dans **Settings > Branches**, exigez les vérifications `fmt, clippy, tests` (backend), `Lint, types, tests, build, e2e` (frontend), `Frontend + API (Playwright)` (intégration), `hublot-api` et `hublot-web` (docker). Ces workflows ne se lancent que si leurs dossiers changent : une vérification exigée qui ne se lance pas bloque la PR. N'exigez donc que celles qui tournent à chaque fois, ou retirez leurs filtres `paths`.
-- **Cloudflare** :
-  - **SSL/TLS** : *Always Use HTTPS* activé. Le chiffrement vers le serveur est assuré par le tunnel lui-même.
-  - **Cache** : par défaut, Cloudflare ne met pas `/api` en cache, faute d'extension de fichier. N'activez pas de règle « Cache Everything » qui couvrirait `/api/*`.
-  - **Rocket Loader** : désactivé. Il réécrit les scripts, ce que la CSP refuse.
-  - **Bot Fight Mode** : s'il est actif, il peut bloquer la vérification lancée depuis GitHub. Ajoutez une règle WAF qui l'ignore pour `/api/health`, ou désactivez-le pour ce domaine.
-  - **Taille des envois** : la limite de Cloudflare (100 Mo en offre gratuite) dépasse largement celle de Hublot (12 Mio pour une réponse orale).
+- Depuis votre poste : `ssh -L 9443:127.0.0.1:9443 <utilisateur>@<ip-raspberry>`, puis ouvrez `https://localhost:9443`.
+- Créez le compte administrateur **dans les 5 minutes** suivant le premier lancement (si Portainer s'est verrouillé entre-temps : `sudo docker restart portainer`).
 
 ---
 
-## Sauvegardes et restauration
+## 5. Créer la stack GitOps `hublot` dans Portainer
 
-Chaque déploiement sauvegarde d'abord la base dans `/srv/hublot/backups` (`hublot-<date>.sql.gz`). Les fichiers de plus de 14 jours sont supprimés. Copiez régulièrement ce dossier hors du serveur, avec la clé `ENCRYPTION_KEY`.
+1. **Attendez que le workflow `docker` sur `main` ait terminé** de publier les images multi-architecture (`linux/amd64` et `linux/arm64`), puis initialisez la branche `production` depuis votre poste :
+   ```bash
+   git fetch origin
+   git push origin origin/main:refs/heads/production
+   ```
+2. Générez vos deux secrets de production (sur votre poste ou sur le Raspberry Pi) :
+   ```bash
+   openssl rand -hex 24        # -> POSTGRES_PASSWORD (lettres et chiffres uniquement)
+   openssl rand -base64 32     # -> ENCRYPTION_KEY (à conserver aussi hors du serveur !)
+   ```
+3. Dans Portainer, ouvrez l'environnement Docker **local**, puis **Stacks → Add stack → Repository** :
+
+   | Réglage | Valeur |
+   |---|---|
+   | **Name** | `hublot` |
+   | **Repository URL** | `https://github.com/raphael-dubois/hublot` |
+   | **Authentication** | **Désactivé** (dépôt public) |
+   | **Repository reference** | `refs/heads/production` |
+   | **Compose path** | `deploy/docker-compose.yml` |
+   | **GitOps updates** | **Activé** |
+   | **Mechanism** | **Polling** |
+   | **Fetch interval** | **`1m`** |
+   | **Re-pull image** | **Activé** |
+   | **Force redeployment** | **Désactivé** |
+
+4. Dans **Environment variables**, ajoutez (modèle complet dans [`deploy/.env.example`](../deploy/.env.example)) :
+
+   | Variable | Valeur |
+   |---|---|
+   | `PUBLIC_URL` | `https://hublot.rdubois.eu` |
+   | `POSTGRES_PASSWORD` | valeur générée par `openssl rand -hex 24` |
+   | `ENCRYPTION_KEY` | valeur générée par `openssl rand -base64 32` (**gardez-en une copie hors du Raspberry Pi**) |
+   | `SESSION_TTL_DAYS` | `30` |
+   | `BACKUP_RETENTION_DAYS` | `14` |
+   | `GEMINI_API_KEY` | facultatif (vide = mode démo IA) |
+   | `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET` | facultatif (vide = bouton LinkedIn masqué) |
+
+   > **Important :** ne définissez **pas** `HUBLOT_TAG` dans les variables Portainer. En la laissant absente, Portainer utilise automatiquement le tag immuable `${HUBLOT_TAG:-sha-xxxxxxx}` inscrit par le pipeline GitOps sur la branche `refs/heads/production`.
+
+5. Cliquez sur **Deploy the stack**.
+
+---
+
+## 6. Vérifier le déploiement et la persistance
+
+### 6.1 Contrôles techniques
+
+Sur le Raspberry Pi :
 
 ```bash
-# Sauvegarde à la main
-sudo docker exec hublot-db-1 pg_dump -U hublot -d hublot | gzip > hublot-$(date +%F).sql.gz
-
-# Restauration (remplace toutes les données) : arrêter l'API, recréer la base, réinjecter, relancer
-sudo docker stop hublot-api-1
-sudo docker exec hublot-db-1 psql -U hublot -d postgres -c "DROP DATABASE hublot WITH (FORCE)" -c "CREATE DATABASE hublot OWNER hublot"
-gunzip -c hublot-2026-12-08.sql.gz | sudo docker exec -i hublot-db-1 psql -U hublot -d hublot
-sudo docker start hublot-api-1
+sudo docker ps --filter name=hublot
+ls -lh /var/backups/hublot
 ```
 
-Les données vivent dans le volume `hublot_prod_pgdata`, distinct du volume de développement. `docker compose down` le conserve. Seul `docker compose down -v` l'efface : ne l'utilisez jamais en production.
+- Les 4 conteneurs (`hublot-db-1`, `hublot-db-backup-1`, `hublot-api-1`, `hublot-web-1`) doivent apparaître `Up (... healthy)`.
+- Une première archive `hublot-AAAAMMJJTHHMMSSZ.sql.gz` doit être présente dans `/var/backups/hublot`.
 
-## Revenir à une version précédente
+Depuis votre poste :
 
-**Actions > deploy > Run workflow**, en saisissant un tag `sha-xxxxxxx` précédent. Les tags figurent dans **Packages > hublot-api**, ou dans les journaux du workflow `docker`.
+```bash
+curl -fsS https://hublot.rdubois.eu/api/health     # {"status":"ok","database":"ok"}
+curl -fsS https://hublot.rdubois.eu/version.json   # {"version":"sha-...","commit":"..."}
+SMOKE_URL=https://hublot.rdubois.eu npm --prefix frontend run e2e:smoke
+```
 
-Les migrations de la base ne se défont pas. Si la version abandonnée en avait appliqué une, restaurez aussi la sauvegarde prise juste avant son déploiement.
+### 6.2 Test de persistance (objectif 2 de l'étude de cas)
+
+1. Ouvrez https://hublot.rdubois.eu, créez un compte et ajoutez une candidature.
+2. Dans Portainer (**Stacks → hublot**), cliquez sur **Stop this stack**, puis sur **Start this stack**.
+3. Rechargez https://hublot.rdubois.eu : votre session, votre compte et votre candidature sont toujours présents dans le volume `hublot_prod_pgdata`.
+
+---
+
+## 7. Réglages conseillés
+
+- **Protéger `main`** (**Settings → Branches** ou **Rules**) : exigez une Pull Request et les 6 vérifications CI (`fmt, clippy, tests`, `Lint, types, tests, build, e2e`, `Frontend + API (Playwright)`, `hublot-api`, `hublot-web`, `Infra lint`), et bloquez le force-push.
+- **Protéger `production`** : interdisez le force-push et la suppression sur `refs/heads/production` (le polling Git de Portainer attend uniquement des commits fast-forward).
+- **Cloudflare** :
+  - *SSL/TLS → Always Use HTTPS* activé ;
+  - *Speed → Rocket Loader* **désactivé** (réécrit les balises `<script>`, refusé par la CSP) ;
+  - *Security → Bot Fight Mode* : ajoutez une exception pour `/api/health` et `/version.json` si les vérifications automatiques depuis GitHub Actions reçoivent un défi Cloudflare.
+- **LinkedIn** : déclarez `https://hublot.rdubois.eu/api/auth/linkedin/callback` dans le portail développeur LinkedIn ([guide](LINKEDIN_SETUP.md)), puis ajoutez `LINKEDIN_CLIENT_ID` et `LINKEDIN_CLIENT_SECRET` dans les variables de la stack Portainer.
+
+---
 
 ## Dépannage
 
-| Symptôme | Piste |
+| Symptôme | Cause probable et résolution |
 |---|---|
-| Erreur Cloudflare 502 ou 1033 | Le tunnel ne joint pas `hublot-web:8080`. Vérifiez `docker logs cloudflared-cloudflared-1`, puis `docker network inspect cloudflare-net` : `cloudflared-1` et `hublot-web-1` doivent y figurer. Vérifiez aussi l'URL de la route (`hublot-web:8080`, service HTTP) |
-| JSON « Hublot est momentanément indisponible » (503) | nginx ne joint pas l'API. Lancez `docker ps --filter name=hublot`, puis `docker logs hublot-api-1` |
-| L'API redémarre en boucle | Lisez `docker logs hublot-api-1`. Les causes habituelles : `ENCRYPTION_KEY` absente ou invalide, ou mot de passe PostgreSQL différent de celui du volume existant |
-| `deploy` reste « Queued » | Le runner est hors ligne. Lancez `sudo /home/hublot-deploy/actions-runner/svc.sh status` |
-| `deploy` est « Skipped » | La variable `DEPLOY_ENABLED` ne vaut pas `true`, ou les images n'ont pas été publiées (workflow `docker` en échec) |
-| Échec de `docker login ghcr.io` dans le job | Dans **Packages > hublot-api** (et `hublot-web`) **> Package settings > Manage Actions access**, ce dépôt doit avoir l'accès en lecture |
-| LinkedIn : « redirect_uri does not match » | L'URL déclarée chez LinkedIn doit être exactement `https://hublot.rdubois.eu/api/auth/linkedin/callback` |
-| « Check the public site » échoue | Lisez le rapport Playwright, joint au workflow. Vérifiez aussi le Bot Fight Mode de Cloudflare (étape 7) |
+| `no matching manifest for linux/arm64/v8` | L'image sur GHCR date d'avant le build multi-architecture. Attendez la fin du workflow `docker` sur `main`, puis redéployez la stack dans Portainer. |
+| `pull access denied` / `unauthorized` sur `ghcr.io` | Les paquets `hublot-api` ou `hublot-web` sont restés **privés** sur GHCR. Passez-les en **Public** dans *Package settings → Change visibility*. |
+| `hublot-db-backup-1` est `unhealthy` et `hublot-api-1` ne démarre pas | Échec de la sauvegarde pré-migration (droits de `/var/backups/hublot` ou disque plein). Vérifiez `sudo docker logs hublot-db-backup-1` et `sudo chown 70:70 /var/backups/hublot && sudo chmod 750 /var/backups/hublot`. |
+| Portainer ne prend plus les nouveaux commits de `production` | Un `git push --force` a fait diverger le cache Git interne de Portainer, ou `HUBLOT_TAG` a été fixée en dur dans Portainer. Dans la stack Portainer, désactivez *GitOps updates*, enregistrez, puis réactivez-les. |
+| Erreur Cloudflare `502` ou `1033` | `cloudflared` ne joint pas `hublot-web:8080`. Vérifiez `sudo docker logs cloudflared` et `sudo docker network inspect cloudflare-net` (`cloudflared` et `hublot-web-1` doivent s'y trouver). |
+| `hublot-api-1` redémarre en boucle | Lisez `sudo docker logs hublot-api-1` : `ENCRYPTION_KEY` manquante/invalide (doit faire 32 octets décodés en base64) ou `POSTGRES_PASSWORD` différent de celui enregistré à l'initialisation du volume `hublot_prod_pgdata`. |
 
-## Essayer la production sur sa machine
+## Reproduire la pile de production en local
 
 ```bash
-docker compose --profile full up --build          # db + api + web (nginx), http://localhost:8081
+docker compose --profile full up --build          # db + api + web (nginx) sur http://localhost:8081
 SMOKE_URL=http://localhost:8081 npm --prefix frontend run e2e:smoke
 E2E_BASE_URL=http://localhost:8081 npm --prefix frontend run e2e:integration
 ```
 
-Ce sont les mêmes images que sur le serveur, sans cloudflared. La suite d'intégration crée des comptes : ne la lancez jamais contre la production.
+> Ne lancez **jamais** `e2e:integration` contre https://hublot.rdubois.eu : cette suite crée des comptes de test. Seule `e2e:smoke` (100 % lecture seule) vise la production.

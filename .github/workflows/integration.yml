@@ -1,22 +1,19 @@
 # Tests de bout en bout CONTRE LE VRAI BACKEND : PostgreSQL, API Rust
 # compilée et Vite (proxy /api), puis la suite Playwright de
-# frontend/tests/integration. C'est la CI qui vérifie que le frontend et
-# l'API se comprennent (les autres testent chaque partie séparément).
+# frontend/tests/integration.
+# Sur une PR, un job `changes` saute proprement la suite si ni le front, ni le
+# back, ni le contrat n'ont bougé, pour rendre la vérification exigible sur `main`.
 name: integration
 
 on:
   push:
+    branches: [main]
     paths:
       - "backend/**"
       - "frontend/**"
       - "docs/API_CONTRACT.md"
       - ".github/workflows/integration.yml"
   pull_request:
-    paths:
-      - "backend/**"
-      - "frontend/**"
-      - "docs/API_CONTRACT.md"
-      - ".github/workflows/integration.yml"
 
 permissions:
   contents: read
@@ -26,8 +23,28 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    name: Detect integration changes
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    outputs:
+      integration: ${{ steps.filter.outputs.integration }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dorny/paths-filter@v4
+        id: filter
+        with:
+          filters: |
+            integration:
+              - 'backend/**'
+              - 'frontend/**'
+              - 'docs/API_CONTRACT.md'
+              - '.github/workflows/integration.yml'
+
   e2e:
     name: Frontend + API (Playwright)
+    needs: [changes]
+    if: always() && (github.event_name != 'pull_request' || needs.changes.outputs.integration == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 30
 

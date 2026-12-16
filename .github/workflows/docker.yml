@@ -1,10 +1,14 @@
-# Images Docker de production : l'API (backend/Dockerfile) et le frontend
-# servi par nginx (frontend/Dockerfile).
-# - Pull request : les images sont construites, pour vérifier les Dockerfiles,
-#   mais pas publiées.
-# - Push sur main : publiées sur GHCR (ghcr.io/<propriétaire>/hublot-api et
-#   hublot-web) avec les tags `latest` et `sha-<commit>`. Le workflow `deploy`
-#   prend ensuite le relais.
+# Images Docker multi-architecture (linux/amd64 et linux/arm64 pour Raspberry Pi) :
+# - hublot-api (backend/Dockerfile) : compilée NATIVEMENT en parallèle sur
+#   ubuntu-latest (amd64) et ubuntu-24.04-arm (arm64), sans émulation QEMU,
+#   puis assemblée en manifeste multi-architecture.
+# - hublot-web (frontend/Dockerfile) : SPA compilée sur l'architecture hôte
+#   ($BUILDPLATFORM) avec injection de /version.json, puis empaquetée pour
+#   linux/amd64 et linux/arm64.
+# - Pull request : les deux architectures sont construites (push: false), et un
+#   filtre `changes` permet d'exiger `hublot-api` et `hublot-web` sur `main`
+#   sans bloquer les PR de pure documentation.
+# - Push sur main : publiées publiquement sur GHCR avec `latest` et `sha-<7>`.
 name: docker
 
 on:
@@ -16,11 +20,6 @@ on:
       - "deploy/**"
       - ".github/workflows/docker.yml"
   pull_request:
-    paths:
-      - "backend/**"
-      - "frontend/**"
-      - "deploy/**"
-      - ".github/workflows/docker.yml"
   workflow_dispatch:
 
 permissions:
@@ -32,19 +31,30 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  image:
-    name: ${{ matrix.image }}
+  changes:
+    name: Detect image changes
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - image: hublot-api
-            context: backend
-          - image: hublot-web
-            context: frontend
+    outputs:
+      docker: ${{ steps.filter.outputs.docker }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dorny/paths-filter@v4
+        id: filter
+        with:
+          filters: |
+            docker:
+              - 'backend/**'
+              - 'frontend/**'
+              - 'deploy/**'
+              - '.github/workflows/docker.yml'
 
+  hublot-web:
+    name: hublot-web
+    needs: [changes]
+    if: always() && (github.event_name != 'pull_request' || needs.changes.outputs.docker == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
 
@@ -58,21 +68,174 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Compute version tag
+        id: version
+        env:
+          FULL_SHA: ${{ github.sha }}
+        run: echo "image_tag=sha-${FULL_SHA::7}" >> "$GITHUB_OUTPUT"
+
       - name: Tags and labels
         id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ghcr.io/${{ github.repository_owner }}/${{ matrix.image }}
+          images: ghcr.io/${{ github.repository_owner }}/hublot-web
           tags: |
             type=raw,value=latest,enable={{is_default_branch}}
             type=sha,prefix=sha-,format=short
 
-      - name: Build (and push from main)
+      - name: Build multi-arch hublot-web (and push from main)
         uses: docker/build-push-action@v6
         with:
-          context: ${{ matrix.context }}
+          context: frontend
+          platforms: linux/amd64,linux/arm64
           push: ${{ github.event_name != 'pull_request' }}
+          build-args: |
+            GIT_SHA=${{ github.sha }}
+            IMAGE_TAG=${{ steps.version.outputs.image_tag }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha,scope=${{ matrix.image }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+          cache-from: type=gha,scope=hublot-web
+          cache-to: type=gha,mode=max,scope=hublot-web
+
+  hublot-api-build:
+    name: hublot-api (${{ matrix.arch }})
+    needs: [changes]
+    if: always() && (github.event_name != 'pull_request' || needs.changes.outputs.docker == 'true')
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            platform: linux/amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            platform: linux/arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Labels
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/hublot-api
+
+      - name: Build check (${{ matrix.arch }})
+        if: github.event_name == 'pull_request'
+        uses: docker/build-push-action@v6
+        with:
+          context: backend
+          platforms: ${{ matrix.platform }}
+          push: false
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=hublot-api-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=hublot-api-${{ matrix.arch }}
+
+      - name: Build and push digest (${{ matrix.arch }})
+        id: build
+        if: github.event_name != 'pull_request'
+        uses: docker/build-push-action@v6
+        with:
+          context: backend
+          platforms: ${{ matrix.platform }}
+          labels: ${{ steps.meta.outputs.labels }}
+          outputs: type=image,name=ghcr.io/${{ github.repository_owner }}/hublot-api,push-by-digest=true,name-canonical=true,push=true
+          cache-from: type=gha,scope=hublot-api-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=hublot-api-${{ matrix.arch }}
+
+      - name: Export digest (${{ matrix.arch }})
+        if: github.event_name != 'pull_request'
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          mkdir -p /tmp/digests
+          touch "/tmp/digests/${DIGEST#sha256:}"
+
+      - name: Upload digest (${{ matrix.arch }})
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v7
+        with:
+          name: digests-hublot-api-${{ matrix.arch }}
+          path: /tmp/digests/*
+          if-no-files-found: error
+          retention-days: 1
+
+  hublot-api:
+    name: hublot-api
+    needs: [changes, hublot-api-build]
+    if: always() && (github.event_name != 'pull_request' || needs.changes.outputs.docker == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Verify native builds succeeded
+        env:
+          BUILD_RESULT: ${{ needs.hublot-api-build.result }}
+        run: |
+          if [ "$BUILD_RESULT" != "success" ]; then
+            echo "::error::La compilation native de hublot-api a échoué ($BUILD_RESULT)."
+            exit 1
+          fi
+
+      - name: Download digests
+        if: github.event_name != 'pull_request'
+        uses: actions/download-artifact@v8
+        with:
+          path: /tmp/digests
+          pattern: digests-hublot-api-*
+          merge-multiple: true
+
+      - name: Set up Docker Buildx
+        if: github.event_name != 'pull_request'
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Tags and labels
+        id: meta
+        if: github.event_name != 'pull_request'
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/hublot-api
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=sha,prefix=sha-,format=short
+
+      - name: Create and push multi-arch manifest list
+        if: github.event_name != 'pull_request'
+        working-directory: /tmp/digests
+        env:
+          IMAGE_NAME: ghcr.io/${{ github.repository_owner }}/hublot-api
+          META_JSON: ${{ steps.meta.outputs.json }}
+        run: |
+          mapfile -t tag_args < <(jq -r '.tags[] | "-t", .' <<<"$META_JSON")
+          digest_args=()
+          for d in *; do
+            digest_args+=("${IMAGE_NAME}@sha256:${d}")
+          done
+          docker buildx imagetools create "${tag_args[@]}" "${digest_args[@]}"
+
+      - name: Inspect published multi-arch manifest
+        if: github.event_name != 'pull_request'
+        env:
+          META_JSON: ${{ steps.meta.outputs.json }}
+        run: |
+          first_tag="$(jq -r '.tags[0]' <<<"$META_JSON")"
+          docker buildx imagetools inspect "$first_tag"

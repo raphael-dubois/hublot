@@ -1,0 +1,7 @@
+# Configuration d'actionlint : déclare les labels de runners supplémentaires
+# acceptés dans les workflows (runner ARM64 natif GitHub, et ancien label de P5
+# en attendant son remplacement au Sprint P7).
+self-hosted-runner:
+  labels:
+    - ubuntu-24.04-arm
+    - hublot-prod

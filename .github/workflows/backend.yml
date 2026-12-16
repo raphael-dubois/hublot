@@ -1,16 +1,15 @@
 # Intégration continue du backend : formatage, lint et tests (avec PostgreSQL).
-# Déclenchée uniquement quand le backend (ou ce fichier) change.
+# Sur une PR, un job `changes` saute proprement la suite quand `backend/` n'a
+# pas bougé, afin que `fmt, clippy, tests` puisse être exigé sur `main`.
 name: backend
 
 on:
   push:
+    branches: [main]
     paths:
       - "backend/**"
       - ".github/workflows/backend.yml"
   pull_request:
-    paths:
-      - "backend/**"
-      - ".github/workflows/backend.yml"
 
 permissions:
   contents: read
@@ -20,8 +19,26 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    name: Detect backend changes
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    outputs:
+      backend: ${{ steps.filter.outputs.backend }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dorny/paths-filter@v4
+        id: filter
+        with:
+          filters: |
+            backend:
+              - 'backend/**'
+              - '.github/workflows/backend.yml'
+
   check:
     name: fmt, clippy, tests
+    needs: [changes]
+    if: always() && (github.event_name != 'pull_request' || needs.changes.outputs.backend == 'true')
     runs-on: ubuntu-latest
 
     services:

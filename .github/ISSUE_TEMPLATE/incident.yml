@@ -1,0 +1,48 @@
+name: "Incident de production"
+description: "Signaler une panne ou dégradation en production et préparer le post-mortem sans recherche de coupable"
+title: "Incident : "
+labels: ["incident", "devops"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        En cas d'incident, priorisez le **rétablissement du service (Time to Restore)** en suivant [`docs/RUNBOOK.md`](../../docs/RUNBOOK.md), puis complétez le post-mortem avant de fermer ce ticket.
+
+  - type: input
+    id: started_at
+    attributes:
+      label: "Début constaté (UTC ou Europe/Paris)"
+      placeholder: "2026-12-16 16:00 CET"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: severity
+    attributes:
+      label: "Impact utilisateur"
+      options:
+        - "Indisponibilité totale (site ou API hors ligne)"
+        - "Dégradation majeure (écritures en base, connexion ou entretiens bloqués)"
+        - "Dégradation partielle (IA en repli démo, lenteurs, tâche de fond en échec)"
+    validations:
+      required: true
+
+  - type: textarea
+    id: symptom
+    attributes:
+      label: "Symptôme et preuves (alerte, journaux, /version.json)"
+      description: "Collez le statut HTTP, la version relevée sur `/version.json` et les extraits de logs non sensibles."
+    validations:
+      required: true
+
+  - type: textarea
+    id: mitigation
+    attributes:
+      label: "Actions de rétablissement et post-mortem"
+      placeholder: |
+        - Version fautive isolée : `sha-...`
+        - Retour arrière effectué vers : `sha-...`
+        - Cause racine : ...
+        - Action préventive (test / garde-fou ajouté) : ...
+    validations:
+      required: false
