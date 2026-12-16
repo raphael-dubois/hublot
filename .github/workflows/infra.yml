@@ -90,8 +90,10 @@ jobs:
         run: |
           backup="$(sudo find /var/backups/hublot -maxdepth 1 -type f -name 'hublot-*.sql.gz' -print -quit)"
           test -n "$backup"
-          sudo gzip -t "$backup"
-          sudo zcat "$backup" > "$RUNNER_TEMP/dump.sql"
+          # Copie lisible par le runner (le dossier est en 750 pour l'uid 70).
+          sudo install -m 644 "$backup" "$RUNNER_TEMP/backup.sql.gz"
+          gzip -t "$RUNNER_TEMP/backup.sql.gz"
+          gzip -dc "$RUNNER_TEMP/backup.sql.gz" > "$RUNNER_TEMP/dump.sql"
           grep -q 'PostgreSQL database dump' "$RUNNER_TEMP/dump.sql"
           echo "Sauvegarde valide : $backup"
 
