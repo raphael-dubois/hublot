@@ -129,7 +129,7 @@ jobs:
 
       - name: Wait for the site through Cloudflare
         run: |
-          for attempt in $(seq 1 12); do
+          for _ in $(seq 1 12); do
             if curl -fsS --max-time 10 "$SMOKE_URL/api/health"; then exit 0; fi
             sleep 10
           done
