@@ -41,16 +41,25 @@ test('the application loads without errors and protects itself', async ({ page }
   expect(response?.status()).toBe(200);
   const headers = response?.headers() ?? {};
   expect(headers['content-security-policy']).toContain("default-src 'self'");
+  // Les scripts restent limités : aucun script en ligne sans le nonce du jour.
+  expect(headers['content-security-policy']).toMatch(/script-src 'self' 'nonce-[0-9a-f]{32}'/);
+  expect(headers['content-security-policy']).not.toMatch(/script-src[^;]*'unsafe-inline'/);
   expect(headers['x-content-type-options']).toBe('nosniff');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(
     'Toutes vos opportunités, une seule fenêtre.',
   );
 
+  // Chaque page finit ses requêtes (polices, `/api/auth/me`) avant la
+  // suivante : une requête annulée par la navigation n'est pas une panne.
+  await page.waitForLoadState('networkidle');
+
   // Une adresse profonde est servie par l'application (routage côté client).
   await page.goto('/login');
   await expect(page.getByRole('heading', { name: 'Bon retour.' })).toBeVisible();
+  await page.waitForLoadState('networkidle');
   await page.goto('/app/journal');
   await expect(page).toHaveURL(/\/login\?next=%2Fapp%2Fjournal$/);
+  await page.waitForLoadState('networkidle');
 
   expect(problems).toEqual([]);
 });
