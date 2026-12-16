@@ -1,0 +1,52 @@
+name: "User Story (Agile)"
+description: "Décrire un besoin fonctionnel ou DevOps avec ses critères d'acceptation vérifiables"
+title: "P6 : "
+labels: ["sprint"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Utilisez ce modèle pour découper un incrément de sprint selon l'articulation **Agile (création) / DevOps (livraison)**.
+
+  - type: textarea
+    id: story
+    attributes:
+      label: "User Story"
+      description: "Formulez qui exprime le besoin, quelle action est attendue et quel bénéfice concret elle apporte."
+      placeholder: |
+        En tant que <rôle>,
+        je veux <action>,
+        afin de <bénéfice>.
+    validations:
+      required: true
+
+  - type: textarea
+    id: tasks
+    attributes:
+      label: "Tâches à réaliser"
+      description: "Liste des étapes techniques qui seront cochées au fil du sprint."
+      placeholder: |
+        - [ ] Étape 1
+        - [ ] Étape 2
+    validations:
+      required: true
+
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: "Critères d'acceptation (Definition of Done)"
+      description: "Comment prouver que la User Story fonctionne réellement (commande, test auto, état attendu) ?"
+      placeholder: |
+        - La CI est verte sur la PR.
+        - La commande `...` affiche `...`.
+    validations:
+      required: true
+
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: "Dépendances et risques"
+      description: "Autre PR à fusionner avant, action serveur / Portainer requise, ou point de vigilance."
+      placeholder: "Aucune dépendance bloquante."
+    validations:
+      required: false
