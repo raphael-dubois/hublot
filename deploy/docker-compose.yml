@@ -69,11 +69,11 @@ services:
       # avant d'autoriser le démarrage de la nouvelle API.
       DEPLOYED_TAG: ${HUBLOT_TAG:-latest}
     entrypoint:
-      - /usr/local/bin/bash
+      - /bin/bash
       - -ec
       - |
         cat <<'EOF' > /tmp/hublot-backup.sh
-        #!/usr/local/bin/bash
+        #!/bin/bash
         set -euo pipefail
         ts="$$(date -u +%Y%m%dT%H%M%SZ)"
         file="/backups/hublot-$${ts}.sql.gz"
