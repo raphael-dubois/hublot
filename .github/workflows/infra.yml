@@ -3,7 +3,9 @@
 #   et conteneur dédié cloudflared) ;
 # - hadolint sur les Dockerfiles backend et frontend ;
 # - shellcheck sur les scripts Bash de .github/scripts/ ;
-# - actionlint sur l'ensemble des workflows GitHub Actions.
+# - actionlint sur l'ensemble des workflows GitHub Actions ;
+# - démarrage réel de `db` et `db-backup` (pile de production) avec contrôle
+#   de la sauvegarde écrite dans /var/backups/hublot.
 name: infra
 
 on:
@@ -60,3 +62,43 @@ jobs:
 
       - name: Lint GitHub Actions workflows (actionlint)
         run: actionlint -color
+
+  # `docker compose config -q` ne lance aucun conteneur : il ne voit ni un
+  # entrypoint absent de l'image ni un script de sauvegarde cassé (cf. #41).
+  # Ce job démarre réellement `db` et `db-backup` de la pile de production et
+  # vérifie que la sauvegarde pré-migration est écrite et lisible.
+  backup-smoke:
+    name: db-backup smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      POSTGRES_PASSWORD: dummysecretpassword123456
+      ENCRYPTION_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Prepare the host like the Raspberry Pi
+        run: |
+          # Même dossier et mêmes droits que sur le serveur (docs/DEPLOYMENT.md).
+          sudo install -d -o 70 -g 70 -m 750 /var/backups/hublot
+          docker network create cloudflare-net
+
+      - name: Start db and db-backup
+        run: docker compose -f deploy/docker-compose.yml up -d --wait --wait-timeout 120 db-backup
+
+      - name: Check the pre-migration backup
+        run: |
+          backup="$(sudo find /var/backups/hublot -maxdepth 1 -type f -name 'hublot-*.sql.gz' -print -quit)"
+          test -n "$backup"
+          sudo gzip -t "$backup"
+          sudo zcat "$backup" > "$RUNNER_TEMP/dump.sql"
+          grep -q 'PostgreSQL database dump' "$RUNNER_TEMP/dump.sql"
+          echo "Sauvegarde valide : $backup"
+
+      - name: Show container logs
+        if: failure()
+        run: docker compose -f deploy/docker-compose.yml logs db db-backup
+
+      - name: Stop the stack
+        if: always()
+        run: docker compose -f deploy/docker-compose.yml down --volumes
