@@ -57,9 +57,16 @@ sudo docker logs --tail 100 cloudflared
 
 ### Cas standard : via la branche GitOps `production`
 
-1. Relevez le dernier tag sain `sha-xxxxxxx` dans l'onglet **Packages → `hublot-api`** de GitHub (ou dans l'historique de la branche `production`).
-2. Dès le Sprint P7 (`deploy.yml` GitOps actif) : lancez **Actions → deploy → Run workflow** avec `tag = sha-xxxxxxx`.
-3. Avant le Sprint P7 (ou à la main en Git) : faites avancer `refs/heads/production` en **fast-forward** (sans `--force`) avec ce tag dans `deploy/docker-compose.yml`. Dans la minute, le poller Portainer bascule sur `sha-xxxxxxx`.
+1. Relevez le dernier tag sain `sha-xxxxxxx` dans l'historique de la branche `production` (`git fetch origin production && git log --oneline origin/production`, un commit `chore(deploy): release sha-...` par version publiée) ou dans l'onglet **Packages → `hublot-api`** de GitHub.
+2. Lancez **Actions → deploy → Run workflow** depuis `main` avec `tag = sha-xxxxxxx`. Le workflow vérifie que les images existent en `linux/arm64`, ajoute un commit fast-forward sur `production`, puis attend que `/version.json` affiche ce tag et lance `e2e:smoke`. Dans la minute, le poller Portainer bascule sur `sha-xxxxxxx` (après une sauvegarde par `db-backup`).
+3. Si GitHub Actions est indisponible mais pas GitHub, publiez le tag depuis votre poste, sans `--force` :
+   ```bash
+   git fetch origin
+   git checkout --detach origin/main
+   .github/scripts/gitops-release.sh sha-xxxxxxx HEAD
+   ```
+
+> **Attention :** la fusion suivante sur `main` qui reconstruit les images republie automatiquement le dernier tag. Corrigez donc le défaut (ou annulez-le avec `git revert`) avant de fusionner autre chose, ou retirez temporairement `DEPLOY_ENABLED` pendant l'incident.
 
 ### Cas de secours local (si GitHub est injoignable)
 

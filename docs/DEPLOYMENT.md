@@ -12,7 +12,8 @@ Pour les opérations courantes, les sauvegardes, les retours arrière et la gest
 - [ ] **Portainer CE (local / SSH)** : installer Portainer hors de Cloudflare et créer le compte administrateur dans les 5 minutes ([étape 4](#4-installer-portainer-ce-en-local--tunnel-ssh)).
 - [ ] **Branche `production` et Stack GitOps** : initialiser `refs/heads/production` après la publication des images `arm64`, puis créer la stack Git `hublot` dans Portainer ([étape 5](#5-créer-la-stack-gitops-hublot-dans-portainer)).
 - [ ] **Vérification et persistance** : tester `/api/health`, `/version.json`, puis vérifier la persistance après redémarrage de la stack ([étape 6](#6-vérifier-le-déploiement-et-la-persistance)).
-- [ ] **Réglages conseillés** : protection des branches `main` et `production`, Cloudflare, LinkedIn et Gemini ([étape 7](#7-réglages-conseillés)).
+- [ ] **Déploiement continu** : activer `DEPLOY_ENABLED=true` pour que chaque fusion sur `main` arrive en production, puis lancer une première publication ([étape 7](#7-activer-le-déploiement-continu)).
+- [ ] **Réglages conseillés** : protection des branches `main` et `production`, Cloudflare, LinkedIn et Gemini ([étape 8](#8-réglages-conseillés)).
 
 ---
 
@@ -39,7 +40,8 @@ portainer (127.0.0.1:9443 via tunnel SSH ou LAN, jamais exposé sur Cloudflare n
 | Conteneur `cloudflared` | tunnel sortant indépendant de la stack `hublot` ; publie uniquement `hublot.rdubois.eu` |
 | Conteneur `portainer` | interface d'administration locale (tunnel SSH ou LAN), jamais exposée publiquement |
 | `.github/workflows/docker.yml` | compile nativement `linux/amd64` et `linux/arm64` et publie `:latest` et `:sha-<7>` sur GHCR |
-| Branche `refs/heads/production` | branche suivie par le GitOps Polling de Portainer (avancée en fast-forward une fois les images prêtes) |
+| `.github/workflows/deploy.yml` | après chaque build réussi sur `main`, fige le tag `sha-<7>` sur `production` (via `.github/scripts/gitops-release.sh`), puis vérifie le site public |
+| Branche `refs/heads/production` | branche suivie par le GitOps Polling de Portainer (avancée en fast-forward une fois les images prêtes, jamais en `--force`) |
 
 Aucun port entrant public n'est ouvert sur le Raspberry Pi, et aucun jeton GitHub n'est stocké sur le serveur puisque le dépôt et les images GHCR sont publics.
 
@@ -224,10 +226,29 @@ SMOKE_URL=https://hublot.rdubois.eu npm --prefix frontend run e2e:smoke
 
 ---
 
-## 7. Réglages conseillés
+## 7. Activer le déploiement continu
+
+Une fois la stack créée et vérifiée, c'est le workflow `deploy` qui fait avancer `production`. Il ne fait rien tant que la variable `DEPLOY_ENABLED` n'existe pas.
+
+1. Sur GitHub, **Settings → Secrets and variables → Actions → Variables**, créez `DEPLOY_ENABLED` avec la valeur `true` (et, si l'adresse change un jour, `PUBLIC_URL`). Aucun secret n'est nécessaire : le workflow n'utilise que le jeton temporaire `GITHUB_TOKEN`.
+2. Lancez une première publication : **Actions → deploy → Run workflow**, branche `main`, champ *tag* laissé vide (le tag `sha-<7>` du dernier commit de `main` est alors utilisé).
+3. Le job `Publish on the production branch` vérifie que les images `hublot-api` et `hublot-web` de ce tag existent en `linux/arm64`, puis ajoute sur `production` un commit `chore(deploy): release sha-xxxxxxx` qui remplace `${HUBLOT_TAG:-latest}` par `${HUBLOT_TAG:-sha-xxxxxxx}` dans `deploy/docker-compose.yml`.
+4. Dans la minute, Portainer voit ce commit : `db-backup` sauvegarde la base (son `DEPLOYED_TAG` change), puis `api` et `web` passent sur le nouveau tag. Le job `Check the public site` attend jusqu'à 10 minutes que `/version.json` affiche ce tag, puis lance `e2e:smoke`.
+
+Ensuite, chaque fusion sur `main` qui reconstruit les images (workflow `docker`) est publiée de la même façon. Un commit qui ne touche que la documentation ne reconstruit pas d'image et ne déclenche donc aucune publication.
+
+```bash
+git fetch origin production
+git log --oneline -5 origin/production     # les dernières versions publiées
+git show origin/production:deploy/docker-compose.yml | grep 'HUBLOT_TAG:-'
+```
+
+---
+
+## 8. Réglages conseillés
 
 - **Protéger `main`** (**Settings → Branches** ou **Rules**) : exigez une Pull Request et les 6 vérifications CI (`fmt, clippy, tests`, `Lint, types, tests, build, e2e`, `Frontend + API (Playwright)`, `hublot-api`, `hublot-web`, `Infra lint`), et bloquez le force-push.
-- **Protéger `production`** : interdisez le force-push et la suppression sur `refs/heads/production` (le polling Git de Portainer attend uniquement des commits fast-forward).
+- **Protéger `production`** : interdisez le force-push et la suppression sur `refs/heads/production` (le polling Git de Portainer attend uniquement des commits fast-forward). N'y exigez **pas** de Pull Request ni de vérifications : le workflow `deploy` y pousse directement avec `GITHUB_TOKEN`.
 - **Cloudflare** :
   - *SSL/TLS → Always Use HTTPS* activé ;
   - *Speed → Rocket Loader* **désactivé** (réécrit les balises `<script>`, refusé par la CSP) ;
@@ -244,6 +265,9 @@ SMOKE_URL=https://hublot.rdubois.eu npm --prefix frontend run e2e:smoke
 | `pull access denied` / `unauthorized` sur `ghcr.io` | Les paquets `hublot-api` ou `hublot-web` sont restés **privés** sur GHCR. Passez-les en **Public** dans *Package settings → Change visibility*. |
 | `hublot-db-backup-1` est `unhealthy` et `hublot-api-1` ne démarre pas | Échec de la sauvegarde pré-migration (droits de `/var/backups/hublot` ou disque plein). Vérifiez `sudo docker logs hublot-db-backup-1` et `sudo chown 70:70 /var/backups/hublot && sudo chmod 750 /var/backups/hublot`. |
 | Portainer ne prend plus les nouveaux commits de `production` | Un `git push --force` a fait diverger le cache Git interne de Portainer, ou `HUBLOT_TAG` a été fixée en dur dans Portainer. Dans la stack Portainer, désactivez *GitOps updates*, enregistrez, puis réactivez-les. |
+| Le job `Publish on the production branch` échoue sur `Image introuvable sur GHCR` | Le tag demandé n'a pas été construit : le workflow `docker` a échoué sur ce commit, ou le tag saisi à la main est faux. Relevez un tag existant dans l'historique de `production` ou dans **Packages**. |
+| Le job `Publish on the production branch` échoue au `git push` | Une règle de protection de `production` exige une Pull Request ou des vérifications. Gardez seulement le blocage du force-push et de la suppression (étape 8). |
+| Le job `Check the public site` attend 10 minutes puis échoue | Portainer n'a pas pris le nouveau commit (voir la ligne ci-dessus sur le cache Git), l'image `arm64` est encore en téléchargement, ou Cloudflare présente un défi aux runners GitHub (exception *Bot Fight Mode*, étape 8). Vérifiez `/version.json` à la main. |
 | Erreur Cloudflare `502` ou `1033` | `cloudflared` ne joint pas `hublot-web:8080`. Vérifiez `sudo docker logs cloudflared` et `sudo docker network inspect cloudflare-net` (`cloudflared` et `hublot-web-1` doivent s'y trouver). |
 | `hublot-api-1` redémarre en boucle | Lisez `sudo docker logs hublot-api-1` : `ENCRYPTION_KEY` manquante/invalide (doit faire 32 octets décodés en base64) ou `POSTGRES_PASSWORD` différent de celui enregistré à l'initialisation du volume `hublot_prod_pgdata`. |
 

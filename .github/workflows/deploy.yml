@@ -1,18 +1,22 @@
-# Déploiement en production sur le serveur Debian.
+# Déploiement continu GitOps vers le Raspberry Pi (Portainer CE en GitOps Polling).
 #
-# Le serveur est derrière Cloudflare Tunnel, sans port entrant : le travail
-# est fait par un runner GitHub Actions AUTO-HÉBERGÉ sur le serveur (label
-# `hublot-prod`), qui va lui-même chercher ses tâches chez GitHub.
+# GitHub n'appelle jamais le serveur : ce workflow publie la version à déployer
+# sur la branche `refs/heads/production`, et Portainer, qui la scrute toutes les
+# minutes, tire lui-même les nouvelles images. Aucun secret externe : seul le
+# jeton temporaire GITHUB_TOKEN sert (écriture du dépôt, lecture de GHCR).
 #
 # INACTIF tant que la variable de dépôt DEPLOY_ENABLED ne vaut pas `true`
-# (Settings > Secrets and variables > Actions > Variables). Mise en place :
-# docs/DEPLOYMENT.md, étape 6.
+# (Settings > Secrets and variables > Actions > Variables), à activer une fois
+# la stack Portainer créée (docs/DEPLOYMENT.md, étape 7).
 #
-# - Automatique : après la publication des images sur main (workflow
-#   `docker`), déploie le tag sha-<commit> correspondant.
-# - Manuel (Actions > deploy > Run workflow) : déploie le tag choisi, par
-#   exemple un sha-xxxxxxx précédent pour revenir en arrière.
-# Chaque déploiement sauvegarde d'abord la base, puis vérifie le site public.
+# - Automatique : après la publication des images sur main (workflow `docker`),
+#   fige le tag sha-<commit> dans deploy/docker-compose.yml sur `production`.
+# - Manuel (Actions > deploy > Run workflow, depuis main) : publie le tag choisi,
+#   par exemple un sha-xxxxxxx précédent pour revenir en arrière. Laissé vide,
+#   le tag est celui du dernier commit de main.
+# Puis le job `verify` attend que le site public serve ce tag et le teste en
+# lecture seule. Un push fait avec GITHUB_TOKEN ne déclenche aucun workflow, et
+# aucun workflow n'écoute `production` : pas de boucle.
 name: deploy
 
 on:
@@ -23,13 +27,12 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Tag des images (latest, ou sha-xxxxxxx pour revenir en arrière)"
-        required: true
-        default: latest
+        description: "Tag à déployer (sha-xxxxxxx pour revenir en arrière ; vide = dernier commit de main)"
+        required: false
+        default: ""
 
 permissions:
   contents: read
-  packages: read
 
 # Un seul déploiement à la fois, jamais annulé en cours de route.
 concurrency:
@@ -37,83 +40,102 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
-    name: Deploy on the Debian server
+  release:
+    name: Publish on the production branch
     if: >-
       vars.DEPLOY_ENABLED == 'true' &&
-      (github.event_name == 'workflow_dispatch' ||
-       (github.event.workflow_run.conclusion == 'success' &&
+      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+       (github.event_name == 'workflow_run' &&
+        github.event.workflow_run.conclusion == 'success' &&
         github.event.workflow_run.event == 'push'))
-    runs-on: [self-hosted, linux, hublot-prod]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      packages: read
     environment:
       name: production
       url: ${{ vars.PUBLIC_URL || 'https://hublot.rdubois.eu' }}
-    timeout-minutes: 20
-    env:
-      ENV_FILE: ${{ vars.HUBLOT_ENV_FILE || '/srv/hublot/.env' }}
-      BACKUP_DIR: ${{ vars.HUBLOT_BACKUP_DIR || '/srv/hublot/backups' }}
-
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
     steps:
       - uses: actions/checkout@v7
         with:
-          # Le fichier compose de la version déployée.
+          # Le commit dont les images viennent d'être publiées.
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          # Historique complet : le script relie ce commit à l'ancien `production`.
+          fetch-depth: 0
 
       - name: Choose the image tag
         id: tag
         env:
           INPUT_TAG: ${{ inputs.tag }}
-          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
-          if [ -n "$INPUT_TAG" ]; then tag="$INPUT_TAG"; else tag="sha-${HEAD_SHA::7}"; fi
+          if [ -n "$INPUT_TAG" ]; then tag="$INPUT_TAG"; else tag="sha-$(git rev-parse --short=7 HEAD)"; fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          echo "Déploiement des images $tag"
+          echo "Publication du tag $tag"
 
       - name: Log in to GHCR
-        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Back up the database
-        run: |
-          compose() { docker compose -p hublot --env-file "$ENV_FILE" -f deploy/docker-compose.yml "$@"; }
-          mkdir -p "$BACKUP_DIR"
-          if compose ps --status running --services | grep -qx db; then
-            file="$BACKUP_DIR/hublot-$(date -u +%Y%m%dT%H%M%SZ).sql.gz"
-            compose exec -T db pg_dump -U hublot -d hublot | gzip > "$file"
-            echo "Sauvegarde : $file"
-            # Les sauvegardes de plus de 14 jours sont supprimées.
-            find "$BACKUP_DIR" -name 'hublot-*.sql.gz' -mtime +14 -delete
-          else
-            echo "Pas de base en cours d'exécution : premier déploiement."
-          fi
-
-      - name: Pull the images and restart the stack
+      - name: Check that both images exist for linux/arm64
         env:
-          # Prioritaire sur la valeur du fichier .env.
-          HUBLOT_TAG: ${{ steps.tag.outputs.tag }}
+          TAG: ${{ steps.tag.outputs.tag }}
+          OWNER: ${{ github.repository_owner }}
         run: |
-          compose() { docker compose -p hublot --env-file "$ENV_FILE" -f deploy/docker-compose.yml "$@"; }
-          compose pull
-          compose up -d --no-build --remove-orphans --wait --wait-timeout 180
-          compose ps
-          docker image prune -f
+          for image in hublot-api hublot-web; do
+            ref="ghcr.io/${OWNER}/${image}:${TAG}"
+            if ! docker buildx imagetools inspect "$ref" > /tmp/manifest.txt; then
+              echo "::error::Image introuvable sur GHCR : $ref"
+              exit 1
+            fi
+            grep -q 'linux/arm64' /tmp/manifest.txt \
+              || { echo "::error::$ref n'a pas de variante linux/arm64"; exit 1; }
+            echo "OK : $ref (linux/arm64 présent)"
+          done
 
-      - name: Log out of GHCR
-        if: always()
-        run: docker logout ghcr.io
+      - name: Fast-forward refs/heads/production
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: .github/scripts/gitops-release.sh "$TAG" HEAD
 
   verify:
     name: Check the public site
-    needs: deploy
+    needs: release
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     env:
       SMOKE_URL: ${{ vars.PUBLIC_URL || 'https://hublot.rdubois.eu' }}
+      TAG: ${{ needs.release.outputs.tag }}
     defaults:
       run:
         working-directory: frontend
 
     steps:
       - uses: actions/checkout@v7
+
+      - name: Wait for Portainer to deploy the new version
+        run: |
+          # Polling Portainer (1 min) + téléchargement arm64 + sauvegarde
+          # db-backup + démarrage de l'API : jusqu'à 10 minutes.
+          for _ in $(seq 1 60); do
+            version="$(curl -fsS --max-time 10 "$SMOKE_URL/version.json" | jq -r .version 2>/dev/null || true)"
+            if [ -n "$version" ] && { [ "$TAG" = latest ] || [ "$version" = "$TAG" ]; }; then
+              echo "Version servie : $version"
+              exit 0
+            fi
+            echo "En attente de $TAG (servie : ${version:-aucune réponse})"
+            sleep 10
+          done
+          echo "::error::$SMOKE_URL/version.json ne sert pas $TAG après 10 minutes."
+          exit 1
+
+      - name: Check the API health
+        run: curl -fsS --max-time 10 "$SMOKE_URL/api/health"
 
       - uses: actions/setup-node@v7
         with:
@@ -126,15 +148,6 @@ jobs:
 
       - name: Install Playwright browser
         run: npx playwright install --with-deps --only-shell chromium
-
-      - name: Wait for the site through Cloudflare
-        run: |
-          for _ in $(seq 1 12); do
-            if curl -fsS --max-time 10 "$SMOKE_URL/api/health"; then exit 0; fi
-            sleep 10
-          done
-          echo "Le site ne répond pas après 2 minutes." >&2
-          exit 1
 
       - name: Read-only checks of the public site
         run: npm run e2e:smoke
