@@ -57,7 +57,9 @@ pub fn status_for(err: &CoreError) -> StatusCode {
         CoreError::LocalAiDesktopOnly | CoreError::AiKeyInvalid => StatusCode::BAD_REQUEST,
         CoreError::AiNotConfigured => StatusCode::SERVICE_UNAVAILABLE,
         CoreError::AiQuotaExceeded => StatusCode::TOO_MANY_REQUESTS,
-        CoreError::AiProvider(_) => StatusCode::BAD_GATEWAY,
+        // 503 et pas 502 : Cloudflare remplace les 502 de l'origine par sa
+        // propre page HTML, et le message JSON n'arrivait plus au navigateur.
+        CoreError::AiProvider(_) => StatusCode::SERVICE_UNAVAILABLE,
         CoreError::PayloadTooLarge => StatusCode::PAYLOAD_TOO_LARGE,
         CoreError::UnsupportedMedia => StatusCode::UNSUPPORTED_MEDIA_TYPE,
         CoreError::Database(_) | CoreError::Internal(_) => StatusCode::INTERNAL_SERVER_ERROR,

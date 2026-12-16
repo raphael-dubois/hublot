@@ -82,7 +82,7 @@ Ce nom est celui du champ **de premier niveau** du corps. Une erreur dans un él
 | `AI_NOT_CONFIGURED` | 503 | `own_key` choisi sans clé enregistrée |
 | `AI_KEY_INVALID` | 400 | Clé Gemini personnelle refusée par Google |
 | `AI_QUOTA_EXCEEDED` | 429 | Quota quotidien de la clé Hublot atteint |
-| `AI_PROVIDER_ERROR` | 502 | Erreur ou réponse inexploitable de Gemini |
+| `AI_PROVIDER_ERROR` | 503 | Erreur ou réponse inexploitable de Gemini, sur tous les modèles essayés (503 et pas 502 : Cloudflare remplace les 502 par sa propre page) |
 | `PAYLOAD_TOO_LARGE` | 413 | Audio trop lourd |
 | `UNSUPPORTED_MEDIA` | 415 | Audio dans un autre format que WAV |
 | `INTERNAL` | 500 | Erreur inattendue (aucun détail technique exposé) |
