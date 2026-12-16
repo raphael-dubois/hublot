@@ -42,6 +42,24 @@ describe('parseApiError', () => {
     expect(error.message).toMatch(/réponse inattendue/);
   });
 
+  it('keeps the readable AI error that the API now sends with a 503', async () => {
+    const response = Response.json(
+      { error: { code: 'AI_PROVIDER_ERROR', message: 'Le service IA ne répond pas.' } },
+      { status: 503 },
+    );
+
+    const error = await parseApiError(response);
+
+    expect(error.code).toBe('AI_PROVIDER_ERROR');
+    expect(error.message).toBe('Le service IA ne répond pas.');
+  });
+
+  it('reads a non-JSON 503 as an AI error that can be retried', async () => {
+    const error = await parseApiError(new Response('Service Unavailable', { status: 503 }));
+
+    expect(error.code).toBe('AI_PROVIDER_ERROR');
+  });
+
   it('ignores malformed details', async () => {
     const response = Response.json(
       { error: { code: 'NOT_FOUND', message: 'Introuvable.', details: ['oops'] } },

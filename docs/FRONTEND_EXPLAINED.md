@@ -190,7 +190,7 @@ stateDiagram-v2
   review --> sending: Envoyer ma réponse
   ready --> sending: réponse écrite
   sending --> speaking: question suivante
-  sending --> failed: erreur réseau ou 502
+  sending --> failed: erreur réseau ou erreur IA (503)
   failed --> sending: Renvoyer ma réponse (la même)
   sending --> deliberating: dernière réponse
   deliberating --> [*]: POST /finish, puis résultats

@@ -116,7 +116,7 @@ async fn failed_ai_calls_are_refunded(pool: PgPool) {
     let response = client
         .post_empty(&format!("/api/applications/{id}/analyze"))
         .await;
-    response.assert_status(StatusCode::BAD_GATEWAY);
+    response.assert_status(StatusCode::SERVICE_UNAVAILABLE);
     assert_eq!(response.error_code(), "AI_PROVIDER_ERROR");
     assert_eq!(
         client.get("/api/ai/settings").await.json()["quota"]["used"],

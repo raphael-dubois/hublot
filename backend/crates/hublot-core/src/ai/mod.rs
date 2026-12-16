@@ -28,6 +28,7 @@ pub mod gemini;
 pub mod http;
 pub mod mock;
 pub mod prompts;
+pub mod routing;
 pub mod schema;
 pub mod service;
 pub mod tasks;

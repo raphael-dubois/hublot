@@ -10,10 +10,14 @@ use std::net::{IpAddr, Ipv4Addr};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as BASE64;
 
-/// Modèle Flash stable, multimodal (accepte l'audio en entrée).
-pub const DEFAULT_GEMINI_TEXT_MODEL: &str = "gemini-3.8-flash";
-/// Modèle de synthèse vocale Gemini.
-pub const DEFAULT_GEMINI_TTS_MODEL: &str = "gemini-3.8-flash-tts";
+/// Modèles texte multimodaux (acceptent l'audio), dans l'ordre d'essai :
+/// les Flash-Lite d'abord, rapides et au quota gratuit le plus large, puis le
+/// Flash complet en dernier recours (quota gratuit très bas).
+pub const DEFAULT_GEMINI_TEXT_MODEL: &str =
+    "gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-3.8-flash";
+/// Modèles de synthèse vocale, dans l'ordre d'essai (le plus léger d'abord).
+pub const DEFAULT_GEMINI_TTS_MODEL: &str =
+    "gemini-3.8-flash-lite-tts,gemini-3.8-flash-tts,gemini-2.5-flash-preview-tts";
 /// URL de redirection LinkedIn par défaut (passe par le proxy Vite).
 pub const DEFAULT_LINKEDIN_REDIRECT_URI: &str = "http://localhost:5173/api/auth/linkedin/callback";
 
@@ -52,8 +56,10 @@ pub struct Config {
     pub using_dev_encryption_key: bool,
     /// `None` = mode démo IA (MockProvider).
     pub gemini_api_key: Option<String>,
-    pub gemini_text_model: String,
-    pub gemini_tts_model: String,
+    /// Modèles texte, dans l'ordre d'essai (jamais vide).
+    pub gemini_text_model: Vec<String>,
+    /// Modèles de synthèse vocale, dans l'ordre d'essai (jamais vide).
+    pub gemini_tts_model: Vec<String>,
     pub ai_daily_quota: i32,
     pub linkedin: Option<LinkedInConfig>,
 }
@@ -145,10 +151,8 @@ impl Config {
             encryption_key,
             using_dev_encryption_key,
             gemini_api_key: get("GEMINI_API_KEY"),
-            gemini_text_model: get("GEMINI_TEXT_MODEL")
-                .unwrap_or_else(|| DEFAULT_GEMINI_TEXT_MODEL.to_owned()),
-            gemini_tts_model: get("GEMINI_TTS_MODEL")
-                .unwrap_or_else(|| DEFAULT_GEMINI_TTS_MODEL.to_owned()),
+            gemini_text_model: model_list(get("GEMINI_TEXT_MODEL"), DEFAULT_GEMINI_TEXT_MODEL),
+            gemini_tts_model: model_list(get("GEMINI_TTS_MODEL"), DEFAULT_GEMINI_TTS_MODEL),
             ai_daily_quota,
             linkedin,
         })
@@ -167,6 +171,31 @@ impl Config {
 
 /// N'affiche jamais les secrets (clé de chiffrement, clés API, secret LinkedIn,
 /// mot de passe contenu dans `DATABASE_URL`).
+/// Lit une liste de modèles séparés par des virgules (« a, b ,c »), sans
+/// doublon ni entrée vide ; une valeur absente ou vide donne la liste par
+/// défaut. Un seul nom reste accepté, comme avant.
+fn model_list(value: Option<String>, default: &str) -> Vec<String> {
+    let parse = |raw: &str| {
+        let mut models: Vec<String> = Vec::new();
+        for model in raw
+            .split(',')
+            .map(str::trim)
+            .filter(|model| !model.is_empty())
+        {
+            if !models.iter().any(|known| known == model) {
+                models.push(model.to_owned());
+            }
+        }
+        models
+    };
+    let models = value.as_deref().map(parse).unwrap_or_default();
+    if models.is_empty() {
+        parse(default)
+    } else {
+        models
+    }
+}
+
 impl fmt::Debug for Config {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Config")
@@ -234,8 +263,24 @@ mod tests {
         assert!(config.ai_mock_mode());
         assert!(config.linkedin.is_none());
         assert!(config.using_dev_encryption_key);
-        assert_eq!(config.gemini_text_model, DEFAULT_GEMINI_TEXT_MODEL);
+        assert_eq!(config.gemini_text_model[0], "gemini-3.5-flash-lite");
+        assert_eq!(config.gemini_text_model.len(), 3);
+        assert_eq!(config.gemini_tts_model[0], "gemini-3.8-flash-lite-tts");
         assert_eq!(config.api_port, 8080);
+    }
+
+    #[test]
+    fn model_lists_accept_one_or_several_names() {
+        assert_eq!(
+            model_list(Some(" lite , flash,,lite ".into()), "x"),
+            ["lite", "flash"]
+        );
+        assert_eq!(
+            model_list(Some("gemini-3.8-flash".into()), "x"),
+            ["gemini-3.8-flash"]
+        );
+        assert_eq!(model_list(Some(" , ".into()), "a,b"), ["a", "b"]);
+        assert_eq!(model_list(None, "a,b"), ["a", "b"]);
     }
 
     #[test]
