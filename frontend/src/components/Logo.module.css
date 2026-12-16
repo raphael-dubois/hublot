@@ -10,8 +10,8 @@
 }
 
 /* Sur fond sombre, l'anneau prend la couleur du texte pour rester visible. */
-.markOnDark circle:last-child {
-  stroke: var(--night-text);
+.markOnDark .ring {
+  fill: var(--night-text);
 }
 
 .wordmark {
