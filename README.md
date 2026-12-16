@@ -47,7 +47,7 @@ cd frontend && cp .env.example .env && npm install && npm run dev
 # → ouvrir http://localhost:5173
 ```
 
-- **Mode démo IA** : sans `GEMINI_API_KEY` dans `backend/.env`, l'application démarre en mode démo. Les analyses, les questions et les évaluations sont simulées de façon déterministe, et tout le parcours reste utilisable. Un bandeau « Mode démo IA » le rappelle dans l'interface.
+- **Mode démo IA** : sans `GEMINI_API_KEY` dans `backend/.env`, l'application démarre en mode démo. Les analyses, les questions et les évaluations sont simulées de façon déterministe, et tout le parcours reste utilisable. Un bandeau « Mode démo IA » le rappelle dans l'interface, seulement aux utilisateurs qui n'ont pas enregistré leur propre clé.
 - **Avec une vraie IA** : renseignez `GEMINI_API_KEY` dans `backend/.env`, ou ajoutez votre propre clé Gemini dans *Paramètres → IA*.
 
 ### Sans installer Rust ni Node : tout dans Docker
@@ -208,6 +208,8 @@ Le frontend n'a jamais attendu le backend : ses mocks MSW reproduisent tout le c
 
 - **Une phrase personnalisée qui cassait les sigles** : « Votre cap : DevOps » devenait « devOps ». Le test unitaire écrit dans la foulée l'a révélé, et le code regarde désormais tout le premier mot.
 - **Une analyse d'offre qui ne s'affichait pas** : le composant attendait que la page relise la candidature. Le test de composant a échoué, et le composant affiche maintenant directement le résultat de la requête.
+- **Un bandeau « Mode démo IA » affiché à tort** : la coque de l'application lisait l'indicateur du serveur (`GET /api/config`) au lieu de celui de l'utilisateur (`GET /api/ai/settings`). En production, sans clé Gemini côté serveur, le bandeau annonçait des réponses simulées alors que la clé personnelle de l'utilisateur était bien utilisée. Un test de composant couvre maintenant les deux cas (#43).
+- **Un entretien qui chargeait sans fin** : le backend enchaînait la question et la synthèse vocale sans limite de temps globale. Derrière Cloudflare, qui coupe une requête après 100 s, l'écran tournait puis affichait « réponse inattendue ». Chaque appel à l'IA a désormais un délai (60 s pour la question, 20 s pour la voix, 85 s pour l'évaluation) et sa durée est journalisée (#43).
 - **Un risque de double envoi** : une première version de la salle d'entretien aurait déclenché l'envoi d'une réponse depuis un effet React, exécuté deux fois en mode strict. Les envois partent désormais des gestes de l'utilisateur.
 
 La liste complète des pièges rencontrés est dans [`docs/FRONTEND_EXPLAINED.md`](docs/FRONTEND_EXPLAINED.md#12-pièges-rencontrés-et-corrections) ; le backend a la sienne dans `docs/BACKEND_EXPLAINED.md`.

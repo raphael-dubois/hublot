@@ -5,8 +5,8 @@
  */
 import { useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router';
+import { useAiSettings } from '../api/ai';
 import { useLogout, useMe } from '../api/auth';
-import { useConfig } from '../api/system';
 import type { User } from '../api/types';
 import { Drawer } from '../design/components/Drawer';
 import { MenuIcon, SparkIcon } from '../design/components/icons';
@@ -106,7 +106,9 @@ function UserBlock({ user, onNavigate }: { user: User; onNavigate?: () => void }
 
 export function AppShell() {
   const { data: user } = useMe();
-  const { data: config } = useConfig();
+  // Le bandeau suit les réglages de l'utilisateur, pas ceux du serveur : un
+  // serveur sans clé Gemini n'est en mode démo que pour qui utilise l'IA Hublot.
+  const { data: aiSettings } = useAiSettings();
   const [menuOpen, setMenuOpen] = useState(false);
   // Le menu mobile se referme dès qu'une page est choisie.
   const closeMenu = () => setMenuOpen(false);
@@ -149,7 +151,7 @@ export function AppShell() {
       </Drawer>
 
       <main id="contenu" className={styles.main} tabIndex={-1}>
-        {config?.ai.mock_mode && (
+        {aiSettings?.mock_mode && (
           <p className={styles.demo}>
             <SparkIcon size={16} />
             Mode démo IA : les analyses, les questions et les évaluations sont simulées.
