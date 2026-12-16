@@ -219,7 +219,8 @@ function aiView(userId: string): AiSettings {
     has_own_key: ai.api_key !== null,
     key_last4: ai.api_key ? ai.api_key.slice(-4) : null,
     local_available: false,
-    mock_mode: s.settings.mockMode,
+    // Comme le backend : seule l'IA Hublot d'un serveur sans clé est simulée.
+    mock_mode: ai.provider === 'hublot' && s.settings.mockMode,
     quota:
       ai.provider === 'own_key'
         ? null
