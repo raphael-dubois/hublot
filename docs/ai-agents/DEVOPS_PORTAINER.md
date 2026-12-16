@@ -100,7 +100,7 @@ Légende des responsables : **H** pour l'humain, **A** pour l'agent Ops / Infra,
 
 | # | Tâche | Qui | Sprint | Bloque |
 |---|---|---|---|---|
-| 1 | Préparer le serveur Debian : Docker Engine, `/etc/docker/daemon.json` (`max-size: "1m"`), réseau `cloudflare-net`, dossier `/srv/hublot/backups` (uid `70`) | H | avant S2 | tout le déploiement |
+| 1 | Préparer le serveur Debian : Docker Engine, `/etc/docker/daemon.json` (`max-size: "1m"`), réseau `cloudflare-net`, dossier `/var/backups/hublot` (uid `70`) | H | avant S2 | tout le déploiement |
 | 2 | Créer le tunnel Cloudflare, lancer le conteneur dédié `cloudflared` et router `hublot.rdubois.eu` vers `http://hublot-web:8080` | H | avant S2 | l'accès public |
 | 3 | Installer Portainer CE en local / tunnel SSH uniquement (hors `cloudflare-net` et sans Cloudflare Access) | H | avant S2 | la stack Portainer |
 | 4 | Passer le dépôt `raphael-dubois/hublot` **et** les deux paquets GHCR (`hublot-api`, `hublot-web`) en **Public** | H | fin S1 / avant S2 | la stack sans jetons |
@@ -219,7 +219,7 @@ Le cours résume l'articulation ainsi : **Agile organise la création** (« que 
  │       ▲                                                   │   │ depends_on healthy      │
  │       │                                   (réseau interne │   ▼                         │
  │   navigateur                                  database)   │  hublot-db-backup           │
- │                                                           ▼   └─> /srv/hublot/backups   │
+ │                                                           ▼   └─> /var/backups/hublot   │
  │                                                          db (PostgreSQL 17,             │
  │                                                              volume hublot_prod_pgdata) │
  └─────────────────────────────────────────────────────────────────────────────────────────┘
@@ -299,7 +299,7 @@ Elles se règlent une seule fois dans l'interface Portainer. La liste de référ
 
 ### 5.4 La sauvegarde pré-déploiement et quotidienne
 
-- Le conteneur `hublot-db-backup-1` (service `db-backup`, image `postgres:17-alpine`, réseau `database`, montage `/srv/hublot/backups:/backups`) reçoit la variable `DEPLOYED_TAG: ${HUBLOT_TAG:-latest}`.
+- Le conteneur `hublot-db-backup-1` (service `db-backup`, image `postgres:17-alpine`, réseau `database`, montage `/var/backups/hublot:/backups`) reçoit la variable `DEPLOYED_TAG: ${HUBLOT_TAG:-latest}`.
 - À chaque changement de tag sur `refs/heads/production`, Docker Compose recrée `db-backup` **avant** `api` (`api` déclare `depends_on` sur `db` **et** sur `db-backup` avec `condition: service_healthy`).
 - Au démarrage, `db-backup` :
   1. écrit `/tmp/hublot-backup.sh` (la stack Git de Portainer CE ne monte pas de fichier relatif du dépôt) ;
@@ -307,7 +307,7 @@ Elles se règlent une seule fois dans l'interface Portainer. La liste de référ
   3. crée le fichier témoin `/tmp/backup-ready` **uniquement si la sauvegarde a réussi** (`exit 0`), puis refait une sauvegarde toutes les 24 heures.
 - Son `healthcheck` vérifie `test -f /tmp/backup-ready` : si la sauvegarde échoue (disque plein, droits incorrects), `db-backup` reste `unhealthy` et **empêche la nouvelle `api` de démarrer et de jouer ses migrations**.
 - Commande de sauvegarde manuelle à la demande sur le serveur : `sudo docker exec hublot-db-backup-1 sh /tmp/hublot-backup.sh`.
-- Fichiers : `/srv/hublot/backups/hublot-AAAAMMJJTHHMMSSZ.sql.gz` sur l'hôte (dossier appartenant à `70:70`, l'utilisateur `postgres` d'Alpine).
+- Fichiers : `/var/backups/hublot/hublot-AAAAMMJJTHHMMSSZ.sql.gz` sur l'hôte (dossier appartenant à `70:70`, l'utilisateur `postgres` d'Alpine).
 
 ### 5.5 Le côté GitHub
 
@@ -439,12 +439,12 @@ Ce sprint n'exige aucun accès au serveur.
 **A2. La sauvegarde pré-déploiement et quotidienne intégrée à la pile.**
 *En tant qu'exploitant, je veux une sauvegarde automatique avant chaque montée de version ainsi que toutes les 24 heures, afin de pouvoir revenir en arrière après une migration ratée sans dépendre d'un appel distant à Portainer.*
 - Service `db-backup` conforme à la [section 5.4](#54-la-sauvegarde-pré-déploiement-et-quotidienne) :
-  - image `postgres:17-alpine`, réseau `database`, montage `/srv/hublot/backups:/backups`, journalisation `*logging`, durcissement compatible (`read_only: true` + `tmpfs: [/tmp]`) ;
+  - image `postgres:17-alpine`, réseau `database`, montage `/var/backups/hublot:/backups`, journalisation `*logging`, durcissement compatible (`read_only: true` + `tmpfs: [/tmp]`) ;
   - variables `PGPASSWORD: ${POSTGRES_PASSWORD}`, `BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-14}` et `DEPLOYED_TAG: ${HUBLOT_TAG:-latest}` (force sa recréation à chaque nouveau tag) ;
   - au démarrage, écrit `/tmp/hublot-backup.sh`, lance immédiatement une sauvegarde (`pg_dump` + `gzip` + purge au-delà de `BACKUP_RETENTION_DAYS` + affichage du chemin sur la dernière ligne), crée `/tmp/backup-ready` uniquement si `pg_dump` a réussi, puis boucle toutes les 24 h ;
   - `healthcheck` vérifiant `test -f /tmp/backup-ready` ;
   - ajouter `db-backup: { condition: service_healthy }` dans `depends_on` du service `api`.
-- Documenter les droits du dossier hôte `/srv/hublot/backups` : propriété `70:70` (`postgres` sous Alpine) et mode `750`.
+- Documenter les droits du dossier hôte `/var/backups/hublot` : propriété `70:70` (`postgres` sous Alpine) et mode `750`.
 - Critères :
   - en local, le démarrage de la pile produit immédiatement une archive `.sql.gz` avant que `api` ne devienne `healthy` ;
   - `docker exec hublot-db-backup-1 sh /tmp/hublot-backup.sh` sort avec 0 et affiche le chemin du fichier créé ;
@@ -467,7 +467,7 @@ Ce sprint n'exige aucun accès au serveur.
 - Réécrire `docs/DEPLOYMENT.md` :
   - retirer toutes les mentions de dépôt privé, d'images GHCR privées, de jetons `read:packages`, de runner auto-hébergé, de `/srv/hublot/.env` et de Cloudflare Access sur Portainer ;
   - détailler dans l'ordre :
-    1. préparation du serveur Debian : Docker Engine, configuration `/etc/docker/daemon.json` (`max-size: "1m"`, `max-file: "3"`), création du réseau `cloudflare-net` et du dossier `/srv/hublot/backups` (`chown 70:70`) ;
+    1. préparation du serveur Debian : Docker Engine, configuration `/etc/docker/daemon.json` (`max-size: "1m"`, `max-file: "3"`), création du réseau `cloudflare-net` et du dossier `/var/backups/hublot` (`chown 70:70`) ;
     2. passage en **Public** du dépôt GitHub **et** des deux paquets GHCR `hublot-api` et `hublot-web` (*Package settings → Change visibility*), puis création initiale de la branche `production` ;
     3. lancement du conteneur dédié `cloudflared` (`--network cloudflare-net --env-file /etc/cloudflared/cloudflared.env`) et route unique `hublot.rdubois.eu` → `http://hublot-web:8080` ;
     4. installation de Portainer CE en local / tunnel SSH uniquement (`-p 127.0.0.1:9443:9443`, hors `cloudflare-net`, compte admin créé dans les 5 minutes) ;
@@ -539,7 +539,7 @@ Prérequis : les tâches humaines 1 à 4 sont faites, et les PR du sprint 1 de A
   - `cloudflared` est connecté au tunnel et `portainer` n'expose rien hors local / `127.0.0.1:9443` ;
   - la stack `hublot` démarre les 4 conteneurs sans aucun jeton Git ni registre GHCR dans Portainer ;
   - `https://hublot.rdubois.eu/api/health` répond `{"status":"ok","database":"ok"}` et `/version.json` répond ;
-  - une sauvegarde initiale est présente dans `/srv/hublot/backups`.
+  - une sauvegarde initiale est présente dans `/var/backups/hublot`.
 - **Test de persistance** (objectif 2 de l'étude de cas) : créer un compte et une candidature, arrêter puis relancer la stack dans Portainer, et constater que les données sont toujours là.
 - A corrige le guide pour chaque écart constaté.
 
@@ -699,9 +699,9 @@ Les agents n'ont aucun accès au serveur, à Portainer, à Cloudflare ni aux ré
   3. Créer le réseau partagé du tunnel et le dossier des sauvegardes (uid `70` = utilisateur `postgres` de l'image Alpine) :
      ```bash
      sudo docker network create cloudflare-net
-     sudo mkdir -p /srv/hublot/backups
-     sudo chown 70:70 /srv/hublot/backups
-     sudo chmod 750 /srv/hublot/backups
+     sudo mkdir -p /var/backups/hublot
+     sudo chown 70:70 /var/backups/hublot
+     sudo chmod 750 /var/backups/hublot
      ```
 - [ ] **Conteneur dédié `cloudflared` (publie uniquement Hublot)** :
   1. Dans Cloudflare Zero Trust > Networks > Tunnels, créer le tunnel et copier son jeton, puis configurer **une seule route publique** : `hublot.rdubois.eu` → service `HTTP` → `hublot-web:8080`.
@@ -771,7 +771,7 @@ Ces étapes suivent le guide écrit par A (aucun jeton GitHub ni registre GHCR �
   - une approbation de l'autre membre du binôme, si vous le souhaitez.
 - [ ] **Protéger `production` contre le force-push** (Settings > Rules) : interdire le force-push et la suppression sur `refs/heads/production`, tout en laissant GitHub Actions pousser en fast-forward.
 - [ ] **Cloudflare** : Rocket Loader désactivé (la CSP le refuse), et une exception au Bot Fight Mode pour `/api/health` et `/version.json` si la vérification de la CI est bloquée.
-- [ ] **Sauvegardes hors du serveur** : `/srv/hublot/backups`, le volume `portainer_data` et une copie de `ENCRYPTION_KEY`.
+- [ ] **Sauvegardes hors du serveur** : `/var/backups/hublot`, le volume `portainer_data` et une copie de `ENCRYPTION_KEY`.
 
 ---
 
@@ -843,7 +843,7 @@ Le détail de chaque procédure sera dans `docs/RUNBOOK.md` (A5). En voici le pr
 | Passer `--token` en argument de ligne de commande à `cloudflared` | le jeton du tunnel est lisible par tous les processus du serveur dans `ps aux` et reste dans `.bash_history` | utiliser `--env-file /etc/cloudflared/cloudflared.env` en `chmod 600` |
 | Laisser `build:` dans le compose de production | si le téléchargement échoue, le serveur tente de compiler (lent, ou échec) | retirer `build:` (A1) |
 | Monter un fichier relatif du dépôt dans une stack Git | non pris en charge par Portainer CE (fonction de la version Business) | script écrit au démarrage dans `/tmp` (A2) |
-| Droits du dossier `/srv/hublot/backups` appartenant à `root` seul | `postgres:17-alpine` (`uid 70`) ne peut pas écrire la sauvegarde, `db-backup` reste `unhealthy` et bloque `api` | `sudo chown 70:70 /srv/hublot/backups && sudo chmod 750 /srv/hublot/backups` |
+| Droits du dossier `/var/backups/hublot` appartenant à `root` seul | `postgres:17-alpine` (`uid 70`) ne peut pas écrire la sauvegarde, `db-backup` reste `unhealthy` et bloque `api` | `sudo chown 70:70 /var/backups/hublot && sudo chmod 750 /var/backups/hublot` |
 | Vérifications exigées avec filtres `paths` | une PR de documentation reste bloquée « Expected — Waiting » | job `changes` et conditions `if` (B2) |
 | Un `add_header` nginx dans une `location` | les en-têtes de sécurité disparaissent sur cette route | réinclure `security-headers.conf` (A3) |
 | Cloudflare Rocket Loader | scripts réécrits, CSP violée, page blanche | le désactiver |

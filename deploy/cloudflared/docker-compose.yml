@@ -1,16 +1,18 @@
-# Conteneur cloudflared : relie le serveur à Cloudflare par un tunnel sortant,
-# sans aucun port ouvert. Il est partagé par toutes les applications du
-# serveur, qu'il joint par le réseau Docker `cloudflare-net`.
+# Conteneur dédié cloudflared : relie le serveur à Cloudflare par un tunnel
+# sortant, sans aucun port ouvert. Il reste séparé de la stack `hublot` dans
+# Portainer afin qu'un redémarrage applicatif ne coupe jamais le tunnel.
 #
-# Mise en place (détails dans docs/DEPLOYMENT.md, étape 3) :
-#   docker network create cloudflare-net                       # une seule fois
-#   sudo mkdir -p /srv/cloudflared && sudo cp deploy/cloudflared/.env.example /srv/cloudflared/.env
-#   (coller le jeton du tunnel dans TUNNEL_TOKEN)
-#   docker compose -p cloudflared --env-file /srv/cloudflared/.env \
-#     -f deploy/cloudflared/docker-compose.yml up -d
+# Lancement recommandé en conteneur dédié sur le Raspberry Pi (docs/DEPLOYMENT.md) :
+#   sudo docker network create cloudflare-net
+#   sudo mkdir -p /etc/cloudflared
+#   sudo sh -c 'umask 077 && echo "TUNNEL_TOKEN=..." > /etc/cloudflared/cloudflared.env'
+#   sudo docker run -d --name cloudflared --restart=unless-stopped \
+#     --network cloudflare-net --env-file /etc/cloudflared/cloudflared.env \
+#     --read-only --security-opt no-new-privileges:true \
+#     cloudflare/cloudflared:latest tunnel --no-autoupdate run
 #
-# Puis, dans Cloudflare Zero Trust > Networks > Tunnels > ce tunnel >
-# Published application routes (ou Public hostnames) :
+# Ce fichier compose offre l'équivalent déclaratif si vous préférez `docker compose`.
+# Route unique à déclarer dans Cloudflare Zero Trust > Networks > Tunnels :
 #   hublot.rdubois.eu  ->  Service HTTP  ->  hublot-web:8080
 name: cloudflared
 
@@ -30,7 +32,7 @@ services:
     logging:
       driver: json-file
       options:
-        max-size: "10m"
+        max-size: "1m"
         max-file: "3"
 
 networks:
