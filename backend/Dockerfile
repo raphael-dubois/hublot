@@ -28,7 +28,8 @@ RUN apt-get update \
 
 COPY --from=builder /app/target/release/hublot-api /usr/local/bin/hublot-api
 
-USER hublot
+# UID numérique explicite (hadolint DL3066) : vérifiable par l'hôte sans lire /etc/passwd.
+USER 10001
 ENV API_HOST=0.0.0.0 \
     API_PORT=8080
 EXPOSE 8080
