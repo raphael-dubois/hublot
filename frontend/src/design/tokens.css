@@ -76,6 +76,7 @@
   --shell-rail: 15.5rem;
   --content-max: 76rem;
   --assistant-column: 24rem;
+  --assistant-orb: 4rem;
 }
 
 @media (prefers-reduced-motion: reduce) {
