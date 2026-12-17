@@ -236,7 +236,7 @@ L'orbe incarne le recruteur, sur fond Nuit, à la place du hublot. Son état sui
 
 - **Les variantes de l'entretien** (une par fichier dans `motion/orb/variants/`), à côté de celles de l'orbe :
   - parle : `cord` « Corde » (le trait vibre sur place, bouts fixes) et `helix` « Hélice » (le trait s'enroule autour de la forme et passe derrière elle) ;
-  - écoute : `echo` « Écho » (la forme se fait petite et le trait se referme en anneau qui se ride avec la voix, comme les rides du hublot) et `point` « Point » (la forme se réduit à un point posé sur l'horizon, comme l'écoute de Duet) ;
+  - écoute : `echo` « Écho » (la forme se fait petite et le trait se referme en anneau qui se ride avec la voix, comme les rides du hublot) et `point` « Point » (la forme se réduit à un point posé sur un horizon large, et une petite boucle s'enroule à côté de lui avec la voix, comme l'écoute de Duet) ;
   - réfléchit : `comet` « Comète » (un arc court tourne autour de la forme) et `balance` « Balance » (deux plateaux pèsent le pour et le contre : la délibération) ; `helix` se resserre comme un ressort ;
   - terminé : `echo` dessine un anneau autour de la forme : la boucle est bouclée.
 - **Tailles** : l'orbe occupe `min(19rem, 40vh, 72vw)` dans la salle, 11rem pendant la délibération. Sur la page d'accueil, l'aperçu de la salle montre l'orbe de Thomas qui écoute une voix simulée (inerte, `aria-hidden`).
@@ -264,6 +264,7 @@ L'orbe est un personnage : elle bouge en continu, mais calmement, et ne compte p
 
 - **Un seul acteur.** Dans la salle, seule l'orbe bouge (et le vumètre pendant la réponse) : ni fondu sur les sous-titres, ni décor animé.
 - **Le passage de témoin** se lit dans le trait : il parle (onde, corde ou hélice), se calme quand c'est à vous, écoute (anneau, point ou boucle), réfléchit (écriture, orbite, comète ou balance), puis reprend la parole pour la question suivante, toujours sans coupure.
+- **Chaque question commence par une respiration** : le trait s'enroule en spirale, la forme l'avale et reste vide un instant, puis il se déroule en parole (1,3 s).
 - **La fin** : la réflexion de la délibération se pose en coche, avec les étincelles de l'heure du recruteur, puis les résultats s'ouvrent. C'est la seule pause imposée (1,3 s).
 
 ## 8. Écriture
