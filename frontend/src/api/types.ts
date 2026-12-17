@@ -22,7 +22,7 @@ export type RealInterviewOutcome = 'pending' | 'next_round' | 'rejected' | 'offe
 export type MockKind = 'hr' | 'technical' | 'mixed' | 'annual_review' | 'salary_negotiation';
 export type MockDifficulty = 'easy' | 'standard' | 'hard';
 export type MockStatus = 'in_progress' | 'completed' | 'abandoned';
-export type AiProvider = 'hublot' | 'own_key' | 'local';
+export type AiProvider = 'own_key' | 'local';
 export type Language = 'fr' | 'en';
 export type CriterionKey =
   | 'structure'
@@ -48,7 +48,6 @@ export type ErrorCode =
   | 'LOCAL_AI_DESKTOP_ONLY'
   | 'AI_NOT_CONFIGURED'
   | 'AI_KEY_INVALID'
-  | 'AI_QUOTA_EXCEEDED'
   | 'AI_PROVIDER_ERROR'
   | 'PAYLOAD_TOO_LARGE'
   | 'UNSUPPORTED_MEDIA'
@@ -132,22 +131,16 @@ export interface Profile {
 /** Corps de `PUT /api/profile` : le profil complet sans `updated_at`. */
 export type ProfileInput = Omit<Profile, 'updated_at'>;
 
-export interface AiQuota {
-  used: number;
-  limit: number;
-  resets_at: string;
-}
-
 export interface AiSettings {
   provider: AiProvider;
   has_own_key: boolean;
   key_last4: string | null;
   local_available: boolean;
+  /** Mode démo (développement) : réponses simulées tant qu'aucune clé n'est enregistrée. */
   mock_mode: boolean;
-  quota: AiQuota | null;
 }
 
-export type AiSettingsInput = { provider: 'hublot' } | { provider: 'own_key'; api_key?: string };
+export type AiSettingsInput = { provider: 'own_key'; api_key?: string };
 
 export interface MatchAnalysis {
   score: number;
@@ -369,9 +362,7 @@ export interface AppConfig {
   version: string;
   linkedin_enabled: boolean;
   ai: {
-    hublot_key_available: boolean;
     mock_mode: boolean;
-    daily_quota: number;
   };
   interview: {
     max_answer_seconds: number;

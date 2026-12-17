@@ -1,0 +1,179 @@
+/*
+ * Guide de la clé Gemini : un parcours vertical. Les repères ronds suivent
+ * le langage des étapes de l'onboarding ; un filet relie les étapes et se
+ * teinte de Large une fois l'étape faite. Seule l'étape en cours porte la
+ * lumière Ciré (une mise en avant par écran, voir DESIGN.md).
+ */
+.setup {
+  --marker: 1.75rem;
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.notice {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-left: 4px solid var(--cire);
+  border-radius: 0 var(--radius-surface) var(--radius-surface) 0;
+  background: var(--cire-soft);
+}
+
+/* --- Parcours en trois étapes ------------------------------------------ */
+
+.steps {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--marker) minmax(0, 1fr);
+  column-gap: var(--space-4);
+  padding-bottom: var(--space-6);
+}
+
+.step:last-child {
+  padding-bottom: 0;
+}
+
+/* Le filet qui relie un repère au suivant. */
+.step:not(:last-child)::after {
+  position: absolute;
+  top: calc(var(--marker) + var(--space-1));
+  bottom: var(--space-1);
+  left: calc(var(--marker) / 2 - 0.75px);
+  width: 1.5px;
+  background: var(--line);
+  content: '';
+}
+
+.step[data-state='done']:not(:last-child)::after {
+  background: var(--sea);
+}
+
+.marker {
+  display: grid;
+  place-items: center;
+  width: var(--marker);
+  height: var(--marker);
+  border: 1.5px solid var(--control);
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--ink-muted);
+  font-size: var(--step--1);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  transition:
+    background-color var(--dur-quick) var(--ease-tide),
+    border-color var(--dur-quick) var(--ease-tide);
+}
+
+.step[data-state='current'] .marker {
+  border-color: var(--ink);
+  background: var(--cire);
+  color: var(--ink);
+}
+
+.step[data-state='done'] .marker {
+  border-color: var(--sea);
+  background: var(--sea);
+  color: var(--paper);
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  /* Aligne la première ligne du titre sur le centre du repère. */
+  padding-top: calc((var(--marker) - 1.5em) / 2);
+}
+
+.body > p {
+  margin: 0;
+  max-width: 60ch;
+}
+
+.body > p:not(.title) {
+  color: var(--ink-muted);
+}
+
+.title {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.step[data-state='todo'] .title {
+  color: var(--ink-muted);
+}
+
+.studioLink {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: var(--space-2);
+  min-height: 2.75rem;
+  font-weight: 700;
+}
+
+.prefix {
+  color: var(--ink);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+/* --- Clé enregistrée ---------------------------------------------------- */
+
+.saved {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-surface);
+  background: var(--sky);
+}
+
+.savedText {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.savedMark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--marker);
+  height: var(--marker);
+  border-radius: 50%;
+  background: var(--sea);
+  color: var(--paper);
+}
+
+.savedText > span:last-child {
+  padding-top: calc((var(--marker) - 1.55em) / 2);
+}
+
+.last4 {
+  font-variant-numeric: tabular-nums;
+}
+
+.footnote {
+  margin: 0;
+  max-width: 66ch;
+  color: var(--ink-muted);
+  font-size: var(--step--1);
+}

@@ -11,7 +11,7 @@ import { PageHeader } from '../../design/components/PageHeader';
 import { ErrorState, LoadingState } from '../../design/components/States';
 import { errorMessage } from '../../lib/errors';
 import { useDocumentTitle } from '../../lib/useDocumentTitle';
-import { AiProviderPicker } from '../ai/AiProviderPicker';
+import { GeminiKeyGuide } from '../ai/GeminiKeyGuide';
 import { AccountSection } from './AccountSection';
 import { DataSection } from './DataSection';
 import { ProfileSection } from './ProfileSection';
@@ -80,9 +80,9 @@ export function SettingsPage() {
               IA
             </h2>
             <p className={styles.sectionIntro}>
-              Choisissez qui fait tourner l'IA. Vos notes privées ne lui sont jamais envoyées.
+              Hublot utilise Gemini, l'IA de Google, avec votre propre clé.
             </p>
-            <AiProviderPicker />
+            <GeminiKeyGuide />
           </section>
 
           <section className={styles.section} aria-labelledby="settings-account">

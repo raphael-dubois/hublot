@@ -62,7 +62,7 @@ import {
   nextQuestion,
   questionFor,
 } from './demoAi';
-import { nextUtcMidnight, nowIso, todayIso, utcDay } from './time';
+import { nowIso, todayIso } from './time';
 import { isEmail, isMonth, searchable, Validator } from './validation';
 
 const SESSION_COOKIE = 'hublot_session';
@@ -198,16 +198,14 @@ function param(params: PathParams, key: string): string {
 }
 
 // ---------------------------------------------------------------------------
-// IA : réglages et quota
+// IA : réglages (Hublot n'héberge pas d'IA : chacun utilise sa clé Gemini)
 // ---------------------------------------------------------------------------
 
 function aiOf(userId: string): StoredAi {
   const s = db();
   const ai = (s.ai[userId] ??= defaultAi());
-  if (ai.usage_day !== utcDay()) {
-    ai.used = 0;
-    ai.usage_day = utcDay();
-  }
+  // Données simulées enregistrées avant la suppression de l'IA Hublot.
+  if ((ai.provider as string) === 'hublot') ai.provider = 'own_key';
   return ai;
 }
 
@@ -219,45 +217,21 @@ function aiView(userId: string): AiSettings {
     has_own_key: ai.api_key !== null,
     key_last4: ai.api_key ? ai.api_key.slice(-4) : null,
     local_available: false,
-    // Comme le backend : seule l'IA Hublot d'un serveur sans clé est simulée.
-    mock_mode: ai.provider === 'hublot' && s.settings.mockMode,
-    quota:
-      ai.provider === 'own_key'
-        ? null
-        : { used: ai.used, limit: s.settings.dailyQuota, resets_at: nextUtcMidnight() },
+    // Comme le backend : en mode démo, seule une personne sans clé est simulée.
+    mock_mode: s.settings.mockMode && ai.api_key === null,
   };
 }
 
-/** Consomme une unité de quota pour une route 🤖 ; renvoie une erreur si impossible. */
+/** Vérifie qu'une route 🤖 peut appeler l'IA ; renvoie l'erreur sinon. */
 function consumeAi(userId: string): Response | null {
   const s = db();
   const ai = aiOf(userId);
-  if (ai.provider === 'own_key') {
-    return ai.api_key
-      ? null
-      : apiError(
-          503,
-          'AI_NOT_CONFIGURED',
-          "Aucune clé Gemini n'est enregistrée. Ajoutez-la dans les paramètres.",
-        );
-  }
-  if (s.settings.mockMode) return null;
-  if (!s.settings.hublotKeyAvailable) {
-    return apiError(
-      503,
-      'AI_NOT_CONFIGURED',
-      "L'IA Hublot n'est pas disponible sur ce serveur. Ajoutez votre clé Gemini.",
-    );
-  }
-  if (ai.used >= s.settings.dailyQuota) {
-    return apiError(
-      429,
-      'AI_QUOTA_EXCEEDED',
-      'Vous avez utilisé tout votre quota IA du jour. Il se recharge à minuit (UTC) ; vous pouvez aussi ajouter votre clé Gemini.',
-    );
-  }
-  ai.used += 1;
-  return null;
+  if (ai.api_key || s.settings.mockMode) return null;
+  return apiError(
+    409,
+    'AI_NOT_CONFIGURED',
+    "Ajoutez votre clé Gemini dans les paramètres pour utiliser l'IA. Elle se crée gratuitement dans Google AI Studio.",
+  );
 }
 
 const GEMINI_KEY = /^AIza[0-9A-Za-z_-]{35}$/;
@@ -567,9 +541,7 @@ export const handlers = [
       version: '0.1.0',
       linkedin_enabled: settings.linkedinEnabled,
       ai: {
-        hublot_key_available: settings.hublotKeyAvailable,
         mock_mode: settings.mockMode,
-        daily_quota: settings.dailyQuota,
       },
       interview: {
         max_answer_seconds: MAX_ANSWER_SECONDS,
@@ -801,10 +773,6 @@ export const handlers = [
           "L'IA locale n'est disponible que dans l'application Windows et macOS.",
         );
       }
-      if (body.provider === 'hublot') {
-        ai.provider = 'hublot';
-        return json(aiView(user.id));
-      }
       if (body.provider === 'own_key') {
         const key = typeof body.api_key === 'string' ? body.api_key.trim() : '';
         if (!key && !ai.api_key)
@@ -832,7 +800,7 @@ export const handlers = [
     authed(({ user }) => {
       const ai = aiOf(user.id);
       ai.api_key = null;
-      ai.provider = 'hublot';
+      ai.provider = 'own_key';
       return json(aiView(user.id));
     }),
   ),
@@ -954,8 +922,8 @@ export const handlers = [
           offer_text: "Ajoutez le texte de l'offre ou l'intitulé du poste.",
         });
       }
-      const quota = consumeAi(user.id);
-      if (quota) return quota;
+      const blocked = consumeAi(user.id);
+      if (blocked) return blocked;
       await latency(1200);
       application.match_analysis = analyzeOffer(
         db().profiles[user.id] ?? defaultProfile(),
@@ -1062,8 +1030,8 @@ export const handlers = [
           "Cette note est privée : elle n'est jamais envoyée à l'IA.",
         );
       }
-      const quota = consumeAi(user.id);
-      if (quota) return quota;
+      const blocked = consumeAi(user.id);
+      if (blocked) return blocked;
       await latency(1200);
       const now = nowIso();
       const created = extractStories(note).map((story) => ({
@@ -1283,8 +1251,8 @@ export const handlers = [
         v.enumValue('language', LANGUAGES) ?? db().profiles[user.id]?.interview_language ?? 'fr';
       if (!v.ok || !kind) return errors.validation(v.details);
 
-      const quota = consumeAi(user.id);
-      if (quota) return quota;
+      const blocked = consumeAi(user.id);
+      if (blocked) return blocked;
       await latency(600);
 
       const linkedRounds = appId
@@ -1403,8 +1371,8 @@ export const handlers = [
         return errors.validation({ text: 'Répondez à voix haute ou par écrit.' });
       }
 
-      const quota = consumeAi(user.id);
-      if (quota) return quota;
+      const blocked = consumeAi(user.id);
+      if (blocked) return blocked;
       await latency(700);
 
       const current = stored.turns[index];
@@ -1454,8 +1422,8 @@ export const handlers = [
         stored.turns = [];
         return json({ interview, evaluation: null });
       }
-      const quota = consumeAi(user.id);
-      if (quota) return quota;
+      const blocked = consumeAi(user.id);
+      if (blocked) return blocked;
       await latency(2500); // Délibération.
       const evaluation = evaluate(interview.kind, stored.turns);
       stored.turns = stored.turns.filter((t) => t.answer_transcript !== null);
