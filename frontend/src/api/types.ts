@@ -423,3 +423,54 @@ export interface PasswordChangeInput {
 export interface AccountPatch {
   display_name?: string;
 }
+
+// ---------------------------------------------------------------------------
+// Assistant (Hublot dans la colonne de droite)
+// ---------------------------------------------------------------------------
+
+/** Page ouverte quand la question est posée : Hublot la lit pour répondre. */
+export type AssistantPage =
+  | 'dashboard'
+  | 'applications'
+  | 'application'
+  | 'journal'
+  | 'memory'
+  | 'interviews'
+  | 'interview_results'
+  | 'settings'
+  | 'other';
+
+export type AssistantRole = 'user' | 'assistant';
+
+export interface AssistantConversation {
+  id: string;
+  title: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AssistantMessage {
+  id: string;
+  conversation_id: string;
+  role: AssistantRole;
+  content: string;
+  page: AssistantPage | null;
+  created_at: string;
+}
+
+export interface AssistantConversationDetail extends AssistantConversation {
+  messages: AssistantMessage[];
+}
+
+export interface AssistantPageRef {
+  kind: AssistantPage;
+  /** Seulement pour une candidature ou les résultats d'un entretien. */
+  id?: string;
+}
+
+export interface AssistantMessageInput {
+  /** Absent : une nouvelle conversation commence. */
+  conversation_id?: string;
+  text: string;
+  page: AssistantPageRef;
+}

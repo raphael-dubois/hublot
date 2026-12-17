@@ -69,6 +69,20 @@ pub fn extract_stories_request(language: Language) -> &'static str {
     }
 }
 
+/// Prompt système de Hublot, l'assistant de la colonne de droite.
+///
+/// Seules des valeurs contrôlées par le serveur (libellé de la page ouverte,
+/// date du jour) sont insérées. Le prompt porte ses propres règles de
+/// sécurité : celles de [`safety`] exigent une réponse JSON, alors que
+/// l'assistant répond en texte.
+pub fn assistant(page_label: &str, today: &str) -> String {
+    include_str!("prompts/fr/assistant.md")
+        .replace("{page}", page_label)
+        .replace("{today}", today)
+        .trim_end()
+        .to_owned()
+}
+
 /// Prompt système du recruteur IA pour une simulation.
 ///
 /// Seules des valeurs contrôlées par le serveur (personnage, type, difficulté,

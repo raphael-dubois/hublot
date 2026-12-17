@@ -220,6 +220,14 @@ donc introuvable : `404 NOT_FOUND` (et pas `403`, pour ne même pas révéler qu
   qu'elles contiennent. De plus, le **score global est recalculé par le backend**.
 - **Réponses fiables** : Gemini doit répondre en JSON selon un schéma ; le backend vérifie avec serde, refait un
   seul essai, sinon `503 AI_PROVIDER_ERROR`.
+- **Hublot, l'assistant** (`ai/assistant.rs`, `routes/assistant.rs`) : la seule réponse en texte libre, et la
+  seule en flux. `POST /api/assistant/messages` vérifie la clé avant d'écrire quoi que ce soit, enregistre la
+  question, puis renvoie un flux SSE (`start`, des `delta`, puis `done` ou `error`) alimenté par
+  `streamGenerateContent` de Gemini. Le contexte est celui de la page ouverte (candidature, résultats d'un
+  entretien, suivi des candidatures) avec les mêmes règles que plus haut : pas de note privée, données entre
+  délimiteurs. Si la réponse échoue, la question est retirée (et la conversation, si elle venait de naître). Si
+  l'écran se ferme en cours de route, la réponse est tout de même enregistrée. Les conversations
+  (`assistant_conversations`, `assistant_messages`) partent avec l'export et disparaissent avec le compte.
 
 ---
 

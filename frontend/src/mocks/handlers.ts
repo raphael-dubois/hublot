@@ -10,6 +10,9 @@ import { delay, http, HttpResponse, type HttpResponseResolver, type PathParams }
 import type {
   AiSettings,
   Application,
+  AssistantConversation,
+  AssistantMessage,
+  AssistantPage,
   ApplicationStatus,
   CareerStory,
   Dashboard,
@@ -529,6 +532,75 @@ async function readWavHeader(file: Blob): Promise<WavInfo | null> {
 // ---------------------------------------------------------------------------
 // Handlers
 // ---------------------------------------------------------------------------
+
+// ---------------------------------------------------------------------------
+// Assistant (Hublot dans la colonne de droite)
+// ---------------------------------------------------------------------------
+
+const ASSISTANT_TEXT_MAX = 4000;
+const ASSISTANT_TITLE_MAX = 80;
+const ASSISTANT_PAGES: readonly AssistantPage[] = [
+  'dashboard',
+  'applications',
+  'application',
+  'journal',
+  'memory',
+  'interviews',
+  'interview_results',
+  'settings',
+  'other',
+];
+
+function assistantStore() {
+  const s = db();
+  s.assistantConversations ??= [];
+  s.assistantMessages ??= [];
+  return { conversations: s.assistantConversations, messages: s.assistantMessages };
+}
+
+/** Titre d'une conversation : sa première ligne, coupée sur un mot. */
+function conversationTitle(text: string): string {
+  const line =
+    text
+      .split('\n')
+      .find((l) => l.trim() !== '')
+      ?.trim() ?? '';
+  if (line.length <= ASSISTANT_TITLE_MAX) return line;
+  const cut = line.slice(0, ASSISTANT_TITLE_MAX - 1);
+  const space = cut.lastIndexOf(' ');
+  return `${(space > 20 ? cut.slice(0, space) : cut).trimEnd()}…`;
+}
+
+/** Réponse de démonstration, la même que celle du backend en mode démo. */
+function demoAssistantAnswer(page: AssistantPage, displayName: string): string {
+  const name = firstName(displayName);
+  const greeting = name ? `Bonjour ${name}.` : 'Bonjour.';
+  const advice: Record<AssistantPage, string> = {
+    dashboard:
+      "Commencez par les relances dues : un message court, qui rappelle le poste et une réalisation précise, suffit souvent.\n\n- Relancez les candidatures envoyées il y a plus d'une semaine.\n- Notez la date de relance dans chaque candidature.",
+    applications:
+      "Commencez par les relances dues : un message court, qui rappelle le poste et une réalisation précise, suffit souvent.\n\n- Relancez les candidatures envoyées il y a plus d'une semaine.\n- Notez la date de relance dans chaque candidature.",
+    application:
+      "Pour cette candidature, relisez l'offre et choisissez deux réalisations de votre mémoire de carrière qui y répondent. Vous pourrez ensuite lancer une simulation d'entretien sur ce poste.",
+    journal:
+      'Une note utile raconte une situation, ce que vous avez fait et le résultat obtenu. Hublot peut ensuite en tirer une réalisation au format STAR, sauf si la note est privée.',
+    memory:
+      'Une bonne réalisation tient en quatre temps : la situation, votre mission, vos actions et un résultat chiffré si possible. Gardez celles qui reviennent souvent dans les offres.',
+    interviews:
+      "Avant une simulation, choisissez le type d'entretien et la candidature visée. Après, reprenez la question la moins bien notée et préparez une meilleure réponse.",
+    interview_results:
+      "Avant une simulation, choisissez le type d'entretien et la candidature visée. Après, reprenez la question la moins bien notée et préparez une meilleure réponse.",
+    settings:
+      'Je peux vous aider à préparer une candidature, une relance ou un entretien à partir de vos données dans Hublot.',
+    other:
+      'Je peux vous aider à préparer une candidature, une relance ou un entretien à partir de vos données dans Hublot.',
+  };
+  return `${greeting} ${advice[page]}\n\nCeci est une réponse de démonstration : ajoutez votre clé Gemini dans les paramètres pour que je réponde vraiment.`;
+}
+
+function sse(event: string, data: unknown): string {
+  return `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+}
 
 export const handlers = [
   // --- Système -------------------------------------------------------------
@@ -1530,6 +1602,139 @@ export const handlers = [
     }),
   ),
 
+  // --- Assistant -------------------------------------------------------------
+  http.get(
+    '/api/assistant/conversations',
+    authed(({ request, user }) => {
+      const { conversations } = assistantStore();
+      const mine = conversations
+        .filter((c) => c.user_id === user.id)
+        .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
+        .map(strip);
+      return json(paginate(mine, new URL(request.url)));
+    }),
+  ),
+
+  http.get(
+    '/api/assistant/conversations/:id',
+    authed(({ params, user }) => {
+      const { conversations, messages } = assistantStore();
+      const id = param(params, 'id');
+      const conversation = conversations.find((c) => c.id === id && c.user_id === user.id);
+      if (!conversation) return errors.notFound('Cette conversation');
+      return json({
+        ...strip(conversation),
+        messages: messages.filter((m) => m.conversation_id === id).map(strip),
+      });
+    }),
+  ),
+
+  http.delete(
+    '/api/assistant/conversations/:id',
+    authed(({ params, user }) => {
+      const s = db();
+      const { conversations } = assistantStore();
+      const id = param(params, 'id');
+      if (!conversations.some((c) => c.id === id && c.user_id === user.id)) {
+        return errors.notFound('Cette conversation');
+      }
+      s.assistantConversations = conversations.filter((c) => c.id !== id);
+      s.assistantMessages = (s.assistantMessages ?? []).filter((m) => m.conversation_id !== id);
+      return noContent();
+    }),
+  ),
+
+  http.post(
+    '/api/assistant/messages',
+    authed(async ({ request, user }) => {
+      const body = await readJson(request);
+      if (!body) return errors.badBody();
+      const details: Details = {};
+      const text = typeof body.text === 'string' ? body.text.trim() : '';
+      if (!text) details.text = 'Ce champ est obligatoire.';
+      else if (text.length > ASSISTANT_TEXT_MAX)
+        details.text = `${ASSISTANT_TEXT_MAX} caractères au maximum.`;
+      const pageRef = body.page as { kind?: unknown } | null | undefined;
+      let kind: AssistantPage = 'other';
+      if (pageRef) {
+        if (isOneOf(ASSISTANT_PAGES, pageRef.kind)) kind = pageRef.kind;
+        else details.page = 'Page inconnue.';
+      }
+      if (Object.keys(details).length) return errors.validation(details);
+
+      const { conversations, messages } = assistantStore();
+      const requested = typeof body.conversation_id === 'string' ? body.conversation_id : null;
+      let conversation = requested
+        ? conversations.find((c) => c.id === requested && c.user_id === user.id)
+        : undefined;
+      if (requested && !conversation) return errors.notFound('Cette conversation');
+      const noAi = consumeAi(user.id);
+      if (noAi) return noAi;
+
+      const now = nowIso();
+      if (!conversation) {
+        conversation = {
+          id: uuid(),
+          user_id: user.id,
+          title: conversationTitle(text),
+          created_at: now,
+          updated_at: now,
+        };
+        conversations.push(conversation);
+      }
+      const question: AssistantMessage & { user_id: string } = {
+        id: uuid(),
+        user_id: user.id,
+        conversation_id: conversation.id,
+        role: 'user',
+        content: text,
+        page: kind,
+        created_at: now,
+      };
+      messages.push(question);
+      conversation.updated_at = now;
+      commit();
+
+      const answerText = demoAssistantAnswer(kind, user.display_name);
+      const pieces = answerText.split(/(?<= )/);
+      const owner = conversation;
+      const encoder = new TextEncoder();
+      const stream = new ReadableStream<Uint8Array>({
+        async start(controller) {
+          const conversationView: AssistantConversation = strip(owner);
+          controller.enqueue(
+            encoder.encode(
+              sse('start', { conversation: conversationView, message: strip(question) }),
+            ),
+          );
+          await latency(400);
+          for (const piece of pieces) {
+            controller.enqueue(encoder.encode(sse('delta', { text: piece })));
+            await latency(25);
+          }
+          const answer: AssistantMessage & { user_id: string } = {
+            id: uuid(),
+            user_id: user.id,
+            conversation_id: owner.id,
+            role: 'assistant',
+            content: answerText,
+            page: null,
+            created_at: nowIso(),
+          };
+          assistantStore().messages.push(answer);
+          owner.updated_at = answer.created_at;
+          commit();
+          controller.enqueue(encoder.encode(sse('done', { message: strip(answer) })));
+          controller.close();
+        },
+      });
+      return new HttpResponse(stream, {
+        status: 200,
+        headers: { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache' },
+      });
+    }),
+  ),
+
   // --- Données personnelles (RGPD) -----------------------------------------
   http.get(
     '/api/account/export',
@@ -1553,6 +1758,14 @@ export const handlers = [
             ...m.interview,
             turns: m.turns.map(withoutAudio),
             evaluation: m.evaluation,
+          })),
+        assistant_conversations: assistantStore()
+          .conversations.filter((c) => c.user_id === user.id)
+          .map((c) => ({
+            ...strip(c),
+            messages: assistantStore()
+              .messages.filter((m) => m.conversation_id === c.id)
+              .map(strip),
           })),
       };
       return new HttpResponse(JSON.stringify(payload, null, 2), {
@@ -1582,6 +1795,10 @@ export const handlers = [
       s.stories = s.stories.filter((x) => x.user_id !== user.id);
       s.realInterviews = s.realInterviews.filter((x) => x.user_id !== user.id);
       s.mockInterviews = s.mockInterviews.filter((x) => x.user_id !== user.id);
+      s.assistantConversations = assistantStore().conversations.filter(
+        (x) => x.user_id !== user.id,
+      );
+      s.assistantMessages = assistantStore().messages.filter((x) => x.user_id !== user.id);
       for (const [token, userId] of Object.entries(s.sessions))
         if (userId === user.id) delete s.sessions[token];
       return noContent(headers);
