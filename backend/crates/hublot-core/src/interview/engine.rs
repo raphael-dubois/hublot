@@ -13,13 +13,13 @@
 //!    simulation est `abandoned` et il n'y a pas d'évaluation.
 //!
 //! Comme pour les autres actions IA, tout ce qui peut échouer sans coût
-//! (404, 409, 415, 422) est vérifié **avant** de consommer du quota.
+//! (404, 409, 415, 422) est vérifié **avant** d'appeler Google.
 //!
 //! **Délais** : chaque appel à l'IA est borné ([`QUESTION_DEADLINE`],
 //! [`SPEECH_DEADLINE`], [`EVALUATION_DEADLINE`]) pour que la requête HTTP
 //! réponde avant la coupure à 100 s du proxy Cloudflare. Une synthèse vocale
 //! trop lente cède la place à la voix du navigateur ; une question ou une
-//! évaluation trop lente devient `AI_PROVIDER_ERROR` (quota rendu).
+//! évaluation trop lente devient `AI_PROVIDER_ERROR`.
 
 use std::future::Future;
 use std::time::{Duration, Instant};
@@ -132,7 +132,7 @@ pub async fn start(
         handle.provider.interview_next(&request),
     )
     .await;
-    let reply = handle.settle(pool, result).await?;
+    let reply = handle.settle(result)?;
     let question = non_empty(reply.next_question)
         .unwrap_or_else(|| mock::fallback_question(settings.kind, language, 1));
     let audio = speak(handle.provider.as_ref(), &question, settings.kind, language).await;
@@ -234,7 +234,7 @@ pub async fn answer(
         handle.provider.interview_next(&request),
     )
     .await;
-    let reply = handle.settle(pool, result).await?;
+    let reply = handle.settle(result)?;
 
     let transcript = match &submission.content {
         AnswerContent::Text(text) => text.trim().to_owned(),
@@ -344,7 +344,7 @@ pub async fn finish(
         handle.provider.evaluate_interview(&request),
     )
     .await;
-    let draft = handle.settle(pool, result).await?;
+    let draft = handle.settle(result)?;
     let evaluation = build_evaluation(interview.kind, draft, &answered);
 
     let mut tx = pool.begin().await?;

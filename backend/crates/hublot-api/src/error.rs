@@ -55,8 +55,8 @@ pub fn status_for(err: &CoreError) -> StatusCode {
         | CoreError::CannotUnlinkOnlyLogin => StatusCode::CONFLICT,
         CoreError::NotePrivate => StatusCode::FORBIDDEN,
         CoreError::LocalAiDesktopOnly | CoreError::AiKeyInvalid => StatusCode::BAD_REQUEST,
-        CoreError::AiNotConfigured => StatusCode::SERVICE_UNAVAILABLE,
-        CoreError::AiQuotaExceeded => StatusCode::TOO_MANY_REQUESTS,
+        // 409 : l'action est possible dès que la personne a ajouté sa clé.
+        CoreError::AiNotConfigured => StatusCode::CONFLICT,
         // 503 et pas 502 : Cloudflare remplace les 502 de l'origine par sa
         // propre page HTML, et le message JSON n'arrivait plus au navigateur.
         CoreError::AiProvider(_) => StatusCode::SERVICE_UNAVAILABLE,

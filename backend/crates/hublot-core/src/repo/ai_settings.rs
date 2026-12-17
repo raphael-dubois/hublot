@@ -1,6 +1,5 @@
-//! Tables `ai_settings` (fournisseur et clé chiffrée) et `ai_usage` (quota).
+//! Table `ai_settings` : fournisseur et clé Gemini chiffrée.
 
-use chrono::NaiveDate;
 use sqlx::PgPool;
 use uuid::Uuid;
 
@@ -18,10 +17,10 @@ pub struct StoredAiSettings {
 }
 
 impl StoredAiSettings {
-    /// Réglages par défaut d'un utilisateur qui n'a jamais rien changé.
-    pub fn default_hublot() -> Self {
+    /// Réglages par défaut d'un utilisateur qui n'a jamais ajouté de clé.
+    pub fn without_key() -> Self {
         Self {
-            provider: AiProviderKind::Hublot,
+            provider: AiProviderKind::OwnKey,
             api_key_nonce: None,
             api_key_ciphertext: None,
             key_last4: None,
@@ -49,7 +48,7 @@ pub async fn get(pool: &PgPool, user_id: Uuid) -> CoreResult<StoredAiSettings> {
     .bind(user_id)
     .fetch_optional(pool)
     .await?
-    .unwrap_or_else(StoredAiSettings::default_hublot))
+    .unwrap_or_else(StoredAiSettings::without_key))
 }
 
 /// Enregistre une nouvelle clé personnelle chiffrée et passe en `own_key`.
@@ -92,71 +91,15 @@ pub async fn set_provider(
     Ok(())
 }
 
-/// Supprime la clé personnelle et revient à la clé Hublot.
+/// Supprime la clé personnelle (l'IA reste indisponible sans nouvelle clé).
 pub async fn clear_key(pool: &PgPool, user_id: Uuid) -> CoreResult<()> {
     sqlx::query(
-        "INSERT INTO ai_settings (user_id, provider) VALUES ($1, 'hublot') \
-         ON CONFLICT (user_id) DO UPDATE SET provider = 'hublot', api_key_nonce = NULL, \
+        "INSERT INTO ai_settings (user_id, provider) VALUES ($1, 'own_key') \
+         ON CONFLICT (user_id) DO UPDATE SET provider = 'own_key', api_key_nonce = NULL, \
          api_key_ciphertext = NULL, key_last4 = NULL, updated_at = now()",
     )
     .bind(user_id)
     .execute(pool)
     .await?;
     Ok(())
-}
-
-/// Consomme une unité de quota de façon **atomique** : renvoie `false` (et ne
-/// compte rien) si la limite du jour est déjà atteinte, même en cas de
-/// requêtes simultanées.
-pub async fn try_consume_quota(
-    pool: &PgPool,
-    user_id: Uuid,
-    day: NaiveDate,
-    limit: i32,
-) -> CoreResult<bool> {
-    let consumed = sqlx::query_scalar::<_, i32>(
-        "INSERT INTO ai_usage (user_id, day, count) SELECT $1, $2, 1 WHERE $3 > 0 \
-         ON CONFLICT (user_id, day) DO UPDATE SET count = ai_usage.count + 1 \
-         WHERE ai_usage.count < $3 RETURNING count",
-    )
-    .bind(user_id)
-    .bind(day)
-    .bind(limit)
-    .fetch_optional(pool)
-    .await?;
-    Ok(consumed.is_some())
-}
-
-/// Rend une unité de quota (appel IA qui a échoué : l'utilisateur ne paie pas).
-pub async fn refund_quota(pool: &PgPool, user_id: Uuid, day: NaiveDate) -> CoreResult<()> {
-    sqlx::query(
-        "UPDATE ai_usage SET count = greatest(count - 1, 0) WHERE user_id = $1 AND day = $2",
-    )
-    .bind(user_id)
-    .bind(day)
-    .execute(pool)
-    .await?;
-    Ok(())
-}
-
-/// Nombre d'appels déjà consommés ce jour-là.
-pub async fn quota_used(pool: &PgPool, user_id: Uuid, day: NaiveDate) -> CoreResult<i32> {
-    Ok(
-        sqlx::query_scalar::<_, i32>("SELECT count FROM ai_usage WHERE user_id = $1 AND day = $2")
-            .bind(user_id)
-            .bind(day)
-            .fetch_optional(pool)
-            .await?
-            .unwrap_or(0),
-    )
-}
-
-/// Consommation quotidienne de l'IA (export RGPD).
-pub async fn usage_history(pool: &PgPool, user_id: Uuid) -> CoreResult<Vec<(NaiveDate, i32)>> {
-    Ok(sqlx::query_as::<_, (NaiveDate, i32)>(
-        "SELECT day, count FROM ai_usage WHERE user_id = $1 ORDER BY day",
-    )
-    .bind(user_id)
-    .fetch_all(pool)
-    .await?)
 }

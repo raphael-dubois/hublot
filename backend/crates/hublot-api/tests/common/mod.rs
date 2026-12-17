@@ -35,7 +35,8 @@ use tower::ServiceExt;
 /// Nom du cookie de session défini par le contrat.
 pub const SESSION_COOKIE: &str = "hublot_session";
 
-/// Configuration de test : mode démo IA, LinkedIn désactivé, sauf surcharge.
+/// Configuration de test : mode démo IA (`APP_ENV=development`), LinkedIn
+/// désactivé, sauf surcharge.
 pub fn test_config(overrides: &[(&str, &str)]) -> Config {
     let mut values: HashMap<String, String> = HashMap::from([
         ("APP_ENV".to_owned(), "development".to_owned()),
@@ -45,7 +46,6 @@ pub fn test_config(overrides: &[(&str, &str)]) -> Config {
             "FRONTEND_URL".to_owned(),
             "http://localhost:5173".to_owned(),
         ),
-        ("AI_DAILY_QUOTA".to_owned(), "30".to_owned()),
     ]);
     for (key, value) in overrides {
         values.insert((*key).to_owned(), (*value).to_owned());
@@ -78,19 +78,27 @@ impl TestApp {
         }
     }
 
-    /// Application avec un service IA de test :
-    /// - `hublot` : fournisseur utilisé avec « la clé Hublot » (soumis au
-    ///   quota) ; `None` = mode démo ;
-    /// - les clés personnelles commençant par `AIza` sont acceptées, les
-    ///   autres refusées, sans aucun appel réseau.
-    pub fn with_ai(pool: PgPool, config: Config, hublot: Option<Arc<dyn AiProvider>>) -> Self {
+    /// Application avec un service IA de test, sans aucun appel réseau : les
+    /// clés personnelles commençant par `AIza` sont acceptées, les autres
+    /// refusées. Le mode démo suit la configuration (`AI_DEMO_MODE`).
+    pub fn with_ai(pool: PgPool, config: Config) -> Self {
         let factory: KeyedProviderFactory =
             Arc::new(|key: String| Arc::new(KeyCheckingProvider { key }) as Arc<dyn AiProvider>);
+        Self::with_factory(pool, config, factory)
+    }
+
+    /// Application où toute clé personnelle enregistrée mène à `provider`
+    /// (voix de test, panne simulée…).
+    pub fn with_key_provider(pool: PgPool, config: Config, provider: Arc<dyn AiProvider>) -> Self {
+        let factory: KeyedProviderFactory = Arc::new(move |_key: String| provider.clone());
+        Self::with_factory(pool, config, factory)
+    }
+
+    fn with_factory(pool: PgPool, config: Config, factory: KeyedProviderFactory) -> Self {
         let ai = AiService::new(
-            hublot,
+            config.ai_mock_mode(),
             factory,
             SecretBox::new(&config.encryption_key),
-            config.ai_daily_quota,
         );
         let state = AppState::with_ai(pool.clone(), config, ai, build_client());
         Self::from_state(state, pool)
@@ -159,7 +167,10 @@ impl AiProvider for KeyCheckingProvider {
     }
 }
 
-/// Fournisseur qui échoue toujours (pour vérifier le remboursement du quota).
+/// Clé Gemini de test, acceptée par [`KeyCheckingProvider`].
+pub const TEST_GEMINI_KEY: &str = "AIzaSyTestKeyForHublot0000000000001234";
+
+/// Fournisseur qui échoue toujours (panne de Google simulée).
 pub struct FailingProvider;
 
 #[async_trait]
@@ -371,6 +382,18 @@ impl Client {
             )
             .await;
         response.assert_status(StatusCode::CREATED);
+        response.json()
+    }
+
+    /// Enregistre la clé Gemini de test pour l'utilisateur connecté.
+    pub async fn add_gemini_key(&self) -> Value {
+        let response = self
+            .put(
+                "/api/ai/settings",
+                json!({ "provider": "own_key", "api_key": TEST_GEMINI_KEY }),
+            )
+            .await;
+        response.assert_status(StatusCode::OK);
         response.json()
     }
 

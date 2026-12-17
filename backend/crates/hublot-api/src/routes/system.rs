@@ -54,9 +54,8 @@ pub struct PublicConfig {
 
 #[derive(Serialize)]
 struct AiConfig {
-    hublot_key_available: bool,
+    /// Mode démo : réponses simulées pour qui n'a pas de clé (jamais en production).
     mock_mode: bool,
-    daily_quota: i32,
 }
 
 #[derive(Serialize)]
@@ -75,9 +74,7 @@ pub async fn config(State(state): State<AppState>) -> Json<PublicConfig> {
         version: env!("CARGO_PKG_VERSION"),
         linkedin_enabled: config.linkedin.is_some(),
         ai: AiConfig {
-            hublot_key_available: !config.ai_mock_mode(),
             mock_mode: config.ai_mock_mode(),
-            daily_quota: config.ai_daily_quota,
         },
         interview: InterviewConfig {
             max_answer_seconds: interview::MAX_ANSWER_SECONDS,

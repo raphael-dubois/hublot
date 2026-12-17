@@ -36,12 +36,10 @@ pub enum CoreError {
     CannotUnlinkOnlyLogin,
     #[error("local ai is only available on desktop")]
     LocalAiDesktopOnly,
-    #[error("own_key provider selected without a stored key")]
+    #[error("no personal gemini key stored")]
     AiNotConfigured,
     #[error("gemini api key rejected by provider")]
     AiKeyInvalid,
-    #[error("daily ai quota exceeded")]
-    AiQuotaExceeded,
     /// Le détail (anglais, technique) est journalisé mais jamais renvoyé au client.
     #[error("ai provider error: {0}")]
     AiProvider(String),
@@ -78,7 +76,6 @@ impl CoreError {
             Self::LocalAiDesktopOnly => "LOCAL_AI_DESKTOP_ONLY",
             Self::AiNotConfigured => "AI_NOT_CONFIGURED",
             Self::AiKeyInvalid => "AI_KEY_INVALID",
-            Self::AiQuotaExceeded => "AI_QUOTA_EXCEEDED",
             Self::AiProvider(_) => "AI_PROVIDER_ERROR",
             Self::PayloadTooLarge => "PAYLOAD_TOO_LARGE",
             Self::UnsupportedMedia => "UNSUPPORTED_MEDIA",
@@ -103,7 +100,6 @@ impl CoreError {
             Self::LocalAiDesktopOnly => m::LOCAL_AI_DESKTOP_ONLY,
             Self::AiNotConfigured => m::AI_NOT_CONFIGURED,
             Self::AiKeyInvalid => m::AI_KEY_INVALID,
-            Self::AiQuotaExceeded => m::AI_QUOTA_EXCEEDED,
             Self::AiProvider(_) => m::AI_PROVIDER_ERROR,
             Self::PayloadTooLarge => m::PAYLOAD_TOO_LARGE,
             Self::UnsupportedMedia => m::UNSUPPORTED_MEDIA,
