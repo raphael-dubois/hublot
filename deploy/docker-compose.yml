@@ -125,10 +125,8 @@ services:
       FRONTEND_URL: ${PUBLIC_URL:-https://hublot.rdubois.eu}
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:?générez une clé avec openssl rand -base64 32}
       SESSION_TTL_DAYS: ${SESSION_TTL_DAYS:-30}
-      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_TEXT_MODEL: ${GEMINI_TEXT_MODEL:-}
       GEMINI_TTS_MODEL: ${GEMINI_TTS_MODEL:-}
-      AI_DAILY_QUOTA: ${AI_DAILY_QUOTA:-30}
       LINKEDIN_CLIENT_ID: ${LINKEDIN_CLIENT_ID:-}
       LINKEDIN_CLIENT_SECRET: ${LINKEDIN_CLIENT_SECRET:-}
       LINKEDIN_REDIRECT_URI: ${PUBLIC_URL:-https://hublot.rdubois.eu}/api/auth/linkedin/callback
