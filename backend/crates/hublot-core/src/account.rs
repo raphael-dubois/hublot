@@ -10,6 +10,7 @@ use sqlx::PgPool;
 
 use crate::domain::AiProviderKind;
 use crate::domain::application::Application;
+use crate::domain::assistant::AssistantConversationDetail;
 use crate::domain::interview::{MockInterviewDetail, RealInterview};
 use crate::domain::note::Note;
 use crate::domain::profile::Profile;
@@ -34,6 +35,8 @@ pub struct AccountExport {
     pub career_stories: Vec<CareerStory>,
     pub real_interviews: Vec<RealInterview>,
     pub mock_interviews: Vec<MockInterviewDetail>,
+    /// Conversations avec Hublot, l'assistant, avec tous leurs messages.
+    pub assistant_conversations: Vec<AssistantConversationDetail>,
 }
 
 /// Réglages IA exportés : jamais la clé, même chiffrée.
@@ -64,5 +67,6 @@ pub async fn export(pool: &PgPool, user: &User) -> CoreResult<AccountExport> {
         career_stories: repo::stories::list_recent(pool, user.id, i64::MAX).await?,
         real_interviews: repo::real_interviews::list_all(pool, user.id).await?,
         mock_interviews,
+        assistant_conversations: repo::assistant::list_all(pool, user.id).await?,
     })
 }

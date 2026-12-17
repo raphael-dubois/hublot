@@ -126,6 +126,19 @@ Alignement à gauche partout (texte en drapeau). Seule la salle d'entretien et l
 - Sous 1024 px, le menu devient une barre supérieure avec un panneau de navigation ; à 360 px, tout tient sur une colonne.
 - Contenu : largeur maximale de 1120 px, marges de `--space-7`, ramenées à `--space-4` sur mobile.
 
+### Hublot, l'assistant
+
+Hublot répond aux questions de la personne, à côté de la page qu'elle regarde (`features/assistant`). Il est présent partout dans la coque, jamais dans la salle d'entretien.
+
+- **Grand écran (≥ 1600 px)** : une colonne de 384 px (`--assistant-column`) dans l'espace laissé libre à droite du contenu, avec un filet à gauche comme le rail. « Replier Hublot » la range en orbe ; le choix est retenu dans le navigateur.
+- **Écran plus étroit** : une orbe de 64 px flotte en bas à droite ; elle ouvre une fenêtre de 384 × 600 px, la seule surface flottante avec `--shadow-float`. Échap la referme et rend le focus à l'orbe.
+- **Téléphone (< 768 px)** : la fenêtre prend tout l'écran.
+- **En-tête** : l'orbe (`tone="day"`, 40 px) suit l'échange : `thinking` jusqu'au premier mot, `speaking` pendant que la réponse s'écrit (le niveau suit le débit du texte), `done` à la fin, `error` en cas d'échec. Commandes en instruments ronds : mes conversations, nouvelle conversation, replier.
+- **Bande de contexte** sur Écume : « Hublot voit cette page : Candidatures. Vos notes privées restent hors de sa vue. » La personne sait toujours ce que Hublot lit.
+- **Conversation** : Hublot parle en Spectral, sans bulle ; la personne écrit en Atkinson sur un bloc Ciel aligné à droite. Pas de curseur clignotant : l'orbe porte le mouvement. L'état est annoncé en texte (`role="status"`), réponse complète comprise.
+- **Sans clé Gemini** : la zone d'écriture laisse place à « Ajouter ma clé Gemini ».
+- **Historique** : les conversations sont gardées sur le compte, listées de la plus récente à la plus ancienne, supprimables une à une ; elles partent avec l'export et disparaissent avec le compte.
+
 ### L'horizon comme structure
 
 Sur le tableau de bord, un seul filet horizontal (l'horizon) sépare **ce qui vient** (relances, entretiens à venir, invitation à noter sa semaine) de **ce qui est acquis** (candidatures par statut, scores, mémoire de carrière). Ce filet est le seul séparateur appuyé de l'écran.

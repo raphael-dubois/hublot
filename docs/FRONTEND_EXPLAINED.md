@@ -327,3 +327,13 @@ La salle (`features/interviews/room/`) affiche le recruteur avec `RecruiterOrb` 
 Les variantes d'entretien (`helix`, `cord`, `echo`, `point`, `comet`, `balance`) sont enregistrées comme les autres dans `variants/index.ts` ; le Studio les montre dans la section « Entretien », avec un entretien simulé (`/studio?recruiter=dusk#interview`) qui utilise la même `roomOrbView` que la salle. L'aperçu de la salle sur la page d'accueil (`RoomPreview`) montre l'orbe de Thomas qui écoute.
 
 Le composant `Porthole` reste utilisé par la page d'accueil, l'inscription, l'onboarding et les pages d'erreur ; il n'est plus dans la salle.
+
+## 14. Hublot, l'assistant
+
+`features/assistant/` place Hublot dans la coque (`AppShell`) : colonne de droite sur grand écran (`useAssistantDock`, requête `(min-width: 100rem)`), orbe flottante qui ouvre une fenêtre ailleurs, plein écran sur téléphone. La conversation est la même d'un mode à l'autre (`useAssistantChat`).
+
+- **Le flux** : `api/assistant.ts` envoie la question par `fetch` (un `EventSource` ne sait pas faire de `POST`) et lit le corps morceau par morceau. `parseSseChunk` découpe les événements ; un événement coupé entre deux morceaux attend le suivant. Les erreurs avant le flux gardent le format JSON habituel ; un événement `error` devient une `ApiError` ordinaire, affichée par `AiErrorNotice`.
+- **L'orbe** suit l'échange : `thinking` jusqu'au premier morceau, `speaking` ensuite (chaque morceau fait monter un niveau qui retombe doucement), `done` à la fin, `error` en cas d'échec. Elle est décorative : une région `role="status"` annonce l'état et la réponse complète.
+- **La page lue** : `pageContextFor(pathname)` donne le type de page et, pour une candidature ou des résultats d'entretien, son identifiant. La bande « Hublot voit cette page » le dit à la personne.
+- **Ce que garde le navigateur** : la colonne repliée ou non, et la dernière conversation ouverte (`localStorage`). Une conversation introuvable (supprimée, ou d'un autre compte) fait repartir d'une page blanche.
+- **Le backend simulé** imite le vrai, flux compris (`ReadableStream`), avec la réponse de démonstration du backend.

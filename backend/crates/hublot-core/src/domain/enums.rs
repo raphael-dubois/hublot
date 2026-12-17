@@ -227,6 +227,29 @@ text_enum! {
     }
 }
 
+text_enum! {
+    /// Auteur d'un message échangé avec Hublot, l'assistant.
+    pub enum AssistantRole {
+        User => "user",
+        Assistant => "assistant",
+    }
+}
+
+text_enum! {
+    /// Page de l'application ouverte quand la personne écrit à Hublot.
+    pub enum AssistantPage {
+        Dashboard => "dashboard",
+        Applications => "applications",
+        Application => "application",
+        Journal => "journal",
+        Memory => "memory",
+        Interviews => "interviews",
+        InterviewResults => "interview_results",
+        Settings => "settings",
+        Other => "other",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
