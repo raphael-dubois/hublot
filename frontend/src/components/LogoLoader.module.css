@@ -1,0 +1,140 @@
+/*
+ * Le soleil se lève dans la bulle. Le soleil est dessiné sous la mer : en
+ * descendant, il passe derrière l'horizon sans masque ni découpe. Les
+ * pourcentages se rapportent à la boîte de chaque pièce (`fill-box`).
+ */
+.loader {
+  display: inline-grid;
+  place-items: center;
+  line-height: 0;
+}
+
+.loader :is([data-part='sun'], [data-part='glint']) {
+  transform-box: fill-box;
+  animation-duration: 2.6s;
+  animation-timing-function: var(--ease-tide);
+  animation-iteration-count: infinite;
+}
+
+/* « Lever » : le soleil se couche, reste un instant sous l'horizon, puis se lève. */
+.loader[data-variant='rise'] [data-part='sun'] {
+  animation-name: rise;
+}
+
+.loader[data-variant='rise'] [data-part='glint'] {
+  transform-origin: 50% 50%;
+  animation-name: glint-follows;
+}
+
+@keyframes rise {
+  0%,
+  22% {
+    transform: none;
+  }
+  48%,
+  58% {
+    transform: translateY(102%);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes glint-follows {
+  0%,
+  22% {
+    transform: none;
+    opacity: 1;
+  }
+  48%,
+  58% {
+    transform: scaleX(0.25);
+    opacity: 0;
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+/* « Course » : une journée en 2,6 s. Le soleil se lève à gauche et se couche à droite. */
+.loader[data-variant='course'] [data-part='sun'] {
+  animation-name: course;
+  animation-timing-function: ease-in-out;
+}
+
+.loader[data-variant='course'] [data-part='glint'] {
+  transform-origin: 50% 50%;
+  animation-name: glint-course;
+  animation-timing-function: ease-in-out;
+}
+
+@keyframes course {
+  0% {
+    transform: translate(-48%, 102%);
+  }
+  50% {
+    transform: none;
+  }
+  100% {
+    transform: translate(48%, 102%);
+  }
+}
+
+@keyframes glint-course {
+  0%,
+  100% {
+    transform: scaleX(0.2);
+    opacity: 0;
+  }
+  50% {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+/* « Reflet » : le soleil reste levé ; son reflet glisse et scintille sur l'eau. */
+.loader[data-variant='glint'] [data-part='glint'] {
+  transform-origin: 50% 50%;
+  animation-name: shimmer;
+  animation-timing-function: ease-in-out;
+}
+
+@keyframes shimmer {
+  0%,
+  100% {
+    transform: none;
+  }
+  25% {
+    transform: translateX(-60%) scaleX(0.55);
+  }
+  50% {
+    transform: translateX(-30%) scaleX(1.15);
+  }
+  75% {
+    transform: translateX(10%) scaleX(0.7);
+  }
+}
+
+/* « Respiration » : le soleil enfle et se détend, posé sur l'horizon. */
+.loader[data-variant='breath'] [data-part='sun'] {
+  transform-origin: 50% 100%;
+  animation-name: breath;
+  animation-timing-function: ease-in-out;
+}
+
+@keyframes breath {
+  0%,
+  100% {
+    transform: scale(0.82);
+  }
+  50% {
+    transform: scale(1.06);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loader :is([data-part='sun'], [data-part='glint']) {
+    animation: none !important;
+  }
+}
