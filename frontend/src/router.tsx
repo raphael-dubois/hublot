@@ -3,12 +3,29 @@
  * la page d'accueil reste légère. Les gardes `RequireAuth`, `RequireOnboarded`
  * et `PublicOnly` sont des routes « layout » sans chemin.
  */
-import { createBrowserRouter } from 'react-router';
+import { type RouteObject, createBrowserRouter } from 'react-router';
 import { AppShell } from './components/AppShell';
 import { FullPageLoader } from './components/FullPageLoader';
 import { RootLayout } from './components/RootLayout';
 import { RouteError } from './components/RouteError';
 import { PublicOnly, RequireAuth, RequireOnboarded } from './features/auth/guards';
+
+/**
+ * Le Studio (`/studio`) n'existe qu'en développement, ou avec `VITE_STUDIO=true`
+ * pour une prévisualisation. Vite remplace ces valeurs à la compilation : en
+ * production, la route et sa page disparaissent du build.
+ */
+const studioRoutes: RouteObject[] =
+  import.meta.env.DEV || import.meta.env.VITE_STUDIO === 'true'
+    ? [
+        {
+          path: 'studio',
+          lazy: {
+            Component: async () => (await import('./features/studio/StudioPage')).StudioPage,
+          },
+        },
+      ]
+    : [];
 
 export const router = createBrowserRouter([
   {
@@ -132,6 +149,7 @@ export const router = createBrowserRouter([
           },
         ],
       },
+      ...studioRoutes,
       {
         path: '*',
         lazy: { Component: async () => (await import('./components/NotFoundPage')).NotFoundPage },

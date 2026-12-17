@@ -19,6 +19,7 @@ import type {
   RemotePolicy,
   Situation,
 } from '../api/types';
+import type { OrbState } from '../motion/orb/types';
 
 export const situationLabels: Record<Situation, string> = {
   student: 'En études',
@@ -173,4 +174,14 @@ export const mockKindInSentence: Record<MockKind, string> = {
   mixed: 'entretien mixte',
   annual_review: 'entretien annuel',
   salary_negotiation: 'négociation de salaire',
+};
+
+/** États de l'orbe animée (Studio). L'entretien annonce ses propres phrases (« Claire parle »). */
+export const orbStateLabels: Record<OrbState, string> = {
+  idle: 'Repos',
+  speaking: 'Parle',
+  listening: 'Écoute',
+  thinking: 'Réfléchit',
+  done: 'Terminé',
+  error: 'Erreur',
 };

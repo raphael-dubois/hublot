@@ -1,0 +1,57 @@
+/*
+ * Couleurs de l'orbe, par ton. L'appelant peut les surcharger par la prop
+ * `style` : --orb-disc (disque de fond), --orb-blob (la forme), --orb-stroke
+ * (le trait), --orb-stroke-inside (le trait posé sur la forme), --orb-spark
+ * (étincelles).
+ */
+.orb {
+  display: block;
+  overflow: visible;
+  flex: none;
+}
+
+/* Nuit : salle d'entretien. Le trait est clair partout. */
+.orb[data-tone='night'] {
+  --orb-disc: var(--night-raised, #163246);
+  --orb-blob: var(--sea, #1b5e7b);
+  --orb-stroke: var(--night-text, #e8f0f2);
+  --orb-stroke-inside: var(--night-text, #e8f0f2);
+  --orb-spark: var(--cire, #ffc933);
+}
+
+/* Jour : fond clair. Le trait est Encre hors de la forme, Papier sur la forme. */
+.orb[data-tone='day'] {
+  --orb-disc: var(--sky, #e4eef1);
+  --orb-blob: var(--sea, #1b5e7b);
+  --orb-stroke: var(--ink, #10293a);
+  --orb-stroke-inside: var(--paper, #ffffff);
+  --orb-spark: var(--cire, #ffc933);
+}
+
+.disc {
+  fill: var(--orb-disc);
+}
+
+.blob path {
+  fill: var(--orb-blob);
+}
+
+.stroke,
+.strokeInside,
+.sparks {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.stroke {
+  stroke: var(--orb-stroke);
+}
+
+.strokeInside {
+  stroke: var(--orb-stroke-inside);
+}
+
+.sparks {
+  stroke: var(--orb-spark);
+}

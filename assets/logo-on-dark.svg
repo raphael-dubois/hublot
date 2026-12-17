@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img">
+  <title>Hublot</title>
+  <!-- « La bulle » : variante pour fond sombre, le cadre passe en Texte de nuit. -->
+  <!-- Ciel (Ciel), au-dessus de l'horizon y = 250. Les pièces débordent sous le cadre. -->
+  <path fill="#E4EEF1" d="M74 250A190 190 0 0 1 454 250Z"/>
+  <!-- Soleil (Ciré), plus qu'à moitié levé. -->
+  <path fill="#FFC933" d="M181 250A86 86 0 1 1 347 250Z"/>
+  <!-- Mer profonde (Large profond) : demi-disque et intérieur de la queue. -->
+  <path fill="#134A62" d="M454 250L74 250A190 190 0 0 0 94.5 332L96 339L81 432.5L186.5 421.5L193 422.5A190 190 0 0 0 454 250Z"/>
+  <!-- Mer (Large) : un disque décalé vers la droite laisse un croissant profond à gauche. -->
+  <path fill="#1B5E7B" d="M112.5 250A169 169 0 0 0 451 250Z"/>
+  <!-- Reflet du soleil (Papier). -->
+  <rect x="287" y="257" width="78.5" height="18" rx="9" fill="#FFFFFF"/>
+  <!-- Cadre : bulle et queue, toujours en dernier. -->
+  <path fill="#E8F0F2" fill-rule="evenodd" d="M43.5 311.5A230 230 0 1 1 214 470.5Q185.5 462 155.5 466L62 479Q26.5 483.5 33 448L48.5 369Q54 339.5 43.5 311.5ZM102 319.5A178 178 0 1 1 205 414Q192 409 178 410.5L99 421.5Q91 422.5 92.5 414.5L105.5 346Q108 332 102 319.5Z"/>
+</svg>
