@@ -1,70 +1,80 @@
 /**
- * Logo Hublot : un hublot où le soleil se lève sur la mer. Même dessin que
- * `assets/logo.svg`, en version inline pour l'en-tête (pas de requête réseau).
- * Le dessin n'utilise ni masque ni identifiant : plusieurs logos peuvent
+ * Logo Hublot, « La bulle » : une bulle de dialogue ronde où le soleil se lève
+ * sur la mer. Même dessin que `assets/logo.svg` (géométrie dans `logoArt.ts`),
+ * en version inline pour l'en-tête (pas de requête réseau).
+ *
+ * Chaque pièce porte une classe et un attribut `data-part` (`sky`, `sun`,
+ * `seaDeep`, `sea`, `glint`, `bubble`) pour que les animations puissent la
+ * viser. Le dessin n'utilise ni masque ni identifiant : plusieurs logos peuvent
  * cohabiter sur une page sans collision d'`id`.
  */
+import {
+  LOGO_COLORS,
+  LOGO_GLINT,
+  LOGO_MONO_GLINT,
+  LOGO_MONO_HORIZON,
+  LOGO_PATHS,
+  LOGO_VIEWBOX,
+} from './logoArt';
 import styles from './Logo.module.css';
+
+/** `ink` sur fond clair, `paper` sur fond sombre, `mono` en une couleur (`currentColor`). */
+export type LogoTone = 'ink' | 'paper' | 'mono';
 
 interface LogoMarkProps {
   size?: number;
+  tone?: LogoTone;
   className?: string;
 }
 
-/** Cadre du dessin (même marge autour de l'anneau que `assets/logo.svg`). */
-const VIEWBOX = '412 412 1240 1240';
-
-/** Anneau du hublot : il s'éclaircit sur fond sombre (voir `Logo.module.css`). */
-const RING_PATH =
-  'M 1016.18 443.542 C 1047.85 442.008 1094.17 447.62 1125.1 453.055 C 1275.52 480.35 1409.22 565.604 1497.43 690.474 C 1586.54 817.365 1621.28 974.593 1593.92 1127.22 C 1566.92 1278.25 1480.96 1412.34 1354.98 1499.92 C 1223.8 1591.16 1073.59 1622.71 916.373 1594.38 C 880.753 1588.12 843.99 1576.77 810.216 1563.89 C 796.098 1558.51 781.12 1550.36 767.143 1545.51 L 765.858 1545.08 L 634.504 1582.75 C 597.69 1593.29 563.043 1609.59 525.695 1594.42 C 499.728 1584.01 479.064 1563.55 468.39 1537.69 C 449.699 1492.34 470.007 1460.76 487.474 1419.43 L 527.98 1323.28 C 476.085 1242.46 447.296 1132.47 445.116 1037.18 C 442.565 882.324 501.408 732.752 608.788 621.143 C 715.662 510.261 862.205 446.377 1016.18 443.542 z';
-
-/** Ciel, soleil, mer et reflets, du fond vers le premier plan. */
-const SCENE_PATHS: ReadonlyArray<{ fill: string; d: string }> = [
-  {
-    fill: '#094b7d',
-    d: 'M 575.907 1031.38 C 576.022 1005.23 578.356 979.145 582.886 953.394 C 604.223 833.832 671.77 727.476 770.917 657.331 C 866.534 589.763 985.221 563.287 1100.49 583.81 C 1128.25 589.665 1151.11 594.797 1177.78 604.816 C 1271.67 640.098 1345.7 701.361 1400.05 784.822 C 1446.9 858.009 1471.45 943.242 1470.7 1030.14 C 1467.41 1152.81 1415.58 1269.16 1326.6 1353.66 C 1324.41 1355.72 1318.16 1361.56 1315.78 1363.14 C 1297.82 1381.77 1260.92 1406.39 1238.34 1418.68 C 1133.14 1477.05 1008.79 1490.31 893.655 1455.44 C 876.665 1450.04 859.978 1443.74 843.666 1436.55 C 825.478 1428.56 796.639 1410.99 777.778 1411.29 C 758.725 1411.59 723.806 1425.31 704.65 1431.34 C 671.272 1441.84 638.152 1453.98 604.662 1464.14 C 608.164 1454.82 614.829 1441.59 619.179 1432.01 L 646.768 1370.42 C 661.754 1337.07 675.053 1310.44 651.521 1276.41 C 601.696 1204.37 575.985 1119.03 575.907 1031.38 z',
-  },
-  {
-    fill: '#dae9f8',
-    d: 'M 575.907 1031.38 C 576.022 1005.23 578.356 979.145 582.886 953.394 C 604.223 833.832 671.77 727.476 770.917 657.331 C 866.534 589.763 985.221 563.287 1100.49 583.81 C 1128.25 589.665 1151.11 594.797 1177.78 604.816 C 1271.67 640.098 1345.7 701.361 1400.05 784.822 C 1446.9 858.009 1471.45 943.242 1470.7 1030.14 L 1469.96 1031.4 C 1465.14 1033.17 1436.45 1032.48 1429.14 1032.48 L 1316.69 1032.32 C 1309.76 1032.31 1269.62 1030.91 1267.15 1034.39 L 1262.23 1032.34 C 1251.54 1031.89 1237.16 1033.66 1227.19 1032.37 C 1214.48 1031.4 1199.82 1032.24 1186.9 1032.02 C 1156.91 1031.53 1125.34 1032.87 1095.49 1031.79 C 1089.55 1030.97 1071.26 1031.23 1064.76 1031.23 L 1008.45 1031.2 L 822.483 1031.37 C 815.714 1032.6 794.933 1032.14 786.817 1032.13 L 721.966 1032.09 L 669.904 1032.07 C 664.179 1032.07 649.438 1032.44 644.782 1031.85 C 625.206 1030.51 596.088 1031.35 575.907 1031.38 z',
-  },
-  {
-    fill: '#fec300',
-    d: 'M 820.56 1030.99 C 815.8 1017.79 812.931 1001.32 811.581 987.391 C 802.291 891.501 860.963 802.007 951.626 769.487 C 1006.29 750.097 1066.39 752.969 1118.96 777.482 C 1170.46 802.066 1210.07 846.117 1229.07 899.93 C 1241.04 933.881 1243.99 969.364 1238.07 1004.82 C 1236.94 1011.57 1234.57 1026.31 1230.32 1031.69 L 1227.19 1032.37 C 1214.48 1031.4 1199.82 1032.24 1186.9 1032.02 C 1156.91 1031.53 1125.34 1032.87 1095.49 1031.79 C 1089.55 1030.97 1071.26 1031.23 1064.76 1031.23 L 1008.45 1031.2 L 822.483 1031.37 L 820.56 1030.99 z',
-  },
-  {
-    fill: '#3f89b3',
-    d: 'M 575.907 1031.38 C 576.022 1005.23 578.356 979.145 582.886 953.394 C 604.223 833.832 671.77 727.476 770.917 657.331 C 866.534 589.763 985.221 563.287 1100.49 583.81 C 1073.41 584.192 1047.54 584.92 1020.66 588.741 C 924.807 602.3 836.212 647.437 768.897 717.01 C 683.719 804.79 645.042 909.945 644.643 1031.16 L 758.797 1031.07 C 778.161 1031.09 801.572 1031.72 820.56 1030.99 L 822.483 1031.37 C 815.714 1032.6 794.933 1032.14 786.817 1032.13 L 721.966 1032.09 L 669.904 1032.07 C 664.179 1032.07 649.438 1032.44 644.782 1031.85 C 625.206 1030.51 596.088 1031.35 575.907 1031.38 z',
-  },
-  {
-    fill: '#205784',
-    d: 'M 1469.96 1031.4 C 1465.14 1033.17 1436.45 1032.48 1429.14 1032.48 L 1316.69 1032.32 C 1309.76 1032.31 1269.62 1030.91 1267.15 1034.39 L 1262.23 1032.34 C 1266.17 1030.36 1450.04 1031.31 1469.96 1031.4 z',
-  },
-  {
-    fill: '#043058',
-    d: 'M 575.907 1031.38 C 596.088 1031.35 625.206 1030.51 644.782 1031.85 C 644.431 1108.66 676.905 1200.39 721.419 1262.47 C 736.87 1284.01 752.861 1302.23 771.525 1321.09 C 850.621 1399.49 957.407 1443.61 1068.78 1443.88 C 1149.51 1444.43 1231.68 1417.47 1298.83 1373.48 C 1303.3 1370.56 1311.32 1365.16 1315.78 1363.14 C 1297.82 1381.77 1260.92 1406.39 1238.34 1418.68 C 1133.14 1477.05 1008.79 1490.31 893.655 1455.44 C 876.665 1450.04 859.978 1443.74 843.666 1436.55 C 825.478 1428.56 796.639 1410.99 777.778 1411.29 C 758.725 1411.59 723.806 1425.31 704.65 1431.34 C 671.272 1441.84 638.152 1453.98 604.662 1464.14 C 608.164 1454.82 614.829 1441.59 619.179 1432.01 L 646.768 1370.42 C 661.754 1337.07 675.053 1310.44 651.521 1276.41 C 601.696 1204.37 575.985 1119.03 575.907 1031.38 z',
-  },
-  {
-    fill: '#fdfdfe',
-    d: 'M 1095.49 1031.79 C 1125.34 1032.87 1156.91 1031.53 1186.9 1032.02 C 1199.82 1032.24 1214.48 1031.4 1227.19 1032.37 C 1237.16 1033.66 1251.54 1031.89 1262.23 1032.34 L 1267.15 1034.39 C 1277.79 1042.52 1284.92 1053.71 1279.2 1067.36 C 1276.09 1074.66 1270.16 1080.4 1262.75 1083.26 C 1254.83 1086.32 1192.27 1084.94 1178.32 1085.09 C 1163.49 1085.24 1096.88 1086.44 1089.3 1082.62 C 1082.43 1079.18 1077.23 1073.14 1074.84 1065.84 C 1069.47 1049.11 1080.13 1036.76 1095.49 1031.79 z',
-  },
-];
-
 /** Le seul pictogramme, sans texte. Décoratif : le nom est porté par le texte voisin. */
-export function LogoMark({ size = 32, className }: LogoMarkProps) {
+export function LogoMark({ size = 32, tone = 'ink', className }: LogoMarkProps) {
+  const svgProps = {
+    className: [styles.mark, className].filter(Boolean).join(' '),
+    'data-tone': tone,
+    width: size,
+    height: size,
+    viewBox: LOGO_VIEWBOX,
+    'aria-hidden': true,
+    focusable: false,
+  } as const;
+
+  if (tone === 'mono') {
+    return (
+      <svg {...svgProps} fill="currentColor">
+        <path className={styles.sun} data-part="sun" d={LOGO_PATHS.sun} />
+        <rect className={styles.horizon} data-part="horizon" {...LOGO_MONO_HORIZON} />
+        <rect className={styles.glint} data-part="glint" {...LOGO_MONO_GLINT} />
+        <path
+          className={styles.bubble}
+          data-part="bubble"
+          fillRule="evenodd"
+          d={LOGO_PATHS.bubble}
+        />
+      </svg>
+    );
+  }
+
   return (
-    <svg
-      className={className}
-      width={size}
-      height={size}
-      viewBox={VIEWBOX}
-      aria-hidden="true"
-      focusable="false"
-    >
-      <path className={styles.ring} fill="#15042b" d={RING_PATH} />
-      {SCENE_PATHS.map((path) => (
-        <path key={path.fill + path.d.length} fill={path.fill} d={path.d} />
-      ))}
+    <svg {...svgProps}>
+      <path className={styles.sky} data-part="sky" fill={LOGO_COLORS.sky} d={LOGO_PATHS.sky} />
+      <path className={styles.sun} data-part="sun" fill={LOGO_COLORS.sun} d={LOGO_PATHS.sun} />
+      <path
+        className={styles.seaDeep}
+        data-part="seaDeep"
+        fill={LOGO_COLORS.seaDeep}
+        d={LOGO_PATHS.seaDeep}
+      />
+      <path className={styles.sea} data-part="sea" fill={LOGO_COLORS.sea} d={LOGO_PATHS.sea} />
+      <rect className={styles.glint} data-part="glint" fill={LOGO_COLORS.glint} {...LOGO_GLINT} />
+      {/* Le cadre reste le dernier élément : il recouvre les bords de la scène. */}
+      <path
+        className={styles.bubble}
+        data-part="bubble"
+        fill={tone === 'paper' ? LOGO_COLORS.bubbleOnDark : LOGO_COLORS.bubble}
+        fillRule="evenodd"
+        d={LOGO_PATHS.bubble}
+      />
     </svg>
   );
 }
@@ -80,7 +90,7 @@ interface LogoProps {
 export function Logo({ size = 32, tone = 'ink' }: LogoProps) {
   return (
     <span className={styles.logo} data-tone={tone}>
-      <LogoMark size={size} className={tone === 'paper' ? styles.markOnDark : undefined} />
+      <LogoMark size={size} tone={tone} />
       <span className={styles.wordmark}>Hublot</span>
     </span>
   );
