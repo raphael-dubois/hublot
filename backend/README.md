@@ -85,10 +85,11 @@ seules les limites de l'offre gratuite de Google s'appliquent, par clé.
   (nonce aléatoire, identifiant de l'utilisateur en données associées). Seuls ses 4 derniers caractères sont renvoyés.
 - Chaque appel est personnalisé par un **contexte** (`hublot-core/src/ai/context.rs`) : profil, candidature et offre,
   8 histoires STAR les plus pertinentes, entretiens réels, axes d'amélioration, notes liées. **Les notes privées
-  n'y entrent jamais.**
+  n'y entrent jamais**, ni les histoires STAR tirées d'une note devenue privée.
 - Les prompts système sont des fichiers lisibles : `hublot-core/src/ai/prompts/fr/*.md` et `.../en/*.md`. Les données
   de l'utilisateur sont délimitées (`<<<USER_DATA>>>`) et le modèle a pour consigne d'ignorer toute instruction
-  qu'elles contiennent (protection contre l'injection de prompt).
+  qu'elles contiennent (protection contre l'injection de prompt). Avant l'envoi, `sanitize` retire les caractères
+  invisibles (texte caché, espaces de largeur nulle) et neutralise toute imitation des délimiteurs.
 - Gemini est appelé en REST (`generateContent`) avec une sortie JSON structurée (`responseJsonSchema`), validée par
   serde, avec un seul nouvel essai avant `503 AI_PROVIDER_ERROR`. `GEMINI_TEXT_MODEL` et `GEMINI_TTS_MODEL` sont
   des listes ordonnées : un modèle saturé (`429`), introuvable, en panne ou trop lent passe la main au suivant et
