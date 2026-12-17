@@ -80,7 +80,7 @@ frontend/
 
 | Fichier | Rôle |
 |---|---|
-| `handlers.ts` | toutes les routes du contrat, avec leurs codes d'erreur, l'isolation des données (404 sur la ressource d'un autre), le cookie de session, le quota IA et la validation des WAV. |
+| `handlers.ts` | toutes les routes du contrat, avec leurs codes d'erreur, l'isolation des données (404 sur la ressource d'un autre), le cookie de session, l'IA sans clé (`409 AI_NOT_CONFIGURED` hors mode démo) et la validation des WAV. |
 | `db.ts` | base en mémoire, persistée dans `sessionStorage`, avec le compte de démonstration. |
 | `demoAi.ts` | l'« IA de démo » : analyses d'offre, histoires STAR, questions et évaluations **déterministes**. `question_audio` vaut toujours `null`. |
 | `validation.ts`, `time.ts` | validation des corps de requête et dates aux formats du contrat. |
@@ -92,7 +92,7 @@ frontend/
 - `design/components/` : boutons, champs de formulaire, interrupteur, cartes de choix, saisie de tags, panneau latéral (`<dialog>` natif), confirmation, toasts, états de chargement, d'erreur et vides.
 - `components/Porthole.tsx` : **le hublot vivant**, composant signature. Un SVG dont l'horizon ondule quand le recruteur parle, entouré d'anneaux qui suivent le micro quand il écoute, avec un soleil qui glisse quand il réfléchit. L'animation modifie directement le SVG dans une boucle `requestAnimationFrame`, sans rendu React à chaque image.
 - `components/AppShell.tsx` : la coque des pages connectées, avec la navigation groupée par les trois temps du produit (Chercher, Décrocher, Évoluer).
-- `components/ScoreRing.tsx`, `StatusBar.tsx`, `QuotaIndicator.tsx`, `AiErrorNotice.tsx` : jauge de score, répartition des candidatures, quota IA, erreurs IA avec la bonne sortie (« Ajouter ma clé Gemini »…).
+- `components/ScoreRing.tsx`, `StatusBar.tsx`, `AiKeyStatus.tsx`, `AiErrorNotice.tsx` : jauge de score, répartition des candidatures, rappel « L'IA a besoin de votre clé Gemini », erreurs IA avec la bonne sortie (« Ajouter ma clé Gemini »…).
 
 ### `src/features/` : une page par dossier
 
@@ -213,7 +213,7 @@ Points clés :
 
 ## 11. Les tests
 
-- **Vitest** (`npm test`) : client API (analyse des erreurs, 401, réseau), encodeur WAV, envoi d'un WAV accepté et d'un WAV à 44,1 kHz refusé, taille maximale d'une réponse orale, machine à états de la salle, formulaire de candidature, note privée, étape IA de l'onboarding, règles du profil et placement des erreurs du serveur, validation du profil par le backend simulé, page de retour LinkedIn (un message par code), analyse d'offre (quota épuisé), dates, typographie et personnalisation (y compris un emploi actuel sans entreprise).
+- **Vitest** (`npm test`) : client API (analyse des erreurs, 401, réseau), encodeur WAV, envoi d'un WAV accepté et d'un WAV à 44,1 kHz refusé, taille maximale d'une réponse orale, machine à états de la salle, formulaire de candidature, note privée, guide de la clé Gemini (trois étapes, clé refusée, clé enregistrée puis supprimée), règles du profil et placement des erreurs du serveur, validation du profil par le backend simulé, page de retour LinkedIn (un message par code), analyse d'offre (clé manquante), dates, typographie et personnalisation (y compris un emploi actuel sans entreprise).
 - **Playwright** (`npm run e2e`, contre l'API simulée) :
   - inscription et onboarding ;
   - candidature déplacée au clavier puis par glisser-déposer ;

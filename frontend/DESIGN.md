@@ -27,7 +27,7 @@ Le public : des étudiants, des personnes en recherche, en poste ou en reconvers
 | `--paper` (Papier) | `#FFFFFF` | Surfaces de contenu | fond |
 | `--foam` (Écume) | `#F4F7F7` | Fond de l'application derrière les surfaces | fond |
 | `--cire` (Ciré) | `#FFC933` | **La lumière** : soleil du hublot, repère de navigation actif, mise en avant | jamais en texte sur clair (1,5:1) ; texte Encre dessus 9,8:1 |
-| `--cire-ink` | `#8A5A00` | Texte d'avertissement (quota bas) | 5,9:1 |
+| `--cire-ink` | `#8A5A00` | Texte d'avertissement (clé Gemini manquante, relance en retard) | 5,9:1 |
 | `--port` (Bâbord) | `#B13A2B` | Erreurs, statut « Sans suite » | 6:1 |
 | `--starboard` (Tribord) | `#1E7A55` | Succès, offre, acceptée | 5,3:1 |
 | `--line` | `#C9DAE0` | Filets de séparation **décoratifs** uniquement | n/a |
@@ -170,6 +170,10 @@ Avec `prefers-reduced-motion`, l'horizon reste droit : seule l'intensité du sol
 ### La jauge des résultats
 
 Le cadre du hublot se remplit en arc (de 0 à 100), le score s'affiche au centre en Spectral 300, en très grand. C'est **le** moment orchestré de l'écran des résultats (1,2 s, une seule fois).
+
+### Le guide de la clé Gemini (`<GeminiKeyGuide>`)
+
+Hublot n'héberge pas d'IA : chacun crée sa clé Gemini. Le guide est un vrai parcours, donc des étapes numérotées (ouvrir Google AI Studio, créer la clé, la coller), reliées par un filet vertical comme une route sur une carte marine. L'étape en cours porte la lumière Ciré cerclée d'Encre, comme le repère actif de la navigation ; une étape faite passe au Large avec une coche. Le parcours avance avec ce que fait la personne (ouvrir le lien, coller une clé), sans bouton « Suivant ». Une fois la clé enregistrée, le guide laisse place à un panneau Ciel sobre : la fin de la clé, « Remplacer ma clé », « Supprimer ma clé ». Partout ailleurs, une action IA sans clé mène à « Ajouter ma clé Gemini ».
 
 ### Le logo
 
