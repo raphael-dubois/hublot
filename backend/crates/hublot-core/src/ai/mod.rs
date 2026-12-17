@@ -18,6 +18,7 @@
 //! Sous-modules :
 //! - [`context`] : construction du contexte de personnalisation ;
 //! - [`prompts`] : prompts système (fichiers `prompts/fr` et `prompts/en`) ;
+//! - [`reply_guard`] : filet de sécurité sur les réponses de l'assistant ;
 //! - [`schema`] : schémas JSON des sorties structurées ;
 //! - [`service`] : choix du fournisseur (clé Hublot, clé perso, démo) et quota ;
 //! - [`tasks`] : orchestration complète d'une action IA (quota → contexte →
@@ -29,6 +30,7 @@ pub mod gemini;
 pub mod http;
 pub mod mock;
 pub mod prompts;
+pub mod reply_guard;
 pub mod routing;
 pub mod schema;
 pub mod service;

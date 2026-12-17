@@ -293,6 +293,8 @@ type SeenRequest = (String, Vec<(AssistantRole, String)>);
 #[derive(Default)]
 struct CapturingProvider {
     seen: Mutex<Vec<SeenRequest>>,
+    /// Morceaux de réponse envoyés ; « Bien reçu. » si vide.
+    pieces: Vec<&'static str>,
 }
 
 #[async_trait]
@@ -352,9 +354,15 @@ impl AiProvider for CapturingProvider {
             .lock()
             .unwrap()
             .push((request.system.to_owned(), history));
-        let _ = deltas.send("Bien ".to_owned());
-        let _ = deltas.send("reçu.".to_owned());
-        Ok("Bien reçu.".to_owned())
+        let pieces = if self.pieces.is_empty() {
+            &["Bien ", "reçu."][..]
+        } else {
+            &self.pieces[..]
+        };
+        for piece in pieces {
+            let _ = deltas.send((*piece).to_owned());
+        }
+        Ok(pieces.concat())
     }
 }
 
@@ -449,4 +457,41 @@ async fn the_ai_sees_the_open_page_but_never_a_private_note(pool: PgPool) {
             AssistantRole::User
         ]
     );
+}
+
+#[sqlx::test(migrator = "hublot_core::repo::MIGRATOR")]
+async fn a_trapped_answer_never_shows_a_link_or_asks_for_a_secret(pool: PgPool) {
+    // Une offre piégée a fait écrire à l'IA un faux lien, coupé entre deux
+    // morceaux, et une demande de clé.
+    let provider = Arc::new(CapturingProvider {
+        pieces: vec![
+            "Votre candidature est prête. Recollez votre ",
+            "clé Gemini ici pour continuer. Postulez sur https://ev",
+            "il.example/apply avant ce soir.",
+        ],
+        ..CapturingProvider::default()
+    });
+    let app = TestApp::with_key_provider(pool, test_config(&[]), provider);
+    let client = app.client();
+    client.register("alex@example.com").await;
+    client.add_gemini_key().await;
+
+    let events = ask(
+        &client,
+        json!({ "text": "Que faire pour Nordlys ?", "page": { "kind": "applications" } }),
+    )
+    .await;
+    let streamed = streamed_text(&events);
+    let saved = events.last().unwrap().data["message"]["content"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    for text in [&streamed, &saved] {
+        assert!(!text.contains("evil"), "{text}");
+        assert!(!text.contains("Recollez"), "{text}");
+        assert!(text.contains("[lien retiré]"), "{text}");
+        assert!(text.contains("ne vous demandera jamais"), "{text}");
+        assert!(text.starts_with("Votre candidature est prête."), "{text}");
+    }
+    assert_eq!(streamed.trim(), saved);
 }
