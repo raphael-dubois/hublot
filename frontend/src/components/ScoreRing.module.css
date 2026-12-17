@@ -48,3 +48,41 @@
     stroke-dashoffset: var(--offset);
   }
 }
+
+/*
+ * L'éclat, au bout de l'arc, une fois la jauge remplie (score d'au moins 70) :
+ * les traits sortent puis se résorbent. Leur état de base est invisible.
+ */
+.sparks path {
+  fill: none;
+  stroke: var(--cire);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: -1;
+  animation: spark 640ms var(--ease-tide) calc(var(--dur-signature) + 160ms) both;
+}
+
+.sparks path:nth-child(even) {
+  animation-delay: calc(var(--dur-signature) + 220ms);
+}
+
+@keyframes spark {
+  from {
+    stroke-dashoffset: 1;
+  }
+  45% {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -1;
+  }
+}
+
+/* Mouvement réduit : la jauge est remplie d'emblée, sans attente ni éclat. */
+@media (prefers-reduced-motion: reduce) {
+  .ring[data-animate] .arc,
+  .sparks path {
+    animation: none !important;
+  }
+}
