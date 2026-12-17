@@ -151,10 +151,10 @@ Sur le tableau de bord, un seul filet horizontal (l'horizon) sépare **ce qui vi
 │ Arrêter l'entretien               Question 3 sur 6     01:12 │
 │                                                               │
 │                         ╭───────╮                             │
-│                       ╭╯  ciel   ╰╮                           │
-│                       │ ~~~~~~~~~ │  ← l'horizon devient       │
-│                       ╰╮  mer    ╭╯    l'onde de la voix       │
-│                         ╰───────╯                             │
+│                       ╭╯  ╭───╮  ╰╮  ← l'orbe du recruteur :  │
+│                       │ ~~│~~~│~~ │    le trait devient       │
+│                       ╰╮  ╰───╯  ╭╯    l'onde de la voix      │
+│                     ╰─(Micro ouvert)─╯  ← étiquette           │
 │                   Claire, chargée de recrutement              │
 │                        Claire vous écoute                     │
 │                                                               │
@@ -180,6 +180,8 @@ Un cercle cerclé d'Encre (ou de `--night-raised` en mode nuit), découpé par u
 | `idle` | immobile | aucune |
 
 Avec `prefers-reduced-motion`, l'horizon reste droit : seule l'intensité du soleil change, et le texte d'état porte l'information.
+
+Depuis le sprint P7, la salle d'entretien montre l'orbe du recruteur à la place du hublot (voir « L'orbe dans la salle d'entretien »). Le hublot reste l'image de la page d'accueil, de l'inscription et des pages d'erreur.
 
 ### La jauge des résultats
 
@@ -218,6 +220,41 @@ Le compagnon animé de Hublot, inspiré de celui de Claude Duet sans le copier :
 - **Taille** : de 24 px à plusieurs centaines ; le trait garde au moins 1,75 px à l'écran.
 
 Le Studio (`/studio`, en développement seulement) montre chaque variante dans chaque état, avec des commandes.
+
+### L'orbe dans la salle d'entretien
+
+L'orbe incarne le recruteur, sur fond Nuit, à la place du hublot. Son état suit le vrai déroulé de la salle (`roomOrbView`, dans `features/interviews/room/roomOrb.ts`) :
+
+| Étape de la salle | État de l'orbe | Étiquette en pastille | Annonce (`aria-live`) |
+|---|---|---|---|
+| Accueil, réécoute de sa réponse | `idle` | aucune | aucune à l'accueil ; « Réécoutez votre réponse… » |
+| La question est lue | `speaking`, niveau de la voix | aucune (les sous-titres parlent) | « Claire parle » |
+| À vous | `idle` | « À vous » | « À vous : appuyez sur « Répondre »… » |
+| Réponse au micro | `listening`, niveau du micro | « Micro ouvert » | « Claire vous écoute » |
+| Envoi de la réponse | `thinking` | « Lecture de votre réponse » | « Claire réfléchit… » |
+| Envoi en échec | `error` | « Réponse non envoyée » | message d'erreur (`role="alert"`) |
+| Délibération | `thinking` | « Bilan en préparation » | « Claire délibère… » |
+| Bilan prêt | `done` (coche, étincelles), 1,3 s avant les résultats | « Bilan prêt » | « Votre bilan est prêt. » |
+
+- **L'étiquette en pastille** (comme le « Thinking it through » de Claude Duet) : deux ou trois mots, posés sur le bas du disque, fond `--night-line`, texte Texte de nuit. Elle complète l'annonce sans la répéter (« Micro ouvert » rappelle que le micro écoute). Elle est décorative (`aria-hidden`) : la phrase complète reste dans la région `aria-live`. Elle apparaît et s'efface en fondu (`--dur-panel`), et garde son texte le temps de disparaître.
+- **La voix du recruteur** : avec l'audio du backend, le niveau est mesuré (analyseur Web Audio). La synthèse vocale du navigateur ne donne aucun signal : l'orbe suit alors une voix simulée réaliste (`createSpeechEnvelope`), dont le débit est propre à chaque recruteur.
+- **Un recruteur, une heure, un tempérament.** Toutes les orbes restent du même bleu, le Large `#1B5E7B` (pas de nuance hors palette). Chaque recruteur garde son heure du jour par sa façon de parler, d'écouter et de réfléchir (une variante d'orbe par heure, qui compose les variantes ci-dessous, avec son tempo), par le débit de sa voix simulée, et par la couleur de ses étincelles, le soleil de son heure (tableau « Les heures du hublot ») :
+
+| Recruteur | Heure, variante | Tempérament | Parle | Écoute | Réfléchit | Terminé | Étincelles |
+|---|---|---|---|---|---|---|---|
+| Claire, entretien RH | Matin, `morning` | accueillante | Onde | Écho (anneau) | Onde (écriture) | Écho (anneau bouclé) | `#FFC933` |
+| Thomas, entretien technique | Midi, `noon`, tempo 1,12 | précis | Corde | Point | Orbite | Orbite puis coche | `#FFE68A` |
+| Nadia, entretien mixte | Après-midi, `afternoon` | vive | Hélice | Boucles | Boucles (dédoublement) | spirale puis coche | `#FFD45C` |
+| Marc, entretien annuel | Fin de journée, `evening`, tempo 0,9 | posé | Onde | Écho | Comète | anneau puis coche | `#FFB547` |
+| Isabelle, négociation de salaire | Crépuscule, `dusk`, tempo 0,85 | mesurée | Corde | Point | Balance | Orbite puis coche | `#FF9F5A` |
+
+- **Les variantes de l'entretien** (une par fichier dans `motion/orb/variants/`), à côté de celles de l'orbe :
+  - parle : `cord` « Corde » (le trait vibre sur place, bouts fixes) et `helix` « Hélice » (le trait s'enroule autour de la forme et passe derrière elle) ;
+  - écoute : `echo` « Écho » (la forme se fait petite et le trait se referme en anneau qui se ride avec la voix, comme les rides du hublot) et `point` « Point » (la forme se réduit à un point posé sur un horizon large, et une petite boucle s'enroule à côté de lui avec la voix, comme l'écoute de Duet) ;
+  - réfléchit : `comet` « Comète » (un arc court tourne autour de la forme) et `balance` « Balance » (deux plateaux pèsent le pour et le contre : la délibération) ; `helix` se resserre comme un ressort ;
+  - terminé : `echo` dessine un anneau autour de la forme : la boucle est bouclée.
+- **Tailles** : l'orbe occupe `min(19rem, 40vh, 72vw)` dans la salle, 11rem pendant la délibération. Sur la page d'accueil, l'aperçu de la salle montre l'orbe de Thomas qui écoute une voix simulée (inerte, `aria-hidden`).
+- **Mouvement réduit** : chaque état garde sa pose fixe et l'étiquette apparaît sans fondu ; la coche « Bilan prêt » ne reste que 0,5 s.
 
 ## 7. Mouvement
 
@@ -262,6 +299,13 @@ Les variantes sont listées dans `features/assistant/motionOptions.ts` et compar
 - **Accueil** : une fois par ouverture demandée par la personne, l'orbe (variante « Bonjour ») gonfle, trace son trait et salue, puis la salutation apparaît, puis les questions, une à une (1,8 s en tout). C'est la seule séquence orchestrée du panneau ; la colonne déjà ouverte au chargement n'en joue pas, pour ne pas doubler celle de la page.
 - **Texte de la réponse** : chaque nouveau mot apparaît en fondu (280 ms) et un petit trait ondule au bout du texte pendant le flux, comme la plume qui l'écrit ; il disparaît à la fin.
 - **Mouvement réduit** : aucune transition (le panneau apparaît d'un coup), accueil et mots affichés d'emblée, orbes en pose fixe.
+
+### Le mouvement de l'entretien
+
+- **Un seul acteur.** Dans la salle, seule l'orbe bouge (et le vumètre pendant la réponse) : ni fondu sur les sous-titres, ni décor animé.
+- **Le passage de témoin** se lit dans le trait : il parle (onde, corde ou hélice), se calme quand c'est à vous, écoute (anneau, point ou boucle), réfléchit (écriture, orbite, comète ou balance), puis reprend la parole pour la question suivante, toujours sans coupure.
+- **Chaque question commence par une respiration** : le trait s'enroule en spirale, la forme l'avale et reste vide un instant, puis il se déroule en parole (1,3 s).
+- **La fin** : la réflexion de la délibération se pose en coche, avec les étincelles de l'heure du recruteur, puis les résultats s'ouvrent. C'est la seule pause imposée (1,3 s).
 
 ## 8. Écriture
 

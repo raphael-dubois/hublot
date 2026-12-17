@@ -205,6 +205,7 @@ Points clés :
 - **Pas de double envoi** : les appels réseau partent d'un geste (clic, fin d'enregistrement) et jamais d'un effet React, qui s'exécute deux fois en mode strict.
 - **Accessibilité** : les états « Claire parle », « Claire vous écoute » et « Claire réfléchit… » sont annoncés par une région `aria-live`. Tout se fait au clavier, la barre d'espace commence et termine la réponse, et le mode écrit reste toujours disponible.
 - **Fin** : quand `next_turn` vaut `null`, l'écran « Claire délibère… » s'affiche pendant `POST /finish`, puis les résultats.
+- **L'orbe du recruteur** suit la machine : `roomOrbView` (`room/roomOrb.ts`, fonction pure et testée) traduit chaque étape en état de l'orbe et en étiquette en pastille (voir la section 13). Quand le bilan est prêt, l'orbe pose sa coche « Bilan prêt » pendant 1,3 s (0,5 s en mouvement réduit), puis les résultats s'ouvrent.
 
 ## 10. Accessibilité et adaptation aux écrans
 
@@ -227,6 +228,7 @@ Points clés :
   - LinkedIn simulé, mot de passe, export et suppression du compte ;
   - le Studio : une orbe animée bouge, s'arrête hors écran, et reste immobile avec le mouvement réduit ;
   - le mouvement de Hublot (`assistant-motion.spec.ts`) : la fenêtre naît de l'orbe en découpe ronde, sans fondu, et y rentre avec le focus ; l'orbe ne cache jamais la fin du tableau de bord à 1280 et 390 px ; rien ne bouge avec le mouvement réduit ; le Studio mène un faux échange et montre chaque micro-interaction (`studio-motion.spec.ts`).
+  - la salle d'entretien suit l'orbe du recruteur (`data-state` : repos, écoute, réflexion, terminé ; immobile en mouvement réduit), et l'entretien simulé du Studio enchaîne ses étapes, se met en pause et change de recruteur.
 
   Le même lancement produit les captures de `assets/`.
 - **Playwright contre la vraie API** (`npm run e2e:integration`, `tests/integration/`). La configuration `playwright.integration.config.ts` démarre l'API (`cargo run`, port 8090, mode démo IA, LinkedIn avec des identifiants factices) et Vite (port 5175, mocks coupés, proxy `/api`). Il suffit que PostgreSQL tourne. Les 21 scénarios passent tous par l'interface ; l'API ne sert qu'à semer des données ou à vérifier ce que le backend a enregistré :
@@ -278,13 +280,21 @@ Pièges du sprint P7 (logo et orbe) :
 26. **Des étincelles rejouées.** Une gerbe finie valait 1 ; en quittant « Terminé », l'interpolation de 1 vers 0 la rejouait à rebours. Une gerbe finie vaut maintenant 0.
 27. **Une orbe hors écran qui calculait.** La boucle démarrait avant le premier signal de l'IntersectionObserver. Elle attend maintenant ce signal (sauf sans IntersectionObserver, dans les tests).
 
+Pièges du sprint P7 (la salle d'entretien) :
+
+28. **Une hélice en morceaux.** Plus étroite que la forme, l'hélice « Hélice » passait derrière elle en plein milieu : le trait semblait coupé en tronçons. Plus large que la forme, elle l'enveloppe, et on lit enfin un ruban qui tourne autour.
+29. **Un anneau en polygone.** Avec une seule ride sinusoïdale à six ou sept lobes, l'anneau d'écoute « Écho » ressemblait à un hexagone, voire à un engrenage. Deux harmoniques qui tournent en sens contraire gardent un bord organique.
+30. **Une voix de synthèse sans signal.** `speechSynthesis` ne donne pas accès à l'audio : l'orbe aurait suivi une pulsation régulière, ou rien. `playQuestion` dit maintenant si son niveau est mesuré (`levelSource`) ; sinon, la salle anime l'orbe avec une voix simulée (`createSpeechEnvelope`), propre à chaque recruteur.
+31. **« À vous », deux fois.** L'étiquette en pastille « À vous » et l'annonce « À vous : écrivez votre réponse. » se trouvaient toutes deux avec `getByText('À vous')`, qui cherche une sous-chaîne : Playwright refusait l'ambiguïté. Les tests demandent le texte exact. Côté interface, l'étiquette est `aria-hidden` et dit autre chose que l'annonce quand c'est possible (« Micro ouvert » plutôt que « Claire vous écoute »).
+32. **Une orbe vide dans le Studio.** Une orbe créée directement dans l'état « Terminé » commence avec une coche pas encore dessinée ; hors écran, sa boucle ne tourne pas, et une capture de toute la page la montre vide. Ce n'est pas un défaut de la salle (on y arrive toujours par une transition) : les enregistrements font défiler chaque grille à l'écran avant de filmer.
+
 Pièges du sprint P7 (mouvement de Hublot et micro-interactions) :
 
-28. **Une fenêtre qui laissait voir la page.** La fenêtre de Hublot apparaissait par un fondu : pendant 0,3 s, la page se voyait à travers. Elle naît maintenant de l'orbe par une découpe ronde, opaque dès la première image. Première version de cette découpe : elle animait aussi la couleur de fond depuis celle du bouton… déjà retiré de la page, donc transparent. Le fond n'est plus animé du tout.
-29. **Une orbe qui cachait du contenu.** L'orbe flottante couvrait « Ouvrir le journal » à 1280 px et le bas des pages sur téléphone. La coque expose le mode de Hublot (`data-assistant`) ; quand l'orbe flotte, le contenu lui réserve sa place en bas (zone sûre comprise) et les toasts passent au-dessus d'elle (`:has`).
-30. **Le compteur du score et les captures.** Un compteur en JavaScript aurait pu être saisi à mi-course par la capture du README. Il lit la progression de l'animation CSS de l'arc ; une animation terminée d'avance (capture, mouvement réduit) affiche aussitôt le score final.
-31. **Des éléments `fixed` dans le Studio.** La fenêtre et l'orbe de Hublot sont `fixed` : dans le Studio, elles seraient sorties du cadre. Un `transform` sur le cadre en fait leur repère, et les hauteurs passent par `--assistant-height` (100dvh par défaut).
-32. **Des refs lues pendant le rendu.** Le faux échange du Studio passait ses fonctions (qui lisent des refs) à une fonction d'assemblage pendant le rendu : la règle `react-hooks/refs` l'a refusé. L'objet est construit sur place.
+33. **Une fenêtre qui laissait voir la page.** La fenêtre de Hublot apparaissait par un fondu : pendant 0,3 s, la page se voyait à travers. Elle naît maintenant de l'orbe par une découpe ronde, opaque dès la première image. Première version de cette découpe : elle animait aussi la couleur de fond depuis celle du bouton… déjà retiré de la page, donc transparent. Le fond n'est plus animé du tout.
+34. **Une orbe qui cachait du contenu.** L'orbe flottante couvrait « Ouvrir le journal » à 1280 px et le bas des pages sur téléphone. La coque expose le mode de Hublot (`data-assistant`) ; quand l'orbe flotte, le contenu lui réserve sa place en bas (zone sûre comprise) et les toasts passent au-dessus d'elle (`:has`).
+35. **Le compteur du score et les captures.** Un compteur en JavaScript aurait pu être saisi à mi-course par la capture du README. Il lit la progression de l'animation CSS de l'arc ; une animation terminée d'avance (capture, mouvement réduit) affiche aussitôt le score final.
+36. **Des éléments `fixed` dans le Studio.** La fenêtre et l'orbe de Hublot sont `fixed` : dans le Studio, elles seraient sorties du cadre. Un `transform` sur le cadre en fait leur repère, et les hauteurs passent par `--assistant-height` (100dvh par défaut).
+37. **Des refs lues pendant le rendu.** Le faux échange du Studio passait ses fonctions (qui lisent des refs) à une fonction d'assemblage pendant le rendu : la règle `react-hooks/refs` l'a refusé. L'objet est construit sur place.
 
 ## 13. L'orbe et le Studio
 
@@ -310,6 +320,23 @@ Le niveau sonore n'est pas une prop (elle changerait 60 fois par seconde) : l'or
 
 **Le Studio** (`features/studio/`) n'existe qu'en développement (`import.meta.env.DEV`) ou avec `VITE_STUDIO=true` : Vite remplace ces valeurs à la compilation, et la page disparaît du build de production. Ses sections sont enregistrées dans `features/studio/sections/index.ts`, une par fichier. L'adresse porte les réglages (`/studio?state=thinking&variant=loops&tone=day&voice=1`) ; `solo=1` n'affiche que l'orbe et `tour=1` enchaîne les états, ce qui sert aux enregistrements vidéo.
 
+### L'orbe dans la salle d'entretien
+
+La salle (`features/interviews/room/`) affiche le recruteur avec `RecruiterOrb` : l'orbe et son étiquette en pastille, tous deux décoratifs ; l'annonce reste dans la région `aria-live` de la salle.
+
+| Fichier | Rôle |
+|---|---|
+| `roomOrb.ts` | `roomOrbView` : étape de la salle → état de l'orbe et étiquette (« À vous », « Micro ouvert », « Lecture de votre réponse », « Bilan en préparation », « Bilan prêt ») |
+| `recruiterOrb.ts` | type d'entretien → heure du jour → variante d'orbe du recruteur, couleur des étincelles (le soleil de son heure) et graine de sa voix simulée ; la forme garde le Large |
+| `useRecruiterLevel.ts` | le niveau lu à chaque image : audio mesuré du recruteur, ou voix simulée si le navigateur ne fournit pas de signal ; micro pendant la réponse |
+| `RecruiterOrb.tsx` | l'orbe et l'étiquette, qui garde son dernier texte le temps de s'effacer |
+| `motion/orb/variants/recruiters.ts` | une variante par heure : chaque état emprunté à une variante d'entretien, au tempo du recruteur ; chaque question commence par une spirale résorbée |
+| `motion/orb/variants/interviewShapes.ts` | les formes du trait propres à l'entretien : hélice, corde, anneau qui se ride (fonctions pures, testées) |
+
+Les variantes d'entretien (`helix`, `cord`, `echo`, `point`, `comet`, `balance`) sont enregistrées comme les autres dans `variants/index.ts` ; le Studio les montre dans la section « Entretien », avec un entretien simulé (`/studio?recruiter=dusk#interview`) qui utilise la même `roomOrbView` que la salle. L'aperçu de la salle sur la page d'accueil (`RoomPreview`) montre l'orbe de Thomas qui écoute.
+
+Le composant `Porthole` reste utilisé par la page d'accueil, l'inscription, l'onboarding et les pages d'erreur ; il n'est plus dans la salle.
+
 ## 14. Hublot, l'assistant
 
 `features/assistant/` place Hublot dans la coque (`AppShell`) : colonne de droite sur grand écran (`useAssistantDock`, requête `(min-width: 100rem)`), orbe flottante qui ouvre une fenêtre ailleurs, plein écran sur téléphone. La conversation est la même d'un mode à l'autre (`useAssistantChat`).
@@ -319,7 +346,6 @@ Le niveau sonore n'est pas une prop (elle changerait 60 fois par seconde) : l'or
 - **La page lue** : `pageContextFor(pathname)` donne le type de page et, pour une candidature ou des résultats d'entretien, son identifiant. La bande « Hublot voit cette page » le dit à la personne.
 - **Ce que garde le navigateur** : la colonne repliée ou non, et la dernière conversation ouverte (`localStorage`). Une conversation introuvable (supprimée, ou d'un autre compte) fait repartir d'une page blanche.
 - **Le backend simulé** imite le vrai, flux compris (`ReadableStream`), avec la réponse de démonstration du backend.
-
 ## 15. Le mouvement de Hublot et les micro-interactions
 
 Hublot, l'assistant, est découpé en deux : `Assistant` lit les données (page ouverte, conversation, clé Gemini, prénom) et `AssistantView` les montre, dans l'une des trois dispositions. C'est ce qui permet au Studio de montrer les vrais composants avec un faux échange (`features/studio/sections/chatbot/useFakeChat.ts`, même forme que `useAssistantChat`, aucun appel réseau).
@@ -338,4 +364,3 @@ Hublot, l'assistant, est découpé en deux : `Assistant` lit les données (page 
 | `components/LogoLoader.tsx`, `components/DrawnCheck.tsx` | le soleil qui se lève dans la bulle, la coche tracée |
 
 L'écran de démarrage vit dans `index.html` (HTML et CSS seulement, avant tout JavaScript) ; un test vérifie qu'il dessine bien le logo de `logoArt.ts`.
-

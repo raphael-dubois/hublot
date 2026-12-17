@@ -73,6 +73,8 @@ pub fn evaluation(criteria: &[crate::domain::CriterionKey]) -> Value {
         "properties": {
             "criteria": {
                 "type": "array",
+                "minItems": keys.len(),
+                "maxItems": keys.len(),
                 "items": {
                     "type": "object",
                     "properties": {

@@ -1,9 +1,16 @@
 /**
  * Simulation d'entretien en mode écrit, de la préparation jusqu'aux résultats
  * (API simulée). Le même test produit les captures de la salle et du bilan.
+ * L'orbe du recruteur suit le déroulé : elle parle, écoute, réfléchit, puis
+ * pose sa coche quand le bilan est prêt (`data-state`).
  */
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 import { captureForReadme } from './helpers';
+
+/** L'orbe du recruteur, reconnue à sa variante (une par heure du jour). */
+function recruiterOrb(page: Page, variant: string): Locator {
+  return page.locator(`svg[data-state][data-variant="${variant}"]`);
+}
 
 async function loginAsDemo(page: Page) {
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -48,9 +55,17 @@ test('a written mock interview goes from preparation to results', async ({ page 
   await expect(page).toHaveURL(/\/app\/interviews\/[0-9a-f-]+$/);
   await expect(page.getByRole('heading', { name: 'Entretien RH avec Claire' })).toBeVisible();
   await expect(page.getByText('Vous préparez le 3ᵉ tour.')).toBeVisible();
+  // Claire (entretien RH) a l'orbe du matin ; mouvement réduit : rien ne bouge.
+  const orb = recruiterOrb(page, 'morning');
+  await expect(orb).toHaveAttribute('data-state', 'idle');
+  await expect(orb).toHaveAttribute('data-motion', 'still');
   await page.getByRole('button', { name: "Commencer l'entretien" }).click();
   await expect(page.getByText('Question 1 sur 3')).toBeVisible();
   await expect(page.getByText(/Bonjour Alex, pouvez-vous vous présenter/)).toBeVisible();
+  // Après la question : à vous, l'orbe attend.
+  await expect(page.getByLabel('Votre réponse écrite')).toBeVisible({ timeout: 30_000 });
+  await expect(orb).toHaveAttribute('data-state', 'idle');
+  await expect(page.getByText('À vous', { exact: true })).toBeVisible();
   await captureForReadme(page, 'screenshot-interview-room.png');
 
   await answerInWriting(
@@ -69,6 +84,9 @@ test('a written mock interview goes from preparation to results', async ({ page 
   );
 
   await expect(page.getByText('Claire délibère…')).toBeVisible();
+  await expect(orb).toHaveAttribute('data-state', 'thinking');
+  await expect(page.getByText('Votre bilan est prêt.')).toBeVisible({ timeout: 15_000 });
+  await expect(orb).toHaveAttribute('data-state', 'done');
   await expect(page).toHaveURL(/\/results$/, { timeout: 15_000 });
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Bilan : entretien RH');
   await expect(page.getByRole('img', { name: /Score global : \d+ sur 100/ })).toBeVisible();
@@ -136,6 +154,9 @@ test.describe('voice answers', () => {
 
     await answer.click();
     await expect(page.getByText('Thomas vous écoute')).toBeVisible();
+    // L'orbe de Thomas (midi) écoute le micro.
+    await expect(recruiterOrb(page, 'noon')).toHaveAttribute('data-state', 'listening');
+    await expect(page.getByText('Micro ouvert', { exact: true })).toBeVisible();
     await expect(page.getByText(/min \d{2} restantes/)).toBeVisible();
     await page.waitForTimeout(1500);
     await page.getByRole('button', { name: "J'ai terminé" }).click();

@@ -65,6 +65,28 @@ pub async fn list_recent(pool: &PgPool, user_id: Uuid, limit: i64) -> CoreResult
     .await?)
 }
 
+/// Histoires récentes (au plus `limit`) que l'IA peut lire : celles dont la
+/// note source est devenue privée en sont exclues. La mémoire de carrière, elle,
+/// continue de les afficher (`list`, `list_recent`).
+pub async fn list_recent_for_ai(
+    pool: &PgPool,
+    user_id: Uuid,
+    limit: i64,
+) -> CoreResult<Vec<CareerStory>> {
+    Ok(sqlx::query_as::<_, CareerStory>(concat!(
+        "SELECT ",
+        story_columns!(),
+        " FROM career_stories WHERE user_id = $1 \
+         AND NOT EXISTS (SELECT 1 FROM notes \
+         WHERE notes.id = career_stories.source_note_id AND notes.is_private) \
+         ORDER BY updated_at DESC, id LIMIT $2"
+    ))
+    .bind(user_id)
+    .bind(limit)
+    .fetch_all(pool)
+    .await?)
+}
+
 /// Une histoire de l'utilisateur, sinon `404 NOT_FOUND`.
 pub async fn get(pool: &PgPool, user_id: Uuid, id: Uuid) -> CoreResult<CareerStory> {
     sqlx::query_as::<_, CareerStory>(concat!(

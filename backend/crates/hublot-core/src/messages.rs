@@ -70,8 +70,7 @@ pub mod field {
 /// Textes de secours des simulations (affichés dans l'historique).
 pub mod interview {
     pub const TRANSCRIPT_UNAVAILABLE: &str = "[Transcription indisponible]";
-    pub const CRITERION_NOT_EVALUATED: &str =
-        "Critère non évalué par l'IA : note estimée à partir des autres critères.";
+    pub const CRITERION_NOT_EVALUATED: &str = "Critère non évalué par l'IA : note neutre de 50.";
     pub const QUESTION_NOT_EVALUATED: &str = "Pas de retour détaillé pour cette question.";
 }
 
