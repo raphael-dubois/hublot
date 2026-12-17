@@ -1,0 +1,378 @@
+/*
+ * Hublot, l'assistant : colonne de droite, fenêtre flottante, plein écran du
+ * téléphone et orbe repliée. La voix de Hublot est en Spectral, celle de la
+ * personne en Atkinson sur Ciel : pas de bulles, comme dans la salle
+ * d'entretien.
+ */
+
+/* --- Modes ---------------------------------------------------------------- */
+
+.column {
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+  border-left: 1px solid var(--line);
+  background: var(--paper);
+}
+
+.floating {
+  position: fixed;
+  right: var(--space-5);
+  bottom: var(--space-5);
+  z-index: 30;
+  display: flex;
+  width: min(24rem, calc(100vw - 2 * var(--space-5)));
+  height: min(37.5rem, calc(100dvh - 2 * var(--space-5)));
+  border: 1px solid var(--line);
+  border-radius: var(--radius-surface);
+  background: var(--paper);
+  box-shadow: var(--shadow-float);
+  animation: rise var(--dur-panel) var(--ease-tide);
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+}
+
+.launcher {
+  position: fixed;
+  right: var(--space-5);
+  bottom: var(--space-5);
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  width: 4rem;
+  height: 4rem;
+  padding: 0;
+  border: 1.5px solid var(--line);
+  border-radius: 50%;
+  background: var(--paper);
+  box-shadow: var(--shadow-float);
+  transition: border-color var(--dur-quick) var(--ease-tide);
+}
+
+.launcher:hover {
+  border-color: var(--sea);
+}
+
+@media (max-width: 48rem) {
+  .floating {
+    inset: 0;
+    width: auto;
+    height: auto;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .launcher {
+    right: var(--space-4);
+    bottom: var(--space-4);
+  }
+}
+
+/* --- Panneau -------------------------------------------------------------- */
+
+.panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-4) var(--space-3);
+}
+
+.headerOrb {
+  flex: none;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-voice);
+  font-size: var(--step-2);
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+.tools {
+  display: flex;
+  gap: var(--space-1);
+  margin-left: auto;
+}
+
+/* Instruments ronds : les petites commandes de l'assistant. */
+.tool {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  border: 1.5px solid transparent;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink);
+  transition:
+    background-color var(--dur-quick) var(--ease-tide),
+    border-color var(--dur-quick) var(--ease-tide);
+}
+
+.tool:hover:not(:disabled) {
+  border-color: var(--control);
+  background: var(--sky);
+}
+
+.tool:disabled {
+  color: var(--control);
+  opacity: 0.6;
+}
+
+.context {
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+  border-block: 1px solid var(--line);
+  background: var(--foam);
+  color: var(--ink-muted);
+  font-size: var(--step--1);
+  line-height: 1.45;
+}
+
+.context strong {
+  color: var(--ink);
+}
+
+.scroller {
+  flex: 1;
+  min-height: 0;
+  padding: var(--space-5) var(--space-4);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.muted {
+  color: var(--ink-muted);
+  font-size: var(--step--1);
+}
+
+/* --- Conversation --------------------------------------------------------- */
+
+.messages {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.question {
+  align-self: flex-end;
+  max-width: 88%;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-surface);
+  background: var(--sky);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.answer,
+.voice,
+.greeting {
+  font-family: var(--font-voice);
+  font-size: 1.0625rem;
+  line-height: 1.55;
+}
+
+.answer p,
+.answer ul {
+  margin: 0;
+}
+
+.answer > * + * {
+  margin-top: var(--space-3);
+}
+
+.answer ul {
+  padding-left: 1.2em;
+}
+
+.answer li + li {
+  margin-top: var(--space-1);
+}
+
+.answer {
+  overflow-wrap: anywhere;
+}
+
+.thinking {
+  color: var(--ink-muted);
+  font-family: var(--font-voice);
+  font-style: italic;
+}
+
+.error {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+/* --- Accueil -------------------------------------------------------------- */
+
+.welcome {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.greeting {
+  margin: 0;
+  font-size: var(--step-2);
+}
+
+.voice {
+  margin: 0;
+  color: var(--ink-muted);
+}
+
+.suggestions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.suggestion {
+  padding: var(--space-2) var(--space-4);
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--paper);
+  color: var(--sea);
+  font-weight: 700;
+  text-align: left;
+  transition:
+    background-color var(--dur-quick) var(--ease-tide),
+    border-color var(--dur-quick) var(--ease-tide);
+}
+
+.suggestion:hover {
+  border-color: var(--sea);
+  background: var(--sky);
+}
+
+/* --- Écriture ------------------------------------------------------------- */
+
+.composer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  border-top: 1px solid var(--line);
+}
+
+.input {
+  width: 100%;
+  min-height: 3.25rem;
+  max-height: 10rem;
+  padding: var(--space-2) var(--space-3);
+  border: 1.5px solid var(--control);
+  border-radius: var(--radius-surface);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  line-height: 1.45;
+  resize: none;
+  field-sizing: content;
+}
+
+.composerFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.hint {
+  color: var(--ink-muted);
+  font-size: var(--step--1);
+}
+
+@media (hover: none) {
+  .hint {
+    visibility: hidden;
+  }
+}
+
+.keyNotice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-top: 1px solid var(--line);
+  background: var(--foam);
+}
+
+.keyNotice p {
+  margin: 0;
+}
+
+/* --- Historique ----------------------------------------------------------- */
+
+.historyTitle {
+  margin: 0 0 var(--space-3);
+  font-size: var(--step-0);
+}
+
+.history {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.historyItem {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.historyOpen {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: var(--radius-surface);
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+}
+
+.historyOpen:hover:not(:disabled),
+.historyOpen[aria-current='true'] {
+  background: var(--sky);
+}
+
+.historyName {
+  overflow: hidden;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

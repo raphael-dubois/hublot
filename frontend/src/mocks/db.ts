@@ -9,6 +9,8 @@
 import type {
   AiProvider,
   Application,
+  AssistantConversation,
+  AssistantMessage,
   CareerStory,
   Evaluation,
   MockInterview,
@@ -54,6 +56,9 @@ export interface MockDbState {
   stories: Owned<CareerStory>[];
   realInterviews: Owned<RealInterview>[];
   mockInterviews: StoredMockInterview[];
+  /** Conversations avec Hublot (absentes d'un état enregistré plus ancien). */
+  assistantConversations?: Owned<AssistantConversation>[];
+  assistantMessages?: Owned<AssistantMessage>[];
   /** Jeton de session → identifiant utilisateur. */
   sessions: Record<string, string>;
   /**
@@ -111,6 +116,8 @@ function emptyState(): MockDbState {
     stories: [],
     realInterviews: [],
     mockInterviews: [],
+    assistantConversations: [],
+    assistantMessages: [],
     sessions: {},
     cookieJar: null,
     settings: initialSettings(),
