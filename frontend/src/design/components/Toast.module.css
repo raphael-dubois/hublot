@@ -35,6 +35,17 @@
   flex: 1;
 }
 
+/* La coche ou le trait d'erreur, centré sur la première ligne du message. */
+.sign {
+  margin-top: 0.15rem;
+  color: var(--paper);
+}
+
+.toast[data-tone='error'] .sign {
+  margin-top: 0.45rem;
+  color: var(--port-soft);
+}
+
 .close {
   display: grid;
   place-items: center;
