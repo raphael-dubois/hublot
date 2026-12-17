@@ -6,6 +6,7 @@
  * le rond bleu (le Large, pour tous). La couleur de ses étincelles vient du
  * soleil de son heure ; elle est réglée par l'appelant (variable CSS de l'orbe).
  */
+import { ABSORBED_REVEAL, spiralVia } from '../poses';
 import type { OrbFrameContext, OrbPose, OrbState, OrbStateDefinition, OrbVariant } from '../types';
 import { balanceVariant } from './balance';
 import { cometVariant } from './comet';
@@ -41,6 +42,18 @@ export function withTempo(definition: OrbStateDefinition, tempo: number): OrbSta
   return scaled;
 }
 
+/**
+ * Pose de passage d'une question : le trait s'enroule en spirale et se
+ * résorbe dans la forme, qui reste un instant vide, puis il se déroule en
+ * parole. Comme une respiration avant de parler.
+ */
+export function questionVia(context: OrbFrameContext): OrbPose {
+  return { ...spiralVia(context), reveal: ABSORBED_REVEAL };
+}
+
+/** Durée du passage vers la parole (spirale résorbée, puis déroulée). */
+const QUESTION_ENTER = 1.3;
+
 interface RecruiterRecipe {
   id: string;
   label: string;
@@ -56,6 +69,9 @@ function recruiterVariant({ id, label, description, from, tempo }: RecruiterReci
   for (const state of Object.keys(waveVariant.states) as OrbState[]) {
     states[state] = withTempo(stateOf(from[state] ?? waveVariant, state), tempo);
   }
+  // Chaque question commence par une spirale résorbée : le passage de témoin se voit.
+  const speaking = states.speaking;
+  if (speaking) states.speaking = { ...speaking, via: questionVia, enter: QUESTION_ENTER };
   return { id, label, description, states };
 }
 

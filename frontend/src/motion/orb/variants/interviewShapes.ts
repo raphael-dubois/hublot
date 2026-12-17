@@ -59,6 +59,8 @@ export interface StandingWaveOptions {
   /** Amplitude d'un second mode, plus fin, qui rend la vibration moins mécanique. */
   overtone?: number;
   overtonePhase?: number;
+  /** Pente d'ensemble : la corde penche un peu, comme une intonation. */
+  tilt?: number;
   y?: number;
 }
 
@@ -73,12 +75,14 @@ export function standingWaveStroke({
   phase,
   overtone = 0,
   overtonePhase = 0,
+  tilt = 0,
   y = 0,
 }: StandingWaveOptions): Stroke {
   return strokeFrom((u) => {
+    const x = -halfWidth + 2 * halfWidth * u;
     const fundamental = amplitude * Math.sin(Math.PI * modes * u) * Math.sin(phase);
     const second = overtone * Math.sin(Math.PI * (modes + 1) * u) * Math.sin(overtonePhase);
-    return [-halfWidth + 2 * halfWidth * u, y + fundamental + second];
+    return [x, y + fundamental + second + tilt * x];
   });
 }
 

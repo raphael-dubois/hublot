@@ -1,7 +1,8 @@
 /**
  * Variante « Corde » (entretien) : quand le recruteur parle, le trait vibre
  * comme une corde, bouts fixes, au lieu de voyager ; ses ventres suivent les
- * syllabes. Au repos, il oscille à peine.
+ * syllabes, et la corde penche doucement, comme l'intonation d'une phrase
+ * (une idée tirée d'une étude vidéo). Au repos, il oscille à peine.
  */
 import { LINE_HALF_WIDTH } from '../geometry';
 import { FULL_REVEAL, breathingBlob } from '../poses';
@@ -39,6 +40,7 @@ export const cordVariant: OrbVariant = {
           phase: t * 8.5,
           overtone: 1.5 + 5 * level,
           overtonePhase: t * 13.1,
+          tilt: 0.05 * Math.sin(t * 0.7),
         }),
         reveal: FULL_REVEAL,
         blob: breathingBlob(t, 1 + 0.06 * level, 0.05 + 0.02 * level),
