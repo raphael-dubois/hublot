@@ -13,6 +13,7 @@ import { horizonVariant } from './horizon';
 import { loopsVariant } from './loops';
 import { orbitVariant } from './orbit';
 import { pointVariant } from './point';
+import { RECRUITER_VARIANTS } from './recruiters';
 import { waveVariant } from './wave';
 
 export { waveVariant as baseOrbVariant } from './wave';
@@ -22,13 +23,14 @@ export const ORB_VARIANTS = [
   loopsVariant,
   orbitVariant,
   horizonVariant,
-  // Salle d'entretien : des variantes pour chaque état important.
+  // Salle d'entretien : variantes par état, puis une orbe par recruteur (heure du jour).
   helixVariant,
   cordVariant,
   echoVariant,
   pointVariant,
   cometVariant,
   balanceVariant,
+  ...RECRUITER_VARIANTS,
 ] as const satisfies readonly OrbVariant[];
 
 /** La variante `id`, ou la variante de base si l'identifiant est inconnu. */
