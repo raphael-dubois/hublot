@@ -1,0 +1,249 @@
+/* Studio : outil interne, sobre. Aucune décoration, les jetons de DESIGN.md. */
+
+.page {
+  max-width: var(--content-max);
+  margin: 0 auto;
+  padding: var(--space-7) var(--space-7) var(--space-9);
+}
+
+.header {
+  display: grid;
+  gap: var(--space-3);
+  padding-bottom: var(--space-6);
+  border-bottom: 1px solid var(--line);
+}
+
+.title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.header p {
+  color: var(--ink-muted);
+}
+
+.toc {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  padding: 0;
+  list-style: none;
+}
+
+.main {
+  display: grid;
+  gap: var(--space-8);
+  padding-top: var(--space-7);
+}
+
+.section {
+  display: grid;
+  gap: var(--space-5);
+  scroll-margin-top: var(--space-5);
+}
+
+.lead {
+  color: var(--ink-muted);
+}
+
+.upcoming {
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-surface);
+  background: var(--sky);
+}
+
+.subheading {
+  margin-top: var(--space-4);
+}
+
+/* Fonds : clair (Papier) ou Nuit. */
+:is(.swatch, .stage, .stateGrid, .sizes, .solo):is([data-surface='light'], [data-surface='day']) {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+:is(.swatch, .stage, .stateGrid, .sizes, .solo)[data-surface='night'] {
+  background: var(--night);
+  color: var(--night-text);
+}
+
+/* Logo */
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
+.swatch {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+  padding: var(--space-5);
+  border-radius: var(--radius-surface);
+}
+
+.swatch figcaption {
+  font-size: var(--step--1);
+}
+
+.swatch[data-surface='night'] figcaption {
+  color: var(--night-muted);
+}
+
+.swatch[data-surface='light'] figcaption {
+  color: var(--ink-muted);
+}
+
+.logoSizes {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-5);
+}
+
+/* Orbe : réglages et scène */
+.workbench {
+  display: grid;
+  grid-template-columns: minmax(20rem, 31rem) 1fr;
+  gap: var(--space-6);
+  align-items: start;
+}
+
+.controls {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.control {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.control legend {
+  margin-bottom: var(--space-2);
+  font-size: var(--step--1);
+  font-weight: 700;
+}
+
+.range {
+  display: grid;
+  gap: var(--space-2);
+  font-size: var(--step--1);
+  font-weight: 700;
+}
+
+.range span {
+  font-weight: 400;
+  color: var(--ink-muted);
+}
+
+.range input {
+  width: 100%;
+  accent-color: var(--sea);
+}
+
+.stage {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: var(--space-4);
+  min-height: 26rem;
+  padding: var(--space-6);
+  border-radius: var(--radius-surface);
+}
+
+.announcement {
+  font-family: var(--font-voice);
+  font-size: var(--step-1);
+}
+
+.stage[data-surface='night'] .announcement {
+  color: var(--night-muted);
+}
+
+.stage[data-surface='day'] .announcement {
+  color: var(--ink-muted);
+}
+
+/* Mode solo (enregistrements) : l'orbe seule, centrée sur toute la fenêtre. */
+.solo {
+  display: grid;
+  min-height: 100dvh;
+  place-items: center;
+}
+
+.soloStage {
+  display: grid;
+  place-items: center;
+}
+
+/* Grille des variantes */
+.variants {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.variantRow {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.variantText {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.variantText h4 {
+  font-size: var(--step-0);
+  font-weight: 700;
+}
+
+.variantText p {
+  color: var(--ink-muted);
+  font-size: var(--step--1);
+}
+
+.stateGrid,
+.sizes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin: 0;
+  padding: var(--space-4);
+  border-radius: var(--radius-surface);
+  list-style: none;
+}
+
+.stateGrid li,
+.sizes li {
+  display: grid;
+  justify-items: center;
+  align-content: end;
+  gap: var(--space-2);
+  min-width: 7rem;
+  font-size: var(--step--1);
+}
+
+.stateGrid[data-surface='night'] span,
+.sizes[data-surface='night'] span {
+  color: var(--night-muted);
+}
+
+.stateGrid[data-surface='day'] span,
+.sizes[data-surface='day'] span {
+  color: var(--ink-muted);
+}
+
+@media (max-width: 64rem) {
+  .page {
+    padding: var(--space-5) var(--space-4) var(--space-8);
+  }
+
+  .workbench {
+    grid-template-columns: 1fr;
+  }
+}

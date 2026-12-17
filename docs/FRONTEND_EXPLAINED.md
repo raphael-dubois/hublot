@@ -1,6 +1,6 @@
 # Le frontend de Hublot, expliqué
 
-Ce document explique le frontend en français simple, pour pouvoir présenter chaque dossier et chaque fichier important à l'oral. Il suit le trajet d'une action, du clic jusqu'à l'API, puis détaille les deux parties les plus techniques : l'enregistrement audio et la salle d'entretien. Il se termine par les erreurs réellement commises pendant le développement et leur correction.
+Ce document explique le frontend en français simple, pour pouvoir présenter chaque dossier et chaque fichier important à l'oral. Il suit le trajet d'une action, du clic jusqu'à l'API, puis détaille les parties les plus techniques : l'enregistrement audio, la salle d'entretien et l'orbe animée (section 13). Il recense aussi les erreurs réellement commises pendant le développement et leur correction.
 
 Pour la direction artistique (couleurs, polices, règles), voir [`frontend/DESIGN.md`](../frontend/DESIGN.md). Pour l'API, la seule référence est [`docs/API_CONTRACT.md`](API_CONTRACT.md).
 
@@ -45,7 +45,7 @@ frontend/
 ├── DESIGN.md              la direction artistique « Ligne d'horizon »
 ├── index.html             page unique de l'application (langue fr, favicon)
 ├── public/                fichiers servis tels quels : logo, favicons, mockServiceWorker.js
-├── scripts/build-logo.mjs export reproductible du logo (npm run build:logo)
+├── scripts/build-logo.mjs export reproductible du logo (npm run build:logo, depuis assets/logo.svg)
 ├── src/
 │   ├── main.tsx           point d'entrée : styles, MSW si VITE_USE_MOCKS=true, rendu
 │   ├── App.tsx            fournisseurs (TanStack Query, toasts, routeur), session expirée
@@ -54,8 +54,9 @@ frontend/
 │   ├── api/               client HTTP, types du contrat, hooks par ressource
 │   ├── mocks/             backend simulé (MSW) : base en mémoire, IA de démo
 │   ├── design/            jetons CSS, styles globaux, polices, composants de base
-│   ├── components/        composants partagés : hublot, logo, coque, jauges
-│   ├── features/          une page ou un parcours par dossier
+│   ├── components/        composants partagés : hublot, orbe, logo, coque, jauges
+│   ├── motion/            le mouvement : fonctions pures, moteur et variantes de l'orbe
+│   ├── features/          une page ou un parcours par dossier (studio/ : en développement seulement)
 │   ├── lib/               utilitaires : dates, libellés, typographie, formulaires
 │   └── test/              préparation des tests Vitest
 ├── tests/e2e/             tests Playwright contre l'API simulée (et captures du README)
@@ -91,6 +92,7 @@ frontend/
 - `design/tokens.css` : toutes les couleurs, tailles, espacements et durées (les « jetons »). `global.css` : remise à zéro, focus visible, réduction des animations.
 - `design/components/` : boutons, champs de formulaire, interrupteur, cartes de choix, saisie de tags, panneau latéral (`<dialog>` natif), confirmation, toasts, états de chargement, d'erreur et vides.
 - `components/Porthole.tsx` : **le hublot vivant**, composant signature. Un SVG dont l'horizon ondule quand le recruteur parle, entouré d'anneaux qui suivent le micro quand il écoute, avec un soleil qui glisse quand il réfléchit. L'animation modifie directement le SVG dans une boucle `requestAnimationFrame`, sans rendu React à chaque image.
+- `components/Orb.tsx` : **l'orbe**, le compagnon animé (section 13). `components/Logo.tsx` : le logo « La bulle », dont la géométrie (`logoArt.ts`) est partagée avec `assets/logo.svg`.
 - `components/AppShell.tsx` : la coque des pages connectées, avec la navigation groupée par les trois temps du produit (Chercher, Décrocher, Évoluer).
 - `components/ScoreRing.tsx`, `StatusBar.tsx`, `AiKeyStatus.tsx`, `AiErrorNotice.tsx` : jauge de score, répartition des candidatures, rappel « L'IA a besoin de votre clé Gemini », erreurs IA avec la bonne sortie (« Ajouter ma clé Gemini »…).
 
@@ -108,6 +110,7 @@ frontend/
 | `interviews/` | préparation, salle d'entretien (`room/`), audio (`audio/`), résultats, progression, entretiens réels |
 | `ai/` | choix de l'IA, partagé par l'onboarding et les paramètres |
 | `settings/` | paramètres : profil, IA, compte, données |
+| `studio/` | le Studio (`/studio`), atelier interne présent seulement en développement : logo, orbe, variantes, et les emplacements de l'entretien, du chatbot et des micro-interactions |
 
 ## 4. Le trajet d'un clic : ajouter une candidature
 
@@ -214,13 +217,15 @@ Points clés :
 ## 11. Les tests
 
 - **Vitest** (`npm test`) : client API (analyse des erreurs, 401, réseau), encodeur WAV, envoi d'un WAV accepté et d'un WAV à 44,1 kHz refusé, taille maximale d'une réponse orale, machine à états de la salle, formulaire de candidature, note privée, guide de la clé Gemini (trois étapes, clé refusée, clé enregistrée puis supprimée), règles du profil et placement des erreurs du serveur, validation du profil par le backend simulé, page de retour LinkedIn (un message par code), analyse d'offre (clé manquante), dates, typographie et personnalisation (y compris un emploi actuel sans entreprise).
+- **Vitest, le mouvement** : bornes, courbes d'accélération (`--ease-tide`), rééchantillonnage et rognage du trait, séparation avant et arrière, dédoublement de la forme et pont métaballe, suivi du niveau sonore, voix simulée, puis le moteur de l'orbe (chaque variante dans chaque état, continuité des transitions, poses de passage, poses fixes du mouvement réduit) et le composant (une boucle par orbe, rien sans mouvement). Le test du logo vérifie que `LogoMark` et les trois fichiers SVG ont la même géométrie et respectent la palette.
 - **Playwright** (`npm run e2e`, contre l'API simulée) :
   - inscription et onboarding ;
   - candidature déplacée au clavier puis par glisser-déposer ;
   - note privée puis note normale, et extraction STAR ;
   - simulation écrite jusqu'aux résultats ;
   - réponse orale enregistrée avec le micro factice de Chromium ;
-  - LinkedIn simulé, mot de passe, export et suppression du compte.
+  - LinkedIn simulé, mot de passe, export et suppression du compte ;
+  - le Studio : une orbe animée bouge, s'arrête hors écran, et reste immobile avec le mouvement réduit.
 
   Le même lancement produit les captures de `assets/`.
 - **Playwright contre la vraie API** (`npm run e2e:integration`, `tests/integration/`). La configuration `playwright.integration.config.ts` démarre l'API (`cargo run`, port 8090, mode démo IA, LinkedIn avec des identifiants factices) et Vite (port 5175, mocks coupés, proxy `/api`). Il suffit que PostgreSQL tourne. Les 21 scénarios passent tous par l'interface ; l'API ne sert qu'à semer des données ou à vérifier ce que le backend a enregistré :
@@ -264,3 +269,35 @@ Pièges trouvés en faisant tourner le frontend contre la vraie API (phase P5) :
 21. **Un `413` devenu `502`.** Un fichier audio trop lourd recevait bien `413` en appel direct, mais un `502` vide à travers le proxy Vite : le backend répondait avant d'avoir lu tout l'envoi, puis fermait la connexion pendant que le proxy écrivait encore. Le backend lit maintenant l'envoi jusqu'au bout, et la salle compare la taille de l'enregistrement à `max_audio_bytes` avant de l'envoyer.
 22. **Des codes LinkedIn inconnus.** Le backend renvoie six codes d'erreur LinkedIn que le contrat ne listait pas (annulation, demande expirée, e-mail absent ou déjà utilisé…). La page de retour affichait pour tous le même message vague. Chaque code a maintenant son message, et le contrat les liste.
 23. **`check()` trop pressé.** Les boutons radio de la vue « Liste » et des filtres du journal suivent l'URL, que React Router met à jour dans une transition. Juste après le clic, le bouton n'est pas encore coché, et le `check()` de Playwright échoue. Les tests cliquent donc, puis attendent la requête envoyée à l'API.
+
+Pièges du sprint P7 (logo et orbe) :
+
+24. **Un trou blanc dans le logo.** La mer profonde était faite de deux sous-tracés (le demi-disque et l'intérieur de la queue) tournant en sens contraire : avec la règle de remplissage par défaut, leur recouvrement s'annulait. Elle est devenue un seul contour.
+25. **Des arches au lieu d'une écriture.** Les premières boucles de la réflexion reculaient en bas de la boucle, ce qui dessinait des « m ». Le trait recule désormais en haut de la boucle, comme un « ℓ » cursif ; les captures du Studio l'ont montré.
+26. **Des étincelles rejouées.** Une gerbe finie valait 1 ; en quittant « Terminé », l'interpolation de 1 vers 0 la rejouait à rebours. Une gerbe finie vaut maintenant 0.
+27. **Une orbe hors écran qui calculait.** La boucle démarrait avant le premier signal de l'IntersectionObserver. Elle attend maintenant ce signal (sauf sans IntersectionObserver, dans les tests).
+
+## 13. L'orbe et le Studio
+
+L'orbe (`components/Orb.tsx`) est un SVG de quelques éléments : un disque de fond, deux ronds et un pont (la forme), le trait (une partie derrière la forme, une partie devant, et une copie découpée sur la forme pour sa couleur propre) et les étincelles. Elle ne passe par React qu'au changement d'une prop ; à chaque image, elle écrit directement les attributs `d` des chemins.
+
+Le calcul est réparti en couches, toutes pures et testées sauf la dernière :
+
+| Fichier | Rôle |
+|---|---|
+| `motion/math.ts` | bornes, interpolation, courbes d'accélération, aléatoire déterministe |
+| `motion/stroke.ts` | le trait : toujours 128 points (x, y, profondeur), interpolés point à point, rognés pour se dessiner ou s'effacer, séparés en avant et arrière |
+| `motion/blob.ts` | la forme : contour organique et pont « métaballe » entre deux ronds (calculé, sans filtre SVG) |
+| `motion/shapes.ts` | les formes du trait : onde, ondulation, boucles cursives, boucle qui parcourt la ligne, spirale, anneau, coche, arc, étincelles |
+| `motion/voice.ts` | suivi du niveau sonore et voix simulée |
+| `motion/orb/variants/` | une variante par fichier : la pose de chaque état en fonction du temps et du niveau ; `index.ts` les enregistre |
+| `motion/orb/engine.ts` | le moteur : état courant, transitions (pose figée puis interpolée, pose de passage éventuelle), pose fixe du mouvement réduit |
+| `motion/orb/render.ts` | traduction d'une pose en chemins SVG |
+| `motion/useFrameLoop.ts` | une boucle `requestAnimationFrame` par orbe, arrêtée hors écran et onglet caché |
+
+Le niveau sonore n'est pas une prop (elle changerait 60 fois par seconde) : l'orbe appelle `getLevel()` à chaque image, et le lisse.
+
+**Ajouter une variante** : créer `motion/orb/variants/<nom>.ts` sur le modèle de `orbit.ts` (seuls les états qui changent), puis l'importer et l'ajouter à `ORB_VARIANTS` dans `variants/index.ts`. Le Studio la montre aussitôt dans chaque état, et les tests du moteur la vérifient.
+
+**Le Studio** (`features/studio/`) n'existe qu'en développement (`import.meta.env.DEV`) ou avec `VITE_STUDIO=true` : Vite remplace ces valeurs à la compilation, et la page disparaît du build de production. Ses sections sont enregistrées dans `features/studio/sections/index.ts`, une par fichier. L'adresse porte les réglages (`/studio?state=thinking&variant=loops&tone=day&voice=1`) ; `solo=1` n'affiche que l'orbe et `tour=1` enchaîne les états, ce qui sert aux enregistrements vidéo.
+

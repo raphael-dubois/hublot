@@ -9,9 +9,43 @@
   color: var(--night-text);
 }
 
-/* Sur fond sombre, l'anneau prend la couleur du texte pour rester visible. */
-.markOnDark .ring {
-  fill: var(--night-text);
+/* Pièces du logo : jetons de la palette, avec la couleur exacte en repli. */
+.mark {
+  flex: none;
+}
+
+.sky {
+  fill: var(--sky, #e4eef1);
+}
+
+.sun {
+  fill: var(--cire, #ffc933);
+}
+
+.seaDeep {
+  fill: var(--sea-deep, #134a62);
+}
+
+.sea {
+  fill: var(--sea, #1b5e7b);
+}
+
+.glint {
+  fill: var(--paper, #ffffff);
+}
+
+.bubble {
+  fill: var(--ink, #10293a);
+}
+
+/* Sur fond sombre, seul le cadre change : il prend la couleur du texte de nuit. */
+.mark[data-tone='paper'] .bubble {
+  fill: var(--night-text, #e8f0f2);
+}
+
+/* Une couleur : toutes les pièces suivent `currentColor`. */
+.mark[data-tone='mono'] > * {
+  fill: currentColor;
 }
 
 .wordmark {

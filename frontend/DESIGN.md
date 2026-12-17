@@ -4,7 +4,7 @@ Ce document fixe l'identité visuelle du frontend. Toute nouvelle page s'y confo
 
 ## 1. Intention
 
-Un hublot est une fenêtre ronde : on y voit le ciel, la mer et la ligne qui les sépare. Hublot montre à chacun **ce qui vient** (au-dessus de l'horizon) et **ce qu'il a déjà construit** (en dessous). L'interface est claire, calme et précise, presque silencieuse. Un seul élément porte toute l'audace visuelle : **le hublot vivant**, un cercle traversé par une ligne d'horizon. Il sert de logo, il incarne le recruteur pendant l'entretien (l'horizon devient l'onde de sa voix) et il sert de jauge sur l'écran des résultats.
+Un hublot est une fenêtre ronde : on y voit le ciel, la mer et la ligne qui les sépare. Hublot montre à chacun **ce qui vient** (au-dessus de l'horizon) et **ce qu'il a déjà construit** (en dessous). L'interface est claire, calme et précise, presque silencieuse. Un seul élément porte toute l'audace visuelle : **le cercle traversé par une ligne d'horizon**. Il habite le logo (une bulle de dialogue ouverte sur l'horizon), il incarne le recruteur pendant l'entretien (le hublot vivant, puis l'orbe, dont le trait devient l'onde de la voix) et il sert de jauge sur l'écran des résultats.
 
 Le public : des étudiants, des personnes en recherche, en poste ou en reconversion, souvent sous tension avant un entretien. L'interface doit rassurer par sa clarté, jamais impressionner par sa décoration.
 
@@ -26,7 +26,7 @@ Le public : des étudiants, des personnes en recherche, en poste ou en reconvers
 | `--sky` (Ciel) | `#E4EEF1` | Zones teintées (« au-dessus de l'horizon »), panneaux | fond |
 | `--paper` (Papier) | `#FFFFFF` | Surfaces de contenu | fond |
 | `--foam` (Écume) | `#F4F7F7` | Fond de l'application derrière les surfaces | fond |
-| `--cire` (Ciré) | `#FFC933` | **La lumière** : soleil du hublot, repère de navigation actif, mise en avant | jamais en texte sur clair (1,5:1) ; texte Encre dessus 9,8:1 |
+| `--cire` (Ciré) | `#FFC933` | **La lumière** : soleil du hublot et du logo, repère de navigation actif, étincelles de la réussite de l'orbe, mise en avant | jamais en texte sur clair (1,5:1) ; texte Encre dessus 9,8:1 |
 | `--cire-ink` | `#8A5A00` | Texte d'avertissement (clé Gemini manquante, relance en retard) | 5,9:1 |
 | `--port` (Bâbord) | `#B13A2B` | Erreurs, statut « Sans suite » | 6:1 |
 | `--starboard` (Tribord) | `#1E7A55` | Succès, offre, acceptée | 5,3:1 |
@@ -175,9 +175,35 @@ Le cadre du hublot se remplit en arc (de 0 à 100), le score s'affiche au centre
 
 Hublot n'héberge pas d'IA : chacun crée sa clé Gemini. Le guide est un vrai parcours, donc des étapes numérotées (ouvrir Google AI Studio, créer la clé, la coller), reliées par un filet vertical comme une route sur une carte marine. L'étape en cours porte la lumière Ciré cerclée d'Encre, comme le repère actif de la navigation ; une étape faite passe au Large avec une coche. Le parcours avance avec ce que fait la personne (ouvrir le lien, coller une clé), sans bouton « Suivant ». Une fois la clé enregistrée, le guide laisse place à un panneau Ciel sobre : la fin de la clé, « Remplacer ma clé », « Supprimer ma clé ». Partout ailleurs, une action IA sans clé mène à « Ajouter ma clé Gemini ».
 
-### Le logo
+### Le logo, « La bulle »
 
-Un anneau Encre, un ciel Ciel, une mer Large sous l'horizon et un soleil Ciré à moitié levé. Le soleil levant dit « la suite de votre carrière » sans un mot. Source : `assets/logo.svg`, export PNG reproductible (`npm run build:logo`).
+Une bulle de dialogue ronde, cerclée d'Encre, avec une petite queue arrondie en bas à gauche. Dans la bulle : un ciel Ciel, un soleil Ciré plus qu'à moitié levé sur un horizon droit, une mer en deux tons (Large, et un croissant Large profond à gauche qui donne la profondeur) et un reflet Papier allongé sous l'horizon, à droite. Le soleil levant dit « la suite de votre carrière », la bulle dit « on en parle » : Hublot est un lieu où l'on s'entraîne à parler.
+
+- **Dessiné à la main** sur une grille de 512 (coordonnées entières ou demi-unités), six formes : ciel, soleil, mer profonde, mer, reflet, puis le cadre. Les pièces de la scène débordent sous le cadre, toujours dessiné **en dernier** : aucun masque, aucun `clipPath`, donc aucun `id`, et plusieurs logos cohabitent sur une page.
+- **Seulement la palette** : ni filtre, ni dégradé, ni texte. Lisible à 16 px (bulle, soleil et mer restent distincts) : pas de favicon simplifié.
+- **Trois fichiers** : `assets/logo.svg` (fond clair), `assets/logo-on-dark.svg` (le cadre passe en Texte de nuit `#E8F0F2`, la scène ne change pas), `assets/logo-mono.svg` (une couleur, `currentColor` : soleil, barre d'horizon, reflet, cadre). Exports reproductibles : `npm run build:logo`.
+- **Dans l'interface**, `LogoMark` reprend la même géométrie (`src/components/logoArt.ts`, vérifiée contre les fichiers par un test) avec `tone` `ink`, `paper` ou `mono`. Chaque pièce porte une classe et un attribut `data-part` (`sky`, `sun`, `seaDeep`, `sea`, `glint`, `bubble`) : une animation peut viser le soleil ou le reflet sans toucher au reste.
+
+### L'orbe (`<Orb>`)
+
+Le compagnon animé de Hublot, inspiré de celui de Claude Duet sans le copier : un **rond bleu** (Large), organique et légèrement irrégulier, qui respire, posé sur un disque à peine visible et traversé d'un **trait clair** épais, aux bouts ronds, qui semble tracé au feutre. Ce trait est l'horizon de Hublot.
+
+| État | Le trait | La forme |
+|---|---|---|
+| `idle` | une onde douce qui dérive | respire |
+| `speaking` | une onde plus serrée et plus ample, pilotée par le niveau de la voix | gonfle un peu avec la voix |
+| `listening` | un horizon calme, dont seul le centre ondule avec le micro | se fait plus petite |
+| `thinking` | des boucles cursives qui défilent (ou un anneau en orbite, selon la variante) | ondule, ou se dédouble en deux ronds qui se recollent |
+| `done` | une coche se dessine ; de petits traits Ciré rayonnent puis disparaissent | gonfle un instant |
+| `error` | retombe aux deux bouts, sans brutalité | fait « non » doucement, une fois, et rapetisse |
+
+- **Fonds** : `tone="night"` (salle d'entretien) : trait Texte de nuit partout ; `tone="day"` (fond clair, futur chatbot) : trait Encre hors de la forme et Papier sur la forme. Les couleurs passent par des variables CSS (`--orb-blob`, `--orb-stroke`, `--orb-stroke-inside`, `--orb-disc`, `--orb-spark`).
+- **Le Ciré** n'apparaît que dans les étincelles de la réussite.
+- **Variantes** : `wave` (« Onde », la base), `loops` (« Boucles », la plus proche de Duet), `orbit` (« Orbite »), `horizon` (« Horizon », une proposition : un soleil posé sur un horizon large, qui glisse en réfléchissant et se lève à la réussite). Une variante ne redéfinit que les états qui changent.
+- **Accessibilité** : l'orbe est décorative (`aria-hidden`) ; l'appelant annonce l'état en texte dans une région `aria-live`, comme pour le hublot. Avec `prefers-reduced-motion`, chaque état a une pose fixe et lisible.
+- **Taille** : de 24 px à plusieurs centaines ; le trait garde au moins 1,75 px à l'écran.
+
+Le Studio (`/studio`, en développement seulement) montre chaque variante dans chaque état, avec des commandes.
 
 ## 7. Mouvement
 
@@ -186,6 +212,16 @@ Un anneau Encre, un ciel Ciel, une mer Large sous l'horizon et un soleil Ciré �
 - Pas d'apparition en fondu glissé sur chaque section, ni d'effet au survol sur chaque carte.
 - Courbe `--ease-tide: cubic-bezier(0.2, 0.7, 0.2, 1)` ; durées `--dur-quick` 160 ms, `--dur-panel` 320 ms, `--dur-signature` 1200 ms.
 - `prefers-reduced-motion: reduce` : animations signature désactivées, transitions ramenées à 0 ms.
+
+### Le mouvement de l'orbe
+
+L'orbe est un personnage : elle bouge en continu, mais calmement, et ne compte pas comme une « séquence orchestrée ».
+
+- **Jamais de coupure.** D'un état à l'autre, le trait se transforme : la pose courante est figée, puis interpolée point à point vers la nouvelle (128 points par trait, toujours). Certaines transitions passent par une pose intermédiaire : le trait s'enroule en spirale ou en anneau, puis se déroule. Le trait se dessine et s'efface (portion visible du tracé), il ne clignote pas.
+- **Durées** : 0,55 à 0,9 s pour une métamorphose directe, 1,1 à 1,2 s avec une pose de passage ; courbe `easeInOutCubic`. La respiration de la forme dure environ 4 s.
+- **Le son** : le niveau (0 à 1) est lu à chaque image et lissé (montée en 40 ms, retombée en 160 ms), comme un VU-mètre.
+- **Économie** : une seule boucle `requestAnimationFrame` par orbe, arrêtée hors écran et quand l'onglet est caché ; aucun rendu React par image.
+- **Mouvement réduit** : aucune boucle ; une pose fixe par état (onde moyenne pour la parole, boucles ou forme dédoublée pour la réflexion, coche entière pour la réussite).
 
 ## 8. Écriture
 
