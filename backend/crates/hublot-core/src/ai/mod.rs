@@ -23,6 +23,7 @@
 //! - [`tasks`] : orchestration complète d'une action IA (quota → contexte →
 //!   appel → enregistrement).
 
+pub mod assistant;
 pub mod context;
 pub mod gemini;
 pub mod http;
@@ -37,7 +38,9 @@ use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 
 use crate::domain::interview::Interviewer;
-use crate::domain::{CriterionKey, Language, MockDifficulty, MockKind};
+use crate::domain::{
+    AssistantPage, AssistantRole, CriterionKey, Language, MockDifficulty, MockKind,
+};
 use crate::error::CoreError;
 
 /// Échec d'un appel au fournisseur d'IA.
@@ -210,6 +213,31 @@ pub struct EvaluationDraft {
 ///
 /// Les méthodes sont asynchrones et l'objet est partagé entre requêtes
 /// (`Arc<dyn AiProvider>`), d'où `Send + Sync` et `async_trait`.
+/// Un message de la conversation avec Hublot, l'assistant.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AssistantTurn {
+    pub role: AssistantRole,
+    pub text: String,
+}
+
+/// Demande de réponse à Hublot, l'assistant.
+#[derive(Debug, Clone)]
+pub struct AssistantRequest<'a> {
+    /// Prompt système complet : consignes, page ouverte et contexte (bloc de
+    /// données non fiables).
+    pub system: &'a str,
+    /// Page ouverte (le mode démo s'en sert pour choisir sa réponse).
+    pub page: AssistantPage,
+    /// Prénom de la personne (mode démo).
+    pub display_name: &'a str,
+    /// Conversation récente, du plus ancien au plus récent ; le dernier
+    /// message est la question de la personne.
+    pub history: &'a [AssistantTurn],
+}
+
+/// Morceaux de réponse envoyés au fil de l'eau, pour l'affichage progressif.
+pub type DeltaSender = tokio::sync::mpsc::UnboundedSender<String>;
+
 #[async_trait]
 pub trait AiProvider: Send + Sync {
     /// Vrai pour le fournisseur simulé (mode démo).
@@ -253,4 +281,19 @@ pub trait AiProvider: Send + Sync {
 
     /// Vérifie la clé API par un appel peu coûteux (liste des modèles).
     async fn validate_key(&self) -> Result<(), AiError>;
+
+    /// Répond à la personne dans la colonne Hublot, en envoyant chaque
+    /// morceau de texte dès qu'il arrive, puis renvoie la réponse complète.
+    /// Si l'écran se ferme, les envois échouent sans erreur et la réponse est
+    /// tout de même renvoyée (elle est enregistrée dans l'historique).
+    async fn assistant_reply(
+        &self,
+        request: &AssistantRequest<'_>,
+        deltas: &DeltaSender,
+    ) -> Result<String, AiError> {
+        let _ = (request, deltas);
+        Err(AiError::Provider(
+            "this provider cannot answer in the assistant column".to_owned(),
+        ))
+    }
 }

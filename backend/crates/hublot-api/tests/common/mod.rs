@@ -22,8 +22,8 @@ use hublot_core::ai::http::build_client;
 use hublot_core::ai::mock::MockProvider;
 use hublot_core::ai::service::{AiService, KeyedProviderFactory};
 use hublot_core::ai::{
-    AiError, AiProvider, EvaluationDraft, EvaluationRequest, InterviewTurnReply,
-    InterviewTurnRequest, OfferAnalysisDraft, OfferAnalysisRequest, StoryDraft,
+    AiError, AiProvider, AssistantRequest, DeltaSender, EvaluationDraft, EvaluationRequest,
+    InterviewTurnReply, InterviewTurnRequest, OfferAnalysisDraft, OfferAnalysisRequest, StoryDraft,
     StoryExtractionRequest,
 };
 use hublot_core::crypto::SecretBox;
@@ -156,6 +156,14 @@ impl AiProvider for KeyCheckingProvider {
         language: Language,
     ) -> Result<Option<Vec<u8>>, AiError> {
         MockProvider.synthesize_speech(text, voice, language).await
+    }
+
+    async fn assistant_reply(
+        &self,
+        request: &AssistantRequest<'_>,
+        deltas: &DeltaSender,
+    ) -> Result<String, AiError> {
+        MockProvider.assistant_reply(request, deltas).await
     }
 
     async fn validate_key(&self) -> Result<(), AiError> {
