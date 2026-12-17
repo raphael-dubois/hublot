@@ -55,31 +55,34 @@ Toutes sont documentées dans [`.env.example`](.env.example). Une variable vide 
 | `FRONTEND_URL` | `http://localhost:5173` | origine autorisée par CORS, cible des redirections LinkedIn |
 | `SESSION_TTL_DAYS` | `30` | durée de vie d'une session |
 | `ENCRYPTION_KEY` | vide | 32 octets en base64 (`openssl rand -base64 32`) pour chiffrer les clés API personnelles |
-| `GEMINI_API_KEY` | vide | vide = **mode démo IA** |
-| `GEMINI_TEXT_MODEL` | `gemini-3.8-flash` | modèle Flash multimodal (texte + audio) |
-| `GEMINI_TTS_MODEL` | `gemini-3.8-flash-tts` | modèle de synthèse vocale |
-| `AI_DAILY_QUOTA` | `30` | appels IA par utilisateur et par jour avec la clé Hublot |
+| `AI_DEMO_MODE` | `true` en développement, `false` en production | réponses IA simulées pour qui n'a pas de clé ; `true` est refusé en production |
+| `GEMINI_TEXT_MODEL` | Flash-Lite d'abord (voir `config.rs`) | modèles multimodaux (texte + audio), séparés par des virgules, dans l'ordre d'essai |
+| `GEMINI_TTS_MODEL` | Flash-Lite TTS d'abord (voir `config.rs`) | modèles de synthèse vocale, même principe |
 | `LINKEDIN_CLIENT_ID` / `_SECRET` / `_REDIRECT_URI` | vides | vide = LinkedIn désactivé ([guide](../docs/LINKEDIN_SETUP.md)) |
 
 ## Mode démo IA
 
-Sans `GEMINI_API_KEY`, `GET /api/config` renvoie `"mock_mode": true` et toutes les routes IA utilisent un
-fournisseur simulé (`MockProvider`) : réponses **déterministes, réalistes et en français**. Le parcours complet
-(analyse d'offre, extraction STAR, simulation d'entretien, évaluation) reste testable sans aucune clé.
-Seule exception : un utilisateur qui a enregistré sa propre clé Gemini utilise toujours le vrai Gemini.
+Avec `AI_DEMO_MODE=true` (le défaut en développement), `GET /api/config` renvoie `"mock_mode": true` et un
+utilisateur **sans clé** obtient des réponses simulées (`MockProvider`) : **déterministes, réalistes et en
+français**. Le parcours complet (analyse d'offre, extraction STAR, simulation d'entretien, évaluation) reste
+testable sans aucune clé. Un utilisateur qui a enregistré sa propre clé Gemini utilise toujours le vrai Gemini.
+En production, le mode démo est refusé au démarrage.
 
-## IA : clé Hublot, clé personnelle et quota
+## IA : une clé Gemini par utilisateur
 
-| Réglage de l'utilisateur | Fournisseur | Quota |
-|---|---|---|
-| `hublot` (défaut), serveur avec `GEMINI_API_KEY` | Gemini avec la clé du serveur | `AI_DAILY_QUOTA` appels par jour (UTC), `429 AI_QUOTA_EXCEEDED` au-delà |
-| `hublot`, serveur sans clé | mode démo (`MockProvider`) | aucun |
-| `own_key` | Gemini avec la clé de l'utilisateur | aucun |
-| `local` | refusé sur le web (`400 LOCAL_AI_DESKTOP_ONLY`), réservé à la future app desktop | – |
+Hublot n'héberge pas d'IA et n'a pas de clé à lui : chacun crée gratuitement sa clé dans Google AI Studio et
+l'ajoute dans *Paramètres → IA* (ou à l'étape « Votre IA » de l'onboarding). Il n'y a pas de quota côté Hublot :
+seules les limites de l'offre gratuite de Google s'appliquent, par clé.
+
+| Situation | Fournisseur |
+|---|---|
+| `own_key` avec une clé enregistrée | Gemini avec la clé de l'utilisateur |
+| `own_key` sans clé, `AI_DEMO_MODE=true` | mode démo (`MockProvider`) |
+| `own_key` sans clé, `AI_DEMO_MODE=false` | aucun : `409 AI_NOT_CONFIGURED` (« Ajoutez votre clé Gemini… ») |
+| `local` | refusé sur le web (`400 LOCAL_AI_DESKTOP_ONLY`), réservé à la future app desktop |
 
 - La clé personnelle est **testée auprès de Google** avant d'être enregistrée, puis **chiffrée en AES-256-GCM**
   (nonce aléatoire, identifiant de l'utilisateur en données associées). Seuls ses 4 derniers caractères sont renvoyés.
-- Un appel IA qui échoue rend son unité de quota ; une requête refusée (note privée, ressource introuvable) n'en consomme pas.
 - Chaque appel est personnalisé par un **contexte** (`hublot-core/src/ai/context.rs`) : profil, candidature et offre,
   8 histoires STAR les plus pertinentes, entretiens réels, axes d'amélioration, notes liées. **Les notes privées
   n'y entrent jamais.**
@@ -159,7 +162,7 @@ backend/
     │   └── src/
     │       ├── domain/       objets du contrat, saisies validées, énumérations
     │       ├── repo/         accès PostgreSQL, une fonction par requête
-    │       ├── ai/           trait AiProvider, Gemini, mode démo, contexte, prompts, quota
+    │       ├── ai/           trait AiProvider, Gemini, mode démo, contexte, prompts
     │       ├── interview/    limites, personnages, notation et déroulé des simulations
     │       ├── account.rs    export RGPD des données
     │       ├── auth.rs       Argon2id et jetons de session
@@ -190,7 +193,6 @@ backend/
 | `applications` | candidatures (statut, dates de candidature et de relance, analyse IA en JSONB) | `user_id` → `users` (cascade) |
 | `notes` | journal de bord (`is_private` : jamais envoyée à l'IA, tags `text[]`) | `user_id` → `users` (cascade), `application_id` → `applications` (mis à NULL) |
 | `ai_settings` | fournisseur IA, clé personnelle chiffrée (nonce + texte chiffré), 4 derniers caractères | `user_id` → `users` (cascade) |
-| `ai_usage` | appels IA consommés par jour (UTC) avec la clé Hublot | `user_id` → `users` (cascade) |
 | `career_stories` | mémoire de carrière au format STAR | `user_id` → `users` (cascade), `source_note_id` → `notes` (mis à NULL) |
 | `real_interviews` | entretiens réels déclarés (tour, questions posées, ressenti, issue) | `user_id` → `users` (cascade), `application_id` → `applications` (mis à NULL) |
 | `mock_interviews` | simulations (type, difficulté, personnage, statut, évaluation en JSONB) | `user_id` → `users` (cascade), `application_id` → `applications` (mis à NULL) |
@@ -210,9 +212,9 @@ Les énumérations du contrat sont stockées en `text` avec une contrainte `CHEC
 | `tests/dashboard.rs` | compteurs par statut, relances dues, notes de la semaine |
 | `tests/isolation.rs` | l'utilisateur B reçoit `404` sur toutes les données de A |
 | `tests/persistence.rs` | données et session toujours là après fermeture du pool et reconstruction complète de l'application |
-| `tests/ai_settings.rs` | clé Hublot par défaut, clé personnelle testée, chiffrée, jamais renvoyée ; clé refusée, IA locale refusée |
+| `tests/ai_settings.rs` | `own_key` par défaut, `hublot` refusé, clé personnelle testée, chiffrée, jamais renvoyée ; clé refusée, IA locale refusée |
 | `tests/ai_features.rs` | analyse d'offre, extraction STAR, `403 NOTE_PRIVATE`, CRUD de la mémoire de carrière (mode démo) |
-| `tests/quota.rs` | `429` au-delà du quota, quota par utilisateur, remboursement si l'IA échoue, clé perso sans quota |
+| `tests/ai_access.rs` | `409 AI_NOT_CONFIGURED` sans clé, mode démo seulement sans clé, panne de Google sans rien enregistrer, table du quota supprimée |
 | `tests/real_interviews.rs` | CRUD, entreprise recopiée depuis la candidature, validation, isolation, entretiens à venir |
 | `tests/mock_interviews.rs` | parcours complet (réponse texte, réponse audio WAV générée dans le test, fin, score 0–100), `415`, `413` (y compris sur un vrai port TCP : l'envoi trop lourd est lu jusqu'au bout avant la réponse), `409`, index faux, abandon, tour visé, isolation, relance, voix WAV en base64 ou `null` |
 | `tests/progress.rs` | progression vide, puis scores, moyennes par critère et tendance |

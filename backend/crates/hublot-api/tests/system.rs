@@ -36,8 +36,7 @@ async fn config_exposes_demo_mode_and_interview_limits(pool: PgPool) {
     assert_eq!(body["version"], "0.1.0");
     assert_eq!(body["linkedin_enabled"], false);
     assert_eq!(body["ai"]["mock_mode"], true);
-    assert_eq!(body["ai"]["hublot_key_available"], false);
-    assert_eq!(body["ai"]["daily_quota"], 30);
+    assert!(body["ai"].get("daily_quota").is_none());
     assert_eq!(body["interview"]["max_answer_seconds"], 180);
     assert_eq!(body["interview"]["max_audio_bytes"], 10_485_760);
     assert_eq!(body["interview"]["min_questions"], 3);

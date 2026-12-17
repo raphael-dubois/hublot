@@ -1,18 +1,17 @@
 /**
- * Étape 4 : qui fait tourner l'IA. Le choix est enregistré tout de suite
- * (`PUT /api/ai/settings`), indépendamment du profil : une clé Gemini est
- * testée par le serveur avant d'être acceptée.
+ * Étape 4 : la clé Gemini. Hublot n'héberge pas d'IA : la personne crée sa
+ * clé dans Google AI Studio en suivant le guide, puis la colle. La clé est
+ * testée par le serveur et enregistrée tout de suite (`PUT /api/ai/settings`),
+ * indépendamment du profil. L'étape reste facultative : on peut continuer et
+ * ajouter la clé plus tard dans les paramètres.
  */
-import { AiProviderPicker } from '../../ai/AiProviderPicker';
+import { GeminiKeyGuide } from '../../ai/GeminiKeyGuide';
 import styles from '../Onboarding.module.css';
 
 export function AiStep() {
   return (
     <div className={styles.stack}>
-      <AiProviderPicker />
-      <p className={styles.muted}>
-        Vos notes privées ne sont jamais envoyées à l'IA, quel que soit ce choix.
-      </p>
+      <GeminiKeyGuide />
     </div>
   );
 }

@@ -47,8 +47,8 @@ cd frontend && cp .env.example .env && npm install && npm run dev
 # → ouvrir http://localhost:5173
 ```
 
-- **Mode démo IA** : sans `GEMINI_API_KEY` dans `backend/.env`, l'application démarre en mode démo. Les analyses, les questions et les évaluations sont simulées de façon déterministe, et tout le parcours reste utilisable. Un bandeau « Mode démo IA » le rappelle dans l'interface, seulement aux utilisateurs qui n'ont pas enregistré leur propre clé.
-- **Avec une vraie IA** : renseignez `GEMINI_API_KEY` dans `backend/.env`, ou ajoutez votre propre clé Gemini dans *Paramètres → IA*.
+- **Mode démo IA** : en développement (`AI_DEMO_MODE=true` par défaut), un utilisateur sans clé obtient des analyses, des questions et des évaluations simulées de façon déterministe, et tout le parcours reste utilisable. Un bandeau « Mode démo IA » le rappelle dans l'interface. Ce mode est refusé en production.
+- **Avec une vraie IA** : Hublot n'héberge pas d'IA. Chacun crée gratuitement sa clé Gemini dans Google AI Studio et l'ajoute dans *Paramètres → IA*, guidé pas à pas.
 
 ### Sans installer Rust ni Node : tout dans Docker
 
@@ -125,7 +125,7 @@ flowchart LR
   SPA -- "fetch /api/... en JSON,<br/>cookie hublot_session" --> Proxy["Proxy de Vite"]
   Proxy --> API["API Rust / Axum<br/>(localhost:8080)"]
   API --> DB[("PostgreSQL<br/>volume hublot_pgdata")]
-  API -. "clé Hublot ou clé personnelle" .-> Gemini[("Google Gemini<br/>texte, voix, évaluation")]
+  API -. "clé Gemini de chaque utilisateur" .-> Gemini[("Google Gemini<br/>texte, voix, évaluation")]
   SPA -. "mode simulé" .-> MSW
 ```
 
@@ -146,7 +146,7 @@ flowchart LR
 | `career_stories` | mémoire de carrière au format STAR, liée à la note d'origine |
 | `real_interviews` | entretiens réels déclarés (tour, questions posées, ressenti, issue) |
 | `mock_interviews`, `mock_interview_turns` | simulations, questions et transcriptions (jamais d'audio) |
-| `ai_settings`, `ai_usage` | fournisseur IA, clé personnelle chiffrée (AES-256-GCM), consommation du quota quotidien |
+| `ai_settings` | fournisseur IA, clé Gemini personnelle chiffrée (AES-256-GCM) |
 
 Chaque table est rattachée à `users` (suppression en cascade). Le détail des colonnes et des relations est dans [`backend/README.md`](backend/README.md).
 

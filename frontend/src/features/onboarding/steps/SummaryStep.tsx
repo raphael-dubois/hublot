@@ -34,11 +34,11 @@ export function SummaryStep({ onEdit }: SummaryStepProps) {
   const { data: ai } = useAiSettings();
   const aiLabel = !ai
     ? ''
-    : ai.provider === 'own_key'
-      ? `Votre clé Gemini (…${ai.key_last4 ?? ''})`
-      : ai.provider === 'local'
-        ? 'IA locale'
-        : 'IA Hublot';
+    : ai.provider === 'local'
+      ? 'IA locale'
+      : ai.has_own_key
+        ? `Enregistrée (…${ai.key_last4 ?? ''})`
+        : 'Pas encore ajoutée';
 
   return (
     <div className={styles.stack}>
@@ -123,7 +123,7 @@ export function SummaryStep({ onEdit }: SummaryStepProps) {
           </Button>
         </div>
         <dl>
-          <Row label="Fournisseur" value={aiLabel} />
+          <Row label="Clé Gemini" value={aiLabel} />
         </dl>
       </section>
     </div>

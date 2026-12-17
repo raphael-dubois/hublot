@@ -33,7 +33,7 @@ cd frontend && cp .env.example .env && npm install && npm run dev
 # → ouvrir http://localhost:5173
 ```
 
-- Sans `GEMINI_API_KEY` dans `backend/.env`, l'application démarre en **mode démo IA** (réponses simulées déterministes). Tout le parcours reste utilisable.
+- Hublot n'a pas de clé Gemini à lui : chaque utilisateur ajoute la sienne. Avec `AI_DEMO_MODE=true` (le défaut en développement, refusé en production), un utilisateur **sans clé** obtient des réponses simulées déterministes, et tout le parcours reste utilisable.
 - La persistance repose sur le volume Docker nommé `hublot_pgdata`. `docker compose down` conserve les données ; **seul** `docker compose down -v` les efface.
 
 ---
@@ -79,9 +79,8 @@ Ce nom est celui du champ **de premier niveau** du corps. Une erreur dans un él
 | `LINKEDIN_ALREADY_LINKED` | 409 | Ce compte LinkedIn est déjà lié à un autre utilisateur |
 | `CANNOT_UNLINK_ONLY_LOGIN` | 409 | Délier LinkedIn alors qu'aucun mot de passe n'est défini |
 | `LOCAL_AI_DESKTOP_ONLY` | 400 | `provider: "local"` demandé depuis le web |
-| `AI_NOT_CONFIGURED` | 503 | `own_key` choisi sans clé enregistrée |
+| `AI_NOT_CONFIGURED` | 409 | Aucune clé Gemini enregistrée (hors mode démo) |
 | `AI_KEY_INVALID` | 400 | Clé Gemini personnelle refusée par Google |
-| `AI_QUOTA_EXCEEDED` | 429 | Quota quotidien de la clé Hublot atteint |
 | `AI_PROVIDER_ERROR` | 503 | Erreur ou réponse inexploitable de Gemini, sur tous les modèles essayés (503 et pas 502 : Cloudflare remplace les 502 par sa propre page) |
 | `PAYLOAD_TOO_LARGE` | 413 | Audio trop lourd |
 | `UNSUPPORTED_MEDIA` | 415 | Audio dans un autre format que WAV |
@@ -105,7 +104,7 @@ Ce nom est celui du champ **de premier niveau** du corps. Une erreur dans un él
 | `mock_kind` | `hr`, `technical`, `mixed`, `annual_review`, `salary_negotiation` |
 | `mock_difficulty` | `easy`, `standard`, `hard` |
 | `mock_status` | `in_progress`, `completed`, `abandoned` |
-| `ai_provider` | `hublot`, `own_key`, `local` (`local` est réservé à la future app desktop : refusé sur le web) |
+| `ai_provider` | `own_key`, `local` (`local` est réservé à la future app desktop : refusé sur le web) |
 | `language` | `fr`, `en` |
 | `criterion_key` | `structure`, `relevance`, `concrete_examples`, `clarity`, `technical_depth`, `motivation_fit`, `negotiation` |
 
@@ -170,15 +169,14 @@ Règles de `PUT /api/profile` (au-delà : `422 VALIDATION_ERROR`, sur le champ d
 ### AiSettings
 ```json
 {
-  "provider": "hublot",
+  "provider": "own_key",
   "has_own_key": false,
   "key_last4": null,
   "local_available": false,
-  "mock_mode": false,
-  "quota": { "used": 3, "limit": 30, "resets_at": "2026-12-01T00:00:00Z" }
+  "mock_mode": false
 }
 ```
-`quota` vaut `null` quand `provider` est `own_key` (pas de quota). Sur le web, `local_available` vaut toujours `false`.
+`mock_mode` vaut `true` seulement quand le serveur est en mode démo et que l'utilisateur n'a pas de clé. Sur le web, `local_available` vaut toujours `false`.
 
 ### Application (candidature)
 ```json
@@ -350,7 +348,7 @@ Critères évalués selon `kind` :
   "app_name": "Hublot",
   "version": "0.1.0",
   "linkedin_enabled": false,
-  "ai": { "hublot_key_available": true, "mock_mode": false, "daily_quota": 30 },
+  "ai": { "mock_mode": false },
   "interview": { "max_answer_seconds": 180, "max_audio_bytes": 10485760, "min_questions": 3, "max_questions": 12 }
 }
 ```
@@ -397,11 +395,11 @@ Critères évalués selon `kind` :
 | Méthode | Route | Corps | Réponse |
 |---|---|---|---|
 | GET | `/api/ai/settings` | – | `200 AiSettings` |
-| PUT | `/api/ai/settings` | `{ "provider": "hublot" }` ou `{ "provider": "own_key", "api_key": "AIza..." }` | `200 AiSettings`. `api_key` est obligatoire s'il n'y a pas encore de clé enregistrée. Chaque nouvelle clé est testée auprès de Google avant d'être enregistrée (`400 AI_KEY_INVALID`). `"local"` → `400 LOCAL_AI_DESKTOP_ONLY` |
-| DELETE | `/api/ai/settings/key` | – | `200 AiSettings` (la clé est supprimée et `provider` repasse à `hublot`) |
+| PUT | `/api/ai/settings` | `{ "provider": "own_key", "api_key": "AIza..." }` | `200 AiSettings`. `api_key` est obligatoire s'il n'y a pas encore de clé enregistrée. Chaque nouvelle clé est testée auprès de Google avant d'être enregistrée (`400 AI_KEY_INVALID`). `"local"` → `400 LOCAL_AI_DESKTOP_ONLY` |
+| DELETE | `/api/ai/settings/key` | – | `200 AiSettings` (la clé est supprimée et `provider` reste `own_key`) |
 
 La clé personnelle n'est **jamais** renvoyée : seuls ses 4 derniers caractères le sont.
-Coût en quota (uniquement avec `provider = hublot`, hors mode démo) : **1 unité** par appel aux routes marquées 🤖 ci-dessous.
+Les routes marquées 🤖 ci-dessous appellent l'IA avec la clé de l'utilisateur. Sans clé (et hors mode démo), elles répondent `409 AI_NOT_CONFIGURED` sans rien enregistrer. Hublot n'applique aucun quota : seules les limites de Google pour cette clé comptent.
 
 ### 4.5 Candidatures
 | Méthode | Route | Corps / paramètres | Réponse |
@@ -500,7 +498,7 @@ L'audio des réponses **n'est jamais stocké** : seules les transcriptions le so
 |---|---|---|
 | **P0 Fondations** | Workspace Cargo, Docker Compose, migrations, `/health`, `/config`, format d'erreur, `.env.example`, CI | Projet Vite, direction artistique (skill frontend-design), logo, routage, client API, mocks MSW, page d'accueil |
 | **P1 Socle (exigences du TP)** | Inscription, connexion, sessions, profil, onboarding, CRUD candidatures, CRUD notes, tableau de bord | Inscription, connexion, onboarding (sans IA), tableau de bord, candidatures (kanban et liste), journal de bord |
-| **P2 IA** | Réglages IA (clé Hublot ou personnelle, chiffrement, quota, mode démo), analyse d'offre, extraction STAR, CRUD mémoire de carrière | Étape IA de l'onboarding et des paramètres, analyse d'offre, extraction STAR, mémoire de carrière |
+| **P2 IA** | Réglages IA (clé personnelle, chiffrement, mode démo), analyse d'offre, extraction STAR, CRUD mémoire de carrière | Étape IA de l'onboarding et des paramètres, analyse d'offre, extraction STAR, mémoire de carrière |
 | **P3 Entretiens** | Simulations orales tour par tour, évaluation, entretiens réels, progression | Salle d'entretien vocale, résultats, historique et progression, déclaration d'entretiens réels |
 | **P4 Compte et LinkedIn** | Connexion LinkedIn (désactivée si non configurée), mot de passe, export et suppression du compte, finitions | Bouton LinkedIn, paramètres du compte, RGPD, tests de bout en bout, captures d'écran, README final |
 | **P5 Intégration et déploiement** | Lecture complète d'un audio trop lourd avant le `413`, message d'année explicite, images Docker de production | Contrôle de taille audio, erreurs du profil visibles, messages LinkedIn, types nullables, mocks réalignés, suite de bout en bout contre le vrai backend ; DevOps : stack derrière Cloudflare Tunnel, GHCR, déploiement par runner |

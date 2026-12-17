@@ -193,7 +193,6 @@ text_enum! {
     /// `Local` est réservé à la future application desktop (IA locale) :
     /// il existe dans le domaine mais il est refusé sur le web.
     pub enum AiProviderKind {
-        Hublot => "hublot",
         OwnKey => "own_key",
         Local => "local",
     }

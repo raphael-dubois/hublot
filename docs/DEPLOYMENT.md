@@ -187,7 +187,6 @@ sudo docker run -d \
    | `ENCRYPTION_KEY` | valeur générée par `openssl rand -base64 32` (**gardez-en une copie hors du Raspberry Pi**) |
    | `SESSION_TTL_DAYS` | `30` |
    | `BACKUP_RETENTION_DAYS` | `14` |
-   | `GEMINI_API_KEY` | facultatif (vide = mode démo IA) |
    | `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET` | facultatif (vide = bouton LinkedIn masqué) |
 
    > **Important :** ne définissez **pas** `HUBLOT_TAG` dans les variables Portainer. En la laissant absente, Portainer utilise automatiquement le tag immuable `${HUBLOT_TAG:-sha-xxxxxxx}` inscrit par le pipeline GitOps sur la branche `refs/heads/production`.
@@ -273,8 +272,9 @@ git show origin/production:deploy/docker-compose.yml | grep 'HUBLOT_TAG:-'
 | « Entrer dans la salle » tourne longtemps puis affiche « Le serveur a renvoyé une réponse inattendue » | Cloudflare a coupé la requête au bout de 100 s (page `524` qui n'est pas au format de l'API). Lisez `sudo docker logs hublot-api-1` : chaque ligne `ai call finished` donne l'étape (`first_question`, `next_question`, `speech`, `evaluation`) et sa durée `elapsed_ms`. Depuis #43, l'API répond avant 100 s : une question trop lente devient « Réessayer », une voix trop lente laisse place à la voix du navigateur. |
 | « Le service IA ne répond pas » ou « réponse inattendue » dès le début de l'entretien | Souvent un quota gratuit Gemini épuisé. Lisez `sudo docker logs hublot-api-1` : `gemini model skipped` donne le modèle et l'erreur (`429 RESOURCE_EXHAUSTED` = quota), `gemini model answered` celui qui a répondu. Depuis #45, Hublot essaie plusieurs modèles (Flash-Lite d'abord) ; si tous sont saturés, attendez une minute (quota par minute) ou le lendemain (quota par jour), ou changez l'ordre dans `GEMINI_TEXT_MODEL`. |
 | Bandeau « Mode démo IA » alors qu'une clé Gemini personnelle est enregistrée | Version d'avant #43 : le bandeau suivait l'absence de `GEMINI_API_KEY` sur le serveur, pas les réglages de l'utilisateur. Les appels utilisaient pourtant bien sa clé. Mettez à jour la stack. |
+| Une analyse ou un entretien répond « Ajoutez votre clé Gemini… » | Normal depuis #49 : Hublot n'a plus de clé à lui. La personne crée sa clé gratuite dans Google AI Studio et l'ajoute dans *Paramètres → IA*. `GEMINI_API_KEY` et `AI_DAILY_QUOTA` peuvent être retirées de Portainer. |
 | « Check the public site » échoue sur `violates the following Content Security Policy directive` | Un réglage Cloudflare ajoute un script que la CSP ne connaît pas. Depuis #47, Web Analytics et les JavaScript Detections (Bot Fight Mode) sont autorisés. Pour un autre script (Rocket Loader, Zaraz…), coupez la fonction dans Cloudflare ou ajoutez sa source dans `frontend/nginx/security-headers.conf`, jamais `'unsafe-inline'`. |
-| `hublot-api-1` redémarre en boucle | Lisez `sudo docker logs hublot-api-1` : `ENCRYPTION_KEY` manquante/invalide (doit faire 32 octets décodés en base64) ou `POSTGRES_PASSWORD` différent de celui enregistré à l'initialisation du volume `hublot_prod_pgdata`. |
+| `hublot-api-1` redémarre en boucle | Lisez `sudo docker logs hublot-api-1` : `ENCRYPTION_KEY` manquante/invalide (doit faire 32 octets décodés en base64) ou `POSTGRES_PASSWORD` différent de celui enregistré à l'initialisation du volume `hublot_prod_pgdata`, ou `AI_DEMO_MODE=true` définie dans Portainer (refusé en production depuis #49 : supprimez la variable). |
 
 ## Reproduire la pile de production en local
 

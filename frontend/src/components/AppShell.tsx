@@ -106,8 +106,9 @@ function UserBlock({ user, onNavigate }: { user: User; onNavigate?: () => void }
 
 export function AppShell() {
   const { data: user } = useMe();
-  // Le bandeau suit les réglages de l'utilisateur, pas ceux du serveur : un
-  // serveur sans clé Gemini n'est en mode démo que pour qui utilise l'IA Hublot.
+  // Le bandeau suit les réglages de l'utilisateur : en mode démo (développement
+  // uniquement), seules les personnes sans clé Gemini reçoivent des réponses
+  // simulées.
   const { data: aiSettings } = useAiSettings();
   const [menuOpen, setMenuOpen] = useState(false);
   // Le menu mobile se referme dès qu'une page est choisie.

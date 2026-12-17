@@ -30,7 +30,7 @@ async function registerAndOnboard(page: Page, name = 'Camille Durand') {
   await skills.press('Enter');
   await page.getByRole('button', { name: 'Continuer' }).click();
 
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText("Qui fait tourner l'IA ?");
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ajoutez votre clé Gemini.');
   await page.getByRole('button', { name: 'Continuer' }).click();
 
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(

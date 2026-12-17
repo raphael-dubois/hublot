@@ -654,9 +654,10 @@ impl AiProvider for VoiceProvider {
 
 #[sqlx::test(migrator = "hublot_core::repo::MIGRATOR")]
 async fn question_audio_is_a_base64_wav_or_null_when_tts_fails(pool: PgPool) {
-    let app = TestApp::with_ai(pool, test_config(&[]), Some(Arc::new(VoiceProvider)));
+    let app = TestApp::with_key_provider(pool, test_config(&[]), Arc::new(VoiceProvider));
     let client = app.client();
     client.register("alex@example.com").await;
+    client.add_gemini_key().await;
 
     // RH (voix « Aoede ») : l'audio est un WAV encodé en base64.
     let started = start(&client, json!({ "kind": "hr" })).await;

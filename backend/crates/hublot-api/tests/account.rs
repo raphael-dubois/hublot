@@ -87,7 +87,7 @@ async fn password_change_requires_the_current_one_and_closes_other_sessions(pool
 
 #[sqlx::test(migrator = "hublot_core::repo::MIGRATOR")]
 async fn export_contains_every_dataset_but_no_secret(pool: PgPool) {
-    let app = TestApp::with_ai(pool, common::test_config(&[]), None);
+    let app = TestApp::with_ai(pool, common::test_config(&[]));
     let client = app.client();
     client.register("alex@example.com").await;
 

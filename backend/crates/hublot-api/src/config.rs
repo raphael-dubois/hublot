@@ -54,13 +54,13 @@ pub struct Config {
     pub encryption_key: [u8; 32],
     /// Vrai quand la clé de développement fixe est utilisée.
     pub using_dev_encryption_key: bool,
-    /// `None` = mode démo IA (MockProvider).
-    pub gemini_api_key: Option<String>,
+    /// Mode démo IA (`AI_DEMO_MODE`) : sans clé personnelle, les réponses
+    /// sont simulées (MockProvider). Développement et tests uniquement.
+    pub ai_demo_mode: bool,
     /// Modèles texte, dans l'ordre d'essai (jamais vide).
     pub gemini_text_model: Vec<String>,
     /// Modèles de synthèse vocale, dans l'ordre d'essai (jamais vide).
     pub gemini_tts_model: Vec<String>,
-    pub ai_daily_quota: i32,
     pub linkedin: Option<LinkedInConfig>,
 }
 
@@ -122,11 +122,18 @@ impl Config {
             None => (DEV_ENCRYPTION_KEY, true),
         };
 
-        let ai_daily_quota = parse_or("AI_DAILY_QUOTA", get("AI_DAILY_QUOTA"), 30i32)?;
-        if ai_daily_quota < 0 {
+        // Hublot n'héberge pas d'IA : chacun utilise sa propre clé Gemini. Les
+        // réponses simulées servent seulement au développement et aux tests,
+        // et ne doivent jamais remplacer la vraie IA en production.
+        let ai_demo_mode = parse_or(
+            "AI_DEMO_MODE",
+            get("AI_DEMO_MODE"),
+            app_env == AppEnv::Development,
+        )?;
+        if ai_demo_mode && app_env == AppEnv::Production {
             return Err(ConfigError::Invalid {
-                name: "AI_DAILY_QUOTA",
-                reason: "must be zero or positive".to_owned(),
+                name: "AI_DEMO_MODE",
+                reason: "simulated AI answers are not allowed in production".to_owned(),
             });
         }
 
@@ -150,10 +157,9 @@ impl Config {
             session_ttl_days,
             encryption_key,
             using_dev_encryption_key,
-            gemini_api_key: get("GEMINI_API_KEY"),
+            ai_demo_mode,
             gemini_text_model: model_list(get("GEMINI_TEXT_MODEL"), DEFAULT_GEMINI_TEXT_MODEL),
             gemini_tts_model: model_list(get("GEMINI_TTS_MODEL"), DEFAULT_GEMINI_TTS_MODEL),
-            ai_daily_quota,
             linkedin,
         })
     }
@@ -163,14 +169,12 @@ impl Config {
         self.app_env == AppEnv::Production
     }
 
-    /// Mode démo IA : aucune clé Gemini côté serveur.
+    /// Mode démo IA : réponses simulées pour qui n'a pas de clé personnelle.
     pub fn ai_mock_mode(&self) -> bool {
-        self.gemini_api_key.is_none()
+        self.ai_demo_mode
     }
 }
 
-/// N'affiche jamais les secrets (clé de chiffrement, clés API, secret LinkedIn,
-/// mot de passe contenu dans `DATABASE_URL`).
 /// Lit une liste de modèles séparés par des virgules (« a, b ,c »), sans
 /// doublon ni entrée vide ; une valeur absente ou vide donne la liste par
 /// défaut. Un seul nom reste accepté, comme avant.
@@ -196,6 +200,8 @@ fn model_list(value: Option<String>, default: &str) -> Vec<String> {
     }
 }
 
+/// N'affiche jamais les secrets (clé de chiffrement, secret LinkedIn,
+/// mot de passe contenu dans `DATABASE_URL`).
 impl fmt::Debug for Config {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Config")
@@ -208,7 +214,6 @@ impl fmt::Debug for Config {
             .field("ai_mock_mode", &self.ai_mock_mode())
             .field("gemini_text_model", &self.gemini_text_model)
             .field("gemini_tts_model", &self.gemini_tts_model)
-            .field("ai_daily_quota", &self.ai_daily_quota)
             .field("linkedin_enabled", &self.linkedin.is_some())
             .finish_non_exhaustive()
     }
@@ -256,7 +261,7 @@ mod tests {
     fn empty_values_fall_back_to_defaults() {
         let config = config_from(&[
             ("DATABASE_URL", "postgres://localhost/hublot"),
-            ("GEMINI_API_KEY", ""),
+            ("AI_DEMO_MODE", ""),
             ("LINKEDIN_CLIENT_ID", ""),
         ])
         .unwrap();
@@ -310,14 +315,58 @@ mod tests {
     }
 
     #[test]
+    fn demo_mode_is_on_in_development_and_off_in_production() {
+        let dev = config_from(&[("DATABASE_URL", "postgres://localhost/hublot")]).unwrap();
+        assert!(dev.ai_mock_mode());
+        let dev_real = config_from(&[
+            ("DATABASE_URL", "postgres://localhost/hublot"),
+            ("AI_DEMO_MODE", "false"),
+        ])
+        .unwrap();
+        assert!(!dev_real.ai_mock_mode());
+        let prod = config_from(&[
+            ("APP_ENV", "production"),
+            ("DATABASE_URL", "postgres://localhost/hublot"),
+            (
+                "ENCRYPTION_KEY",
+                "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
+            ),
+        ])
+        .unwrap();
+        assert!(!prod.ai_mock_mode());
+    }
+
+    #[test]
+    fn production_refuses_the_demo_mode() {
+        let err = config_from(&[
+            ("APP_ENV", "production"),
+            ("DATABASE_URL", "postgres://localhost/hublot"),
+            (
+                "ENCRYPTION_KEY",
+                "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
+            ),
+            ("AI_DEMO_MODE", "true"),
+        ])
+        .unwrap_err();
+        assert!(matches!(
+            err,
+            ConfigError::Invalid {
+                name: "AI_DEMO_MODE",
+                ..
+            }
+        ));
+    }
+
+    #[test]
     fn debug_output_hides_secrets() {
         let config = config_from(&[
             ("DATABASE_URL", "postgres://user:secret@localhost/hublot"),
-            ("GEMINI_API_KEY", "AIzaSecretValue"),
+            ("LINKEDIN_CLIENT_ID", "client"),
+            ("LINKEDIN_CLIENT_SECRET", "LinkedInSecretValue"),
         ])
         .unwrap();
         let printed = format!("{config:?}");
-        assert!(!printed.contains("AIzaSecretValue"));
+        assert!(!printed.contains("LinkedInSecretValue"));
         assert!(!printed.contains("secret@"));
     }
 }

@@ -1,17 +1,18 @@
-.quota {
+.status {
   display: inline-flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--space-2);
+  margin: 0;
   color: var(--ink-muted);
   font-size: var(--step--1);
 }
 
-.quota svg {
+.status svg {
   flex: none;
+  margin-top: 0.2em;
   color: var(--cire-ink);
 }
 
-.quota[data-low] {
-  color: var(--cire-ink);
+.status a {
   font-weight: 700;
 }

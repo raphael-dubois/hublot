@@ -18,7 +18,7 @@ import type {
   Turn,
   User,
 } from '../api/types';
-import { addDays, nowIso, todayIso, utcDay } from './time';
+import { addDays, nowIso, todayIso } from './time';
 
 export interface StoredUser extends User {
   password: string | null;
@@ -27,9 +27,6 @@ export interface StoredUser extends User {
 export interface StoredAi {
   provider: AiProvider;
   api_key: string | null;
-  used: number;
-  /** Jour (UTC) auquel se rapporte `used` ; le compteur repart à zéro chaque jour. */
-  usage_day: string;
 }
 
 export type Owned<T> = T & { user_id: string };
@@ -43,9 +40,8 @@ export interface StoredMockInterview {
 
 export interface MockSettings {
   linkedinEnabled: boolean;
+  /** Mode démo (`AI_DEMO_MODE`) : réponses simulées pour qui n'a pas de clé. */
   mockMode: boolean;
-  hublotKeyAvailable: boolean;
-  dailyQuota: number;
 }
 
 export interface MockDbState {
@@ -79,8 +75,6 @@ export const DEMO_ACCOUNT = {
 export const DEFAULT_SETTINGS: MockSettings = {
   linkedinEnabled: false,
   mockMode: true,
-  hublotKeyAvailable: true,
-  dailyQuota: 30,
 };
 
 let state: MockDbState | null = null;
@@ -187,7 +181,7 @@ export function defaultProfile(): Profile {
 }
 
 export function defaultAi(): StoredAi {
-  return { provider: 'hublot', api_key: null, used: 0, usage_day: utcDay() };
+  return { provider: 'own_key', api_key: null };
 }
 
 // ---------------------------------------------------------------------------
@@ -232,7 +226,7 @@ function seedDemo(s: MockDbState): void {
     interview_language: 'fr',
     updated_at: created,
   };
-  s.ai[userId] = { ...defaultAi(), used: 3 };
+  s.ai[userId] = defaultAi();
 
   const today = todayIso();
   const app = (

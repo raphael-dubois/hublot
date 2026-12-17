@@ -63,6 +63,7 @@ Le backend est un **workspace Cargo** avec deux « crates » (paquets Rust) :
 | `migrations/0002_applications_notes.sql` | Tables `applications` et `notes`. |
 | `migrations/0003_ai.sql` | Tables `ai_settings`, `ai_usage` (quota), `career_stories` (STAR). |
 | `migrations/0004_interviews.sql` | Tables `real_interviews`, `mock_interviews`, `mock_interview_turns`. |
+| `migrations/0005_own_key_only.sql` | Retire l'IA Hublot : les réglages `hublot` passent à `own_key`, et la table `ai_usage` (quota) est supprimée. |
 
 Les migrations sont **embarquées dans le binaire** et appliquées **automatiquement au démarrage** : rien à lancer
 à la main.
@@ -91,7 +92,7 @@ Les migrations sont **embarquées dans le binaire** et appliquées **automatique
 | `application.rs` | Candidature, analyse IA (`MatchAnalysis`), création, PATCH, filtres et tris. |
 | `note.rs` | Note du journal de bord (dont `is_private`). |
 | `story.rs` | Histoire STAR de la mémoire de carrière. |
-| `ai.rs` | Réglages IA renvoyés au frontend et calcul de la remise à zéro du quota (minuit UTC). |
+| `ai.rs` | Réglages IA renvoyés au frontend (fournisseur, fin de la clé, mode démo). |
 | `interview.rs` | Entretiens réels, simulations, tours, évaluation, progression. |
 | `dashboard.rs` | Forme de la réponse du tableau de bord. |
 | `mod.rs` | `Page<T>` (`{ items, total }`) et la pagination (50 par défaut, 200 au plus). |
@@ -104,7 +105,7 @@ Les migrations sont **embarquées dans le binaire** et appliquées **automatique
 | `pg_types.rs` | Explique à SQLx comment lire et écrire nos énumérations stockées en `text`. |
 | `users.rs`, `sessions.rs`, `profiles.rs` | Comptes, sessions, profils. |
 | `applications.rs`, `notes.rs`, `stories.rs` | Candidatures, notes, mémoire de carrière. |
-| `ai_settings.rs` | Réglages IA, clé chiffrée, **quota consommé de façon atomique**. |
+| `ai_settings.rs` | Réglages IA et clé Gemini chiffrée. |
 | `real_interviews.rs`, `mock_interviews.rs` | Entretiens réels et simulations (avec leurs tours). |
 
 **`ai/`** : tout ce qui touche à l'intelligence artificielle.
@@ -117,7 +118,7 @@ Les migrations sont **embarquées dans le binaire** et appliquées **automatique
 | `context.rs` | Le **constructeur de contexte** : profil, offre, 8 histoires STAR les plus pertinentes, entretiens réels, axes d'amélioration, notes (jamais privées). |
 | `prompts.rs` + `prompts/fr/*.md`, `prompts/en/*.md` | Les **prompts système**, rédigés en Markdown lisible, avec un bloc de sécurité contre l'injection de prompt. |
 | `schema.rs` | Les schémas JSON que Gemini doit respecter. |
-| `service.rs` | Choix du fournisseur pour un utilisateur (clé Hublot, clé perso, démo) et **quota**. |
+| `service.rs` | Choix du fournisseur pour un utilisateur : sa clé Gemini, le mode démo, ou `409 AI_NOT_CONFIGURED`. |
 | `tasks.rs` | Les actions IA complètes : analyser une offre, extraire des histoires STAR. |
 | `http.rs` | Client HTTPS partagé (rustls). |
 
@@ -206,12 +207,10 @@ donc introuvable : `404 NOT_FOUND` (et pas `403`, pour ne même pas révéler qu
 
 - **Un trait, plusieurs fournisseurs** : le code métier appelle `provider.analyze_offer(...)` sans savoir si c'est
   Gemini, le mode démo, ou plus tard une IA locale (Ollama, llama.cpp) dans l'application de bureau.
-- **Quel fournisseur ?** (`ai/service.rs`) : la clé de Hublot (avec un **quota quotidien** par utilisateur), la clé
-  personnelle de l'utilisateur (déchiffrée à la volée, sans quota), ou le **mode démo** si le serveur n'a pas de
-  clé. `provider = local` est refusé sur le web.
-- **Quota** : `INSERT … ON CONFLICT … WHERE count < limite` consomme une unité **de façon atomique**, même avec
-  plusieurs requêtes simultanées. Si l'appel IA échoue, l'unité est rendue. Une requête refusée (note privée, 404)
-  ne coûte rien car elle est vérifiée **avant**.
+- **Quel fournisseur ?** (`ai/service.rs`) : Hublot n'a pas de clé à lui. L'IA tourne avec la clé Gemini
+  personnelle de l'utilisateur (déchiffrée à la volée). Sans clé, c'est le **mode démo** si `AI_DEMO_MODE` est
+  activé (développement), sinon `409 AI_NOT_CONFIGURED` avant tout appel. `provider = local` est refusé sur le web.
+  Il n'y a pas de quota côté Hublot : seules les limites de Google pour cette clé comptent.
 - **Personnalisation** : chaque appel reçoit un contexte construit par `ai/context.rs` (profil, offre, histoires
   STAR les plus pertinentes, entretiens réels, axes d'amélioration, notes liées). **Une note privée n'y entre
   jamais** : elle est exclue en SQL, puis filtrée une seconde fois.

@@ -1,6 +1,6 @@
 /**
- * Réglages IA : fournisseur (IA Hublot ou clé Gemini personnelle), clé
- * (jamais renvoyée, seuls ses 4 derniers caractères) et quota quotidien.
+ * Réglages IA : la clé Gemini de la personne (jamais renvoyée, seuls ses
+ * 4 derniers caractères). Hublot n'héberge pas d'IA.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './client';
