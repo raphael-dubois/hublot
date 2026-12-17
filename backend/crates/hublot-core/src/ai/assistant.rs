@@ -6,7 +6,9 @@
 //!    ouverte et choisit le fournisseur **avant** d'écrire quoi que ce soit
 //!    (pas de clé Gemini → `409 AI_NOT_CONFIGURED`, rien n'est enregistré) ;
 //!    puis enregistre la question ;
-//! 2. [`answer`] fait répondre l'IA en flux et enregistre la réponse. En cas
+//! 2. [`answer`] fait répondre l'IA en flux, passe chaque phrase au filet de
+//!    sécurité ([`crate::ai::reply_guard`] : pas de lien, pas de demande de
+//!    secret) et enregistre la réponse filtrée. En cas
 //!    d'échec, la question est retirée (et la conversation, si elle venait
 //!    d'être créée) : la personne peut renvoyer son message sans doublon.
 //!
@@ -22,6 +24,7 @@ use sqlx::PgPool;
 use uuid::Uuid;
 
 use crate::ai::context::{self, wrap_untrusted};
+use crate::ai::reply_guard::ReplyGuard;
 use crate::ai::service::AiService;
 use crate::ai::{AiError, AiProvider, AssistantRequest, AssistantTurn, DeltaSender, prompts};
 use crate::domain::application::Application;
@@ -110,8 +113,24 @@ pub async fn answer(
         display_name: &turn.display_name,
         history: &turn.history,
     };
-    let reply = match turn.provider.assistant_reply(&request, deltas).await {
-        Ok(text) if !text.trim().is_empty() => text,
+    // Les morceaux de l'IA passent par le filet de sécurité avant de partir
+    // à l'écran ; c'est le texte filtré qui est enregistré.
+    let (raw, mut pieces) = tokio::sync::mpsc::unbounded_channel::<String>();
+    let produce = async {
+        let raw = raw;
+        turn.provider.assistant_reply(&request, &raw).await
+    };
+    let guard = async {
+        let mut guard = ReplyGuard::default();
+        while let Some(piece) = pieces.recv().await {
+            send_piece(deltas, guard.push(&piece));
+        }
+        send_piece(deltas, guard.finish());
+        guard
+    };
+    let (result, guard) = tokio::join!(produce, guard);
+    let reply = match result {
+        Ok(_) if !guard.text().trim().is_empty() => guard.text().to_owned(),
         Ok(_) => {
             let err = AiError::Provider("empty assistant answer".to_owned());
             return Err(forget_question(pool, &turn, err).await);
@@ -126,6 +145,13 @@ pub async fn answer(
         None,
     )
     .await
+}
+
+/// Envoie un morceau filtré à l'écran (rien si la phrase n'est pas finie).
+fn send_piece(deltas: &DeltaSender, piece: String) {
+    if !piece.is_empty() {
+        let _ = deltas.send(piece);
+    }
 }
 
 /// Retire la question restée sans réponse (et la conversation si elle

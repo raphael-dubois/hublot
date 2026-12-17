@@ -228,6 +228,11 @@ donc introuvable : `404 NOT_FOUND` (et pas `403`, pour ne même pas révéler qu
   délimiteurs. Si la réponse échoue, la question est retirée (et la conversation, si elle venait de naître). Si
   l'écran se ferme en cours de route, la réponse est tout de même enregistrée. Les conversations
   (`assistant_conversations`, `assistant_messages`) partent avec l'export et disparaissent avec le compte.
+  Comme ses données contiennent du texte copié (offres, pages web), une offre piégée pourrait lui faire écrire
+  une fausse adresse ou « recollez votre clé ». Le prompt l'interdit, et `ai/reply_guard.rs` rattrape le
+  reste : chaque phrase est relue avant de partir à l'écran, une adresse web devient « [lien retiré] » et une
+  demande de clé, de mot de passe ou de code est remplacée par un rappel que Hublot n'en demande jamais.
+  C'est le texte filtré qui est enregistré.
 
 ---
 
