@@ -1,0 +1,122 @@
+/*
+ * L'orbe repliée : rond Papier de 64 px cerclé d'un filet, l'orbe sans
+ * disque, la seule ombre permise. Elle se tient en bas à droite, au-dessus
+ * de la zone sûre du téléphone.
+ */
+.launcher {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--assistant-orb, 4rem);
+  height: var(--assistant-orb, 4rem);
+  padding: 0;
+  border: 1.5px solid var(--line);
+  border-radius: 50%;
+  background: var(--paper);
+  box-shadow: var(--shadow-float);
+  cursor: pointer;
+  transition:
+    border-color var(--dur-quick) var(--ease-tide),
+    transform var(--dur-quick) var(--ease-tide),
+    box-shadow var(--dur-quick) var(--ease-tide);
+}
+
+.launcher:is(:hover, :focus-visible, [data-preview]) {
+  border-color: var(--sea);
+}
+
+.launcher[data-preview='focus'] {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+/* « Envol » : le bouton se soulève d'un rien. */
+.launcher[data-hover='lift']:is(:hover, :focus-visible, [data-preview]) {
+  transform: translateY(-3px);
+  box-shadow: 0 22px 44px -18px rgb(16 41 58 / 0.55);
+}
+
+.launcher[data-hover='none']:is(:hover, :focus-visible, [data-preview]) {
+  border-color: var(--sea);
+}
+
+/* Au repos, l'orbe respire à peine, une fois toutes les 4,4 s. */
+.orb {
+  display: grid;
+  line-height: 0;
+}
+
+.launcher[data-phase='idle'] .orb {
+  animation: breathe 4.4s ease-in-out infinite;
+}
+
+@keyframes breathe {
+  0%,
+  100% {
+    transform: scale(0.96);
+  }
+  50% {
+    transform: scale(1.02);
+  }
+}
+
+/* Réponse prête : une pastille Ciré (le nom du bouton le dit aussi)… */
+.dot {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 0.875rem;
+  height: 0.875rem;
+  border: 2px solid var(--paper);
+  border-radius: 50%;
+  background: var(--cire);
+  animation: dot-in 420ms var(--ease-tide) both;
+}
+
+@keyframes dot-in {
+  from {
+    transform: scale(0.2);
+    opacity: 0;
+  }
+}
+
+/* … et une onde qui s'éloigne deux fois, puis plus rien. */
+.ripple {
+  position: absolute;
+  inset: -1.5px;
+  border: 2px solid var(--sea);
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+  animation: ripple 2.2s var(--ease-tide) 0.2s 2;
+}
+
+@keyframes ripple {
+  from {
+    transform: scale(1);
+    opacity: 0.6;
+  }
+  70%,
+  to {
+    transform: scale(1.55);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .launcher[data-phase='idle'] .orb,
+  .dot {
+    animation: none;
+  }
+
+  /* L'onde devient un anneau fixe : le signal reste visible. */
+  .ripple {
+    inset: -5px;
+    opacity: 1;
+    animation: none;
+  }
+
+  .launcher[data-hover='lift']:is(:hover, :focus-visible, [data-preview]) {
+    transform: none;
+  }
+}

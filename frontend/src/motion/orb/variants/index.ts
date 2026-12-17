@@ -9,6 +9,7 @@ import { cometVariant } from './comet';
 import { cordVariant } from './cord';
 import { echoVariant } from './echo';
 import { helixVariant } from './helix';
+import { helloVariant } from './hello';
 import { horizonVariant } from './horizon';
 import { loopsVariant } from './loops';
 import { orbitVariant } from './orbit';
@@ -23,6 +24,7 @@ export const ORB_VARIANTS = [
   loopsVariant,
   orbitVariant,
   horizonVariant,
+  helloVariant,
   // Salle d'entretien : variantes par état, puis une orbe par recruteur (heure du jour).
   helixVariant,
   cordVariant,
