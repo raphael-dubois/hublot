@@ -4,6 +4,7 @@
  * ci-dessous, une ligne chacun. Le Studio la montre aussitôt dans chaque état.
  */
 import type { OrbVariant } from '../types';
+import { helloVariant } from './hello';
 import { horizonVariant } from './horizon';
 import { loopsVariant } from './loops';
 import { orbitVariant } from './orbit';
@@ -16,6 +17,7 @@ export const ORB_VARIANTS = [
   loopsVariant,
   orbitVariant,
   horizonVariant,
+  helloVariant,
 ] as const satisfies readonly OrbVariant[];
 
 /** La variante `id`, ou la variante de base si l'identifiant est inconnu. */
