@@ -7,6 +7,7 @@
 
 pub mod ai;
 pub mod application;
+pub mod assistant;
 pub mod dashboard;
 pub mod enums;
 pub mod interview;

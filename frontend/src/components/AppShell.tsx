@@ -1,7 +1,8 @@
 /**
  * Coque de l'application connectée : rail de navigation groupé par les trois
  * temps du produit (Chercher, Décrocher, Évoluer), barre supérieure et menu
- * en panneau sur mobile, bandeau « Mode démo IA » et zone de contenu.
+ * en panneau sur mobile, bandeau « Mode démo IA », zone de contenu et Hublot,
+ * l'assistant, dans la colonne de droite (ou en orbe sur écran plus étroit).
  */
 import { useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router';
@@ -10,6 +11,8 @@ import { useLogout, useMe } from '../api/auth';
 import type { User } from '../api/types';
 import { Drawer } from '../design/components/Drawer';
 import { MenuIcon, SparkIcon } from '../design/components/icons';
+import { Assistant } from '../features/assistant/Assistant';
+import { useAssistantDock } from '../features/assistant/useAssistantDock';
 import styles from './AppShell.module.css';
 import { Logo } from './Logo';
 
@@ -111,13 +114,18 @@ export function AppShell() {
   // simulées.
   const { data: aiSettings } = useAiSettings();
   const [menuOpen, setMenuOpen] = useState(false);
+  // Hublot, l'assistant : colonne de droite sur grand écran, orbe ailleurs.
+  const assistant = useAssistantDock();
   // Le menu mobile se referme dès qu'une page est choisie.
   const closeMenu = () => setMenuOpen(false);
 
   if (!user) return null;
 
   return (
-    <div className={styles.shell}>
+    <div
+      className={styles.shell}
+      data-assistant={assistant.mode === 'docked' ? 'docked' : undefined}
+    >
       <a className="skip-link" href="#contenu">
         Aller au contenu
       </a>
@@ -162,6 +170,8 @@ export function AppShell() {
           <Outlet />
         </div>
       </main>
+
+      <Assistant dock={assistant} />
     </div>
   );
 }

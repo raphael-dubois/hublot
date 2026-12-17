@@ -4,6 +4,7 @@
 pub mod account;
 pub mod ai_settings;
 pub mod applications;
+pub mod assistant;
 pub mod auth;
 pub mod dashboard;
 pub mod linkedin;
@@ -128,6 +129,13 @@ pub fn router(state: AppState) -> Router {
             "/api/mock-interviews/{id}/finish",
             post(mock_interviews::finish),
         )
+        // Hublot, l'assistant de la colonne de droite
+        .route("/api/assistant/conversations", get(assistant::list))
+        .route(
+            "/api/assistant/conversations/{id}",
+            get(assistant::get).delete(assistant::delete),
+        )
+        .route("/api/assistant/messages", post(assistant::send))
         // Tableau de bord et progression
         .route("/api/dashboard", get(dashboard::dashboard))
         .route("/api/stats/progress", get(stats::progress))

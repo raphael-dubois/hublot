@@ -9,6 +9,9 @@
 //!   `GEMINI_TTS_MODEL`) : ils ne sont pas codés en dur ici. Chacune est une
 //!   liste ordonnée ; si un modèle est saturé, introuvable, en panne ou trop
 //!   lent, l'appel repart aussitôt sur le suivant (voir [`crate::ai::routing`]).
+//! - Assistant de la colonne de droite : `streamGenerateContent?alt=sse`, lu
+//!   morceau par morceau pour un affichage progressif. Le modèle suivant n'est
+//!   essayé que si aucun texte n'a encore été envoyé à l'écran.
 
 use std::time::{Duration, Instant};
 
@@ -23,11 +26,11 @@ use serde_json::{Value, json};
 use crate::ai::context::{render_exchanges, wrap_untrusted};
 use crate::ai::routing::{self, Fallback, ModelCooldowns};
 use crate::ai::{
-    AiError, AiProvider, CandidateAnswer, EvaluationDraft, EvaluationRequest, InterviewTurnReply,
-    InterviewTurnRequest, OfferAnalysisDraft, OfferAnalysisRequest, StoryDraft,
-    StoryExtractionRequest, prompts, schema,
+    AiError, AiProvider, AssistantRequest, CandidateAnswer, DeltaSender, EvaluationDraft,
+    EvaluationRequest, InterviewTurnReply, InterviewTurnRequest, OfferAnalysisDraft,
+    OfferAnalysisRequest, StoryDraft, StoryExtractionRequest, prompts, schema,
 };
-use crate::domain::Language;
+use crate::domain::{AssistantRole, Language};
 use crate::interview::wav;
 
 /// URL de base de l'API Gemini (version `v1beta`, celle des sorties structurées).
@@ -69,6 +72,10 @@ impl GeminiModels {
     }
 }
 
+/// Délai maximal entre deux morceaux d'une réponse en flux, une fois le
+/// premier texte reçu.
+pub const STREAM_IDLE_TIMEOUT: Duration = Duration::from_secs(30);
+
 /// Famille de modèles visée par un appel.
 #[derive(Debug, Clone, Copy)]
 enum ModelKind {
@@ -86,6 +93,15 @@ enum CallError {
     Slow,
     /// Coupure réseau ou réponse illisible.
     Other(String),
+}
+
+/// Échec d'une réponse en flux.
+enum StreamError {
+    /// Aucun texte n'est encore parti : un autre modèle peut prendre le relais.
+    Retry(CallError),
+    /// Inutile ou impossible de changer de modèle (texte déjà affiché,
+    /// requête bloquée).
+    Final(AiError),
 }
 
 /// Client Gemini lié à une clé API (celle de Hublot ou celle de l'utilisateur).
@@ -181,35 +197,156 @@ impl GeminiProvider {
                 .await
                 .unwrap_or(Err(CallError::Slow));
             let elapsed_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
-            let cooldown = match outcome {
+            match outcome {
                 Ok(response) => {
                     tracing::info!(model, ?kind, elapsed_ms, "gemini model answered");
                     return Ok(response);
                 }
-                Err(CallError::KeyInvalid) => return Err(AiError::KeyInvalid),
-                Err(CallError::Http { status, body }) => {
-                    let excerpt: String = body.chars().take(ERROR_BODY_LOG_CHARS).collect();
-                    last_error = format!("gemini returned {status} for {model}: {excerpt}");
-                    match routing::after_http_error(status, &body) {
-                        Fallback::NextModel { cooldown } => Some(cooldown),
-                        Fallback::Stop => return Err(AiError::Provider(last_error)),
-                    }
+                Err(error) => {
+                    last_error = self.skip_model(model, kind, timeout, elapsed_ms, error)?;
                 }
-                Err(CallError::Slow) => {
-                    last_error = format!("{model} took more than {}s", timeout.as_secs());
-                    Some(routing::SLOW_COOLDOWN)
-                }
-                Err(CallError::Other(message)) => {
-                    last_error = format!("{model}: {message}");
-                    None
-                }
-            };
-            tracing::warn!(model, ?kind, elapsed_ms, error = %last_error, "gemini model skipped");
-            if let Some(cooldown) = cooldown.filter(|cooldown| !cooldown.is_zero()) {
-                cooldowns.rest(&self.key_id, model, cooldown);
             }
         }
         Err(AiError::Provider(last_error))
+    }
+
+    /// Après l'échec d'un modèle : renvoie le message d'erreur et met le
+    /// modèle au repos s'il le faut, ou arrête tout (`Err`) quand aucun autre
+    /// modèle n'y changera rien.
+    fn skip_model(
+        &self,
+        model: &str,
+        kind: ModelKind,
+        timeout: Duration,
+        elapsed_ms: u64,
+        error: CallError,
+    ) -> Result<String, AiError> {
+        let (last_error, cooldown) = match error {
+            CallError::KeyInvalid => return Err(AiError::KeyInvalid),
+            CallError::Http { status, body } => {
+                let excerpt: String = body.chars().take(ERROR_BODY_LOG_CHARS).collect();
+                let last_error = format!("gemini returned {status} for {model}: {excerpt}");
+                match routing::after_http_error(status, &body) {
+                    Fallback::NextModel { cooldown } => (last_error, Some(cooldown)),
+                    Fallback::Stop => return Err(AiError::Provider(last_error)),
+                }
+            }
+            CallError::Slow => (
+                format!("{model} took more than {}s", timeout.as_secs()),
+                Some(routing::SLOW_COOLDOWN),
+            ),
+            CallError::Other(message) => (format!("{model}: {message}"), None),
+        };
+        tracing::warn!(model, ?kind, elapsed_ms, error = %last_error, "gemini model skipped");
+        if let Some(cooldown) = cooldown.filter(|cooldown| !cooldown.is_zero()) {
+            self.models.cooldowns.rest(&self.key_id, model, cooldown);
+        }
+        Ok(last_error)
+    }
+
+    /// Réponse en texte libre, reçue en flux : chaque morceau part aussitôt
+    /// dans `deltas`. Le modèle suivant prend le relais tant que rien n'a été
+    /// affiché ; ensuite, une coupure est définitive.
+    async fn stream_text(
+        &self,
+        request: &GenerateRequest,
+        deltas: &DeltaSender,
+    ) -> Result<String, AiError> {
+        let mut last_error = "no gemini model configured for Text".to_owned();
+        for model in self
+            .models
+            .cooldowns
+            .usable(&self.key_id, &self.models.text)
+        {
+            let started = Instant::now();
+            let mut text = String::new();
+            let outcome = self.stream_call(model, request, deltas, &mut text).await;
+            let elapsed_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
+            match outcome {
+                Ok(()) if !text.trim().is_empty() => {
+                    tracing::info!(model, elapsed_ms, "gemini model streamed an answer");
+                    return Ok(text);
+                }
+                Ok(()) => {
+                    last_error = format!("{model}: empty answer");
+                    tracing::warn!(model, elapsed_ms, "gemini model streamed nothing");
+                }
+                Err(StreamError::Final(error)) => return Err(error),
+                Err(StreamError::Retry(error)) => {
+                    last_error = self.skip_model(
+                        model,
+                        ModelKind::Text,
+                        self.text_timeout,
+                        elapsed_ms,
+                        error,
+                    )?;
+                }
+            }
+        }
+        Err(AiError::Provider(last_error))
+    }
+
+    /// Lit une réponse `streamGenerateContent` (format SSE) d'un modèle.
+    async fn stream_call(
+        &self,
+        model: &str,
+        request: &GenerateRequest,
+        deltas: &DeltaSender,
+        text: &mut String,
+    ) -> Result<(), StreamError> {
+        let url = format!(
+            "{}/models/{model}:streamGenerateContent?alt=sse",
+            self.base_url
+        );
+        let send = self
+            .http
+            .post(url)
+            .header("x-goog-api-key", &self.api_key)
+            .json(request)
+            .send();
+        let mut response = match tokio::time::timeout(self.text_timeout, send).await {
+            Err(_) => return Err(StreamError::Retry(CallError::Slow)),
+            Ok(Err(err)) => {
+                return Err(StreamError::Retry(CallError::Other(format!(
+                    "gemini request failed: {err}"
+                ))));
+            }
+            Ok(Ok(response)) => response,
+        };
+        let status = response.status();
+        if !status.is_success() {
+            let body = response.text().await.unwrap_or_default();
+            if key_rejected(status, &body) {
+                return Err(StreamError::Retry(CallError::KeyInvalid));
+            }
+            return Err(StreamError::Retry(CallError::Http { status, body }));
+        }
+
+        let mut buffer: Vec<u8> = Vec::new();
+        loop {
+            let wait = if text.is_empty() {
+                self.text_timeout
+            } else {
+                STREAM_IDLE_TIMEOUT
+            };
+            let chunk = match tokio::time::timeout(wait, response.chunk()).await {
+                Err(_) => return Err(interrupted(text, CallError::Slow)),
+                Ok(Err(err)) => {
+                    let message = format!("gemini stream interrupted: {err}");
+                    return Err(interrupted(text, CallError::Other(message)));
+                }
+                Ok(Ok(None)) => break,
+                Ok(Ok(Some(chunk))) => chunk,
+            };
+            buffer.extend_from_slice(&chunk);
+            // Un saut de ligne n'apparaît jamais au milieu d'un caractère
+            // UTF-8 : chaque ligne complète se décode sans perte.
+            while let Some(end) = buffer.iter().position(|byte| *byte == b'\n') {
+                let line: Vec<u8> = buffer.drain(..=end).collect();
+                read_sse_line(&line, deltas, text)?;
+            }
+        }
+        read_sse_line(&buffer, deltas, text)
     }
 
     /// Appel texte → JSON structuré, désérialisé en `T`, avec un seul nouvel
@@ -243,6 +380,49 @@ impl GeminiProvider {
         }
         Err(AiError::Provider(last_error))
     }
+}
+
+/// Erreur au milieu d'un flux : un autre modèle peut reprendre tant que rien
+/// n'a été affiché.
+fn interrupted(text: &str, error: CallError) -> StreamError {
+    if text.is_empty() {
+        StreamError::Retry(error)
+    } else {
+        let detail = match error {
+            CallError::Slow => "gemini stream stalled".to_owned(),
+            CallError::Other(message) => message,
+            CallError::KeyInvalid => "gemini key rejected mid-stream".to_owned(),
+            CallError::Http { status, .. } => format!("gemini returned {status} mid-stream"),
+        };
+        StreamError::Final(AiError::Provider(detail))
+    }
+}
+
+/// Traite une ligne SSE : `data: {...}` porte un morceau de réponse, les
+/// autres lignes (vides, commentaires) sont ignorées.
+fn read_sse_line(line: &[u8], deltas: &DeltaSender, text: &mut String) -> Result<(), StreamError> {
+    let line = String::from_utf8_lossy(line);
+    let Some(data) = line.trim().strip_prefix("data:") else {
+        return Ok(());
+    };
+    let chunk: StreamChunk = serde_json::from_str(data.trim()).map_err(|err| {
+        interrupted(
+            text,
+            CallError::Other(format!("gemini stream chunk is not valid JSON: {err}")),
+        )
+    })?;
+    if let Some(reason) = chunk.block_reason() {
+        return Err(StreamError::Final(AiError::Provider(format!(
+            "gemini blocked the request: {reason}"
+        ))));
+    }
+    let piece = chunk.text();
+    if !piece.is_empty() {
+        text.push_str(&piece);
+        // L'écran a pu se fermer : la réponse continue pour l'historique.
+        let _ = deltas.send(piece);
+    }
+    Ok(())
 }
 
 /// Vrai si Gemini refuse la clé elle-même (et pas le modèle demandé).
@@ -416,6 +596,30 @@ impl AiProvider for GeminiProvider {
         Ok(Some(wav::wrap_pcm16_mono(&bytes, sample_rate)))
     }
 
+    async fn assistant_reply(
+        &self,
+        request: &AssistantRequest<'_>,
+        deltas: &DeltaSender,
+    ) -> Result<String, AiError> {
+        let contents = request
+            .history
+            .iter()
+            .map(|turn| match turn.role {
+                AssistantRole::User => Content::user(vec![Part::text(turn.text.clone())]),
+                AssistantRole::Assistant => Content::model(turn.text.clone()),
+            })
+            .collect();
+        let generate = GenerateRequest {
+            system_instruction: Some(Content::system(request.system.to_owned())),
+            contents,
+            generation_config: GenerationConfig {
+                temperature: Some(0.6),
+                ..GenerationConfig::default()
+            },
+        };
+        self.stream_text(&generate, deltas).await
+    }
+
     async fn validate_key(&self) -> Result<(), AiError> {
         // Appel gratuit et léger : lister un seul modèle.
         let url = format!("{}/models?pageSize=1", self.base_url);
@@ -471,6 +675,13 @@ impl Content {
         Self {
             role: Some("user"),
             parts,
+        }
+    }
+
+    pub(crate) fn model(text: String) -> Self {
+        Self {
+            role: Some("model"),
+            parts: vec![Part::Text { text }],
         }
     }
 }
@@ -578,6 +789,45 @@ impl GenerateResponse {
             .first()
             .and_then(|c| c.finish_reason.clone())
             .unwrap_or_else(|| "no candidate".to_owned())
+    }
+}
+
+/// Morceau d'une réponse `streamGenerateContent`.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct StreamChunk {
+    #[serde(default)]
+    pub candidates: Vec<Candidate>,
+    pub prompt_feedback: Option<PromptFeedback>,
+}
+
+/// Retour de Gemini sur la requête elle-même (blocage de sécurité).
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct PromptFeedback {
+    pub block_reason: Option<String>,
+}
+
+impl StreamChunk {
+    /// Texte de ce morceau (sans les parties « pensée »).
+    fn text(&self) -> String {
+        self.candidates
+            .first()
+            .and_then(|candidate| candidate.content.as_ref())
+            .map(|content| {
+                content
+                    .parts
+                    .iter()
+                    .filter(|part| !part.thought)
+                    .filter_map(|part| part.text.as_deref())
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    /// Raison du blocage de la requête, s'il y en a un.
+    fn block_reason(&self) -> Option<&str> {
+        self.prompt_feedback.as_ref()?.block_reason.as_deref()
     }
 }
 
@@ -822,6 +1072,69 @@ mod tests {
         assert!(message.contains("429"), "{message}");
         assert!(message.contains("flash"), "{message}");
         assert_eq!(called(&calls), ["lite", "flash"]);
+    }
+
+    // --- Réponses en flux (assistant) ---------------------------------------
+
+    const SSE_BODY: &str = "data: {\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"Je pense\",\"thought\":true}]}}]}\r\n\r\ndata: {\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"Bonjour \"}]}}]}\r\n\r\ndata: {\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"Alex, relancez Nord.\"}]},\"finishReason\":\"STOP\"}]}\r\n\r\n";
+
+    const BLOCKED_BODY: &str = "data: {\"promptFeedback\":{\"blockReason\":\"SAFETY\"}}\n\n";
+
+    async fn stream(gemini: &GeminiProvider) -> (Result<String, AiError>, Vec<String>) {
+        let (sender, mut receiver) = tokio::sync::mpsc::unbounded_channel();
+        let result = gemini.stream_text(&text_request(), &sender).await;
+        drop(sender);
+        let mut pieces = Vec::new();
+        while let Some(piece) = receiver.recv().await {
+            pieces.push(piece);
+        }
+        (result, pieces)
+    }
+
+    #[tokio::test]
+    async fn a_streamed_answer_arrives_piece_by_piece_without_thoughts() {
+        let (base_url, _calls) = fake_gemini(&[("flash", answer(200, SSE_BODY))]);
+        let gemini = provider(&base_url, &["flash"]);
+        let (result, pieces) = stream(&gemini).await;
+        assert_eq!(result.unwrap(), "Bonjour Alex, relancez Nord.");
+        assert_eq!(pieces, ["Bonjour ", "Alex, relancez Nord."]);
+    }
+
+    #[tokio::test]
+    async fn a_stream_moves_to_the_next_model_while_nothing_is_shown() {
+        let (base_url, calls) = fake_gemini(&[
+            ("lite", answer(503, r#"{"error":{"status":"UNAVAILABLE"}}"#)),
+            ("flash", answer(200, SSE_BODY)),
+        ]);
+        let gemini = provider(&base_url, &["lite", "flash"]);
+        let (result, _) = stream(&gemini).await;
+        assert_eq!(result.unwrap(), "Bonjour Alex, relancez Nord.");
+        assert_eq!(called(&calls), ["lite", "flash"]);
+    }
+
+    #[tokio::test]
+    async fn a_blocked_request_is_not_sent_to_another_model() {
+        let (base_url, calls) = fake_gemini(&[
+            ("lite", answer(200, BLOCKED_BODY)),
+            ("flash", answer(200, SSE_BODY)),
+        ]);
+        let gemini = provider(&base_url, &["lite", "flash"]);
+        let (result, pieces) = stream(&gemini).await;
+        assert!(matches!(result, Err(AiError::Provider(_))));
+        assert!(pieces.is_empty());
+        assert_eq!(called(&calls), ["lite"]);
+    }
+
+    #[tokio::test]
+    async fn an_invalid_key_stops_a_stream_at_the_first_model() {
+        let (base_url, calls) = fake_gemini(&[
+            ("lite", answer(401, "{}")),
+            ("flash", answer(200, SSE_BODY)),
+        ]);
+        let gemini = provider(&base_url, &["lite", "flash"]);
+        let (result, _) = stream(&gemini).await;
+        assert!(matches!(result, Err(AiError::KeyInvalid)));
+        assert_eq!(called(&calls), ["lite"]);
     }
 
     #[test]

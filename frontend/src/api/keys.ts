@@ -41,6 +41,11 @@ export const queryKeys = {
     list: (applicationId: string | null) =>
       ['real-interviews', 'list', applicationId ?? 'all'] as const,
   },
+  assistant: {
+    all: ['assistant'] as const,
+    list: ['assistant', 'list'] as const,
+    detail: (id: string) => ['assistant', 'detail', id] as const,
+  },
   mockInterviews: {
     all: ['mock-interviews'] as const,
     list: (status: string | null) => ['mock-interviews', 'list', status ?? 'all'] as const,

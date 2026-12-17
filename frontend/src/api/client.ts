@@ -223,6 +223,37 @@ export async function download(path: string, fallbackName: string): Promise<Down
   };
 }
 
+/**
+ * Envoie un `POST` JSON et renvoie la réponse en flux (`text/event-stream`)
+ * sans la lire : l'appelant consomme `response.body`. Les erreurs avant le
+ * flux suivent le même format que `request`.
+ */
+export async function openStream(
+  path: string,
+  json: unknown,
+  signal?: AbortSignal,
+): Promise<Response> {
+  let response: Response;
+  try {
+    response = await fetch(buildUrl(path), {
+      method: 'POST',
+      headers: { Accept: 'text/event-stream', 'Content-Type': 'application/json' },
+      body: JSON.stringify(json),
+      credentials: 'include',
+      signal,
+    });
+  } catch (cause) {
+    if (cause instanceof DOMException && cause.name === 'AbortError') throw cause;
+    throw new ApiError(0, 'NETWORK_ERROR', FALLBACK_MESSAGES.network);
+  }
+  if (!response.ok) {
+    const error = await parseApiError(response);
+    if (error.status === 401) unauthenticatedHandler?.();
+    throw error;
+  }
+  return response;
+}
+
 /** Raccourcis par méthode HTTP. */
 export const api = {
   get: <T>(path: string, options?: Omit<RequestOptions, 'json' | 'form'>) =>

@@ -75,6 +75,7 @@
   /* Coque de l'application */
   --shell-rail: 15.5rem;
   --content-max: 76rem;
+  --assistant-column: 24rem;
 }
 
 @media (prefers-reduced-motion: reduce) {

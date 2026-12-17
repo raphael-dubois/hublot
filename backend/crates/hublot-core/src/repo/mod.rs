@@ -12,6 +12,7 @@
 
 pub mod ai_settings;
 pub mod applications;
+pub mod assistant;
 pub mod mock_interviews;
 pub mod notes;
 pub mod pg_types;

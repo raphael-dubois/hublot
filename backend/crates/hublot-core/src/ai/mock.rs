@@ -10,11 +10,11 @@ use async_trait::async_trait;
 
 use crate::ai::context::keywords;
 use crate::ai::{
-    AiError, AiProvider, CandidateAnswer, CriterionDraft, EvaluationDraft, EvaluationRequest,
-    InterviewTurnReply, InterviewTurnRequest, OfferAnalysisDraft, OfferAnalysisRequest,
-    QuestionDraft, StoryDraft, StoryExtractionRequest,
+    AiError, AiProvider, AssistantRequest, CandidateAnswer, CriterionDraft, DeltaSender,
+    EvaluationDraft, EvaluationRequest, InterviewTurnReply, InterviewTurnRequest,
+    OfferAnalysisDraft, OfferAnalysisRequest, QuestionDraft, StoryDraft, StoryExtractionRequest,
 };
-use crate::domain::{CriterionKey, Language, MockDifficulty, MockKind};
+use crate::domain::{AssistantPage, CriterionKey, Language, MockDifficulty, MockKind};
 
 /// Transcription renvoyée pour une réponse orale en mode démo.
 pub const DEMO_TRANSCRIPT: &str = "[Transcription simulée en mode démo]";
@@ -673,6 +673,56 @@ impl AiProvider for MockProvider {
     async fn validate_key(&self) -> Result<(), AiError> {
         Ok(())
     }
+
+    async fn assistant_reply(
+        &self,
+        request: &AssistantRequest<'_>,
+        deltas: &DeltaSender,
+    ) -> Result<String, AiError> {
+        let answer = demo_assistant_answer(request.page, request.display_name);
+        // Le texte arrive mot à mot, comme une vraie réponse en flux.
+        for piece in answer.split_inclusive(' ') {
+            let _ = deltas.send(piece.to_owned());
+            tokio::time::sleep(DEMO_STREAM_PAUSE).await;
+        }
+        Ok(answer)
+    }
+}
+
+/// Pause entre deux mots d'une réponse de démonstration.
+const DEMO_STREAM_PAUSE: std::time::Duration = std::time::Duration::from_millis(25);
+
+/// Réponse de démonstration de Hublot, adaptée à la page ouverte.
+fn demo_assistant_answer(page: AssistantPage, display_name: &str) -> String {
+    let first_name = display_name.split_whitespace().next().unwrap_or_default();
+    let greeting = if first_name.is_empty() {
+        "Bonjour.".to_owned()
+    } else {
+        format!("Bonjour {first_name}.")
+    };
+    let advice = match page {
+        AssistantPage::Dashboard | AssistantPage::Applications => {
+            "Commencez par les relances dues : un message court, qui rappelle le poste et une réalisation précise, suffit souvent.\n\n- Relancez les candidatures envoyées il y a plus d'une semaine.\n- Notez la date de relance dans chaque candidature."
+        }
+        AssistantPage::Application => {
+            "Pour cette candidature, relisez l'offre et choisissez deux réalisations de votre mémoire de carrière qui y répondent. Vous pourrez ensuite lancer une simulation d'entretien sur ce poste."
+        }
+        AssistantPage::Journal => {
+            "Une note utile raconte une situation, ce que vous avez fait et le résultat obtenu. Hublot peut ensuite en tirer une réalisation au format STAR, sauf si la note est privée."
+        }
+        AssistantPage::Memory => {
+            "Une bonne réalisation tient en quatre temps : la situation, votre mission, vos actions et un résultat chiffré si possible. Gardez celles qui reviennent souvent dans les offres."
+        }
+        AssistantPage::Interviews | AssistantPage::InterviewResults => {
+            "Avant une simulation, choisissez le type d'entretien et la candidature visée. Après, reprenez la question la moins bien notée et préparez une meilleure réponse."
+        }
+        AssistantPage::Settings | AssistantPage::Other => {
+            "Je peux vous aider à préparer une candidature, une relance ou un entretien à partir de vos données dans Hublot."
+        }
+    };
+    format!(
+        "{greeting} {advice}\n\nCeci est une réponse de démonstration : ajoutez votre clé Gemini dans les paramètres pour que je réponde vraiment."
+    )
 }
 
 /// Découpe un texte en phrases (sur `.`, `!`, `?` et les retours à la ligne).
