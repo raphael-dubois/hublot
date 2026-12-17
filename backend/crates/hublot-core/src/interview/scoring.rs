@@ -52,6 +52,9 @@ pub fn criterion_label(key: CriterionKey) -> &'static str {
     }
 }
 
+/// Note donnée à un critère ou à une question que l'IA n'a pas évalués.
+pub const NOT_EVALUATED_SCORE: i32 = 50;
+
 /// Score global : moyenne arrondie des critères, bornée à 0–100.
 pub fn overall_score(criteria: &[CriterionScore]) -> i32 {
     if criteria.is_empty() {
