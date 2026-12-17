@@ -9,6 +9,11 @@
   pointer-events: none;
 }
 
+/* L'orbe de Hublot flotte en bas à droite : les notifications passent au-dessus d'elle. */
+:global(body:has([data-assistant='launcher'])) .viewport {
+  bottom: calc(var(--assistant-orb) + 2 * var(--space-5));
+}
+
 .toast {
   display: flex;
   align-items: flex-start;
