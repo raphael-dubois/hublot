@@ -1,0 +1,120 @@
+/* Section « Entretien » du Studio : la salle d'entretien, sur fond Nuit. */
+
+.demo {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.demoBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.demoButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* Le même fond que la salle d'entretien. */
+.demoRoom,
+.grid {
+  border-radius: var(--radius-surface);
+  background: radial-gradient(ellipse 80% 60% at 50% 28%, #183a50 0%, var(--night) 62%);
+  color: var(--night-text);
+}
+
+.demoRoom {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: var(--space-2);
+  min-height: 34rem;
+  padding: var(--space-5) var(--space-5) var(--space-6);
+  text-align: center;
+}
+
+.demoProgress {
+  color: var(--night-muted);
+  font-size: var(--step--1);
+}
+
+.demoOrb {
+  width: min(15rem, 60vw);
+}
+
+.demoName {
+  margin-top: var(--space-2);
+  font-weight: 700;
+}
+
+.demoStatus {
+  min-height: 1.5em;
+  max-width: none;
+  color: var(--cire);
+  font-size: var(--step--1);
+}
+
+.demoSubtitle {
+  min-height: 2.8em;
+  max-width: 34ch;
+  margin-top: var(--space-3);
+  font-family: var(--font-voice);
+  font-size: var(--step-2);
+  font-style: italic;
+  line-height: 1.4;
+}
+
+/* La frise du déroulé : l'étape en cours est en Encre. */
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--step--1);
+}
+
+.steps li {
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--ink-muted);
+}
+
+.steps li[aria-current='step'] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+}
+
+/* Grilles d'orbes, état par état. */
+.grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin: 0;
+  padding: var(--space-4);
+  list-style: none;
+}
+
+.grid li {
+  display: grid;
+  justify-items: center;
+  align-content: end;
+  gap: var(--space-2);
+  min-width: 7rem;
+  font-size: var(--step--1);
+}
+
+.grid span {
+  color: var(--night-muted);
+}
+
+.cellOrb {
+  width: 7rem;
+}

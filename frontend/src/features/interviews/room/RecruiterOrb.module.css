@@ -1,0 +1,35 @@
+/* L'orbe du recruteur et son étiquette en pastille, posée sur le bas du disque. */
+.frame {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+.orb {
+  width: 100%;
+  height: auto;
+}
+
+.caption {
+  position: absolute;
+  bottom: 4%;
+  left: 50%;
+  padding: 0.3em 0.9em;
+  border-radius: 999px;
+  background: var(--night-line);
+  color: var(--night-text);
+  font-size: var(--step--1);
+  line-height: 1.3;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translate(-50%, 0.4rem);
+  transition:
+    opacity var(--dur-panel) var(--ease-tide),
+    transform var(--dur-panel) var(--ease-tide);
+  pointer-events: none;
+}
+
+.caption[data-visible='true'] {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
