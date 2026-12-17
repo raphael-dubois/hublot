@@ -18,8 +18,12 @@ async function loginAsDemo(page: Page) {
 async function answerInWriting(page: Page, text: string) {
   const answer = page.getByLabel('Votre réponse écrite');
   const skip = page.getByRole('button', { name: 'Passer' });
-  await expect(answer.or(skip)).toBeVisible();
-  if (await skip.isVisible()) await skip.click();
+  // La lecture peut finir entre le moment où « Passer » est vu et le clic :
+  // on réessaie jusqu'à ce que le champ de réponse soit là.
+  await expect(async () => {
+    if (await skip.isVisible()) await skip.click({ timeout: 1_000 });
+    await expect(answer).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 30_000 });
   await answer.fill(text);
   await page.getByRole('button', { name: 'Envoyer ma réponse' }).click();
 }
@@ -122,8 +126,13 @@ test.describe('voice answers', () => {
     await page.getByRole('button', { name: "Commencer l'entretien" }).click();
     const skip = page.getByRole('button', { name: 'Passer' });
     const answer = page.getByRole('button', { name: 'Répondre', exact: true });
-    await expect(answer.or(skip)).toBeVisible();
-    if (await skip.isVisible()) await skip.click();
+    // « Passer » n'existe que pendant la lecture de la question. La lecture peut
+    // finir entre le moment où le bouton est vu et le clic : on réessaie jusqu'à
+    // ce que « Répondre » soit là, au lieu d'attendre un bouton déjà retiré.
+    await expect(async () => {
+      if (await skip.isVisible()) await skip.click({ timeout: 1_000 });
+      await expect(answer).toBeVisible({ timeout: 1_000 });
+    }).toPass({ timeout: 30_000 });
 
     await answer.click();
     await expect(page.getByText('Thomas vous écoute')).toBeVisible();

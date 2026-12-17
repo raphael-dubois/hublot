@@ -28,7 +28,7 @@ async fn main() -> ExitCode {
         );
     }
     if config.ai_mock_mode() {
-        tracing::info!("GEMINI_API_KEY is empty: AI demo mode (deterministic mock answers)");
+        tracing::info!("AI demo mode: users without a Gemini key get deterministic mock answers");
     }
     tracing::info!(?config, "configuration loaded");
 

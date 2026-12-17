@@ -1,11 +1,12 @@
 //! Actions IA complètes, de la requête à l'enregistrement en base.
 //!
-//! Ordre suivi par chaque action (important pour le quota) :
-//! 1. lire et vérifier les données (404, 403 note privée…) **avant** de
-//!    consommer du quota : une requête invalide ne coûte rien ;
+//! Ordre suivi par chaque action :
+//! 1. lire et vérifier les données (404, 403 note privée…) **avant** d'appeler
+//!    Google : une requête invalide n'entame pas les limites gratuites de la
+//!    clé de la personne ;
 //! 2. construire le contexte de personnalisation ;
-//! 3. `acquire` : choisir le fournisseur et prendre une unité de quota ;
-//! 4. appeler le fournisseur, puis `settle` (quota rendu en cas d'échec) ;
+//! 3. `acquire` : choisir le fournisseur (clé de la personne ou mode démo) ;
+//! 4. appeler le fournisseur, puis `settle` (conversion de l'erreur) ;
 //! 5. nettoyer la réponse de l'IA et l'enregistrer.
 
 use chrono::{SubsecRound, Utc};
@@ -67,7 +68,7 @@ pub async fn analyze_application(
         profile_skills: &skills,
     };
     let result = handle.provider.analyze_offer(&request).await;
-    let draft = handle.settle(pool, result).await?;
+    let draft = handle.settle(result)?;
 
     let analysis = MatchAnalysis {
         score: draft.score.clamp(0, 100),
@@ -116,7 +117,7 @@ pub async fn extract_note_stories(
         note_tags: &note.tags,
     };
     let result = handle.provider.extract_stories(&request).await;
-    let drafts = handle.settle(pool, result).await?;
+    let drafts = handle.settle(result)?;
 
     let mut tx = pool.begin().await?;
     let mut stories = Vec::new();

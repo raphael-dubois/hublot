@@ -117,8 +117,11 @@ test.describe('voice answers', () => {
     await page.getByRole('button', { name: "Commencer l'entretien" }).click();
     const skip = page.getByRole('button', { name: 'Passer' });
     const answer = page.getByRole('button', { name: 'Répondre', exact: true });
-    await expect(answer.or(skip)).toBeVisible();
-    if (await skip.isVisible()) await skip.click();
+    // La lecture peut finir entre le moment où « Passer » est vu et le clic.
+    await expect(async () => {
+      if (await skip.isVisible()) await skip.click({ timeout: 1_000 });
+      await expect(answer).toBeVisible({ timeout: 1_000 });
+    }).toPass({ timeout: 30_000 });
 
     await answer.click();
     await expect(page.getByText('Thomas vous écoute')).toBeVisible();

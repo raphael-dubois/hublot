@@ -5,7 +5,7 @@
 import { useAnalyzeApplication } from '../../api/applications';
 import type { Application } from '../../api/types';
 import { AiErrorNotice } from '../../components/AiErrorNotice';
-import { QuotaIndicator } from '../../components/QuotaIndicator';
+import { AiKeyStatus } from '../../components/AiKeyStatus';
 import { ScoreRing } from '../../components/ScoreRing';
 import { Button } from '../../design/components/Button';
 import { SparkIcon } from '../../design/components/icons';
@@ -59,7 +59,7 @@ export function OfferAnalysis({ application }: { application: Application }) {
             <Button icon={<SparkIcon />} loading={analyze.isPending} onClick={run}>
               {analyze.isPending ? 'Analyse en cours…' : "Analyser l'offre"}
             </Button>
-            <QuotaIndicator />
+            <AiKeyStatus />
           </div>
         </div>
       )}
@@ -83,7 +83,6 @@ export function OfferAnalysis({ application }: { application: Application }) {
             <AnalysisList title="Questions probables" items={analysis.likely_questions} />
             <AnalysisList title="Conseils" items={analysis.advice} />
           </div>
-          <QuotaIndicator />
         </div>
       )}
     </section>

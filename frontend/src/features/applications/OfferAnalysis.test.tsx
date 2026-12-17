@@ -1,6 +1,6 @@
 /**
  * Tests de l'analyse d'offre : résultat affiché, et message clair avec
- * « Ajouter ma clé Gemini » quand le quota quotidien est atteint.
+ * « Ajouter ma clé Gemini » quand aucune clé n'est encore enregistrée.
  */
 import { screen } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
@@ -33,18 +33,18 @@ describe('OfferAnalysis', () => {
     expect(screen.getByRole('img', { name: /Compatibilité : \d+ sur 100/ })).toBeInTheDocument();
   });
 
-  it('explains the exhausted quota and offers to add a Gemini key', async () => {
+  it('asks for a Gemini key when none is saved yet', async () => {
     server.use(
       http.post('/api/applications/:id/analyze', () =>
         HttpResponse.json(
           {
             error: {
-              code: 'AI_QUOTA_EXCEEDED',
-              message: 'Vous avez utilisé tout votre quota IA du jour.',
+              code: 'AI_NOT_CONFIGURED',
+              message: "Ajoutez votre clé Gemini dans les paramètres pour utiliser l'IA.",
               details: null,
             },
           },
-          { status: 429 },
+          { status: 409 },
         ),
       ),
     );
@@ -53,7 +53,7 @@ describe('OfferAnalysis', () => {
     await user.click(screen.getByRole('button', { name: "Analyser l'offre" }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Vous avez utilisé tout votre quota IA du jour.',
+      "Ajoutez votre clé Gemini dans les paramètres pour utiliser l'IA.",
     );
     expect(screen.getByRole('link', { name: 'Ajouter ma clé Gemini' })).toHaveAttribute(
       'href',

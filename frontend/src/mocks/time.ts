@@ -36,15 +36,3 @@ export function addDays(value: string, days: number): string {
   date.setUTCDate(date.getUTCDate() + days);
   return date.toISOString().replace(/\.\d{3}Z$/, 'Z');
 }
-
-/** Prochain minuit UTC, moment où le quota quotidien est réinitialisé. */
-export function nextUtcMidnight(): string {
-  const now = new Date();
-  const next = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
-  return next.toISOString().replace(/\.\d{3}Z$/, 'Z');
-}
-
-/** Jour UTC courant (`YYYY-MM-DD`), clé du compteur de quota. */
-export function utcDay(): string {
-  return new Date().toISOString().slice(0, 10);
-}

@@ -1,6 +1,6 @@
 //! Fournisseur d'IA simulé : le **mode démo**.
 //!
-//! Utilisé quand `GEMINI_API_KEY` est vide, et dans les tests. Les réponses
+//! Utilisé en mode démo (`AI_DEMO_MODE`) pour qui n'a pas de clé, et dans les tests. Les réponses
 //! sont **déterministes** (mêmes entrées → mêmes sorties), réalistes et en
 //! français (ou en anglais si la langue demandée est `en`). Elles sont
 //! construites à partir des données réelles de l'utilisateur (compétences,

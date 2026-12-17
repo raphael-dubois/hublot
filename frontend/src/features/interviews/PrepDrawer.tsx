@@ -12,7 +12,7 @@ import { useProfile } from '../../api/profile';
 import { useConfig } from '../../api/system';
 import type { Language, MockDifficulty, MockKind } from '../../api/types';
 import { AiErrorNotice } from '../../components/AiErrorNotice';
-import { QuotaIndicator } from '../../components/QuotaIndicator';
+import { AiKeyStatus } from '../../components/AiKeyStatus';
 import { Button } from '../../design/components/Button';
 import { ChoiceCards } from '../../design/components/Choices';
 import { Drawer } from '../../design/components/Drawer';
@@ -278,7 +278,7 @@ function PrepForm({ defaults }: { defaults: PrepDefaults }) {
         <Button type="submit" size="lg" loading={start.isPending}>
           Entrer dans la salle
         </Button>
-        <QuotaIndicator />
+        <AiKeyStatus />
       </div>
     </form>
   );

@@ -79,8 +79,9 @@ const HEADINGS: Record<StepId, { title: (name: string) => string; intro: string 
       "Vos expériences et vos compétences nourrissent les analyses d'offres. Tout est facultatif.",
   },
   ai: {
-    title: () => "Qui fait tourner l'IA ?",
-    intro: "Hublot inclut une IA prête à l'emploi. Vous pourrez changer d'avis à tout moment.",
+    title: () => 'Ajoutez votre clé Gemini.',
+    intro:
+      "Hublot utilise Gemini, l'IA de Google, avec votre propre clé. Elle se crée gratuitement en quelques minutes ; vous pourrez aussi l'ajouter plus tard dans les paramètres.",
   },
   summary: {
     title: (name) => `Tout est prêt, ${name}.`,

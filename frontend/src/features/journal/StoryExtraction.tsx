@@ -9,7 +9,7 @@ import { isApiError } from '../../api/client';
 import { useExtractStories } from '../../api/notes';
 import type { Note } from '../../api/types';
 import { AiErrorNotice } from '../../components/AiErrorNotice';
-import { QuotaIndicator } from '../../components/QuotaIndicator';
+import { AiKeyStatus } from '../../components/AiKeyStatus';
 import { Button } from '../../design/components/Button';
 import { LockIcon, SparkIcon } from '../../design/components/icons';
 import { formatDate } from '../../lib/dates';
@@ -58,7 +58,7 @@ export function StoryExtraction({ note, isPrivate, dirty }: StoryExtractionProps
         >
           Extraire mes réalisations
         </Button>
-        {!locked && <QuotaIndicator />}
+        {!locked && <AiKeyStatus />}
       </div>
       {reason && (
         <p id={reasonId} className={styles.extractReason}>

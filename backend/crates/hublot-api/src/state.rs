@@ -35,18 +35,15 @@ pub struct AppState {
 
 impl AppState {
     /// Construit l'état à partir d'un pool déjà migré et de la configuration :
-    /// Gemini si `GEMINI_API_KEY` est renseignée, sinon mode démo.
+    /// Gemini avec la clé de chaque personne (Hublot n'a pas de clé à lui).
     pub fn new(pool: PgPool, config: Config) -> Self {
         let http = build_client();
-        // Une seule mémoire des modèles saturés, partagée par la clé de Hublot
-        // et toutes les clés personnelles (chacune a ses propres entrées).
+        // Une seule mémoire des modèles saturés, partagée par toutes les clés
+        // personnelles (chacune a ses propres entrées).
         let models = GeminiModels::new(
             config.gemini_text_model.clone(),
             config.gemini_tts_model.clone(),
         );
-        let hublot: Option<Arc<dyn AiProvider>> = config.gemini_api_key.clone().map(|key| {
-            Arc::new(GeminiProvider::new(http.clone(), key, models.clone())) as Arc<dyn AiProvider>
-        });
         let own_key_factory: KeyedProviderFactory = {
             let http = http.clone();
             Arc::new(move |key: String| {
@@ -55,10 +52,9 @@ impl AppState {
             })
         };
         let ai = AiService::new(
-            hublot,
+            config.ai_mock_mode(),
             own_key_factory,
             SecretBox::new(&config.encryption_key),
-            config.ai_daily_quota,
         );
         Self::with_ai(pool, config, ai, http)
     }

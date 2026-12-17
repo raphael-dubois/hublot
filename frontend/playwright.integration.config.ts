@@ -69,8 +69,8 @@ export default defineConfig({
             DATABASE_URL:
               process.env.DATABASE_URL ?? 'postgres://hublot:hublot@localhost:5433/hublot',
             FRONTEND_URL: `http://localhost:${WEB_PORT}`,
-            // Vide = mode démo IA, même si backend/.env contient une vraie clé.
-            GEMINI_API_KEY: '',
+            // Réponses IA simulées tant qu'aucune clé Gemini n'est ajoutée.
+            AI_DEMO_MODE: 'true',
             LINKEDIN_CLIENT_ID: 'integration-client-id',
             LINKEDIN_CLIENT_SECRET: 'integration-client-secret',
             LINKEDIN_REDIRECT_URI: `http://localhost:${WEB_PORT}/api/auth/linkedin/callback`,

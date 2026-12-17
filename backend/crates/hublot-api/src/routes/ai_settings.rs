@@ -1,4 +1,4 @@
-//! Réglages IA (contrat, section 4.4) : clé Hublot, clé personnelle, quota.
+//! Réglages IA (contrat, section 4.4) : la clé Gemini de la personne.
 
 use axum::Json;
 use axum::extract::State;
@@ -16,8 +16,7 @@ pub async fn get_settings(
     Ok(Json(state.ai.settings(&state.pool, auth_user.id()).await?))
 }
 
-/// `PUT /api/ai/settings` : `{ "provider": "hublot" }` ou
-/// `{ "provider": "own_key", "api_key": "AIza..." }`. La clé est testée
+/// `PUT /api/ai/settings` : `{ "provider": "own_key", "api_key": "AIza..." }`. La clé est testée
 /// auprès de Google avant d'être enregistrée chiffrée ; elle n'est jamais
 /// renvoyée (seulement `key_last4`).
 pub async fn put_settings(
@@ -33,7 +32,8 @@ pub async fn put_settings(
     ))
 }
 
-/// `DELETE /api/ai/settings/key` : supprime la clé et revient à la clé Hublot.
+/// `DELETE /api/ai/settings/key` : supprime la clé (l'IA reste indisponible
+/// jusqu'à l'ajout d'une nouvelle clé).
 pub async fn delete_key(
     State(state): State<AppState>,
     auth_user: AuthUser,

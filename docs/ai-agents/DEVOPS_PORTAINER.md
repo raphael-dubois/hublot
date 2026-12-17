@@ -230,7 +230,7 @@ Le cours résume l'articulation ainsi : **Agile organise la création** (« que 
 - **Aucun port entrant** sur Internet, et **Portainer jamais exposé publiquement** : seul `hublot.rdubois.eu` traverse le tunnel Cloudflare (`cloudflared` tourne dans un conteneur indépendant sur `cloudflare-net`). Portainer écoute uniquement sur `127.0.0.1:9443` (accès par tunnel SSH) ou sur le réseau local, sans Cloudflare Access.
 - **Dépôt et images GHCR publics = zéro jeton à maintenir** : Portainer lit `https://github.com/raphael-dubois/hublot` sans authentification Git et télécharge `ghcr.io/raphael-dubois/hublot-{api,web}` sans registre authentifié. GitHub Actions n'a besoin d'aucun secret externe (uniquement son `GITHUB_TOKEN` natif).
 - **Une branche GitOps dédiée `refs/heads/production` évite toute course entre Git et GHCR** : si Portainer scrutait `main` directement, il pourrait redéployer dès la fusion d'une PR *avant* la fin de la compilation Rust (~5 min dans `docker.yml`). En ne mettant à jour `refs/heads/production` (en **fast-forward**, jamais en `--force`) qu'**après** le succès de `docker.yml`, l'image `:sha-<7>` est garantie présente sur GHCR au moment où Portainer la détecte.
-- **Les secrets de production vivent uniquement dans Portainer** : ce sont les variables d'environnement de la stack (`POSTGRES_PASSWORD`, `ENCRYPTION_KEY`, `GEMINI_API_KEY`, `LINKEDIN_*`). Ils ne quittent jamais le serveur, et le modèle GitOps Polling ne touche jamais aux variables stockées dans Portainer.
+- **Les secrets de production vivent uniquement dans Portainer** : ce sont les variables d'environnement de la stack (`POSTGRES_PASSWORD`, `ENCRYPTION_KEY`, `LINKEDIN_*`). Ils ne quittent jamais le serveur, et le modèle GitOps Polling ne touche jamais aux variables stockées dans Portainer.
 - **Sauvegarde automatique garantie avant toute migration** : `db-backup` porte la variable `DEPLOYED_TAG: ${HUBLOT_TAG:-latest}`. À chaque nouvelle version, Docker Compose recrée `db-backup` en premier ; `db-backup` réalise un `pg_dump` immédiat avant de devenir `healthy`, et `api` attend `db-backup` (`condition: service_healthy`) avant de démarrer et d'appliquer ses migrations SQLx.
 - **Journaux sobres (`1m`)** : `/etc/docker/daemon.json` limite tous les conteneurs du serveur à `max-size: "1m"` (`max-file: "3"`), et les fichiers compose s'y conforment.
 
@@ -283,7 +283,7 @@ Elles se règlent une seule fois dans l'interface Portainer. La liste de référ
 | `ENCRYPTION_KEY` | chiffre les clés Gemini des utilisateurs | `openssl rand -base64 32`. **En garder une copie hors du serveur** |
 | `SESSION_TTL_DAYS` | durée des sessions | `30` |
 | `BACKUP_RETENTION_DAYS` | **nouvelle** : nombre de jours de conservation des sauvegardes | `14` |
-| `GEMINI_API_KEY`, `GEMINI_TEXT_MODEL`, `GEMINI_TTS_MODEL`, `AI_DAILY_QUOTA` | IA (vide = mode démo) | facultatif |
+| `GEMINI_TEXT_MODEL`, `GEMINI_TTS_MODEL` | ordre d'essai des modèles Gemini (vide = listes par défaut). Pas de clé Gemini côté serveur : chaque utilisateur ajoute la sienne. Ne définissez pas `AI_DEMO_MODE` (refusé en production) | facultatif |
 | `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET` | connexion LinkedIn (vide = bouton masqué) | facultatif |
 | `HUBLOT_TAG` | surcharge manuelle de secours du tag d'image | **ne pas définir dans Portainer en temps normal** (voir règle ci-dessous) |
 
@@ -483,7 +483,7 @@ Ce sprint n'exige aucun accès au serveur.
   - l'accès à Portainer par tunnel SSH et la lecture des journaux (Portainer et `docker logs`) ;
   - le retour arrière (via `Actions > deploy > Run workflow` avec un tag `sha-xxxxxxx`, ou en secours local via Portainer) ;
   - la restauration d'une sauvegarde PostgreSQL (marquée **DESTRUCTIVE**, précédée d'une sauvegarde) ;
-  - la rotation des secrets (`TUNNEL_TOKEN` de `cloudflared`, `POSTGRES_PASSWORD`, `GEMINI_API_KEY`) ;
+  - la rotation des secrets (`TUNNEL_TOKEN` de `cloudflared`, `POSTGRES_PASSWORD`) ;
   - la réinitialisation du cache Git de Portainer si `refs/heads/production` diverge ;
   - le scénario « vendredi 16 h, écriture en base bloquée » (du support de cours) ;
   - un **modèle de post-mortem** sans recherche de coupable : chronologie, impact, cause racine, actions.
