@@ -1,0 +1,116 @@
+/* Section « Micro-interactions » du Studio. */
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-6);
+  margin: 0;
+  padding: var(--space-5);
+  border-radius: var(--radius-surface);
+  background: var(--paper);
+  outline: 1px solid var(--line);
+  list-style: none;
+}
+
+.row[data-surface='ink'] {
+  background: var(--ink);
+  outline: 0;
+}
+
+.row > li {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: var(--space-3);
+  min-width: 7rem;
+}
+
+.caption {
+  max-width: 14rem;
+  color: var(--ink-muted);
+  font-size: var(--step--1);
+  text-align: center;
+}
+
+.row[data-surface='ink'] .caption {
+  color: var(--night-muted);
+}
+
+.note {
+  max-width: var(--measure);
+  color: var(--ink-muted);
+  font-size: var(--step--1);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.sizes {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-4);
+  min-height: 72px;
+}
+
+.spinner {
+  display: grid;
+  place-items: center;
+  min-height: 72px;
+  color: var(--sea);
+}
+
+/* La même animation que l'écran de démarrage d'`index.html`. */
+.splash {
+  display: grid;
+  place-items: center;
+  height: 12rem;
+  border-radius: var(--radius-surface);
+  background: var(--foam);
+  outline: 1px solid var(--line);
+  animation: splash-in 160ms linear 200ms both;
+}
+
+.splash [data-part='sun'] {
+  transform-box: fill-box;
+  animation: splash-sun 900ms var(--ease-tide) 260ms both;
+}
+
+@keyframes splash-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes splash-sun {
+  from {
+    transform: translateY(102%);
+  }
+}
+
+.toastLike {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-left: 4px solid var(--starboard);
+  border-radius: var(--radius-surface);
+  background: var(--night-raised);
+  color: var(--paper);
+}
+
+.errorGlyph {
+  display: grid;
+  place-items: center;
+  min-height: 72px;
+  color: var(--port);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .splash,
+  .splash [data-part='sun'] {
+    animation: none;
+  }
+}

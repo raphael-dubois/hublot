@@ -1,0 +1,170 @@
+/* Section « Chatbot » du Studio. Outil interne : sobre, les jetons de DESIGN.md. */
+
+.demo {
+  display: grid;
+  grid-template-columns: minmax(18rem, 30rem) minmax(0, 1fr);
+  gap: var(--space-6);
+  align-items: start;
+}
+
+.controls {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/*
+ * La fausse application. `transform` en fait le repère des éléments `fixed`
+ * de Hublot (fenêtre, orbe) : ils restent dans le cadre.
+ */
+.frame,
+.smallFrame {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow: hidden;
+  border-radius: var(--radius-surface);
+  background: var(--foam);
+  outline: 1px solid var(--line);
+  transform: translateZ(0);
+}
+
+.frame[data-mode='docked'] {
+  grid-template-columns: minmax(0, 1fr) var(--assistant-column, 24rem);
+}
+
+.frame > aside {
+  height: var(--assistant-height);
+}
+
+.smallFrame {
+  width: 20rem;
+  height: 26rem;
+}
+
+.pageSketch {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  padding: var(--space-6);
+}
+
+.pageSketch span {
+  display: block;
+  height: 0.75rem;
+  border-radius: var(--radius-pill);
+  background: var(--sky-deep);
+}
+
+.pageSketch span:first-child {
+  width: 45%;
+  height: 1.25rem;
+}
+
+.pageSketch span:nth-child(even) {
+  width: 80%;
+}
+
+.pageSketch span:nth-child(odd):not(:first-child) {
+  width: 62%;
+}
+
+.history {
+  flex: 1;
+  padding: var(--space-5) var(--space-4);
+  color: var(--ink-muted);
+  font-size: var(--step--1);
+}
+
+/* Les rangées côte à côte. */
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-5);
+  margin: 0;
+  padding: var(--space-5);
+  border-radius: var(--radius-surface);
+  background: var(--foam);
+  list-style: none;
+}
+
+.row > li,
+.transition {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.launcherCell {
+  display: grid;
+  place-items: center;
+  width: 7rem;
+  height: 6rem;
+}
+
+.caption {
+  max-width: 18rem;
+  color: var(--ink-muted);
+  font-size: var(--step--1);
+  text-align: center;
+}
+
+.note {
+  color: var(--ink-muted);
+  font-size: var(--step--1);
+}
+
+.panelBox {
+  display: flex;
+  width: 22rem;
+  height: 34rem;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-surface);
+  background: var(--paper);
+  box-shadow: var(--shadow-float);
+}
+
+.panelBox > section {
+  flex: 1;
+}
+
+.liveCell,
+.streamCell,
+.welcomeCell {
+  border-radius: var(--radius-surface);
+  background: var(--paper);
+}
+
+.liveCell {
+  display: grid;
+  align-items: start;
+  min-width: 9rem;
+  min-height: 6.5rem;
+  padding: var(--space-3) var(--space-4);
+}
+
+.streamCell {
+  width: 19rem;
+  min-height: 9rem;
+  padding: var(--space-4);
+}
+
+.welcomeCell {
+  width: 20rem;
+  min-height: 21rem;
+  padding: var(--space-5) var(--space-4);
+}
+
+@media (max-width: 64rem) {
+  .demo {
+    grid-template-columns: 1fr;
+  }
+}
