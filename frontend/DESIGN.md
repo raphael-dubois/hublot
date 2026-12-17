@@ -136,6 +136,7 @@ Hublot répond aux questions de la personne, à côté de la page qu'elle regard
 - **En-tête** : l'orbe (`tone="day"`, 40 px) suit l'échange : `thinking` jusqu'au premier mot, `speaking` pendant que la réponse s'écrit (le niveau suit le débit du texte), `done` à la fin, `error` en cas d'échec. Commandes en instruments ronds : mes conversations, nouvelle conversation, replier.
 - **Bande de contexte** sur Écume : « Hublot voit cette page : Candidatures. Vos notes privées restent hors de sa vue. » La personne sait toujours ce que Hublot lit.
 - **Conversation** : Hublot parle en Spectral, sans bulle ; la personne écrit en Atkinson sur un bloc Ciel aligné à droite. Pas de curseur clignotant : l'orbe porte le mouvement. L'état est annoncé en texte (`role="status"`), réponse complète comprise.
+- **Mouvement** : voir « Le mouvement de Hublot » (section 7) : la fenêtre et la colonne naissent de l'orbe, une orbe de 56 px suit l'échange dans la conversation, l'accueil s'anime une fois par ouverture.
 - **Sans clé Gemini** : la zone d'écriture laisse place à « Ajouter ma clé Gemini ».
 - **Historique** : les conversations sont gardées sur le compte, listées de la plus récente à la plus ancienne, supprimables une à une ; elles partent avec l'export et disparaissent avec le compte.
 
@@ -182,7 +183,7 @@ Avec `prefers-reduced-motion`, l'horizon reste droit : seule l'intensité du sol
 
 ### La jauge des résultats
 
-Le cadre du hublot se remplit en arc (de 0 à 100), le score s'affiche au centre en Spectral 300, en très grand. C'est **le** moment orchestré de l'écran des résultats (1,2 s, une seule fois).
+Le cadre du hublot se remplit en arc (de 0 à 100), le score s'affiche au centre en Spectral 300, en très grand. C'est **le** moment orchestré de l'écran des résultats (1,2 s, une seule fois). Le nombre compte au rythme de l'arc (même durée, même courbe) ; à partir de 70, quelques traits Ciré jaillissent du bout de l'arc quand il s'arrête. Tout tient dans la même séquence.
 
 ### Le guide de la clé Gemini (`<GeminiKeyGuide>`)
 
@@ -212,7 +213,7 @@ Le compagnon animé de Hublot, inspiré de celui de Claude Duet sans le copier :
 
 - **Fonds** : `tone="night"` (salle d'entretien) : trait Texte de nuit partout ; `tone="day"` (fond clair, futur chatbot) : trait Encre hors de la forme et Papier sur la forme. Les couleurs passent par des variables CSS (`--orb-blob`, `--orb-stroke`, `--orb-stroke-inside`, `--orb-disc`, `--orb-spark`).
 - **Le Ciré** n'apparaît que dans les étincelles de la réussite.
-- **Variantes** : `wave` (« Onde », la base), `loops` (« Boucles », la plus proche de Duet), `orbit` (« Orbite »), `horizon` (« Horizon », une proposition : un soleil posé sur un horizon large, qui glisse en réfléchissant et se lève à la réussite). Une variante ne redéfinit que les états qui changent.
+- **Variantes** : `wave` (« Onde », la base), `loops` (« Boucles », la plus proche de Duet), `orbit` (« Orbite »), `horizon` (« Horizon », une proposition : un soleil posé sur un horizon large, qui glisse en réfléchissant et se lève à la réussite), `hello` (« Bonjour », l'accueil de Hublot : à son apparition, la forme gonfle, le trait se dessine puis salue). Une variante ne redéfinit que les états qui changent.
 - **Accessibilité** : l'orbe est décorative (`aria-hidden`) ; l'appelant annonce l'état en texte dans une région `aria-live`, comme pour le hublot. Avec `prefers-reduced-motion`, chaque état a une pose fixe et lisible.
 - **Taille** : de 24 px à plusieurs centaines ; le trait garde au moins 1,75 px à l'écran.
 
@@ -235,6 +236,32 @@ L'orbe est un personnage : elle bouge en continu, mais calmement, et ne compte p
 - **Le son** : le niveau (0 à 1) est lu à chaque image et lissé (montée en 40 ms, retombée en 160 ms), comme un VU-mètre.
 - **Économie** : une seule boucle `requestAnimationFrame` par orbe, arrêtée hors écran et quand l'onglet est caché ; aucun rendu React par image.
 - **Mouvement réduit** : aucune boucle ; une pose fixe par état (onde moyenne pour la parole, boucles ou forme dédoublée pour la réflexion, coche entière pour la réussite).
+
+### Les micro-interactions
+
+Plusieurs variantes de chacune sont comparées dans le Studio ; l'application n'en emploie qu'une par usage.
+
+| Usage | Dans l'application | Pourquoi celle-là |
+|---|---|---|
+| Chargement plein écran (`FullPageLoader`) | « Lever » : dans la bulle du logo, le soleil se couche derrière l'horizon puis se lève, son reflet le suit (2,6 s, en boucle) | C'est la promesse du logo (« la suite de votre carrière ») ; « Course » est plus bavarde, « Reflet » et « Respiration » trop discrètes pour dire « j'attends » |
+| Écran de démarrage (`index.html`) | Le même logo, à la même place ; il n'apparaît qu'après 200 ms et le soleil se lève une fois | Un chargement rapide ne montre rien ; un lent montre la marque au lieu d'une page blanche, puis le chargement prend la suite sans saut |
+| Boutons occupés, sections (`Spinner`) | Inchangé : l'anneau | À 16 px, le logo et le trait sont illisibles ; l'anneau est la convention que tout le monde lit |
+| Confirmation (toasts « Enregistré ») | « Coche et étincelles » : la coche se trace d'un geste, puis huit petits traits Ciré rayonnent et se résorbent (1 s) | Le même vocabulaire que la réussite de l'orbe ; « Soleil » met trop de Ciré, « Hublot » double le cercle du toast |
+| Erreur (toasts, Hublot) | « Hésitation » : le trait commence une onde, perd son élan, puis retombe aux deux bouts (1,4 s) | Aucune secousse : le mouvement dit « ça n'a pas marché » sans brusquer |
+| Révélation du score | « Compteur et éclat » | Le nombre et l'arc racontent la même chose ; l'éclat ne vient que pour un bon score |
+
+Mouvement réduit : la coche est entière, sans étincelles ; le soleil reste levé ; la jauge est remplie et le score affiché d'emblée.
+
+### Le mouvement de Hublot, l'assistant
+
+Les variantes sont listées dans `features/assistant/motionOptions.ts` et comparées dans le Studio ; l'application emploie `APP_MOTION`.
+
+- **Ouverture et fermeture : « Métamorphose ».** La fenêtre, le plein écran du téléphone et la colonne naissent de l'orbe : une découpe ronde grandit depuis elle (520 ms, `--ease-tide`), et l'orbe glisse jusqu'à sa place dans le panneau. La surface est opaque dès la première image : jamais de fondu qui laisse voir la page à travers. La fermeture rejoue l'ouverture à l'envers, plus vive, et rend la main à l'orbe repliée. « Tracé » (le trait dessine le contour), « Horizon » (une ligne s'ouvre) et « Marée » (une montée en fondu) restent dans le Studio ; « Marée » est le défaut corrigé.
+- **L'orbe repliée** respire à peine au repos (4,4 s), s'éveille au survol et au focus (son onde se resserre), suit l'échange même fenêtre fermée, et quand une réponse arrive fenêtre fermée, une pastille Ciré et une onde (deux fois) le signalent jusqu'à l'ouverture ; son nom le dit aussi (« sa réponse est prête »). Le contenu des pages lui réserve sa place en bas, zone sûre du téléphone comprise, et les toasts passent au-dessus d'elle.
+- **L'orbe de la conversation (56 px)**, au-dessus de la dernière réponse, comme chez Duet : assez grande pour que ses états se lisent. Elle réfléchit avec une étiquette en pastille (« Hublot réfléchit ») jusqu'au premier mot, parle pendant le flux, pose sa coche près du message, fait « non » en cas d'échec. Celle de l'en-tête suit le même état, en petit.
+- **Accueil** : une fois par ouverture demandée par la personne, l'orbe (variante « Bonjour ») gonfle, trace son trait et salue, puis la salutation apparaît, puis les questions, une à une (1,8 s en tout). C'est la seule séquence orchestrée du panneau ; la colonne déjà ouverte au chargement n'en joue pas, pour ne pas doubler celle de la page.
+- **Texte de la réponse** : chaque nouveau mot apparaît en fondu (280 ms) et un petit trait ondule au bout du texte pendant le flux, comme la plume qui l'écrit ; il disparaît à la fin.
+- **Mouvement réduit** : aucune transition (le panneau apparaît d'un coup), accueil et mots affichés d'emblée, orbes en pose fixe.
 
 ## 8. Écriture
 

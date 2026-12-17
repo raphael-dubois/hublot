@@ -225,7 +225,8 @@ Points clés :
   - simulation écrite jusqu'aux résultats ;
   - réponse orale enregistrée avec le micro factice de Chromium ;
   - LinkedIn simulé, mot de passe, export et suppression du compte ;
-  - le Studio : une orbe animée bouge, s'arrête hors écran, et reste immobile avec le mouvement réduit.
+  - le Studio : une orbe animée bouge, s'arrête hors écran, et reste immobile avec le mouvement réduit ;
+  - le mouvement de Hublot (`assistant-motion.spec.ts`) : la fenêtre naît de l'orbe en découpe ronde, sans fondu, et y rentre avec le focus ; l'orbe ne cache jamais la fin du tableau de bord à 1280 et 390 px ; rien ne bouge avec le mouvement réduit ; le Studio mène un faux échange et montre chaque micro-interaction (`studio-motion.spec.ts`).
 
   Le même lancement produit les captures de `assets/`.
 - **Playwright contre la vraie API** (`npm run e2e:integration`, `tests/integration/`). La configuration `playwright.integration.config.ts` démarre l'API (`cargo run`, port 8090, mode démo IA, LinkedIn avec des identifiants factices) et Vite (port 5175, mocks coupés, proxy `/api`). Il suffit que PostgreSQL tourne. Les 21 scénarios passent tous par l'interface ; l'API ne sert qu'à semer des données ou à vérifier ce que le backend a enregistré :
@@ -277,6 +278,14 @@ Pièges du sprint P7 (logo et orbe) :
 26. **Des étincelles rejouées.** Une gerbe finie valait 1 ; en quittant « Terminé », l'interpolation de 1 vers 0 la rejouait à rebours. Une gerbe finie vaut maintenant 0.
 27. **Une orbe hors écran qui calculait.** La boucle démarrait avant le premier signal de l'IntersectionObserver. Elle attend maintenant ce signal (sauf sans IntersectionObserver, dans les tests).
 
+Pièges du sprint P7 (mouvement de Hublot et micro-interactions) :
+
+28. **Une fenêtre qui laissait voir la page.** La fenêtre de Hublot apparaissait par un fondu : pendant 0,3 s, la page se voyait à travers. Elle naît maintenant de l'orbe par une découpe ronde, opaque dès la première image. Première version de cette découpe : elle animait aussi la couleur de fond depuis celle du bouton… déjà retiré de la page, donc transparent. Le fond n'est plus animé du tout.
+29. **Une orbe qui cachait du contenu.** L'orbe flottante couvrait « Ouvrir le journal » à 1280 px et le bas des pages sur téléphone. La coque expose le mode de Hublot (`data-assistant`) ; quand l'orbe flotte, le contenu lui réserve sa place en bas (zone sûre comprise) et les toasts passent au-dessus d'elle (`:has`).
+30. **Le compteur du score et les captures.** Un compteur en JavaScript aurait pu être saisi à mi-course par la capture du README. Il lit la progression de l'animation CSS de l'arc ; une animation terminée d'avance (capture, mouvement réduit) affiche aussitôt le score final.
+31. **Des éléments `fixed` dans le Studio.** La fenêtre et l'orbe de Hublot sont `fixed` : dans le Studio, elles seraient sorties du cadre. Un `transform` sur le cadre en fait leur repère, et les hauteurs passent par `--assistant-height` (100dvh par défaut).
+32. **Des refs lues pendant le rendu.** Le faux échange du Studio passait ses fonctions (qui lisent des refs) à une fonction d'assemblage pendant le rendu : la règle `react-hooks/refs` l'a refusé. L'objet est construit sur place.
+
 ## 13. L'orbe et le Studio
 
 L'orbe (`components/Orb.tsx`) est un SVG de quelques éléments : un disque de fond, deux ronds et un pont (la forme), le trait (une partie derrière la forme, une partie devant, et une copie découpée sur la forme pour sa couleur propre) et les étincelles. Elle ne passe par React qu'au changement d'une prop ; à chaque image, elle écrit directement les attributs `d` des chemins.
@@ -310,4 +319,23 @@ Le niveau sonore n'est pas une prop (elle changerait 60 fois par seconde) : l'or
 - **La page lue** : `pageContextFor(pathname)` donne le type de page et, pour une candidature ou des résultats d'entretien, son identifiant. La bande « Hublot voit cette page » le dit à la personne.
 - **Ce que garde le navigateur** : la colonne repliée ou non, et la dernière conversation ouverte (`localStorage`). Une conversation introuvable (supprimée, ou d'un autre compte) fait repartir d'une page blanche.
 - **Le backend simulé** imite le vrai, flux compris (`ReadableStream`), avec la réponse de démonstration du backend.
+
+## 15. Le mouvement de Hublot et les micro-interactions
+
+Hublot, l'assistant, est découpé en deux : `Assistant` lit les données (page ouverte, conversation, clé Gemini, prénom) et `AssistantView` les montre, dans l'une des trois dispositions. C'est ce qui permet au Studio de montrer les vrais composants avec un faux échange (`features/studio/sections/chatbot/useFakeChat.ts`, même forme que `useAssistantChat`, aucun appel réseau).
+
+| Fichier | Rôle |
+|---|---|
+| `motion/assistant/panelTransitions.ts` | ouvrir et fermer un panneau depuis un bouton rond (API Web Animations) : Métamorphose, Tracé, Horizon, Marée ; rien avec le mouvement réduit |
+| `features/assistant/AssistantView.tsx` | les trois dispositions, la transition (seulement si la personne a ouvert), le focus, le signal « réponse prête » |
+| `features/assistant/AssistantLauncher.tsx` | l'orbe repliée : respiration, réaction au survol et au focus, pastille et onde |
+| `features/assistant/LiveOrb.tsx` | l'orbe de 56 px dans la conversation, et sa pastille « Hublot réfléchit » |
+| `features/assistant/AssistantWelcome.tsx` | l'accueil, animé une fois par ouverture |
+| `features/assistant/AnswerText.tsx` | les mots en fondu et le trait au bout pendant le flux |
+| `features/assistant/motionOptions.ts` | les variantes de chaque animation et le choix de l'application (`APP_MOTION`) |
+| `motion/glyphs.ts`, `components/StrokeGlyph.tsx` | les petits traits animés : réflexion, plume, erreur qui hésite |
+| `motion/pulse.ts` | le niveau « à impulsions » de l'orbe (mots reçus), partagé par `useAssistantChat` et le Studio |
+| `components/LogoLoader.tsx`, `components/DrawnCheck.tsx` | le soleil qui se lève dans la bulle, la coche tracée |
+
+L'écran de démarrage vit dans `index.html` (HTML et CSS seulement, avant tout JavaScript) ; un test vérifie qu'il dessine bien le logo de `logoArt.ts`.
 
