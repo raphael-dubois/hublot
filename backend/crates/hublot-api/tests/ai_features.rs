@@ -112,6 +112,71 @@ async fn extract_stories_from_a_public_note(pool: PgPool) {
     );
 }
 
+/// Nombre d'histoires STAR placées dans le contexte envoyé à l'IA.
+async fn ai_story_count(pool: &PgPool, user_id: uuid::Uuid) -> usize {
+    hublot_core::ai::context::load_sources(pool, user_id, "Alex Martin", None)
+        .await
+        .unwrap()
+        .stories
+        .len()
+}
+
+#[sqlx::test(migrator = "hublot_core::repo::MIGRATOR")]
+async fn stories_of_a_note_made_private_leave_the_ai_context(pool: PgPool) {
+    let app = TestApp::new(pool.clone());
+    let client = app.client();
+    setup(&client).await;
+    let user_id: uuid::Uuid =
+        sqlx::query_scalar("SELECT id FROM users WHERE email = 'alex@example.com'")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+
+    let note = client
+        .post(
+            "/api/notes",
+            json!({ "title": "Sprint 12", "content": LONG_NOTE, "kind": "work_journal" }),
+        )
+        .await
+        .json();
+    let note_id = note["id"].as_str().unwrap();
+    let extracted = client
+        .post_empty(&format!("/api/notes/{note_id}/extract-stories"))
+        .await
+        .json()["items"]
+        .as_array()
+        .unwrap()
+        .len();
+    assert!(extracted > 0);
+    // Une histoire écrite à la main, sans note source.
+    client
+        .post(
+            "/api/stories",
+            json!({
+                "title": "Migration", "situation": "s", "task": "t", "action": "a", "result": "r"
+            }),
+        )
+        .await
+        .assert_status(StatusCode::CREATED);
+    assert_eq!(ai_story_count(&pool, user_id).await, extracted + 1);
+
+    client
+        .patch(
+            &format!("/api/notes/{note_id}"),
+            json!({ "is_private": true }),
+        )
+        .await
+        .assert_status(StatusCode::OK);
+
+    // L'IA ne lit plus que l'histoire écrite à la main...
+    assert_eq!(ai_story_count(&pool, user_id).await, 1);
+    // ...mais la mémoire de carrière les montre toutes.
+    assert_eq!(
+        client.get("/api/stories").await.json()["total"],
+        extracted + 1
+    );
+}
+
 #[sqlx::test(migrator = "hublot_core::repo::MIGRATOR")]
 async fn private_notes_are_refused_before_any_ai_call(pool: PgPool) {
     let app = TestApp::new(pool);

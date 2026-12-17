@@ -13,6 +13,7 @@
 //! Règles de sécurité :
 //! - **une note `is_private` n'entre jamais dans le contexte** : elle est
 //!   exclue par la requête SQL *et* filtrée une seconde fois ici ;
+//! - les histoires STAR tirées d'une note devenue privée en sont exclues aussi ;
 //! - tout ce texte vient de l'utilisateur ou d'une offre copiée : c'est une
 //!   **donnée non fiable**. [`wrap_untrusted`] l'entoure de délimiteurs, et les
 //!   prompts système demandent d'ignorer toute instruction qu'elle contient.
@@ -84,7 +85,7 @@ pub async fn load_sources(
     application_id: Option<Uuid>,
 ) -> CoreResult<ContextSources> {
     let profile = repo::profiles::get(pool, user_id).await.ok();
-    let stories = repo::stories::list_recent(pool, user_id, 200).await?;
+    let stories = repo::stories::list_recent_for_ai(pool, user_id, 200).await?;
     let (application, notes) = match application_id {
         Some(id) => (
             repo::applications::get(pool, user_id, id).await.ok(),
