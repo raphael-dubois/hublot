@@ -18,8 +18,6 @@ import {
 } from '../../../api/interviews';
 import { useConfig } from '../../../api/system';
 import type { MockInterviewDetail, Turn } from '../../../api/types';
-import { Porthole, type PortholeState } from '../../../components/Porthole';
-import { hourForKind } from '../../../components/portholeHours';
 import { Button } from '../../../design/components/Button';
 import { ConfirmDialog } from '../../../design/components/ConfirmDialog';
 import { Spinner } from '../../../design/components/Spinner';
@@ -29,13 +27,22 @@ import { mockKindLabels } from '../../../lib/labels';
 import { canSpeak } from '../../../lib/speech';
 import { quoteFr } from '../../../lib/typography';
 import { useDocumentTitle } from '../../../lib/useDocumentTitle';
+import { usePrefersReducedMotion } from '../../../motion/usePrefersReducedMotion';
 import { platform } from '../../../platform';
 import { type PlaybackHandle, playQuestion } from '../audio/playback';
 import { AnswerRecorder, MicrophoneError } from '../audio/recorder';
 import { DEFAULT_MAX_AUDIO_BYTES, oversizedAnswerError } from '../audio/sizeLimit';
 import { LevelMeter } from '../LevelMeter';
 import styles from './InterviewRoom.module.css';
+import { RecruiterOrb } from './RecruiterOrb';
+import { recruiterOrbFor } from './recruiterOrb';
 import { type AnswerMode, initialRoomState, roomReducer } from './roomMachine';
+import { roomOrbView } from './roomOrb';
+import { useRecruiterLevel } from './useRecruiterLevel';
+
+/** Temps laissé à la coche « Bilan prêt » avant d'ouvrir les résultats (ms). */
+const DONE_HOLD_MS = 1300;
+const DONE_HOLD_REDUCED_MS = 500;
 
 interface RoomLocationState {
   /** Première question renvoyée par `POST /api/mock-interviews`, avec son audio. */
@@ -130,11 +137,14 @@ function Room({ interview, initialTurn, initialMode, maxAnswerSeconds, maxAudioB
   const [notice, setNotice] = useState<string | null>(null);
   const [confirmStop, setConfirmStop] = useState(false);
   const [finishError, setFinishError] = useState<unknown>(null);
+  const [finished, setFinished] = useState(false);
+  const reducedMotion = usePrefersReducedMotion();
   const playbackRef = useRef<PlaybackHandle | null>(null);
   const recorderRef = useRef<AnswerRecorder | null>(null);
   const primaryRef = useRef<HTMLButtonElement | null>(null);
 
   const { name, role } = interview.interviewer;
+  const recruiterOrb = useMemo(() => recruiterOrbFor(interview.kind), [interview.kind]);
   const results = `/app/interviews/${interview.id}/results`;
   const voiceAvailable = platform.supportsVoiceCapture;
 
@@ -183,12 +193,17 @@ function Room({ interview, initialTurn, initialMode, maxAnswerSeconds, maxAudioB
         toast.info("Entretien arrêté avant la première réponse : il n'est pas noté.");
         await navigate('/app/interviews', { replace: true });
       } else {
+        // L'orbe pose sa coche « Bilan prêt » un instant, puis les résultats s'ouvrent.
+        setFinished(true);
+        await new Promise((resolve) =>
+          window.setTimeout(resolve, reducedMotion ? DONE_HOLD_REDUCED_MS : DONE_HOLD_MS),
+        );
         await navigate(results, { replace: true });
       }
     } catch (error) {
       setFinishError(error);
     }
-  }, [finishMutation, interview.id, navigate, results, toast]);
+  }, [finishMutation, interview.id, navigate, reducedMotion, results, toast]);
 
   // --- Envoi d'une réponse ---------------------------------------------------
   const send = useCallback(
@@ -296,20 +311,12 @@ function Room({ interview, initialTurn, initialMode, maxAnswerSeconds, maxAudioB
   });
 
   // --- Affichage -------------------------------------------------------------
-  const portholeState: PortholeState =
-    state.phase === 'speaking'
-      ? 'speaking'
-      : state.phase === 'recording'
-        ? 'listening'
-        : state.phase === 'sending' || state.phase === 'deliberating'
-          ? 'thinking'
-          : 'idle';
-
-  const getLevel = useCallback(() => {
-    if (state.phase === 'speaking') return playbackRef.current?.getLevel() ?? 0;
-    if (state.phase === 'recording') return recorderRef.current?.getLevel() ?? 0;
-    return 0;
-  }, [state.phase]);
+  const orbView = roomOrbView({
+    phase: state.phase,
+    finished,
+    finishFailed: finishError !== null,
+  });
+  const getLevel = useRecruiterLevel(state.phase, recruiterOrb.voiceSeed, playbackRef, recorderRef);
   const getMicLevel = useCallback(() => recorderRef.current?.getLevel() ?? 0, []);
 
   const statusText: Record<typeof state.phase, string> = {
@@ -334,13 +341,21 @@ function Room({ interview, initialTurn, initialMode, maxAnswerSeconds, maxAudioB
     return (
       <div className={styles.room}>
         <div className={styles.center}>
-          <div className={styles.portholeSmall}>
-            <Porthole hour={hourForKind[interview.kind]} tone="night" state="thinking" />
-          </div>
+          <RecruiterOrb
+            className={styles.orbSmall}
+            orb={recruiterOrb}
+            state={orbView.state}
+            caption={orbView.caption}
+            size={176}
+          />
           <p className={styles.bigLine} role="status" aria-live="polite">
-            {name} délibère…
+            {finished ? 'Votre bilan est prêt.' : `${name} délibère…`}
           </p>
-          <p className={styles.muted}>Votre bilan arrive dans quelques secondes.</p>
+          <p className={styles.muted}>
+            {finished
+              ? 'Ouverture de vos résultats…'
+              : 'Votre bilan arrive dans quelques secondes.'}
+          </p>
           {finishError !== null && (
             <div className={styles.errorBox} role="alert">
               <p>{errorMessage(finishError)}</p>
@@ -378,14 +393,13 @@ function Room({ interview, initialTurn, initialMode, maxAnswerSeconds, maxAudioB
       </header>
 
       <main className={styles.stage}>
-        <div className={styles.porthole}>
-          <Porthole
-            hour={hourForKind[interview.kind]}
-            tone="night"
-            state={portholeState}
-            getLevel={getLevel}
-          />
-        </div>
+        <RecruiterOrb
+          className={styles.orb}
+          orb={recruiterOrb}
+          state={orbView.state}
+          caption={orbView.caption}
+          getLevel={getLevel}
+        />
         <p className={styles.interviewer}>
           {name}, {role.charAt(0).toLowerCase() + role.slice(1)}
         </p>

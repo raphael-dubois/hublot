@@ -75,6 +75,10 @@ test('a written mock interview goes from preparation to results', async ({ page 
     "Un désaccord sur l'architecture bloquait l'équipe : j'ai organisé un atelier, comparé deux options chiffrées, et nous avons livré à temps.",
   );
   await expect(page.getByText('Claire délibère…')).toBeVisible();
+  // L'orbe de Claire réfléchit, puis pose sa coche quand le bilan est prêt.
+  const orb = page.locator('svg[data-state][data-variant="morning"]');
+  await expect(orb).toHaveAttribute('data-state', 'thinking');
+  await expect(orb).toHaveAttribute('data-state', 'done', { timeout: 15_000 });
   await expect(page).toHaveURL(/\/results$/, { timeout: 15_000 });
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Bilan : entretien RH');
   await expect(page.getByRole('img', { name: /Score global : \d+ sur 100/ })).toBeVisible();
@@ -125,6 +129,10 @@ test.describe('voice answers', () => {
 
     await answer.click();
     await expect(page.getByText('Thomas vous écoute')).toBeVisible();
+    await expect(page.locator('svg[data-state][data-variant="noon"]')).toHaveAttribute(
+      'data-state',
+      'listening',
+    );
     await page.waitForTimeout(1500);
     // Le backend refuse tout fichier qui n'est pas un WAV mono 16 kHz 16 bits (415).
     const upload = page.waitForResponse((r) => r.url().endsWith('/answer'));

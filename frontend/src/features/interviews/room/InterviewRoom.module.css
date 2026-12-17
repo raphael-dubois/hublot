@@ -1,4 +1,4 @@
-/* Salle d'entretien : plein écran, mode nuit, tout est centré sur le hublot. */
+/* Salle d'entretien : plein écran, mode nuit, tout est centré sur l'orbe du recruteur. */
 .room {
   --focus-ring: 3px solid var(--cire);
 
@@ -49,12 +49,12 @@
   text-align: center;
 }
 
-.porthole {
+.orb {
   width: min(19rem, 40vh, 72vw);
 }
 
-.portholeSmall {
-  width: 8rem;
+.orbSmall {
+  width: 11rem;
 }
 
 .interviewer {
@@ -225,7 +225,7 @@
 }
 
 @media (max-height: 40rem) {
-  .porthole {
+  .orb {
     width: min(12rem, 30vh);
   }
 

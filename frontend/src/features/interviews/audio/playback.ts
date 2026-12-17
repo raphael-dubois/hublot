@@ -1,8 +1,13 @@
 /**
  * Lecture de la question du recruteur. Si le backend envoie `question_audio`
  * (WAV en base64), on le décode en `Blob` et on le lit avec un élément
- * `<audio>` relié à un analyseur Web Audio (pour animer le hublot). Sinon,
+ * `<audio>` relié à un analyseur Web Audio (pour animer l'orbe). Sinon,
  * on lit `question_text` avec la synthèse vocale du navigateur.
+ *
+ * Le niveau sonore n'est mesuré que dans le premier cas (`levelSource:
+ * 'measured'`). La synthèse vocale ne donne pas accès au signal : son niveau
+ * n'est qu'une estimation (`'estimated'`), que la salle remplace par une voix
+ * simulée réaliste.
  */
 import type { Language, QuestionAudio, Turn } from '../../../api/types';
 import { speak } from '../../../lib/speech';
@@ -13,6 +18,8 @@ export interface PlaybackHandle {
   done: Promise<void>;
   stop: () => void;
   getLevel: () => number;
+  /** `measured` : niveau lu sur le signal ; `estimated` : approximation sans signal. */
+  levelSource: 'measured' | 'estimated';
 }
 
 /** Décode un audio base64 du contrat en `Blob` lisible. */
@@ -59,6 +66,7 @@ function playAudio(audio: QuestionAudio): PlaybackHandle {
       finish();
     },
     getLevel: () => (level ? level() : 0.5),
+    levelSource: level ? 'measured' : 'estimated',
   };
 }
 
@@ -66,5 +74,10 @@ function playAudio(audio: QuestionAudio): PlaybackHandle {
 export function playQuestion(turn: Turn, language: Language): PlaybackHandle {
   if (turn.question_audio) return playAudio(turn.question_audio);
   const speech = speak(turn.question_text, language);
-  return { done: speech.done, stop: speech.cancel, getLevel: speech.getLevel };
+  return {
+    done: speech.done,
+    stop: speech.cancel,
+    getLevel: speech.getLevel,
+    levelSource: 'estimated',
+  };
 }
