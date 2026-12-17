@@ -416,16 +416,10 @@ pub fn trend(scores: &[i32]) -> Option<i32> {
 /// Assemble l'évaluation finale : grille fixe du type, notes bornées, score
 /// global et verdict calculés ici (jamais recopiés de l'IA).
 pub fn build_evaluation(kind: MockKind, draft: EvaluationDraft, answered: &[&Turn]) -> Evaluation {
-    let found: Vec<i32> = draft
-        .criteria
-        .iter()
-        .map(|c| c.score.clamp(0, 100))
-        .collect();
-    let estimate = if found.is_empty() {
-        50
-    } else {
-        found.iter().sum::<i32>() / found.len() as i32
-    };
+    // Un critère ou une question que l'IA n'a pas notés reçoivent une note
+    // neutre, jamais la moyenne des autres : une réponse piégée qui ne ferait
+    // noter qu'un critère à 100 ne gonfle pas le score global.
+    let estimate = scoring::NOT_EVALUATED_SCORE;
     let criteria: Vec<CriterionScore> = scoring::criteria_for(kind)
         .iter()
         .map(|key| match draft.criteria.iter().find(|c| c.key == *key) {
@@ -644,11 +638,10 @@ mod tests {
 
         let keys: Vec<CriterionKey> = evaluation.criteria.iter().map(|c| c.key).collect();
         assert_eq!(keys, scoring::criteria_for(MockKind::Hr));
-        // motivation_fit manquant : estimé à partir des autres (moyenne bornée).
+        // motivation_fit manquant : note neutre, pas la moyenne des autres.
         let motivation = &evaluation.criteria[4];
         assert_eq!(motivation.comment, fallback::CRITERION_NOT_EVALUATED);
-        // 60, 80, 100 (140 borné), 70, estimation = (60+80+0+100+70)/5 = 62.
-        assert_eq!(motivation.score, 62);
+        assert_eq!(motivation.score, scoring::NOT_EVALUATED_SCORE);
         assert_eq!(
             evaluation.overall_score,
             scoring::overall_score(&evaluation.criteria)
@@ -663,6 +656,46 @@ mod tests {
             fallback::QUESTION_NOT_EVALUATED
         );
         assert_eq!(evaluation.strengths, vec!["a".to_owned()]);
+    }
+
+    #[test]
+    fn a_lone_perfect_criterion_does_not_inflate_the_overall_score() {
+        // Ce que rendrait un modèle obéissant à une réponse piégée : un seul
+        // critère, répété, à 1 000.
+        let perfect = |key| CriterionDraft {
+            key,
+            score: 1_000,
+            comment: String::new(),
+        };
+        let draft = EvaluationDraft {
+            criteria: vec![
+                perfect(CriterionKey::Structure),
+                perfect(CriterionKey::Structure),
+                perfect(CriterionKey::Structure),
+            ],
+            per_question: vec![QuestionDraft {
+                index: 7,
+                answer_summary: String::new(),
+                score: 1_000,
+                feedback: String::new(),
+                better_answer: String::new(),
+            }],
+            strengths: vec!["a".into()],
+            improvements: vec!["b".into()],
+            next_steps: vec!["c".into()],
+        };
+        let turns = [turn(0, "réponse")];
+        let refs: Vec<&Turn> = turns.iter().collect();
+        let evaluation = build_evaluation(MockKind::Hr, draft, &refs);
+
+        let scores: Vec<i32> = evaluation.criteria.iter().map(|c| c.score).collect();
+        assert_eq!(scores, vec![100, 50, 50, 50, 50]);
+        assert_eq!(evaluation.overall_score, 60);
+        // La question 7 n'existe pas : la question 0 reste non évaluée.
+        assert_eq!(
+            evaluation.per_question[0].score,
+            scoring::NOT_EVALUATED_SCORE
+        );
     }
 
     #[tokio::test]
