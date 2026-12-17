@@ -1,0 +1,106 @@
+/*
+ * La coche se trace (stroke-dashoffset, longueur normalisée à 1), puis les
+ * étincelles sortent du cercle et se résorbent. L'état de base est l'état
+ * final : sans animation (mouvement réduit), la coche est entière et les
+ * étincelles invisibles.
+ */
+.check {
+  display: inline-block;
+  flex: none;
+  overflow: visible;
+  vertical-align: middle;
+}
+
+.tick {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: 0;
+  animation: draw 420ms var(--ease-tide) 60ms both;
+}
+
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+/* « Coche et étincelles » : huit petits traits Ciré, un sur deux plus court. */
+.sparks path {
+  fill: none;
+  stroke: var(--cire);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: -1;
+  transform-box: view-box;
+  transform-origin: 16px 16px;
+  transform: rotate(var(--angle));
+  animation: spark 620ms var(--ease-tide) 380ms both;
+}
+
+.sparks path:nth-child(even) {
+  animation-delay: 440ms;
+}
+
+@keyframes spark {
+  0% {
+    stroke-dashoffset: 1;
+    transform: rotate(var(--angle)) translateY(1.5px);
+  }
+  45% {
+    stroke-dashoffset: 0;
+  }
+  100% {
+    stroke-dashoffset: -1;
+    transform: rotate(var(--angle)) translateY(-2.5px);
+  }
+}
+
+/* « Hublot » : le cercle se trace d'abord, puis la coche. */
+.ring {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: 0;
+  opacity: 0.6;
+  animation: draw 520ms var(--ease-tide) both;
+}
+
+.check[data-variant='ring'] .tick {
+  animation-delay: 380ms;
+}
+
+/* « Soleil » : un disque Ciré se lève sous la coche, tracée en Encre. */
+.sun {
+  fill: var(--cire);
+  transform-box: view-box;
+  transform-origin: 16px 16px;
+  animation: sun-pop 460ms var(--ease-tide) both;
+}
+
+.check[data-variant='sun'] .tick {
+  stroke: var(--ink);
+  stroke-width: 3;
+  animation-delay: 220ms;
+}
+
+@keyframes sun-pop {
+  from {
+    transform: scale(0.2);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tick,
+  .ring,
+  .sun,
+  .sparks path {
+    animation: none !important;
+  }
+}

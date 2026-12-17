@@ -9,6 +9,16 @@
   grid-template-columns: var(--shell-rail) minmax(0, 1fr) var(--assistant-column);
 }
 
+/*
+ * L'orbe repliée flotte en bas à droite : le contenu lui réserve sa place,
+ * pour que la fin d'une page (un lien, un bouton) ne passe jamais dessous.
+ */
+.shell[data-assistant='launcher'] .content {
+  padding-bottom: calc(
+    var(--assistant-orb) + 2 * var(--space-5) + env(safe-area-inset-bottom, 0px)
+  );
+}
+
 .rail {
   position: sticky;
   top: 0;

@@ -12,9 +12,76 @@
     <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <title>Hublot</title>
+    <!--
+      Écran de démarrage (DESIGN.md, section 7) : seulement au premier chargement,
+      le temps que le code arrive. Il n'apparaît qu'après 200 ms (un chargement
+      rapide ne montre rien), puis le soleil se lève une fois dans la bulle.
+      React le remplace par le premier écran ; FullPageLoader reprend le même
+      logo, à la même place.
+    -->
+    <style>
+      .hublot-splash {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        animation: hublot-splash-in 160ms linear 200ms both;
+      }
+      .hublot-splash svg {
+        display: block;
+      }
+      .hublot-splash [data-part='sun'] {
+        transform-box: fill-box;
+        animation: hublot-splash-sun 900ms cubic-bezier(0.2, 0.7, 0.2, 1) 260ms both;
+      }
+      .hublot-splash p {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+      @keyframes hublot-splash-in {
+        from {
+          opacity: 0;
+        }
+      }
+      @keyframes hublot-splash-sun {
+        from {
+          transform: translateY(102%);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .hublot-splash [data-part='sun'] {
+          animation: none;
+        }
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="hublot-splash" role="status">
+        <svg viewBox="0 0 512 512" width="72" height="72" aria-hidden="true" focusable="false">
+          <path data-part="sky" fill="#E4EEF1" d="M74 250A190 190 0 0 1 454 250Z" />
+          <path data-part="sun" fill="#FFC933" d="M181 250A86 86 0 1 1 347 250Z" />
+          <path
+            data-part="seaDeep"
+            fill="#134A62"
+            d="M454 250L74 250A190 190 0 0 0 94.5 332L96 339L81 432.5L186.5 421.5L193 422.5A190 190 0 0 0 454 250Z"
+          />
+          <path data-part="sea" fill="#1B5E7B" d="M112.5 250A169 169 0 0 0 451 250Z" />
+          <rect data-part="glint" x="287" y="257" width="78.5" height="18" rx="9" fill="#FFFFFF" />
+          <path
+            data-part="bubble"
+            fill="#10293A"
+            fill-rule="evenodd"
+            d="M43.5 311.5A230 230 0 1 1 214 470.5Q185.5 462 155.5 466L62 479Q26.5 483.5 33 448L48.5 369Q54 339.5 43.5 311.5ZM102 319.5A178 178 0 1 1 205 414Q192 409 178 410.5L99 421.5Q91 422.5 92.5 414.5L105.5 346Q108 332 102 319.5Z"
+          />
+        </svg>
+        <p>Chargement de Hublot…</p>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -1,0 +1,116 @@
+/**
+ * Le mouvement de Hublot : orbe de la conversation et sa pastille, mots qui
+ * arrivent avec un trait au bout, accueil animé une fois par ouverture,
+ * signal « réponse prête » sur l'orbe repliée.
+ */
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
+import { MemoryRouter } from 'react-router';
+import { describe, expect, it, vi } from 'vitest';
+import type { AssistantMessage } from '../../api/types';
+import { AnswerText } from './AnswerText';
+import { AssistantView } from './AssistantView';
+import { LiveOrb } from './LiveOrb';
+import { launcherLabel } from './motionOptions';
+import type { AssistantChat, ChatPhase } from './useAssistantChat';
+import type { AssistantMode } from './useAssistantDock';
+
+function message(role: AssistantMessage['role'], content: string): AssistantMessage {
+  return { id: content, conversation_id: 'c', role, content, page: null, created_at: '' };
+}
+
+function chatIn(phase: ChatPhase, messages: AssistantMessage[] = []): AssistantChat {
+  const orbState = phase;
+  return {
+    conversationId: messages.length ? 'c' : null,
+    conversation: null,
+    loading: false,
+    messages,
+    pending: null,
+    phase,
+    busy: phase === 'thinking' || phase === 'speaking',
+    error: null,
+    orbState,
+    getLevel: () => 0,
+    send: vi.fn(() => Promise.resolve()),
+    retry: vi.fn(),
+    dismissError: vi.fn(),
+    open: vi.fn(),
+  };
+}
+
+function Harness({ initial, phase }: { initial: AssistantMode; phase: ChatPhase }) {
+  const [mode, setMode] = useState<AssistantMode>(initial);
+  return (
+    <MemoryRouter>
+      <AssistantView
+        mode={mode}
+        compact={false}
+        chat={chatIn(
+          phase,
+          phase === 'done' ? [message('user', 'Q'), message('assistant', 'R')] : [],
+        )}
+        page={{ ref: { kind: 'dashboard' }, label: "Aujourd'hui" }}
+        needsKey={false}
+        firstName="Alex"
+        renderHistory={() => null}
+        onOpen={() => setMode(initial === 'docked' ? 'docked' : 'floating')}
+        onClose={() => setMode('launcher')}
+        titleId="t"
+      />
+    </MemoryRouter>
+  );
+}
+
+describe('the motion of Hublot', () => {
+  it('names the folded orb after what Hublot is doing', () => {
+    expect(launcherLabel(false, false)).toBe("Ouvrir Hublot, l'assistant");
+    expect(launcherLabel(true, false)).toBe('Ouvrir Hublot, qui répond');
+    expect(launcherLabel(false, true)).toBe('Ouvrir Hublot, sa réponse est prête');
+  });
+
+  it('signals an answer that arrived while the window was closed, until it opens', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<Harness initial="launcher" phase="thinking" />);
+    expect(screen.getByRole('button', { name: 'Ouvrir Hublot, qui répond' })).toBeInTheDocument();
+    rerender(<Harness initial="launcher" phase="done" />);
+    const orb = screen.getByRole('button', { name: 'Ouvrir Hublot, sa réponse est prête' });
+    expect(orb).toHaveAttribute('data-ready', 'dot');
+
+    await user.click(orb);
+    await user.click(screen.getByRole('button', { name: 'Fermer Hublot' }));
+    expect(screen.getByRole('button', { name: "Ouvrir Hublot, l'assistant" })).toHaveFocus();
+  });
+
+  it('animates the welcome once the person opens Hublot, not on page load', async () => {
+    const user = userEvent.setup();
+    const { container } = render(<Harness initial="docked" phase="idle" />);
+    expect(container.querySelector('[data-welcome]')).not.toHaveAttribute('data-animate');
+
+    await user.click(screen.getByRole('button', { name: 'Replier Hublot' }));
+    await user.click(screen.getByRole('button', { name: "Ouvrir Hublot, l'assistant" }));
+    expect(container.querySelector('[data-welcome]')).toHaveAttribute('data-animate');
+    expect(screen.getByRole('textbox', { name: 'Écrire à Hublot' })).toHaveFocus();
+  });
+
+  it('thinks out loud with a pill under the conversation orb', () => {
+    const { rerender, container } = render(<LiveOrb state="thinking" />);
+    expect(screen.getByText('Hublot réfléchit')).toBeInTheDocument();
+    rerender(<LiveOrb state="thinking" label="writing" />);
+    expect(container.querySelector('svg[data-glyph="writing"]')).not.toBeNull();
+    rerender(<LiveOrb state="done" />);
+    expect(screen.queryByText('Hublot réfléchit')).toBeNull();
+  });
+
+  it('writes the answer word by word with a stroke at its end, then settles', () => {
+    const { container, rerender } = render(
+      <AnswerText text={'Relancez - vite.\n\n- Atelier Nord'} streaming />,
+    );
+    expect(container.querySelectorAll('span[class*="word"]').length).toBeGreaterThan(2);
+    expect(container.querySelector('li svg[data-glyph="quill"]')).not.toBeNull();
+    rerender(<AnswerText text={'Relancez - vite.\n\n- Atelier Nord'} />);
+    expect(container.querySelector('svg')).toBeNull();
+    expect(container.querySelectorAll('span[class*="word"]')).toHaveLength(0);
+  });
+});

@@ -6,122 +6,46 @@
  * - téléphone (< 48rem) : la fenêtre prend tout l'écran.
  *
  * La conversation reste la même d'un mode à l'autre. La salle d'entretien, hors
- * de la coque, n'a pas d'assistant.
+ * de la coque, n'a pas d'assistant. Ce composant lit les données (page
+ * ouverte, conversation, clé Gemini, prénom) ; `AssistantView` les montre.
  */
-import { type KeyboardEvent, useEffect, useId, useRef } from 'react';
+import { useId } from 'react';
 import { useLocation } from 'react-router';
-import { Orb } from '../../components/Orb';
-import styles from './Assistant.module.css';
-import { AssistantPanel } from './AssistantPanel';
+import { useAiSettings } from '../../api/ai';
+import { useMe } from '../../api/auth';
+import { useMediaQuery } from '../../lib/useMediaQuery';
+import { History } from './AssistantPanel';
+import { AssistantView } from './AssistantView';
 import { pageContextFor } from './pageContext';
 import type { AssistantDock } from './useAssistantDock';
-import { type AssistantChat, useAssistantChat } from './useAssistantChat';
+import { useAssistantChat } from './useAssistantChat';
 
-/** Annonce en texte de ce que fait l'orbe (elle-même décorative). */
-function announcement(chat: AssistantChat): string {
-  switch (chat.phase) {
-    case 'thinking':
-      return 'Hublot réfléchit.';
-    case 'speaking':
-      return 'Hublot répond.';
-    case 'done': {
-      const last = chat.messages[chat.messages.length - 1];
-      return last?.role === 'assistant'
-        ? `Hublot a répondu : ${last.content}`
-        : 'Hublot a répondu.';
-    }
-    default:
-      return '';
-  }
-}
+/** En dessous, la fenêtre de Hublot prend tout l'écran. */
+export const COMPACT_QUERY = '(max-width: 48rem)';
 
 export function Assistant({ dock }: { dock: AssistantDock }) {
   const { pathname } = useLocation();
   const page = pageContextFor(pathname);
   const chat = useAssistantChat(page.ref);
   const titleId = useId();
-  const composerRef = useRef<HTMLTextAreaElement>(null);
-  const launcherRef = useRef<HTMLButtonElement>(null);
-  // Le focus suit la personne : dans la zone d'écriture à l'ouverture, sur
-  // l'orbe à la fermeture. Rien ne bouge au premier affichage.
-  const focusAfter = useRef<'composer' | 'launcher' | null>(null);
-
-  useEffect(() => {
-    const target = focusAfter.current;
-    focusAfter.current = null;
-    if (target === 'composer') composerRef.current?.focus();
-    else if (target === 'launcher') launcherRef.current?.focus();
-  }, [dock.mode]);
-
-  const open = () => {
-    focusAfter.current = 'composer';
-    dock.open();
-  };
-  const close = () => {
-    focusAfter.current = 'launcher';
-    dock.close();
-  };
-
-  const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key === 'Escape' && dock.mode === 'floating') {
-      event.stopPropagation();
-      close();
-    }
-  };
-
-  const panel = (variant: 'docked' | 'floating', closeLabel: string) => (
-    <AssistantPanel
-      chat={chat}
-      page={page}
-      variant={variant}
-      titleId={titleId}
-      closeLabel={closeLabel}
-      onClose={close}
-      composerRef={composerRef}
-    />
-  );
+  const compact = useMediaQuery(COMPACT_QUERY);
+  const { data: ai } = useAiSettings();
+  const { data: user } = useMe();
+  const needsKey = ai !== undefined && !ai.has_own_key && !ai.mock_mode;
+  const firstName = user?.display_name.trim().split(/\s+/)[0] ?? '';
 
   return (
-    <>
-      <p className="visually-hidden" role="status" aria-live="polite">
-        {announcement(chat)}
-      </p>
-
-      {dock.mode === 'docked' && (
-        <aside className={styles.column} aria-label="Hublot, l'assistant">
-          {panel('docked', 'Replier Hublot')}
-        </aside>
-      )}
-
-      {dock.mode === 'floating' && (
-        <div
-          className={styles.floating}
-          role="dialog"
-          aria-modal="false"
-          aria-labelledby={titleId}
-          onKeyDown={onKeyDown}
-        >
-          {panel('floating', 'Fermer Hublot')}
-        </div>
-      )}
-
-      {dock.mode === 'launcher' && (
-        <button
-          ref={launcherRef}
-          type="button"
-          className={styles.launcher}
-          aria-label={chat.busy ? 'Ouvrir Hublot, qui répond' : "Ouvrir Hublot, l'assistant"}
-          onClick={open}
-        >
-          <Orb
-            state={chat.orbState}
-            getLevel={chat.getLevel}
-            tone="day"
-            size={52}
-            backdrop={false}
-          />
-        </button>
-      )}
-    </>
+    <AssistantView
+      mode={dock.mode}
+      compact={compact}
+      chat={chat}
+      page={page}
+      needsKey={needsKey}
+      firstName={firstName}
+      renderHistory={(onOpen) => <History chat={chat} onOpen={onOpen} />}
+      onOpen={dock.open}
+      onClose={dock.close}
+      titleId={titleId}
+    />
   );
 }

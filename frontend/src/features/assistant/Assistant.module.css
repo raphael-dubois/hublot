@@ -7,71 +7,101 @@
 
 /* --- Modes ---------------------------------------------------------------- */
 
+/* `--assistant-width` et `--assistant-height` : la fenêtre du navigateur, ou le cadre du Studio. */
+
 .column {
   position: sticky;
   top: 0;
-  height: 100dvh;
+  height: var(--assistant-height, 100dvh);
   border-left: 1px solid var(--line);
   background: var(--paper);
 }
 
+/*
+ * Fenêtre flottante. Pas de fondu à l'ouverture : elle naît de l'orbe, opaque
+ * dès la première image (AssistantView, Métamorphose).
+ */
 .floating {
   position: fixed;
   right: var(--space-5);
   bottom: var(--space-5);
   z-index: 30;
   display: flex;
-  width: min(24rem, calc(100vw - 2 * var(--space-5)));
-  height: min(37.5rem, calc(100dvh - 2 * var(--space-5)));
+  width: min(24rem, calc(var(--assistant-width, 100vw) - 2 * var(--space-5)));
+  height: min(37.5rem, calc(var(--assistant-height, 100dvh) - 2 * var(--space-5)));
   border: 1px solid var(--line);
   border-radius: var(--radius-surface);
   background: var(--paper);
   box-shadow: var(--shadow-float);
-  animation: rise var(--dur-panel) var(--ease-tide);
 }
 
-@keyframes rise {
-  from {
-    opacity: 0;
-    transform: translateY(0.5rem);
-  }
+/* Téléphone : la fenêtre prend tout l'écran. */
+.floating[data-compact] {
+  inset: 0;
+  width: auto;
+  height: auto;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
 }
 
-.launcher {
+/*
+ * La place de l'orbe repliée, toujours là : l'orbe s'y tient, et la fenêtre
+ * ou la colonne en partent et y reviennent. Au-dessus de la zone sûre du
+ * téléphone ; le contenu de la page lui réserve sa place (AppShell).
+ */
+.orbSpot {
   position: fixed;
   right: var(--space-5);
-  bottom: var(--space-5);
-  z-index: 30;
-  display: grid;
-  place-items: center;
-  width: 4rem;
-  height: 4rem;
-  padding: 0;
-  border: 1.5px solid var(--line);
-  border-radius: 50%;
-  background: var(--paper);
-  box-shadow: var(--shadow-float);
-  transition: border-color var(--dur-quick) var(--ease-tide);
+  bottom: calc(var(--space-5) + env(safe-area-inset-bottom, 0px));
+  z-index: 31;
+  width: var(--assistant-orb, 4rem);
+  height: var(--assistant-orb, 4rem);
+  pointer-events: none;
 }
 
-.launcher:hover {
-  border-color: var(--sea);
+.orbSpot[data-compact] {
+  right: var(--space-4);
+  bottom: calc(var(--space-4) + env(safe-area-inset-bottom, 0px));
 }
 
-@media (max-width: 48rem) {
-  .floating {
-    inset: 0;
-    width: auto;
-    height: auto;
-    border: 0;
-    border-radius: 0;
-    box-shadow: none;
-  }
+.orbSpot > * {
+  pointer-events: auto;
+}
 
-  .launcher {
-    right: var(--space-4);
-    bottom: var(--space-4);
-  }
+/* « Tracé » : le contour dessiné par le trait, au-dessus de tout, puis effacé. */
+.outline {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.outline path {
+  fill: none;
+  stroke: var(--sea);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-dasharray: 1 1;
+  opacity: 0;
+}
+
+/* « Horizon » : la ligne d'où s'ouvre le panneau. */
+.horizon {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  left: 0;
+  z-index: 2;
+  height: 2px;
+  margin-top: -1px;
+  background: var(--sea);
+  opacity: 0;
+  pointer-events: none;
+  transform-origin: 100% 50%;
 }
 
 /* --- Panneau -------------------------------------------------------------- */
@@ -92,7 +122,15 @@
 }
 
 .headerOrb {
+  display: grid;
   flex: none;
+  line-height: 0;
+  transition: opacity var(--dur-panel) var(--ease-tide);
+}
+
+/* Pendant l'accueil, l'orbe de l'accueil suffit : celle de l'en-tête attend. */
+.headerOrb[data-hidden] {
+  opacity: 0;
 }
 
 .title {
@@ -219,6 +257,68 @@
   font-style: italic;
 }
 
+/*
+ * L'orbe de la conversation (56 px), au-dessus de la dernière réponse :
+ * assez grande pour que ses états se lisent (boucles, dédoublement, coche).
+ */
+.liveRow {
+  display: flex;
+  margin-bottom: calc(-1 * var(--space-3));
+}
+
+.liveOrb {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  margin-left: -6px;
+}
+
+/* L'étiquette en pastille sous l'orbe pendant la réflexion, comme chez Duet. */
+.pill {
+  margin-left: 6px;
+  padding: 0.125rem var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--sky);
+  color: var(--ink-muted);
+  font-size: var(--step--1);
+  animation: pill-in var(--dur-panel) var(--ease-tide) both;
+}
+
+.liveOrb .thinking {
+  margin-left: 6px;
+}
+
+.thinkingGlyph {
+  margin-left: 8px;
+  color: var(--sea);
+}
+
+@keyframes pill-in {
+  from {
+    transform: translateY(-0.25rem);
+    opacity: 0;
+  }
+}
+
+/* Pendant le flux : chaque nouveau mot apparaît en fondu… */
+.word {
+  animation: word-in 280ms var(--ease-tide) both;
+}
+
+@keyframes word-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* … et un petit trait ondule au bout du texte (pas un curseur qui clignote). */
+.quill {
+  margin-left: 0.2em;
+  color: var(--sea);
+  vertical-align: 0.05em;
+}
+
 .error {
   display: flex;
   flex-direction: column;
@@ -233,6 +333,70 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+}
+
+.welcomeOrb,
+.welcomeLogo {
+  display: grid;
+  justify-items: start;
+  margin-left: -6px;
+  line-height: 0;
+}
+
+.welcomeLogo {
+  margin-left: 0;
+}
+
+/*
+ * Accueil animé, une fois par ouverture : l'orbe salue (variante « Bonjour »,
+ * environ 1,9 s), puis la salutation, puis les questions, une à une.
+ */
+.welcome[data-animate] > :is(.greeting, .voice) {
+  animation: welcome-in 480ms var(--ease-tide) both;
+}
+
+.welcome[data-animate] > .greeting {
+  animation-delay: 900ms;
+}
+
+.welcome[data-animate] > .voice {
+  animation-delay: 1050ms;
+}
+
+.welcome[data-animate] .suggestions li {
+  animation: welcome-in var(--dur-panel) var(--ease-tide) both;
+  animation-delay: 1450ms;
+}
+
+.welcome[data-animate] .suggestions li:nth-child(2) {
+  animation-delay: 1540ms;
+}
+
+.welcome[data-animate] .suggestions li:nth-child(3) {
+  animation-delay: 1630ms;
+}
+
+.welcome[data-animate] .suggestions li:nth-child(n + 4) {
+  animation-delay: 1720ms;
+}
+
+@keyframes welcome-in {
+  from {
+    transform: translateY(0.5rem);
+    opacity: 0;
+  }
+}
+
+/* « Soleil dans la bulle » : le soleil se lève une fois dans le logo. */
+.welcome[data-animate] .welcomeLogo [data-part='sun'] {
+  transform-box: fill-box;
+  animation: sunrise 1.1s var(--ease-tide) 0.2s both;
+}
+
+@keyframes sunrise {
+  from {
+    transform: translateY(102%);
+  }
 }
 
 .greeting {
@@ -375,4 +539,14 @@
   font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pill,
+  .word,
+  .welcome[data-animate] > *,
+  .welcome[data-animate] .suggestions li,
+  .welcome[data-animate] .welcomeLogo [data-part='sun'] {
+    animation: none;
+  }
 }

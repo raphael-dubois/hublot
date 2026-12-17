@@ -122,10 +122,7 @@ export function AppShell() {
   if (!user) return null;
 
   return (
-    <div
-      className={styles.shell}
-      data-assistant={assistant.mode === 'docked' ? 'docked' : undefined}
-    >
+    <div className={styles.shell} data-assistant={assistant.mode}>
       <a className="skip-link" href="#contenu">
         Aller au contenu
       </a>

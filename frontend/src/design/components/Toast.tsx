@@ -1,11 +1,20 @@
 /**
  * Notifications éphémères (« Enregistré », « Candidature supprimée »).
  * Annoncées aux lecteurs d'écran par une région `aria-live`.
+ *
+ * Une confirmation trace sa coche, avec quelques étincelles Ciré ; une erreur
+ * montre un trait qui hésite puis retombe, sans secousse (DESIGN.md, section 7).
+ * Ces signes sont décoratifs : le message dit tout.
  */
 import { type ReactNode, useCallback, useMemo, useRef, useState } from 'react';
+import { DrawnCheck } from '../../components/DrawnCheck';
+import { StrokeGlyph } from '../../components/StrokeGlyph';
+import { getErrorGlyph } from '../../motion/glyphs';
 import styles from './Toast.module.css';
 import { ToastContext, type ToastApi } from './toastContext';
 import { CloseIcon } from './icons';
+
+const ERROR_GLYPH = getErrorGlyph('hesitate');
 
 type ToastTone = 'success' | 'error' | 'info';
 
@@ -50,6 +59,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       <div className={styles.viewport} role="status" aria-live="polite">
         {items.map((toast) => (
           <div key={toast.id} className={styles.toast} data-tone={toast.tone}>
+            {toast.tone === 'success' && <DrawnCheck size={20} className={styles.sign} />}
+            {toast.tone === 'error' && (
+              <StrokeGlyph glyph={ERROR_GLYPH} height={12} className={styles.sign} />
+            )}
             <p>{toast.message}</p>
             <button
               type="button"
