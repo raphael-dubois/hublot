@@ -2,19 +2,56 @@
  * Texte d'une réponse de Hublot : du texte brut, découpé en paragraphes
  * (lignes vides) et en listes courtes (lignes qui commencent par « - »).
  * Rien n'est interprété comme du HTML.
+ *
+ * Pendant le flux (`streaming`), chaque nouveau mot apparaît en fondu et un
+ * petit trait ondule au bout du texte, comme la plume qui l'écrit (pas un
+ * curseur qui clignote). Les mots déjà là gardent leur clé : seuls les
+ * nouveaux s'animent. Le texte en cours n'est pas annoncé mot à mot.
  */
-import { Fragment } from 'react';
+import { Fragment, type ReactNode } from 'react';
+import { StrokeGlyph } from '../../components/StrokeGlyph';
+import { QUILL_GLYPH } from '../../motion/glyphs';
 import { frenchSpacing } from '../../lib/typography';
 import { splitBlocks } from './answerBlocks';
+import styles from './Assistant.module.css';
+import type { AnswerStream } from './motionOptions';
 
-export function AnswerText({ text }: { text: string }) {
+interface AnswerTextProps {
+  text: string;
+  streaming?: boolean;
+  /** Arrivée du texte pendant le flux (`APP_MOTION.stream` par défaut). */
+  stream?: AnswerStream;
+}
+
+/** Les mots d'une ligne, avec leurs espaces, chacun dans son élément. */
+function words(line: string, fade: boolean): ReactNode {
+  if (!fade) return line;
+  return (line.match(/\S+\s*/g) ?? []).map((word, index) => (
+    <span key={index} className={styles.word}>
+      {word}
+    </span>
+  ));
+}
+
+export function AnswerText({ text, streaming = false, stream = 'words-quill' }: AnswerTextProps) {
+  const blocks = splitBlocks(text);
+  const fade = streaming && (stream === 'words' || stream === 'words-quill');
+  const quill =
+    streaming && (stream === 'quill' || stream === 'words-quill') ? (
+      <StrokeGlyph glyph={QUILL_GLYPH} height={10} className={styles.quill} />
+    ) : null;
+
   return (
     <>
-      {splitBlocks(text).map((block, i) =>
-        block.kind === 'list' ? (
+      {blocks.map((block, i) => {
+        const last = i === blocks.length - 1;
+        return block.kind === 'list' ? (
           <ul key={i}>
             {block.items.map((item, j) => (
-              <li key={j}>{frenchSpacing(item)}</li>
+              <li key={j}>
+                {words(frenchSpacing(item), fade)}
+                {last && j === block.items.length - 1 && quill}
+              </li>
             ))}
           </ul>
         ) : (
@@ -22,12 +59,14 @@ export function AnswerText({ text }: { text: string }) {
             {block.lines.map((line, j) => (
               <Fragment key={j}>
                 {j > 0 && <br />}
-                {frenchSpacing(line)}
+                {words(frenchSpacing(line), fade)}
               </Fragment>
             ))}
+            {last && quill}
           </p>
-        ),
-      )}
+        );
+      })}
+      {blocks.length === 0 && quill && <p>{quill}</p>}
     </>
   );
 }

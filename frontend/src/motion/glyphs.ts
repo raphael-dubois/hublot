@@ -12,13 +12,7 @@
  * Coordonnées : chaque glyphe a sa propre boîte (`viewBox`), centrée en 0.
  */
 import { clamp, easeInOutCubic, easeOutCubic, lerp, progress, smoothstep } from './math';
-import {
-  arcStroke,
-  loopsStroke,
-  spiralStroke,
-  travellingLoopStroke,
-  waveStroke,
-} from './shapes';
+import { arcStroke, loopsStroke, spiralStroke, travellingLoopStroke, waveStroke } from './shapes';
 import { lerpStroke, strokeFrom, strokePaths, type Stroke } from './stroke';
 
 export interface GlyphPose {

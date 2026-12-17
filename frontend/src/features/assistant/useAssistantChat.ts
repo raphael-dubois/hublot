@@ -17,6 +17,7 @@ import type {
   AssistantPageRef,
 } from '../../api/types';
 import type { OrbState } from '../../components/Orb';
+import { createPulseLevel } from '../../motion/pulse';
 import { readConversationId, writeConversationId } from './storage';
 
 /** Où en est l'échange : l'orbe et l'annonce en texte en découlent. */
@@ -40,21 +41,20 @@ const ORB_STATE: Record<ChatPhase, OrbState> = {
 
 /**
  * Niveau de « voix » de l'orbe pendant que la réponse s'écrit : chaque
- * morceau le fait monter selon sa longueur, puis il retombe doucement.
+ * morceau le fait monter selon sa longueur, puis il retombe doucement
+ * (`motion/pulse.ts`, le même niveau que les aperçus du Studio).
  */
+export function textPulse(text: string): number {
+  return 0.25 + Math.min(text.length, 40) / 80;
+}
+
 function useTextLevel() {
-  const state = useRef({ level: 0, at: 0 });
-  const bump = useCallback((text: string) => {
-    const now = performance.now();
-    const current = state.current;
-    const decayed = current.level * Math.exp(-(now - current.at) / 260);
-    current.level = Math.min(1, decayed + 0.25 + Math.min(text.length, 40) / 80);
-    current.at = now;
-  }, []);
-  const getLevel = useCallback(() => {
-    const current = state.current;
-    return current.level * Math.exp(-(performance.now() - current.at) / 260);
-  }, []);
+  const [level] = useState(() => createPulseLevel(0.26));
+  const bump = useCallback(
+    (text: string) => level.pulse(performance.now() / 1000, textPulse(text)),
+    [level],
+  );
+  const getLevel = useCallback(() => level.value(performance.now() / 1000), [level]);
   return { bump, getLevel };
 }
 
