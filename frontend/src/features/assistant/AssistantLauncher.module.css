@@ -33,7 +33,7 @@
 /* « Envol » : le bouton se soulève d'un rien. */
 .launcher[data-hover='lift']:is(:hover, :focus-visible, [data-preview]) {
   transform: translateY(-3px);
-  box-shadow: 0 22px 44px -18px rgb(16 41 58 / 0.55);
+  box-shadow: var(--shadow-lifted);
 }
 
 .launcher[data-hover='none']:is(:hover, :focus-visible, [data-preview]) {

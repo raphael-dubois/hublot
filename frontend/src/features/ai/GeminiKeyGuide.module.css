@@ -77,13 +77,13 @@
 .step[data-state='current'] .marker {
   border-color: var(--ink);
   background: var(--cire);
-  color: var(--ink);
+  color: var(--on-cire);
 }
 
 .step[data-state='done'] .marker {
   border-color: var(--sea);
   background: var(--sea);
-  color: var(--paper);
+  color: var(--on-sea);
 }
 
 .body {
@@ -160,7 +160,7 @@
   height: var(--marker);
   border-radius: 50%;
   background: var(--sea);
-  color: var(--paper);
+  color: var(--on-sea);
 }
 
 .savedText > span:last-child {

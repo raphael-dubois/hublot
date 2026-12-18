@@ -114,8 +114,8 @@
   gap: var(--space-1);
   padding: 0.125rem var(--space-2);
   border-radius: var(--radius-pill);
-  background: var(--ink);
-  color: var(--paper);
+  background: var(--solid);
+  color: var(--on-solid);
   font-size: 0.75rem;
   font-weight: 700;
 }

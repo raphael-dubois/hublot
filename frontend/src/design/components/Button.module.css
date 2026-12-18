@@ -1,6 +1,6 @@
 .button {
   --button-bg: var(--sea);
-  --button-fg: var(--paper);
+  --button-fg: var(--on-sea);
   --button-border: var(--sea);
 
   display: inline-flex;
@@ -57,13 +57,13 @@
 
 .button[data-variant='danger'] {
   --button-bg: var(--port);
-  --button-fg: var(--paper);
+  --button-fg: var(--on-port);
   --button-border: var(--port);
 }
 
 .button[data-variant='danger']:hover {
-  --button-bg: #8f2c20;
-  --button-border: #8f2c20;
+  --button-bg: var(--port-deep);
+  --button-border: var(--port-deep);
 }
 
 .button[data-size='sm'] {

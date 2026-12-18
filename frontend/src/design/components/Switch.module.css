@@ -34,7 +34,7 @@
 
 .switch[aria-checked='true'] {
   border-color: var(--ink);
-  background: var(--ink);
+  background: var(--solid);
 }
 
 .switch[aria-checked='true'] .thumb {

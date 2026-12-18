@@ -91,7 +91,7 @@
   width: 4px;
   border-radius: 2px;
   background: var(--cire);
-  box-shadow: 0 0 0 1px rgb(16 41 58 / 0.25);
+  box-shadow: var(--shadow-position-light);
 }
 
 .user {
@@ -117,8 +117,8 @@
   width: 2.25rem;
   height: 2.25rem;
   border-radius: 50%;
-  background: var(--ink);
-  color: var(--paper);
+  background: var(--solid);
+  color: var(--on-solid);
   font-size: var(--step--1);
   font-weight: 700;
   object-fit: cover;

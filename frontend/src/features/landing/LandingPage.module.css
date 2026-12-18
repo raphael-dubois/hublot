@@ -6,6 +6,14 @@
   background: var(--paper);
 }
 
+/*
+ * De nuit, l'accueil descend sur l'Écume, comme l'application : la bande de la
+ * salle d'entretien, plus claire, s'en détache et reste un lieu à part.
+ */
+:global(:root[data-theme='dark']) .page {
+  background: var(--foam);
+}
+
 /* En-tête ------------------------------------------------------------------ */
 
 .header {
@@ -295,7 +303,7 @@
   padding: 0 var(--space-6);
   border-radius: var(--radius-pill);
   background: var(--cire);
-  color: var(--ink);
+  color: var(--on-cire);
   font-weight: 700;
 }
 
