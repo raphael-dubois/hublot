@@ -14,11 +14,15 @@ Hublot accompagne votre vie professionnelle, quel que soit votre contrat (CDI, C
 
 L'expérience est personnalisée : le tableau de bord change selon votre situation (en recherche, en études, en poste, en reconversion), le recruteur connaît votre cap et vos expériences, et votre progression est suivie d'un entretien à l'autre.
 
+Hublot suit le thème clair ou sombre de votre appareil ; *Paramètres → Apparence* permet de choisir l'un ou l'autre. Le thème sombre, « Quart de nuit », est décrit dans [`frontend/DESIGN.md`](frontend/DESIGN.md).
+
 | Tableau de bord | Salle d'entretien |
 |---|---|
 | ![Tableau de bord personnalisé](assets/screenshot-dashboard.png) | ![Salle d'entretien orale, en mode nuit](assets/screenshot-interview-room.png) |
 | **Bilan d'un entretien** | **Candidatures en kanban** |
 | ![Résultats d'un entretien simulé](assets/screenshot-interview-results.png) | ![Kanban des candidatures](assets/screenshot-applications.png) |
+| **Thème sombre « Quart de nuit »** | **Paramètres** |
+| ![Tableau de bord en thème sombre](assets/screenshot-dashboard-dark.png) | ![Paramètres du compte, avec la section Apparence dans la navigation](assets/screenshot-settings.png) |
 
 ## Installation et lancement
 

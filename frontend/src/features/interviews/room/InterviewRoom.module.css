@@ -89,13 +89,13 @@
 
 .room .primary[data-variant] {
   --button-bg: var(--cire);
-  --button-fg: var(--ink);
+  --button-fg: var(--on-cire);
   --button-border: var(--cire);
 }
 
 .room .primary[data-variant]:hover {
   --button-bg: #ffd866;
-  --button-fg: var(--ink);
+  --button-fg: var(--on-cire);
   --button-border: #ffd866;
 }
 

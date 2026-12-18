@@ -22,7 +22,7 @@
 }
 
 .drawer::backdrop {
-  background: rgb(16 41 58 / 0.4);
+  background: var(--scrim);
 }
 
 @keyframes slide-in {

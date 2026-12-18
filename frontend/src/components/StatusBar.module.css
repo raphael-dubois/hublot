@@ -20,7 +20,7 @@
 }
 
 [data-status='wishlist'] {
-  background: #9fbfca;
+  background: var(--status-wishlist);
 }
 
 [data-status='applied'] {
@@ -36,7 +36,7 @@
 }
 
 [data-status='rejected'] {
-  background: #d98b80;
+  background: var(--status-rejected);
 }
 
 [data-status='accepted'] {

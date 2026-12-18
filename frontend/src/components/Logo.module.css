@@ -9,29 +9,33 @@
   color: var(--night-text);
 }
 
-/* Pièces du logo : jetons de la palette, avec la couleur exacte en repli. */
+/*
+ * Pièces du logo : couleurs de la marque, avec la couleur exacte en repli. La
+ * scène ne change jamais ; seul le cadre suit l'Encre, qui devient claire en
+ * thème sombre (comme `assets/logo-on-dark.svg`).
+ */
 .mark {
   flex: none;
 }
 
 .sky {
-  fill: var(--sky, #e4eef1);
+  fill: var(--brand-sky, #e4eef1);
 }
 
 .sun {
-  fill: var(--cire, #ffc933);
+  fill: var(--brand-sun, #ffc933);
 }
 
 .seaDeep {
-  fill: var(--sea-deep, #134a62);
+  fill: var(--brand-sea-deep, #134a62);
 }
 
 .sea {
-  fill: var(--sea, #1b5e7b);
+  fill: var(--brand-sea, #1b5e7b);
 }
 
 .glint {
-  fill: var(--paper, #ffffff);
+  fill: var(--brand-glint, #ffffff);
 }
 
 .bubble {

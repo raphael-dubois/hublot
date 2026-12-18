@@ -47,6 +47,56 @@ Rouge Bâbord et vert Tribord reprennent les marques latérales du balisage mari
 | `--night-muted` | `#9DB4C0` | Texte secondaire (7,3:1) |
 | `--cire` | `#FFC933` | Focus, enregistrement en cours, minuteur (10,2:1) |
 
+La salle d'entretien garde ces couleurs dans les deux thèmes de l'interface.
+
+### Le thème sombre, « Quart de nuit »
+
+La mer la nuit, vue depuis la passerelle. Le fond descend sous l'Encre du logo, et l'Encre devient le Papier des surfaces. Le Ciré reste la seule lumière chaude. Bâbord et Tribord s'allument comme les feux de navigation qu'ils sont, la nuit. Le tableau de bord est plus sombre que la salle d'entretien : en y entrant, le halo s'allume, on change toujours de lieu.
+
+- **Activation** : par défaut, Hublot suit le réglage de l'appareil (`prefers-color-scheme`). *Paramètres → Apparence* propose Automatique, Clair ou Sombre (contrôle segmenté) ; le choix s'applique tout de suite et reste sur ce navigateur (`localStorage`, clé `hublot.theme`), comme le repli de l'assistant.
+- **Mécanique** : le thème résolu est posé sur `<html>` (`data-theme="dark"`), et `tokens.css` redéfinit les mêmes jetons sous `:root[data-theme='dark']`. Hors de `tokens.css`, seuls quelques endroits nomment le thème : `global.css` (contrôles natifs), l'orbe de jour, le fond de l'accueil et l'écran de démarrage d'`index.html`. `public/theme-init.js` pose l'attribut avant le premier affichage, `src/design/theme.ts` prend le relais.
+
+| Jeton | Clair | Sombre | Contraste en sombre |
+|---|---|---|---|
+| `--foam` (Écume) | `#F4F7F7` | `#06131C` | fond de l'application |
+| `--paper` (Papier) | `#FFFFFF` | `#10293A` | surfaces, rail : l'Encre du logo |
+| `--sky` (Ciel) | `#E4EEF1` | `#0B2130` | zones teintées, entre l'Écume et le Papier |
+| `--sky-deep` | `#D3E3E8` | `#1B3D52` | piste de jauge, survols appuyés |
+| `--ink` (Encre) | `#10293A` | `#E8F0F2` | 13:1 sur Papier, 16,3:1 sur Écume |
+| `--ink-muted` | `#4A6272` | `#9DB4C0` | 6,9:1 sur Papier, 7,6:1 sur Ciel |
+| `--sea` (Large) | `#1B5E7B` | `#7CC4E0` | 7,7:1 sur Papier ; texte `--on-sea` dessus 9,7:1 |
+| `--sea-deep` | `#134A62` | `#A9DCEF` | de nuit, le survol éclaire au lieu d'assombrir |
+| `--cire` (Ciré) | `#FFC933` | `#FFC933` | inchangé ; `--on-cire` dessus 9,8:1 |
+| `--cire-soft` | `#FFF2C7` | `#2B2714` | bandeau « Mode démo IA » ; Encre dessus 13:1 |
+| `--cire-ink` | `#8A5A00` | `#FFD46B` | 10,6:1 sur Papier |
+| `--port` (Bâbord) | `#B13A2B` | `#FF8A7A` | feu rouge : 6,5:1 sur Papier |
+| `--port-soft` | `#FBE9E6` | `#3A1C21` | Bâbord dessus 6,7:1 |
+| `--starboard` (Tribord) | `#1E7A55` | `#5FD4A0` | feu vert : 8,1:1 sur Papier |
+| `--starboard-soft` | `#E2F2EA` | `#0F3326` | Tribord dessus 7,5:1 |
+| `--line` | `#C9DAE0` | `#21425A` | filets décoratifs |
+| `--control` | `#6B8794` | `#6E90A2` | 4,4:1 sur Papier (≥ 3:1 exigé) |
+| `--placeholder` | `#6F8794` | `#7D97A4` | exemples des champs : 4,9:1 sur Papier |
+
+Le sombre impose des **jetons de rôle** : ce qui se pose sur une couleur pleine ne peut plus être « l'Encre » ou « le Papier », qui changent de camp.
+
+| Jeton | Clair | Sombre | Rôle |
+|---|---|---|---|
+| `--on-sea` | `#FFFFFF` | `#06131C` | texte des boutons pleins, coches sur le Large |
+| `--on-cire` | `#10293A` | `#10293A` | texte sur le Ciré (pastilles, bouton de la salle, sélection) |
+| `--port-deep` / `--on-port` | `#8F2C20` / `#FFFFFF` | `#FFB0A5` / `#1F0B0D` | survol et texte du bouton de suppression (8,2:1) |
+| `--solid` / `--on-solid` | `#10293A` / `#FFFFFF` | `#1B3D52` / `#E8F0F2` | surfaces pleines : toast, avatar, badge « Privée », interrupteur activé (9,9:1) |
+| `--status-wishlist`, `--status-rejected` | `#9FBFCA`, `#D98B80` | `#8FB0BD`, `#E5978D` | statuts « À postuler » et « Sans suite » |
+| `--scrim` | Encre à 40 % | `rgb(2 10 15 / 0.6)` | voile derrière les panneaux et dialogues |
+| `--shadow-float`, `--shadow-lifted` | ombre teintée d'Encre | ombre noire, plus dense | ce qui flotte ; l'orbe repliée soulevée |
+| `--shadow-position-light` | liseré d'Encre | lueur Ciré | le feu de position de la navigation, qui luit un peu la nuit |
+
+Règles propres au sombre :
+
+- **La marque ne change pas de couleur.** Le logo et l'orbe lisent les couleurs fixes `--brand-sky`, `--brand-sun`, `--brand-sea`, `--brand-sea-deep` et `--brand-glint`. Seul le cadre du logo suit l'Encre, donc devient clair, comme `assets/logo-on-dark.svg`. L'orbe reste du bleu Large `#1B5E7B` partout, salle d'entretien comprise.
+- **L'accueil descend sur l'Écume** au lieu du Papier : la bande de la salle d'entretien, plus claire, s'en détache, comme dans l'application.
+- **Le hublot** garde ses heures du jour : la scène est une fenêtre sur dehors, pas une surface de l'interface. Son cadre suit l'Encre.
+- **Le Ciré n'est pas éclairci** : il est déjà la lumière. Il reste rare, un par écran au maximum.
+
 ### Les heures du hublot
 
 Chaque recruteur fictif est une **heure du jour vue par le hublot** (dégradé du ciel, position et couleur du soleil). L'heure dépend du `kind` de l'entretien et ne représente jamais une personne réelle.
@@ -198,7 +248,7 @@ Une bulle de dialogue ronde, cerclée d'Encre, avec une petite queue arrondie en
 - **Dessiné à la main** sur une grille de 512 (coordonnées entières ou demi-unités), six formes : ciel, soleil, mer profonde, mer, reflet, puis le cadre. Les pièces de la scène débordent sous le cadre, toujours dessiné **en dernier** : aucun masque, aucun `clipPath`, donc aucun `id`, et plusieurs logos cohabitent sur une page.
 - **Seulement la palette** : ni filtre, ni dégradé, ni texte. Lisible à 16 px (bulle, soleil et mer restent distincts) : pas de favicon simplifié.
 - **Trois fichiers** : `assets/logo.svg` (fond clair), `assets/logo-on-dark.svg` (le cadre passe en Texte de nuit `#E8F0F2`, la scène ne change pas), `assets/logo-mono.svg` (une couleur, `currentColor` : soleil, barre d'horizon, reflet, cadre). Exports reproductibles : `npm run build:logo`.
-- **Dans l'interface**, `LogoMark` reprend la même géométrie (`src/components/logoArt.ts`, vérifiée contre les fichiers par un test) avec `tone` `ink`, `paper` ou `mono`. Chaque pièce porte une classe et un attribut `data-part` (`sky`, `sun`, `seaDeep`, `sea`, `glint`, `bubble`) : une animation peut viser le soleil ou le reflet sans toucher au reste.
+- **Dans l'interface**, `LogoMark` reprend la même géométrie (`src/components/logoArt.ts`, vérifiée contre les fichiers par un test) avec `tone` `ink`, `paper` ou `mono`. La scène prend les couleurs fixes de la marque (`--brand-*`) ; en thème sombre, le cadre `ink` suit l'Encre et devient clair, comme `logo-on-dark.svg`. Chaque pièce porte une classe et un attribut `data-part` (`sky`, `sun`, `seaDeep`, `sea`, `glint`, `bubble`) : une animation peut viser le soleil ou le reflet sans toucher au reste.
 
 ### L'orbe (`<Orb>`)
 
@@ -213,7 +263,7 @@ Le compagnon animé de Hublot, inspiré de celui de Claude Duet sans le copier :
 | `done` | une coche se dessine ; de petits traits Ciré rayonnent puis disparaissent | gonfle un instant |
 | `error` | retombe aux deux bouts, sans brutalité | fait « non » doucement, une fois, et rapetisse |
 
-- **Fonds** : `tone="night"` (salle d'entretien) : trait Texte de nuit partout ; `tone="day"` (fond clair, futur chatbot) : trait Encre hors de la forme et Papier sur la forme. Les couleurs passent par des variables CSS (`--orb-blob`, `--orb-stroke`, `--orb-stroke-inside`, `--orb-disc`, `--orb-spark`).
+- **Fonds** : `tone="night"` (salle d'entretien) : trait Texte de nuit partout ; `tone="day"` (la coque, Hublot l'assistant) : trait Encre hors de la forme et Papier sur la forme. En thème sombre, l'Encre est claire, et le trait posé sur la forme prend le Texte de nuit. La forme lit `--brand-sea` : elle ne change jamais de couleur. Les couleurs passent par des variables CSS (`--orb-blob`, `--orb-stroke`, `--orb-stroke-inside`, `--orb-disc`, `--orb-spark`).
 - **Le Ciré** n'apparaît que dans les étincelles de la réussite.
 - **Variantes** : `wave` (« Onde », la base), `loops` (« Boucles », la plus proche de Duet), `orbit` (« Orbite »), `horizon` (« Horizon », une proposition : un soleil posé sur un horizon large, qui glisse en réfléchissant et se lève à la réussite), `hello` (« Bonjour », l'accueil de Hublot : à son apparition, la forme gonfle, le trait se dessine puis salue). Une variante ne redéfinit que les états qui changent.
 - **Accessibilité** : l'orbe est décorative (`aria-hidden`) ; l'appelant annonce l'état en texte dans une région `aria-live`, comme pour le hublot. Avec `prefers-reduced-motion`, chaque état a une pose fixe et lisible.
@@ -327,8 +377,9 @@ Tous les libellés vivent dans `src/lib/labels.ts`, séparés de la logique.
 
 ## 9. Accessibilité (plancher, pas option)
 
-- Contrastes AA vérifiés (voir le tableau des couleurs) ; le Ciré n'est jamais le seul porteur d'une information sur fond clair.
-- Focus visible partout : contour de 3 px `--sea` décalé de 2 px (`--cire` en mode nuit).
+- Contrastes AA vérifiés dans les deux thèmes (voir les tableaux des couleurs) ; le Ciré n'est jamais le seul porteur d'une information sur fond clair.
+- Focus visible partout : contour de 3 px `--sea` décalé de 2 px (le Large éclairci en thème sombre, `--cire` en mode nuit).
+- Le thème sombre suit le réglage de l'appareil ; la personne peut le forcer dans *Paramètres → Apparence*.
 - Tout est utilisable au clavier, y compris le kanban (déplacement par menu ou raccourci) et la salle d'entretien (barre d'espace).
 - États annoncés (`aria-live`) pour l'entretien, les toasts et les déplacements de cartes.
 - Cibles tactiles d'au moins 44 px sur mobile.
@@ -341,3 +392,5 @@ Avant de coder, la première version du plan a été confrontée au brief, en ch
 2. **Méta-données à points médians** : la première maquette affichait « Cap : Développeur backend · Lyon ». Elle a été réécrite en phrase dans la voix Spectral, ce qui renforce aussi la personnalisation.
 3. **Motifs marins** : les vagues entre sections et les icônes nautiques ont été retirées. Seuls restent le cercle et la ligne droite de l'horizon, et ils ont chacun une fonction.
 4. **Cartes uniformes** : le tableau de bord n'est pas une grille de cartes. Il est organisé par l'horizon, avec des teintes et de l'espace plutôt que des boîtes ombrées.
+
+Le thème sombre a suivi le même chemin. Trois palettes ont été rendues sur le vrai tableau de bord et comparées : « Nuit d'entretien » (la salle étendue à toute l'application), « Heure bleue » (un indigo de crépuscule) et « Quart de nuit ». La première effaçait le passage en entretien, la deuxième s'éloignait du bleu de la marque. Dans la première version de « Quart de nuit », le Ciel et le Papier avaient presque la même luminance (1:1) : les cartes d'« À venir » disparaissaient dans leur panneau. Le Ciel est descendu entre l'Écume et le Papier.
