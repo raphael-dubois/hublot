@@ -1,5 +1,6 @@
 /**
- * Paramètres (`/app/settings`) : profil, IA, compte et données personnelles.
+ * Paramètres (`/app/settings`) : profil, IA, apparence, compte et données
+ * personnelles.
  * Un lien `/app/settings?section=ai` ouvre directement la section IA (par
  * exemple depuis le message « Ajouter ma clé Gemini »).
  */
@@ -13,6 +14,7 @@ import { errorMessage } from '../../lib/errors';
 import { useDocumentTitle } from '../../lib/useDocumentTitle';
 import { GeminiKeyGuide } from '../ai/GeminiKeyGuide';
 import { AccountSection } from './AccountSection';
+import { AppearanceSection } from './AppearanceSection';
 import { DataSection } from './DataSection';
 import { ProfileSection } from './ProfileSection';
 import styles from './Settings.module.css';
@@ -20,6 +22,7 @@ import styles from './Settings.module.css';
 const SECTIONS = [
   { id: 'profile', label: 'Profil' },
   { id: 'ai', label: 'IA' },
+  { id: 'appearance', label: 'Apparence' },
   { id: 'account', label: 'Compte' },
   { id: 'data', label: 'Données' },
 ] as const;
@@ -45,7 +48,7 @@ export function SettingsPage() {
     <>
       <PageHeader
         title="Paramètres"
-        description="Votre profil, votre IA, votre compte et vos données."
+        description="Votre profil, votre IA, l'apparence, votre compte et vos données."
       />
       <div className={styles.layout}>
         <nav aria-label="Sections des paramètres" className={styles.nav}>
@@ -83,6 +86,14 @@ export function SettingsPage() {
               Hublot utilise Gemini, l'IA de Google, avec votre propre clé.
             </p>
             <GeminiKeyGuide />
+          </section>
+
+          <section className={styles.section} aria-labelledby="settings-appearance">
+            <h2 id="settings-appearance" tabIndex={-1} className={styles.sectionTitle}>
+              Apparence
+            </h2>
+            <p className={styles.sectionIntro}>Le thème de Hublot sur cet appareil.</p>
+            <AppearanceSection />
           </section>
 
           <section className={styles.section} aria-labelledby="settings-account">

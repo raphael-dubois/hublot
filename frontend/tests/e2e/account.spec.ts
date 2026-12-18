@@ -1,6 +1,7 @@
 /**
  * Compte et données personnelles (API simulée) : connexion LinkedIn simulée,
- * erreurs LinkedIn, mot de passe, export JSON et suppression du compte.
+ * erreurs LinkedIn, mot de passe, apparence, export JSON et suppression du
+ * compte.
  */
 import { readFile } from 'node:fs/promises';
 import { expect, type Page, test } from '@playwright/test';
@@ -35,6 +36,24 @@ test('a first LinkedIn login leads to the onboarding with the name filled in', a
 
   await expect(page).toHaveURL(/\/onboarding$/);
   await expect(page.getByLabel('Prénom et nom')).toHaveValue('Camille Leroy');
+});
+
+test('the dark theme chosen in the settings is kept from the very first paint', async ({
+  page,
+}) => {
+  await register(page, `theme-${Date.now()}@example.com`);
+  await page.goto('/app/settings?section=appearance');
+  const theme = page.getByRole('group', { name: 'Thème' });
+  await expect(theme.getByRole('radio', { name: 'Automatique' })).toBeChecked();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+
+  await theme.getByRole('radio', { name: 'Sombre' }).check();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+
+  // Au rechargement, `theme-init.js` pose le sombre avant que React ne démarre.
+  await page.route('**/src/main.tsx', (route) => route.abort());
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 });
 
 test('a LinkedIn error is explained', async ({ page }) => {
