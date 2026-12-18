@@ -83,7 +83,7 @@
   padding: 0 var(--space-2);
   border-radius: var(--radius-pill);
   background: var(--cire);
-  color: var(--ink);
+  color: var(--on-cire);
   font-size: 0.8125rem;
 }
 

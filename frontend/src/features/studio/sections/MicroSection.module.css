@@ -13,7 +13,7 @@
 }
 
 .row[data-surface='ink'] {
-  background: var(--ink);
+  background: var(--solid);
   outline: 0;
 }
 
@@ -98,7 +98,7 @@
   border-left: 4px solid var(--starboard);
   border-radius: var(--radius-surface);
   background: var(--night-raised);
-  color: var(--paper);
+  color: var(--night-text);
 }
 
 .errorGlyph {

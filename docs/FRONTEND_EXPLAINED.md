@@ -89,7 +89,8 @@ frontend/
 
 ### `src/design/` et `src/components/`
 
-- `design/tokens.css` : toutes les couleurs, tailles, espacements et durées (les « jetons »). `global.css` : remise à zéro, focus visible, réduction des animations.
+- `design/tokens.css` : toutes les couleurs, tailles, espacements et durées (les « jetons »), en clair puis en sombre (`:root[data-theme='dark']`, le thème « Quart de nuit »). `global.css` : remise à zéro, focus visible, réduction des animations.
+- `design/theme.ts` : le thème clair ou sombre. La préférence (`auto`, `light` ou `dark`) est gardée dans le navigateur ; le thème résolu est posé sur `<html>` (`data-theme`) et suit le réglage de l'appareil en mode automatique. `public/theme-init.js`, chargé par `index.html`, applique la même règle avant le premier rendu, sans quoi un écran clair clignoterait avant le sombre.
 - `design/components/` : boutons, champs de formulaire, interrupteur, cartes de choix, saisie de tags, panneau latéral (`<dialog>` natif), confirmation, toasts, états de chargement, d'erreur et vides.
 - `components/Porthole.tsx` : **le hublot vivant**, composant signature. Un SVG dont l'horizon ondule quand le recruteur parle, entouré d'anneaux qui suivent le micro quand il écoute, avec un soleil qui glisse quand il réfléchit. L'animation modifie directement le SVG dans une boucle `requestAnimationFrame`, sans rendu React à chaque image.
 - `components/Orb.tsx` : **l'orbe**, le compagnon animé (section 13). `components/Logo.tsx` : le logo « La bulle », dont la géométrie (`logoArt.ts`) est partagée avec `assets/logo.svg`.
@@ -209,7 +210,8 @@ Points clés :
 
 ## 10. Accessibilité et adaptation aux écrans
 
-- Les contrastes sont vérifiés (AA) dans `DESIGN.md`, et le focus est visible partout (contour de 3 px).
+- Les contrastes sont vérifiés (AA) dans `DESIGN.md`, pour le thème clair comme pour le sombre, et le focus est visible partout (contour de 3 px).
+- Le thème sombre suit l'appareil (`prefers-color-scheme`) ou le choix fait dans *Paramètres → Apparence*.
 - Le glisser-déposer du kanban a une alternative : le sélecteur de statut de chaque carte, utilisable au clavier et au doigt, avec une annonce du déplacement.
 - Panneaux et confirmations utilisent l'élément natif `<dialog>` : le focus y reste piégé, la touche Échap ferme, et le focus revient au déclencheur.
 - `prefers-reduced-motion` coupe les animations signature (hublot, jauge, lever de soleil).
@@ -295,6 +297,12 @@ Pièges du sprint P7 (mouvement de Hublot et micro-interactions) :
 35. **Le compteur du score et les captures.** Un compteur en JavaScript aurait pu être saisi à mi-course par la capture du README. Il lit la progression de l'animation CSS de l'arc ; une animation terminée d'avance (capture, mouvement réduit) affiche aussitôt le score final.
 36. **Des éléments `fixed` dans le Studio.** La fenêtre et l'orbe de Hublot sont `fixed` : dans le Studio, elles seraient sorties du cadre. Un `transform` sur le cadre en fait leur repère, et les hauteurs passent par `--assistant-height` (100dvh par défaut).
 37. **Des refs lues pendant le rendu.** Le faux échange du Studio passait ses fonctions (qui lisent des refs) à une fonction d'assemblage pendant le rendu : la règle `react-hooks/refs` l'a refusé. L'objet est construit sur place.
+
+Pièges du thème sombre (« Quart de nuit ») :
+
+38. **Une Encre qui change de camp.** En sombre, l'Encre devient claire et le Papier sombre. Tout ce qui posait l'Encre sur le Ciré (la pastille des relances, le bouton de la salle d'entretien) ou le Papier sur le Large (le texte des boutons) aurait perdu son contraste, et les toasts et avatars, pleins d'Encre, seraient devenus des taches claires. Des jetons de rôle disent ce qui se pose sur une couleur pleine : `--on-cire`, `--on-sea`, `--on-port`, `--solid` et `--on-solid`.
+39. **Un logo et une orbe qui auraient pâli.** Le logo prenait son ciel et sa mer dans `--sky` et `--sea`, et l'orbe sa forme dans `--sea` : en sombre, le ciel serait devenu nuit et la forme bleu clair, jusque dans la salle d'entretien. Ils lisent maintenant les couleurs fixes de la marque (`--brand-*`) ; seul le cadre du logo suit l'Encre.
+40. **Un écran clair avant le sombre.** Le thème appliqué par React arrive après le premier affichage : l'écran de démarrage clignotait en clair. La CSP refuse les scripts en ligne, donc un petit script du site (`public/theme-init.js`) pose `data-theme` dans le `<head>` ; nginx le sert en `no-cache`, comme `index.html`, puisque son nom ne porte pas d'empreinte.
 
 ## 13. L'orbe et le Studio
 

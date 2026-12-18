@@ -13,19 +13,28 @@
 /* Nuit : salle d'entretien. Le trait est clair partout. */
 .orb[data-tone='night'] {
   --orb-disc: var(--night-raised, #163246);
-  --orb-blob: var(--sea, #1b5e7b);
+  --orb-blob: var(--brand-sea, #1b5e7b);
   --orb-stroke: var(--night-text, #e8f0f2);
   --orb-stroke-inside: var(--night-text, #e8f0f2);
   --orb-spark: var(--cire, #ffc933);
 }
 
-/* Jour : fond clair. Le trait est Encre hors de la forme, Papier sur la forme. */
+/*
+ * Jour : l'orbe de Hublot dans la coque. Le trait est Encre hors de la forme,
+ * Papier sur la forme. En thème sombre, l'Encre devient claire : le trait reste
+ * lisible hors de la forme, et sur la forme il prend le Texte de nuit, comme
+ * dans la salle d'entretien.
+ */
 .orb[data-tone='day'] {
   --orb-disc: var(--sky, #e4eef1);
-  --orb-blob: var(--sea, #1b5e7b);
+  --orb-blob: var(--brand-sea, #1b5e7b);
   --orb-stroke: var(--ink, #10293a);
   --orb-stroke-inside: var(--paper, #ffffff);
   --orb-spark: var(--cire, #ffc933);
+}
+
+:global(:root[data-theme='dark']) .orb[data-tone='day'] {
+  --orb-stroke-inside: var(--night-text, #e8f0f2);
 }
 
 .disc {

@@ -223,7 +223,7 @@
 
 [data-status='wishlist'] > .badgeDot,
 .badgeDot[data-status='wishlist'] {
-  background: #9fbfca;
+  background: var(--status-wishlist);
 }
 
 [data-status='applied'] > .badgeDot,
@@ -244,7 +244,7 @@
 
 [data-status='rejected'] > .badgeDot,
 .badgeDot[data-status='rejected'] {
-  background: #d98b80;
+  background: var(--status-rejected);
 }
 
 [data-status='accepted'] > .badgeDot,

@@ -18,6 +18,11 @@ html {
   color-scheme: light;
 }
 
+/* Contrôles natifs (barres de défilement, calendriers, listes) assortis au thème. */
+html[data-theme='dark'] {
+  color-scheme: dark;
+}
+
 body {
   min-height: 100dvh;
   background: var(--foam);
@@ -114,7 +119,7 @@ a:hover {
 
 ::selection {
   background: var(--cire);
-  color: var(--ink);
+  color: var(--on-cire);
 }
 
 /* Masque visuellement un élément tout en le laissant aux lecteurs d'écran. */

@@ -88,7 +88,7 @@ button.stepButton:hover {
 .stepItem[data-state='current'] .stepMark {
   border-color: var(--ink);
   background: var(--cire);
-  color: var(--ink);
+  color: var(--on-cire);
 }
 
 .stepItem[data-state='done'] .stepButton {
@@ -97,8 +97,8 @@ button.stepButton:hover {
 
 .stepItem[data-state='done'] .stepMark {
   border-color: var(--ink);
-  background: var(--ink);
-  color: var(--paper);
+  background: var(--solid);
+  color: var(--on-solid);
 }
 
 .progress {

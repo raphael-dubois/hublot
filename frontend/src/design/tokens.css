@@ -21,6 +21,29 @@
   --starboard-soft: #e2f2ea;
   --line: #c9dae0;
   --control: #6b8794;
+  --placeholder: #6f8794;
+
+  /*
+   * Jetons de rôle : ce qui se pose sur une couleur pleine. En clair, ils
+   * reprennent la palette ; le thème sombre (plus bas) les redéfinit, parce que
+   * l'Encre y devient claire et le Papier sombre.
+   */
+  --on-sea: #ffffff;
+  --on-cire: #10293a;
+  --port-deep: #8f2c20;
+  --on-port: #ffffff;
+  --solid: #10293a;
+  --on-solid: #ffffff;
+  --status-wishlist: #9fbfca;
+  --status-rejected: #d98b80;
+  --scrim: rgb(16 41 58 / 0.4);
+
+  /* Couleurs de la marque : le logo et l'orbe ne changent jamais de couleur. */
+  --brand-sky: #e4eef1;
+  --brand-sun: #ffc933;
+  --brand-sea: #1b5e7b;
+  --brand-sea-deep: #134a62;
+  --brand-glint: #ffffff;
 
   /* Couleurs : salle d'entretien (mode nuit) */
   --night: #0f2535;
@@ -61,6 +84,10 @@
 
   /* Profondeur : une seule ombre, réservée à ce qui flotte */
   --shadow-float: 0 18px 40px -18px rgb(16 41 58 / 0.45);
+  /* L'orbe repliée de Hublot, soulevée au survol. */
+  --shadow-lifted: 0 22px 44px -18px rgb(16 41 58 / 0.55);
+  /* Le liseré du feu de position (repère Ciré de la navigation). */
+  --shadow-position-light: 0 0 0 1px rgb(16 41 58 / 0.25);
 
   /* Mouvement */
   --ease-tide: cubic-bezier(0.2, 0.7, 0.2, 1);
@@ -77,6 +104,53 @@
   --content-max: 76rem;
   --assistant-column: 24rem;
   --assistant-orb: 4rem;
+}
+
+/*
+ * Thème sombre « Quart de nuit » (DESIGN.md, section 2) : la mer la nuit, vue
+ * depuis la passerelle. Le fond descend sous l'Encre du logo, et l'Encre devient
+ * le Papier des surfaces. Le Ciré reste la seule lumière chaude ; Bâbord et
+ * Tribord s'allument comme des feux de navigation.
+ *
+ * `data-theme` est posé sur <html> avant le premier rendu par
+ * `public/theme-init.js`, puis tenu à jour par `src/design/theme.ts`.
+ * Les jetons de la nuit, de la marque, de la typographie et de l'espace ne
+ * changent pas.
+ */
+:root[data-theme='dark'] {
+  --ink: #e8f0f2;
+  --ink-muted: #9db4c0;
+  --sea: #7cc4e0;
+  --sea-deep: #a9dcef;
+  --sky: #0b2130;
+  --sky-deep: #1b3d52;
+  --paper: #10293a;
+  --foam: #06131c;
+  --cire: #ffc933;
+  --cire-soft: #2b2714;
+  --cire-ink: #ffd46b;
+  --port: #ff8a7a;
+  --port-soft: #3a1c21;
+  --starboard: #5fd4a0;
+  --starboard-soft: #0f3326;
+  --line: #21425a;
+  --control: #6e90a2;
+  --placeholder: #7d97a4;
+
+  --on-sea: #06131c;
+  --on-cire: #10293a;
+  --port-deep: #ffb0a5;
+  --on-port: #1f0b0d;
+  --solid: #1b3d52;
+  --on-solid: #e8f0f2;
+  --status-wishlist: #8fb0bd;
+  --status-rejected: #e5978d;
+  --scrim: rgb(2 10 15 / 0.6);
+
+  --shadow-float: 0 18px 44px -16px rgb(0 0 0 / 0.7);
+  --shadow-lifted: 0 22px 44px -18px rgb(0 0 0 / 0.8);
+  /* De nuit, le feu de position luit un peu autour de lui. */
+  --shadow-position-light: 0 0 10px 1px rgb(255 201 51 / 0.35);
 }
 
 @media (prefers-reduced-motion: reduce) {
