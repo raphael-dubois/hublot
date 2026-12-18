@@ -21,6 +21,16 @@ test('captures the dashboard', async ({ page }) => {
   await captureForReadme(page, 'screenshot-dashboard.png');
 });
 
+test('captures the dashboard in the dark theme', async ({ page }) => {
+  // Appareil réglé en sombre : Hublot suit son réglage (thème automatique).
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await loginAsDemo(page);
+  await expect(page.getByText(/Vos trois derniers entretiens/)).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+
+  await captureForReadme(page, 'screenshot-dashboard-dark.png');
+});
+
 test('captures the applications board', async ({ page }) => {
   await loginAsDemo(page);
   await page
