@@ -107,6 +107,8 @@ Ce nom est celui du champ **de premier niveau** du corps. Une erreur dans un él
 | `ai_provider` | `own_key`, `local` (`local` est réservé à la future app desktop : refusé sur le web) |
 | `language` | `fr`, `en` |
 | `criterion_key` | `structure`, `relevance`, `concrete_examples`, `clarity`, `technical_depth`, `motivation_fit`, `negotiation` |
+| `assistant_page` | `dashboard`, `applications`, `application`, `journal`, `memory`, `interviews`, `interview_results`, `settings`, `other` |
+| `assistant_role` | `user`, `assistant` |
 
 ---
 
@@ -333,6 +335,30 @@ Critères évalués selon `kind` :
 
 `overall_score` est calculé **par le backend** (moyenne des critères), pas recopié depuis la réponse de l'IA.
 
+### AssistantConversation (conversation avec Hublot, l'assistant)
+```json
+{
+  "id": "uuid",
+  "title": "Que dois-je relancer cette semaine ?",
+  "created_at": "2026-12-17T09:20:00Z",
+  "updated_at": "2026-12-17T09:21:00Z"
+}
+```
+`title` est la première ligne non vide de la première question, coupée sur un mot à 80 caractères au plus (avec `…` si elle est coupée).
+
+### AssistantMessage
+```json
+{
+  "id": "uuid",
+  "conversation_id": "uuid",
+  "role": "user",
+  "content": "Que dois-je relancer cette semaine ?",
+  "page": "dashboard",
+  "created_at": "2026-12-17T09:20:00Z"
+}
+```
+`role` est un `assistant_role`. `page` est l'`assistant_page` ouverte quand la personne a écrit ; il vaut `null` pour les réponses de Hublot. Seuls les messages de la personne et les réponses de Hublot sont enregistrés, jamais le contexte envoyé à l'IA.
+
 ---
 
 ## 4. Routes
@@ -489,6 +515,30 @@ L'audio des réponses **n'est jamais stocké** : seules les transcriptions le so
 |---|---|---|
 | GET | `/api/account/export` | `200` fichier JSON (`Content-Disposition: attachment; filename="hublot-export.json"`) contenant toutes les données de l'utilisateur, **sans** hash de mot de passe ni clé IA |
 | DELETE | `/api/account` | corps `{ "confirm": "SUPPRIMER" }` → `204`, toutes les données sont supprimées et le cookie est effacé |
+
+L'export contient aussi `assistant_conversations` : les conversations avec Hublot (`AssistantConversation` avec leurs `messages: AssistantMessage[]`), de la plus ancienne à la plus récente. La suppression du compte efface ces conversations et leurs messages.
+
+### 4.12 Assistant (Hublot, dans la colonne de droite)
+| Méthode | Route | Corps / paramètres | Réponse |
+|---|---|---|---|
+| GET | `/api/assistant/conversations` | `?limit=&offset=` | `200 { items: AssistantConversation[], total }` triées par `updated_at` décroissant |
+| GET | `/api/assistant/conversations/{id}` | – | `200 AssistantConversation & { "messages": AssistantMessage[] }` (messages dans l'ordre chronologique) |
+| DELETE | `/api/assistant/conversations/{id}` | – | `204`, ses messages sont supprimés avec elle |
+| POST 🤖 | `/api/assistant/messages` | `{ "conversation_id": "uuid"?, "text": "...", "page": { "kind": assistant_page, "id": "uuid"? }? }` | `200 text/event-stream`, voir ci-dessous |
+
+**Corps de `POST /messages` :**
+- `text` (obligatoire) : de 1 à 4 000 caractères après suppression des espaces autour. Sinon `422 VALIDATION_ERROR`.
+- `conversation_id` (optionnel) : la conversation à poursuivre. Absent, une nouvelle conversation est créée. Une conversation inconnue ou d'un autre compte renvoie `404 NOT_FOUND`.
+- `page` (optionnel) : la page ouverte, `other` si absente. `page.id` n'est lu que pour `application` (identifiant de la candidature) et `interview_results` (identifiant de la simulation) ; un identifiant inconnu ou d'un autre compte est ignoré.
+
+Ces erreurs, et `409 AI_NOT_CONFIGURED`, arrivent **avant** le flux, au format JSON de la section 1.2, et rien n'est enregistré.
+
+**Flux de la réponse** (événements SSE nommés, données en JSON) :
+1. `start` : `{ "conversation": AssistantConversation, "message": AssistantMessage }`, la question enregistrée (et la conversation, si elle vient d'être créée) ;
+2. `delta` : `{ "text": "..." }`, un morceau de réponse, autant de fois que nécessaire ;
+3. pour finir, **soit** `done` : `{ "message": AssistantMessage }`, la réponse enregistrée ; **soit** `error` : `{ "error": { "code", "message" } }`, et la question est retirée (la conversation aussi, si elle venait d'être créée), pour que la personne puisse renvoyer son message sans doublon.
+
+Si le client se déconnecte pendant le flux, la réponse est tout de même enregistrée dans l'historique. Les notes privées n'entrent jamais dans le contexte envoyé à l'IA. Avant l'envoi et l'enregistrement, chaque adresse web de la réponse devient `[lien retiré]` et une phrase qui demande une clé, un mot de passe ou un code est remplacée par un rappel fixe.
 
 ---
 
