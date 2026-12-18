@@ -12,6 +12,13 @@
   margin: 0;
 }
 
+/* La remise à zéro ci-dessus annule le `margin: auto` du navigateur qui centre
+   un `<dialog>` ouvert par `showModal()`. Spécificité nulle : un composant qui
+   positionne lui-même son dialogue (le tiroir latéral) garde la main. */
+:where(dialog) {
+  margin: auto;
+}
+
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;

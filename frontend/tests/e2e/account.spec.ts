@@ -77,6 +77,12 @@ test('the password is changed, the data exported and the account deleted', async
   const dialog = page.getByRole('dialog', { name: 'Supprimer définitivement votre compte ?' });
   const confirm = dialog.getByRole('button', { name: 'Supprimer mon compte' });
   await expect(confirm).toBeDisabled();
+  // Centré à l'écran, pas collé en haut à gauche par la remise à zéro des marges.
+  const box = await dialog.boundingBox();
+  const viewport = page.viewportSize();
+  if (!box || !viewport) throw new Error("Le dialogue ou la fenêtre n'a pas de dimensions.");
+  expect(box.x + box.width / 2).toBeCloseTo(viewport.width / 2, 0);
+  expect(box.y + box.height / 2).toBeCloseTo(viewport.height / 2, 0);
   await dialog.getByLabel('Confirmation').fill('SUPPRIMER');
   await confirm.click();
 
