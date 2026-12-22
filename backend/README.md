@@ -175,6 +175,7 @@ backend/
         │   ├── main.rs       démarrage (config → base → migrations → serveur)
         │   ├── config.rs     lecture et validation des variables d'environnement
         │   ├── error.rs      CoreError → statut HTTP + JSON du contrat
+        │   ├── gate.rs       file d'attente devant Argon2 et l'export du compte
         │   ├── state.rs      état partagé (pool, configuration, service IA)
         │   ├── extract.rs    extracteurs : session, JSON validé, paramètres, identifiant
         │   ├── session.rs    cookie de session hublot_session
@@ -206,7 +207,7 @@ Les énumérations du contrat sont stockées en `text` avec une contrainte `CHEC
 | Fichier | Vérifie |
 |---|---|
 | `tests/system.rs` | health (base disponible ou non), config, format d'erreur sur route inconnue |
-| `tests/auth.rs` | inscription (cookie conforme), doublon d'e-mail, validation, connexion, même erreur pour e-mail inconnu et mot de passe faux, déconnexion (jeton révoqué), `401` sans session, `413` sur corps trop gros |
+| `tests/auth.rs` | inscription (cookie conforme), doublon d'e-mail, validation, connexion, même erreur pour e-mail inconnu et mot de passe faux, déconnexion (jeton révoqué), `401` sans session, `413` sur corps trop gros, `429` quand la file des mots de passe est pleine |
 | `tests/profile.rs` | profil vide à l'inscription, remplacement complet, validation, nom affiché, onboarding |
 | `tests/applications.rs` | CRUD complet, PATCH partiel avec `null`, filtres, recherche, tris, pagination, notes détachées à la suppression |
 | `tests/notes.rs` | CRUD, valeurs par défaut, filtres, tri, lien interdit vers la candidature d'un autre utilisateur |
