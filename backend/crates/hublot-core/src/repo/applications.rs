@@ -10,6 +10,7 @@ use crate::domain::application::{
 use crate::domain::{ApplicationStatus, Page, Pagination};
 use crate::error::{CoreError, CoreResult};
 use crate::repo::like_pattern;
+use crate::repo::storage::AccountWrite;
 
 macro_rules! application_columns {
     () => {
@@ -114,7 +115,8 @@ pub async fn create(
     user_id: Uuid,
     fields: &ApplicationFields,
 ) -> CoreResult<Application> {
-    Ok(sqlx::query_as::<_, Application>(concat!(
+    let mut write = AccountWrite::begin(pool, user_id).await?;
+    let application = sqlx::query_as::<_, Application>(concat!(
         "INSERT INTO applications (id, user_id, company, job_title, contract_type, source, \
          offer_url, offer_text, location, remote_policy, salary, status, applied_at, \
          follow_up_at, notes) \
@@ -136,8 +138,10 @@ pub async fn create(
     .bind(fields.applied_at)
     .bind(fields.follow_up_at)
     .bind(&fields.notes)
-    .fetch_one(pool)
-    .await?)
+    .fetch_one(&mut *write.tx)
+    .await?;
+    write.commit().await?;
+    Ok(application)
 }
 
 /// Enregistre tous les champs modifiables (après un PATCH appliqué en mémoire).
@@ -147,7 +151,8 @@ pub async fn update(
     id: Uuid,
     fields: &ApplicationFields,
 ) -> CoreResult<Application> {
-    sqlx::query_as::<_, Application>(concat!(
+    let mut write = AccountWrite::begin(pool, user_id).await?;
+    let application = sqlx::query_as::<_, Application>(concat!(
         "UPDATE applications SET company = $3, job_title = $4, contract_type = $5, source = $6, \
          offer_url = $7, offer_text = $8, location = $9, remote_policy = $10, salary = $11, \
          status = $12, applied_at = $13, follow_up_at = $14, notes = $15, updated_at = now() \
@@ -169,9 +174,11 @@ pub async fn update(
     .bind(fields.applied_at)
     .bind(fields.follow_up_at)
     .bind(&fields.notes)
-    .fetch_optional(pool)
+    .fetch_optional(&mut *write.tx)
     .await?
-    .ok_or(CoreError::NotFound)
+    .ok_or(CoreError::NotFound)?;
+    write.commit().await?;
+    Ok(application)
 }
 
 /// Enregistre le résultat de l'analyse IA de l'offre.
