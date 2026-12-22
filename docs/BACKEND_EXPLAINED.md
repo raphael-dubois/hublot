@@ -266,7 +266,8 @@ donc introuvable : `404 NOT_FOUND` (et pas `403`, pour ne même pas révéler qu
 `/start` redirige vers LinkedIn avec un `state` (contre les attaques CSRF) et un `nonce` (contre le rejeu), gardés
 dans un **cookie signé** de 10 minutes. Au retour, le backend vérifie le `state`, échange le code **côté serveur**
 avec le secret, vérifie l'`id_token` (émetteur, audience, expiration, nonce), lit le profil, puis connecte, lie ou
-crée le compte. Détails et erreurs fréquentes : [`LINKEDIN_SETUP.md`](LINKEDIN_SETUP.md).
+crée le compte. Un compte existant n'est lié que depuis les paramètres, par la personne qui y est connectée : une
+adresse e-mail identique ne suffit pas. Détails et erreurs fréquentes : [`LINKEDIN_SETUP.md`](LINKEDIN_SETUP.md).
 
 ---
 

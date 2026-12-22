@@ -101,13 +101,14 @@ Navigateur                  Hublot (API)                              LinkedIn
     │                               │◀─ access_token (+ id_token) ───────────│
     │                               │   vérifie l'id_token : émetteur, audience, expiration, nonce
     │                               │── GET userinfo ───────────────────────▶│
-    │                               │◀─ sub, name, picture, email, email_verified
+    │                               │◀─ sub, name, picture, email ───────────│
     │◀── 302 vers le frontend + cookie de session ─│                         │
 ```
 
-- **Connexion** (`mode=login`) : compte déjà lié (même `sub`) → connexion ; sinon compte existant avec le même
-  e-mail **vérifié par LinkedIn** → les comptes sont liés ; sinon un compte sans mot de passe est créé (nom et
-  photo repris de LinkedIn).
+- **Connexion** (`mode=login`) : compte déjà lié (même `sub`) → connexion ; sinon un compte sans mot de passe est
+  créé (nom et photo repris de LinkedIn). Si un compte Hublot utilise déjà cette adresse, rien n'est lié ni créé
+  (`code=CONFLICT`) : Hublot ne vérifie pas les adresses à l'inscription, seule une personne connectée à ce compte
+  peut donc y rattacher LinkedIn.
 - **Liaison** (`mode=link`, depuis les paramètres, connecté) : le compte LinkedIn est rattaché au compte Hublot.
 - **Déliaison** (`DELETE /api/auth/linkedin`) : refusée (`409 CANNOT_UNLINK_ONLY_LOGIN`) tant que le compte n'a pas
   de mot de passe ; il faut d'abord en définir un (`POST /api/auth/password` avec `current_password: null`).
@@ -124,7 +125,7 @@ Navigateur                  Hublot (API)                              LinkedIn
 | Retour avec `code=LINKEDIN_STATE_INVALID` | Tentative de plus de 10 minutes, retour dans un autre navigateur, ou retour sur `localhost:8080` au lieu de `localhost:5173` (le cookie de tentative n'est pas envoyé) | Recommencer depuis le bouton LinkedIn, en passant par le port 5173 |
 | Retour avec `code=LINKEDIN_ERROR` | Code expiré (30 minutes) ou déjà utilisé, secret erroné ou régénéré | Vérifier `LINKEDIN_CLIENT_SECRET`, recommencer ; voir les logs de l'API |
 | Retour avec `code=LINKEDIN_CANCELLED` | L'utilisateur a refusé sur LinkedIn | Rien à corriger |
-| Retour avec `code=CONFLICT` | Un compte Hublot utilise déjà cet e-mail, mais LinkedIn ne le déclare pas vérifié | Se connecter avec son mot de passe, puis lier LinkedIn depuis les paramètres |
+| Retour avec `code=CONFLICT` | Un compte Hublot utilise déjà cette adresse e-mail | Se connecter avec son mot de passe, puis lier LinkedIn depuis les paramètres |
 | Retour avec `code=LINKEDIN_ALREADY_LINKED` | Ce compte LinkedIn est déjà lié à un autre utilisateur Hublot | Le délier depuis l'autre compte |
 | Retour avec `code=LINKEDIN_EMAIL_MISSING` | LinkedIn n'a pas fourni d'e-mail | Ajouter et confirmer un e-mail sur LinkedIn |
 | `404 LINKEDIN_DISABLED` | `LINKEDIN_CLIENT_ID` vide | Compléter `backend/.env` puis redémarrer l'API |
