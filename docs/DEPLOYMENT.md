@@ -229,7 +229,7 @@ SMOKE_URL=https://hublot.rdubois.eu npm --prefix frontend run e2e:smoke
 
 Une fois la stack créée et vérifiée, c'est le workflow `deploy` qui fait avancer `production`. Il ne fait rien tant que la variable `DEPLOY_ENABLED` n'existe pas.
 
-1. Sur GitHub, **Settings → Secrets and variables → Actions → Variables**, créez `DEPLOY_ENABLED` avec la valeur `true` (et, si l'adresse change un jour, `PUBLIC_URL`). Aucun secret n'est nécessaire : le workflow n'utilise que le jeton temporaire `GITHUB_TOKEN`.
+1. Sur GitHub, **Settings → Secrets and variables → Actions → Variables**, créez `DEPLOY_ENABLED` avec la valeur `true` (et, si l'adresse change un jour, `PUBLIC_URL`). Aucun secret n'est nécessaire pour commencer : le workflow utilise le jeton temporaire `GITHUB_TOKEN`. L'étape 8 le remplace par une clé de déploiement, pour réserver la branche `production` à ce workflow.
 2. Lancez une première publication : **Actions → deploy → Run workflow**, branche `main`, champ *tag* laissé vide (le tag `sha-<7>` du dernier commit de `main` est alors utilisé).
 3. Le job `Publish on the production branch` vérifie que les images `hublot-api` et `hublot-web` de ce tag existent en `linux/arm64`, puis ajoute sur `production` un commit `chore(deploy): release sha-xxxxxxx` qui remplace `${HUBLOT_TAG:-latest}` par `${HUBLOT_TAG:-sha-xxxxxxx}` dans `deploy/docker-compose.yml`.
 4. Dans la minute, Portainer voit ce commit : `db-backup` sauvegarde la base (son `DEPLOYED_TAG` change), puis `api` et `web` passent sur le nouveau tag. Le job `Check the public site` attend jusqu'à 10 minutes que `/version.json` affiche ce tag, puis lance `e2e:smoke`.
@@ -247,13 +247,41 @@ git show origin/production:deploy/docker-compose.yml | grep 'HUBLOT_TAG:-'
 ## 8. Réglages conseillés
 
 - **Protéger `main`** (**Settings → Branches** ou **Rules**) : exigez une Pull Request et les 7 vérifications CI (`fmt, clippy, tests`, `Lint, types, tests, build, e2e`, `Frontend + API (Playwright)`, `hublot-api`, `hublot-web`, `Infra lint`, `db-backup smoke test`), et bloquez le force-push.
-- **Protéger `production`** : interdisez le force-push et la suppression sur `refs/heads/production` (le polling Git de Portainer attend uniquement des commits fast-forward). N'y exigez **pas** de Pull Request ni de vérifications : le workflow `deploy` y pousse directement avec `GITHUB_TOKEN`.
+- **Protéger `production`** : tout ce qui arrive sur cette branche s'exécute sur le Raspberry Pi. [Réservez-la au workflow `deploy`](#réserver-production-au-workflow-deploy) avec une clé de déploiement et une règle GitHub.
 - **Cloudflare** :
   - *SSL/TLS → Always Use HTTPS* activé ;
   - *Speed → Rocket Loader* **désactivé** (réécrit les balises `<script>`, refusé par la CSP) ;
   - *Web Analytics* (injection automatique) et *Bot Fight Mode* peuvent rester actifs : la CSP de nginx autorise `https://static.cloudflareinsights.com` et un `nonce` par requête, que Cloudflare recopie sur le script en ligne de ses JavaScript Detections (#47) ;
   - *Security → Bot Fight Mode* : ajoutez une exception pour `/api/health` et `/version.json` si les vérifications automatiques depuis GitHub Actions reçoivent un défi Cloudflare.
 - **LinkedIn** : déclarez `https://hublot.rdubois.eu/api/auth/linkedin/callback` dans le portail développeur LinkedIn ([guide](LINKEDIN_SETUP.md)), puis ajoutez `LINKEDIN_CLIENT_ID` et `LINKEDIN_CLIENT_SECRET` dans les variables de la stack Portainer.
+
+### Réserver `production` au workflow `deploy`
+
+Portainer applique en une minute tout commit poussé sur `production`. Une règle GitHub peut n'y accepter que la clé de déploiement du workflow, elle-même lisible depuis `main` seulement. Faites les étapes dans cet ordre : la règle vient en dernier, une fois la clé en place.
+
+1. Sur votre poste, créez une clé qui ne sert qu'à cela :
+   ```bash
+   ssh-keygen -t ed25519 -N "" -C "hublot production" -f hublot-deploy-key
+   ```
+2. Sur GitHub, **Settings → Deploy keys → Add deploy key** : collez le contenu de `hublot-deploy-key.pub` et cochez **Allow write access**. Ne gardez pas d'autre clé avec ce droit : la règle de l'étape 6 les accepterait toutes.
+3. **Settings → Environments → production → Deployment branches and tags** : choisissez **Selected branches and tags** et ajoutez `main` seul. Un workflow lancé depuis une autre branche ne pourra pas lire la clé.
+4. Sur la même page, **Environment secrets → Add environment secret** : nom `PRODUCTION_DEPLOY_KEY`, valeur = le contenu complet du fichier `hublot-deploy-key` (lignes `BEGIN` et `END` comprises).
+5. Supprimez les deux fichiers de votre poste, puis attendez la prochaine version (fusion sur `main` d'un changement de `backend/`, `frontend/` ou `deploy/`). Dans le journal du job `Publish on the production branch`, l'étape `Fast-forward refs/heads/production` doit afficher `To github.com:raphael-dubois/hublot.git` : la clé a servi. Avec `To https://github.com/…`, le secret n'est pas lu : revoyez son nom et l'environnement avant de continuer.
+   ```bash
+   rm hublot-deploy-key hublot-deploy-key.pub
+   ```
+6. **Settings → Rules → Rulesets → New ruleset → New branch ruleset** :
+   - *Enforcement status* : **Active** ;
+   - *Bypass list* : **Add bypass → Deploy keys** ;
+   - *Target branches* : **Add target → Include by pattern**, puis `production` ;
+   - *Rules* : **Restrict updates**, **Restrict deletions** et **Block force pushes**. N'y ajoutez ni Pull Request ni vérifications obligatoires.
+7. Vérifiez depuis votre poste. Cette commande tente d'ajouter un commit vide et doit être **refusée** (`push declined due to repository rule violations`). Si elle passe, la règle n'est pas active ; rien n'est cassé pour autant, car ce commit ne change aucun fichier.
+   ```bash
+   git fetch origin production
+   ```
+   ```bash
+   git push origin "$(git commit-tree 'origin/production^{tree}' -p origin/production -m 'test: production rule'):refs/heads/production"
+   ```
 
 ---
 
@@ -266,7 +294,7 @@ git show origin/production:deploy/docker-compose.yml | grep 'HUBLOT_TAG:-'
 | `hublot-db-backup-1` est `unhealthy` et `hublot-api-1` ne démarre pas | Échec de la sauvegarde pré-migration (droits de `/var/backups/hublot` ou disque plein). Vérifiez `sudo docker logs hublot-db-backup-1` et `sudo chown 70:70 /var/backups/hublot && sudo chmod 750 /var/backups/hublot`. |
 | Portainer ne prend plus les nouveaux commits de `production` | Un `git push --force` a fait diverger le cache Git interne de Portainer, ou `HUBLOT_TAG` a été fixée en dur dans Portainer. Dans la stack Portainer, désactivez *GitOps updates*, enregistrez, puis réactivez-les. |
 | Le job `Publish on the production branch` échoue sur `Image introuvable sur GHCR` | Le tag demandé n'a pas été construit : le workflow `docker` a échoué sur ce commit, ou le tag saisi à la main est faux. Relevez un tag existant dans l'historique de `production` ou dans **Packages**. |
-| Le job `Publish on the production branch` échoue au `git push` | Une règle de protection de `production` exige une Pull Request ou des vérifications. Gardez seulement le blocage du force-push et de la suppression (étape 8). |
+| Le job `Publish on the production branch` échoue au `git push` | `marked as read only` : la clé de déploiement a été ajoutée sans **Allow write access**. `repository rule violations` : la règle de `production` n'a pas *Deploy keys* dans sa *Bypass list*, ou le secret `PRODUCTION_DEPLOY_KEY` manque dans l'environnement `production` ([étape 8](#réserver-production-au-workflow-deploy)). |
 | Le job `Check the public site` attend 10 minutes puis échoue | Portainer n'a pas pris le nouveau commit (voir la ligne ci-dessus sur le cache Git), l'image `arm64` est encore en téléchargement, ou Cloudflare présente un défi aux runners GitHub (exception *Bot Fight Mode*, étape 8). Vérifiez `/version.json` à la main. |
 | Erreur Cloudflare `502` ou `1033` | `cloudflared` ne joint pas `hublot-web:8080`. Vérifiez `sudo docker logs cloudflared` et `sudo docker network inspect cloudflare-net` (`cloudflared` et `hublot-web-1` doivent s'y trouver). |
 | « Entrer dans la salle » tourne longtemps puis affiche « Le serveur a renvoyé une réponse inattendue » | Cloudflare a coupé la requête au bout de 100 s (page `524` qui n'est pas au format de l'API). Lisez `sudo docker logs hublot-api-1` : chaque ligne `ai call finished` donne l'étape (`first_question`, `next_question`, `speech`, `evaluation`) et sa durée `elapsed_ms`. Depuis #43, l'API répond avant 100 s : une question trop lente devient « Réessayer », une voix trop lente laisse place à la voix du navigateur. |

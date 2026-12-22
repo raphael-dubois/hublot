@@ -59,7 +59,7 @@ sudo docker logs --tail 100 cloudflared
 
 1. Relevez le dernier tag sain `sha-xxxxxxx` dans l'historique de la branche `production` (`git fetch origin production && git log --oneline origin/production`, un commit `chore(deploy): release sha-...` par version publiée) ou dans l'onglet **Packages → `hublot-api`** de GitHub.
 2. Lancez **Actions → deploy → Run workflow** depuis `main` avec `tag = sha-xxxxxxx`. Le workflow vérifie que les images existent en `linux/arm64`, ajoute un commit fast-forward sur `production`, puis attend que `/version.json` affiche ce tag et lance `e2e:smoke`. Dans la minute, le poller Portainer bascule sur `sha-xxxxxxx` (après une sauvegarde par `db-backup`).
-3. Si GitHub Actions est indisponible mais pas GitHub, publiez le tag depuis votre poste, sans `--force` :
+3. Si GitHub Actions est indisponible mais pas GitHub, publiez le tag depuis votre poste, sans `--force`. Si `production` est réservée au workflow ([étape 8 du guide](DEPLOYMENT.md#réserver-production-au-workflow-deploy)), passez d'abord sa règle sur **Disabled** (**Settings → Rules → Rulesets**), puis remettez-la sur **Active** juste après :
    ```bash
    git fetch origin
    git checkout --detach origin/main
@@ -133,6 +133,7 @@ curl -fsS https://hublot.rdubois.eu/api/health
 ## 5. Rotation des secrets et réinitialisation du cache GitOps
 
 - **Jeton du tunnel Cloudflare (`TUNNEL_TOKEN`)** : régénérez le jeton dans Cloudflare Zero Trust, mettez à jour `/etc/cloudflared/cloudflared.env` (`chmod 600`), puis recréez le conteneur `cloudflared` (`sudo docker rm -f cloudflared` puis relancez la commande `docker run` du guide de déploiement).
+- **Clé de déploiement (`PRODUCTION_DEPLOY_KEY`)** : elle n'expire pas. Pour la remplacer, supprimez l'ancienne dans **Settings → Deploy keys**, puis refaites les points 1, 2, 4 et 5 de [« Réserver `production` au workflow `deploy` »](DEPLOYMENT.md#réserver-production-au-workflow-deploy).
 - **Secrets LinkedIn** : modifiez la variable dans Portainer (**Stacks → hublot**), puis cliquez sur **Update the stack**.
 - **Mot de passe PostgreSQL (`POSTGRES_PASSWORD`)** : changez d'abord le mot de passe SQL dans le conteneur (`sudo docker exec hublot-db-1 psql -U hublot -d hublot -c "ALTER USER hublot WITH PASSWORD 'NOUVEAU_MDP';"`), puis mettez immédiatement à jour `POSTGRES_PASSWORD` dans Portainer et redéployez la stack.
 - **Cache Git de Portainer bloqué** (après une anomalie réseau ou un force-push accidentel sur `production`) : dans Portainer (**Stacks → hublot**), désactivez **GitOps updates**, enregistrez, puis réactivez **GitOps updates** (`Polling`, `1m`, *Re-pull image* activé).

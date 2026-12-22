@@ -2,8 +2,13 @@
 #
 # GitHub n'appelle jamais le serveur : ce workflow publie la version à déployer
 # sur la branche `refs/heads/production`, et Portainer, qui la scrute toutes les
-# minutes, tire lui-même les nouvelles images. Aucun secret externe : seul le
-# jeton temporaire GITHUB_TOKEN sert (écriture du dépôt, lecture de GHCR).
+# minutes, tire lui-même les nouvelles images.
+#
+# Un seul secret, PRODUCTION_DEPLOY_KEY : la clé de déploiement qui écrit sur
+# `production`. Elle permet de réserver cette branche à ce workflow par une règle
+# GitHub (docs/DEPLOYMENT.md, étape 8). Elle est rangée dans l'environnement
+# `production`, lisible seulement depuis `main`. Tant qu'elle n'existe pas, le
+# jeton temporaire GITHUB_TOKEN la remplace.
 #
 # INACTIF tant que la variable de dépôt DEPLOY_ENABLED ne vaut pas `true`
 # (Settings > Secrets and variables > Actions > Variables), à activer une fois
@@ -15,8 +20,7 @@
 #   par exemple un sha-xxxxxxx précédent pour revenir en arrière. Laissé vide,
 #   le tag est celui du dernier commit de main.
 # Puis le job `verify` attend que le site public serve ce tag et le teste en
-# lecture seule. Un push fait avec GITHUB_TOKEN ne déclenche aucun workflow, et
-# aucun workflow n'écoute `production` : pas de boucle.
+# lecture seule. Aucun workflow n'écoute `production` : pas de boucle.
 name: deploy
 
 on:
@@ -65,6 +69,8 @@ jobs:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           # Historique complet : le script relie ce commit à l'ancien `production`.
           fetch-depth: 0
+          # Sert aussi au `git push` du script. Vide : GITHUB_TOKEN.
+          ssh-key: ${{ secrets.PRODUCTION_DEPLOY_KEY }}
 
       - name: Choose the image tag
         id: tag
