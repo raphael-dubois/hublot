@@ -47,6 +47,8 @@ pub enum CoreError {
     PayloadTooLarge,
     #[error("unsupported media type")]
     UnsupportedMedia,
+    #[error("too many requests at the same time")]
+    RateLimited,
     #[error("database error: {0}")]
     Database(#[from] sqlx::Error),
     #[error("internal error: {0}")]
@@ -79,6 +81,7 @@ impl CoreError {
             Self::AiProvider(_) => "AI_PROVIDER_ERROR",
             Self::PayloadTooLarge => "PAYLOAD_TOO_LARGE",
             Self::UnsupportedMedia => "UNSUPPORTED_MEDIA",
+            Self::RateLimited => "RATE_LIMITED",
             Self::Database(_) | Self::Internal(_) => "INTERNAL",
         }
     }
@@ -103,6 +106,7 @@ impl CoreError {
             Self::AiProvider(_) => m::AI_PROVIDER_ERROR,
             Self::PayloadTooLarge => m::PAYLOAD_TOO_LARGE,
             Self::UnsupportedMedia => m::UNSUPPORTED_MEDIA,
+            Self::RateLimited => m::RATE_LIMITED,
             Self::Database(_) | Self::Internal(_) => m::INTERNAL,
         }
     }
