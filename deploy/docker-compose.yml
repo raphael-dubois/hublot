@@ -14,6 +14,11 @@
 # (GitOps Polling, Re-pull image activé, Force redeployment désactivé).
 # À chaque nouveau tag, `db-backup` sauvegarde la base dans `/var/backups/hublot`
 # avant que la nouvelle `api` ne démarre et n'applique ses migrations.
+#
+# Mémoire : chaque conteneur a un plafond (`mem_limit`). S'il le dépasse, il
+# redémarre seul, au lieu d'épuiser la mémoire du Raspberry Pi et d'emporter
+# Portainer, cloudflared et la base avec lui. Ce sont des maximums, pas des
+# réservations : au repos, la pile entière occupe une centaine de Mo.
 # Guide complet : docs/DEPLOYMENT.md et docs/RUNBOOK.md
 name: hublot
 
@@ -28,8 +33,9 @@ x-hardening: &hardening
   # Système de fichiers en lecture seule, aucun privilège : un conteneur
   # compromis ne peut ni s'installer ni s'élever.
   read_only: true
+  # Un tmpfs vit en mémoire : sa taille compte dans `mem_limit`.
   tmpfs:
-    - /tmp
+    - /tmp:size=16m
   cap_drop:
     - ALL
   security_opt:
@@ -39,6 +45,7 @@ services:
   db:
     image: postgres:17-alpine
     restart: unless-stopped
+    mem_limit: 512m
     environment:
       POSTGRES_DB: hublot
       POSTGRES_USER: hublot
@@ -58,6 +65,7 @@ services:
     image: postgres:17-alpine
     user: "70:70"
     restart: unless-stopped
+    mem_limit: 128m
     environment:
       PGHOST: db
       PGUSER: hublot
@@ -116,6 +124,7 @@ services:
     image: ghcr.io/raphael-dubois/hublot-api:${HUBLOT_TAG:-latest}
     pull_policy: always
     restart: unless-stopped
+    mem_limit: 512m
     environment:
       APP_ENV: production
       API_HOST: 0.0.0.0
@@ -154,6 +163,7 @@ services:
     image: ghcr.io/raphael-dubois/hublot-web:${HUBLOT_TAG:-latest}
     pull_policy: always
     restart: unless-stopped
+    mem_limit: 320m
     depends_on:
       api:
         condition: service_healthy
@@ -170,6 +180,10 @@ services:
       timeout: 5s
       retries: 5
     <<: *hardening
+    # nginx y garde les réponses orales (12 Mo au plus) le temps de leur
+    # traitement. Plein, il refuse les suivantes sans s'arrêter.
+    tmpfs:
+      - /tmp:size=256m
     logging: *logging
 
 networks:
