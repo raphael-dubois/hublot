@@ -12,6 +12,7 @@ pub mod error {
     pub const INVALID_CREDENTIALS: &str = "Adresse e-mail ou mot de passe incorrect.";
     pub const NOT_FOUND: &str = "Élément introuvable.";
     pub const EMAIL_TAKEN: &str = "Un compte existe déjà avec cette adresse e-mail.";
+    pub const STORAGE_FULL: &str = "Votre compte est plein : il contient déjà 10 Mo de texte. Supprimez ce qui ne vous sert plus, puis réessayez.";
     pub const NOTE_PRIVATE: &str = "Cette note est privée : elle n'est jamais envoyée à l'IA. Rendez-la publique pour en extraire des réalisations.";
     pub const INTERVIEW_FINISHED: &str =
         "Cet entretien est terminé : il n'est plus possible d'y répondre.";

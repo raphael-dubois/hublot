@@ -2,6 +2,8 @@
 //!
 //! Règles suivies par tous les sous-modules :
 //! - une fonction publique = une requête SQL, facile à relire et à tester ;
+//! - une écriture qui peut agrandir un compte passe par `storage::AccountWrite`,
+//!   qui l'annule si le compte est plein ;
 //! - requêtes non vérifiées à la compilation (`sqlx::query_as::<_, T>`), pour
 //!   que `cargo build` fonctionne sans base de données ;
 //! - toute requête sur une donnée utilisateur filtre par `user_id` (isolation :
@@ -19,6 +21,7 @@ pub mod pg_types;
 pub mod profiles;
 pub mod real_interviews;
 pub mod sessions;
+pub mod storage;
 pub mod stories;
 pub mod users;
 

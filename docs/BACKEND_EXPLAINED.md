@@ -97,7 +97,8 @@ Les migrations sont **embarquées dans le binaire** et appliquées **automatique
 | `dashboard.rs` | Forme de la réponse du tableau de bord. |
 | `mod.rs` | `Page<T>` (`{ items, total }`) et la pagination (50 par défaut, 200 au plus). |
 
-**`repo/`** : l'accès à PostgreSQL, **une fonction par requête SQL**, toutes filtrées par `user_id`.
+**`repo/`** : l'accès à PostgreSQL, **une fonction par requête SQL**, toutes filtrées par `user_id`. Les écritures
+qui peuvent agrandir un compte passent en plus par `storage.rs`, qui les annule si le compte est plein.
 
 | Fichier | Rôle |
 |---|---|
@@ -107,6 +108,7 @@ Les migrations sont **embarquées dans le binaire** et appliquées **automatique
 | `applications.rs`, `notes.rs`, `stories.rs` | Candidatures, notes, mémoire de carrière. |
 | `ai_settings.rs` | Réglages IA et clé Gemini chiffrée. |
 | `real_interviews.rs`, `mock_interviews.rs` | Entretiens réels et simulations (avec leurs tours). |
+| `storage.rs` | La place occupée par un compte : 10 Mo de texte au plus. Au-delà, créer ou allonger répond `409 CONFLICT` ; lire, raccourcir, supprimer et exporter reste possible. |
 
 **`ai/`** : tout ce qui touche à l'intelligence artificielle.
 

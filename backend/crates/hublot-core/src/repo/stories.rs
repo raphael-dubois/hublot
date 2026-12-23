@@ -7,6 +7,7 @@ use crate::domain::story::{CareerStory, StoryFields, StoryQuery};
 use crate::domain::{Page, Pagination};
 use crate::error::{CoreError, CoreResult};
 use crate::repo::like_pattern;
+use crate::repo::storage::AccountWrite;
 
 macro_rules! story_columns {
     () => {
@@ -101,7 +102,8 @@ pub async fn get(pool: &PgPool, user_id: Uuid, id: Uuid) -> CoreResult<CareerSto
     .ok_or(CoreError::NotFound)
 }
 
-/// Crée une histoire (aussi utilisé dans la transaction d'extraction).
+/// Crée une histoire, dans la transaction de l'appelant : saisie à la main ou
+/// extraction depuis une note.
 pub async fn create(
     executor: impl PgExecutor<'_>,
     user_id: Uuid,
@@ -132,7 +134,8 @@ pub async fn update(
     id: Uuid,
     fields: &StoryFields,
 ) -> CoreResult<CareerStory> {
-    sqlx::query_as::<_, CareerStory>(concat!(
+    let mut write = AccountWrite::begin(pool, user_id).await?;
+    let story = sqlx::query_as::<_, CareerStory>(concat!(
         "UPDATE career_stories SET title = $3, situation = $4, task = $5, action = $6, \
          result = $7, skills = $8, source_note_id = $9, updated_at = now() \
          WHERE id = $1 AND user_id = $2 RETURNING ",
@@ -147,9 +150,11 @@ pub async fn update(
     .bind(&fields.result)
     .bind(&fields.skills)
     .bind(fields.source_note_id)
-    .fetch_optional(pool)
+    .fetch_optional(&mut *write.tx)
     .await?
-    .ok_or(CoreError::NotFound)
+    .ok_or(CoreError::NotFound)?;
+    write.commit().await?;
+    Ok(story)
 }
 
 /// Supprime une histoire.
