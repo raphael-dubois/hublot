@@ -38,8 +38,6 @@ pub struct LinkedInIdentity {
     pub name: Option<String>,
     pub picture: Option<String>,
     pub email: Option<String>,
-    /// Vrai seulement si LinkedIn déclare l'e-mail vérifié.
-    pub email_verified: bool,
     /// `nonce` relu dans l'`id_token` (s'il y figure).
     pub nonce: Option<String>,
 }
@@ -171,8 +169,6 @@ struct Userinfo {
     picture: Option<String>,
     #[serde(default)]
     email: Option<String>,
-    #[serde(default)]
-    email_verified: Option<bool>,
 }
 
 #[async_trait]
@@ -236,7 +232,6 @@ impl OidcClient for LinkedInClient {
             name,
             picture: info.picture,
             email: info.email,
-            email_verified: info.email_verified.unwrap_or(false),
             nonce: claims.and_then(|c| c.nonce),
         })
     }

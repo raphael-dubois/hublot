@@ -222,7 +222,7 @@ Les énumérations du contrat sont stockées en `text` avec une contrainte `CHEC
 | `tests/mock_interviews.rs` | parcours complet (réponse texte, réponse audio WAV générée dans le test, fin, score 0–100), `415`, `413` (y compris sur un vrai port TCP : l'envoi trop lourd est lu jusqu'au bout avant la réponse), `409`, index faux, abandon, tour visé, isolation, relance, voix WAV en base64 ou `null` |
 | `tests/progress.rs` | progression vide, puis scores, moyennes par critère et tendance |
 | `tests/account.rs` | changement de mot de passe (ancien exigé, autres sessions fermées), export complet sans secret, suppression confirmée de toutes les données |
-| `tests/linkedin.rs` | routes désactivées sans configuration, redirection avec `state` et `nonce`, création puis reconnexion, `state`/`nonce` invalides, annulation, liaison par e-mail vérifié, refus d'un e-mail non vérifié, mode `link`, déliaison |
+| `tests/linkedin.rs` | routes désactivées sans configuration, redirection avec `state` et `nonce`, création puis reconnexion, `state`/`nonce` invalides, annulation, adresse déjà utilisée jamais rattachée à la connexion, mode `link`, déliaison |
 
 Tests unitaires de `hublot-core` : calcul du score et du verdict, en-tête WAV, chiffrement aller-retour,
 constructeur de contexte (notes privées exclues, classement des histoires), délimiteurs anti-injection, évaluation
