@@ -142,6 +142,7 @@ Les migrations sont **embarquées dans le binaire** et appliquées **automatique
 | `state.rs` | `AppState` : pool PostgreSQL, configuration, service IA, client LinkedIn, clé de signature des cookies. |
 | `startup.rs` | Connexion à la base avec nouvelles tentatives, puis migrations. |
 | `error.rs` | Le **seul** endroit qui associe un code d'erreur à un statut HTTP, et produit `{ "error": { code, message, details } }`. |
+| `gate.rs` | La file d'attente devant les opérations coûteuses : deux calculs Argon2 et deux exports à la fois, les autres attendent leur tour (10 s au plus, puis `429 RATE_LIMITED`). |
 | `extract.rs` | Extracteurs : `AuthUser` (session obligatoire), `JsonBody` (erreurs 422 qui nomment le champ), `QueryParams`, `ResourceId` (UUID invalide → 404). |
 | `session.rs` | Le cookie `hublot_session` (`HttpOnly`, `SameSite=Lax`, `Path=/`, `Secure` en production, 30 jours). |
 | `linkedin.rs` | Client OpenID Connect de LinkedIn (URL d'autorisation, échange du code, `id_token`, `userinfo`). |
@@ -186,9 +187,10 @@ donc introuvable : `404 NOT_FOUND` (et pas `403`, pour ne même pas révéler qu
 
 ## 4. Comment fonctionne une session
 
-1. **Inscription** (`POST /api/auth/register`) : le mot de passe est haché avec Argon2id (calcul volontairement
-   lent, exécuté hors de la boucle asynchrone avec `spawn_blocking`). Dans **une seule transaction** : le compte,
-   un profil vide et une session.
+1. **Inscription** (`POST /api/auth/register`) : le mot de passe est haché avec Argon2id, un calcul volontairement
+   lent et gourmand (19 Mio de mémoire). Il s'exécute hors de la boucle asynchrone, deux à la fois (`gate.rs`) : la
+   mémoire utilisée ne dépend pas du nombre de visiteurs. nginx limite en plus les tentatives de chaque visiteur
+   (`frontend/nginx/default.conf`). Dans **une seule transaction** : le compte, un profil vide et une session.
 2. **Session** : le serveur tire 32 octets au hasard. Le navigateur reçoit ce jeton dans le cookie ; la base ne
    garde que son **SHA-256** et une date d'expiration. Même si la table `sessions` fuitait, personne ne pourrait
    s'en servir.

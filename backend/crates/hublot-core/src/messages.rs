@@ -30,6 +30,8 @@ pub mod error {
     pub const PAYLOAD_TOO_LARGE: &str = "Le fichier envoyé est trop volumineux.";
     pub const UNSUPPORTED_MEDIA: &str =
         "Format audio non pris en charge : envoyez un fichier WAV mono, 16 kHz, 16 bits.";
+    pub const RATE_LIMITED: &str =
+        "Hublot reçoit trop de demandes en ce moment. Patientez un instant, puis réessayez.";
     pub const INTERNAL: &str = "Une erreur inattendue est survenue. Réessayez plus tard.";
 }
 

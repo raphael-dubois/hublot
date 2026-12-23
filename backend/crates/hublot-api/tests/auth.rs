@@ -2,9 +2,13 @@
 
 mod common;
 
+use std::time::Duration;
+
 use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
-use common::TestApp;
+use common::{TestApp, test_config};
+use hublot_api::AppState;
+use hublot_api::gate::Gate;
 use serde_json::json;
 use sqlx::PgPool;
 
@@ -191,4 +195,55 @@ async fn oversized_body_is_rejected_with_contract_error(pool: PgPool) {
         .await;
     response.assert_status(StatusCode::PAYLOAD_TOO_LARGE);
     assert_eq!(response.error_code(), "PAYLOAD_TOO_LARGE");
+}
+
+#[sqlx::test(migrator = "hublot_core::repo::MIGRATOR")]
+async fn a_full_password_queue_answers_429_without_blocking_the_rest(pool: PgPool) {
+    let app = TestApp::new(pool.clone());
+    let signed_in = app.client();
+    signed_in.register("alex@example.com").await;
+
+    // Aucune place : comme si des calculs Argon2 occupaient toute la file.
+    let mut state = AppState::new(pool.clone(), test_config(&[]));
+    state.password_gate = Gate::new(0, Duration::from_millis(10));
+    let busy = TestApp::from_state(state, pool.clone());
+
+    let login = busy
+        .client()
+        .post(
+            "/api/auth/login",
+            json!({ "email": "alex@example.com", "password": "correct horse battery" }),
+        )
+        .await;
+    login.assert_status(StatusCode::TOO_MANY_REQUESTS);
+    assert_eq!(login.error_code(), "RATE_LIMITED");
+    assert!(login.headers.get(header::SET_COOKIE).is_none());
+
+    let register = busy
+        .client()
+        .post(
+            "/api/auth/register",
+            json!({ "email": "sam@example.com", "password": "correct horse battery", "display_name": "Sam" }),
+        )
+        .await;
+    register.assert_status(StatusCode::TOO_MANY_REQUESTS);
+    let accounts: i64 = sqlx::query_scalar("SELECT count(*) FROM users")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(accounts, 1, "nothing is created for a refused registration");
+
+    // Les personnes déjà connectées continuent d'utiliser Hublot.
+    let me = Request::get("/api/auth/me")
+        .header(
+            header::COOKIE,
+            format!(
+                "{}={}",
+                common::SESSION_COOKIE,
+                signed_in.session_token().unwrap()
+            ),
+        )
+        .body(Body::empty())
+        .unwrap();
+    busy.client().send(me).await.assert_status(StatusCode::OK);
 }

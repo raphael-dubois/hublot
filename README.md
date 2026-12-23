@@ -91,7 +91,7 @@ cd frontend && npm run e2e:integration
 ```
 
 - `npm run e2e` teste l'interface contre l'API simulée (MSW) ; `npm run e2e:integration` vérifie que le frontend et l'API Rust se comprennent vraiment (21 scénarios, voir [`docs/FRONTEND_EXPLAINED.md`](docs/FRONTEND_EXPLAINED.md#11-les-tests)).
-- La CI GitHub Actions exécute ces commandes à chaque push sur `main` ou pull request : `backend.yml`, `frontend.yml`, `integration.yml`, `infra.yml` (validation Compose, Dockerfiles, scripts et workflows, puis démarrage réel de `db` et `db-backup` avec contrôle de la sauvegarde) et `docker.yml` qui construit les images multi-architecture (`linux/amd64` et `linux/arm64`).
+- La CI GitHub Actions exécute ces commandes à chaque push sur `main` ou pull request : `backend.yml`, `frontend.yml`, `integration.yml`, `infra.yml` (validation Compose, Dockerfiles, scripts et workflows, démarrage réel de nginx avec contrôle de ses limites de débit, puis de `db` et `db-backup` avec contrôle de la sauvegarde) et `docker.yml` qui construit les images multi-architecture (`linux/amd64` et `linux/arm64`).
 
 ### Mise en production
 

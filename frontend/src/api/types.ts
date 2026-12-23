@@ -51,6 +51,7 @@ export type ErrorCode =
   | 'AI_PROVIDER_ERROR'
   | 'PAYLOAD_TOO_LARGE'
   | 'UNSUPPORTED_MEDIA'
+  | 'RATE_LIMITED'
   | 'INTERNAL';
 
 /** Corps d'erreur unique de l'API. */
