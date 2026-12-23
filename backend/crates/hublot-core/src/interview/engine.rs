@@ -89,6 +89,7 @@ pub async fn start(
             msg::APPLICATION_NOT_FOUND,
         ));
     }
+    repo::storage::ensure_room(pool, user.id).await?;
     let language = match settings.language {
         Some(language) => language,
         None => repo::profiles::get(pool, user.id)

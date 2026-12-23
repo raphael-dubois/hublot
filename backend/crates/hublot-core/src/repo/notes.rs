@@ -8,6 +8,7 @@ use crate::domain::note::{Note, NoteFields, NoteQuery};
 use crate::domain::{Page, Pagination};
 use crate::error::{CoreError, CoreResult};
 use crate::repo::like_pattern;
+use crate::repo::storage::AccountWrite;
 
 macro_rules! note_columns {
     () => {
@@ -75,7 +76,8 @@ pub async fn get(pool: &PgPool, user_id: Uuid, id: Uuid) -> CoreResult<Note> {
 
 /// Crée une note.
 pub async fn create(pool: &PgPool, user_id: Uuid, fields: &NoteFields) -> CoreResult<Note> {
-    Ok(sqlx::query_as::<_, Note>(concat!(
+    let mut write = AccountWrite::begin(pool, user_id).await?;
+    let note = sqlx::query_as::<_, Note>(concat!(
         "INSERT INTO notes (id, user_id, title, content, kind, application_id, is_private, tags) \
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING ",
         note_columns!()
@@ -88,8 +90,10 @@ pub async fn create(pool: &PgPool, user_id: Uuid, fields: &NoteFields) -> CoreRe
     .bind(fields.application_id)
     .bind(fields.is_private)
     .bind(&fields.tags)
-    .fetch_one(pool)
-    .await?)
+    .fetch_one(&mut *write.tx)
+    .await?;
+    write.commit().await?;
+    Ok(note)
 }
 
 /// Enregistre tous les champs modifiables (après un PATCH appliqué en mémoire).
@@ -99,7 +103,8 @@ pub async fn update(
     id: Uuid,
     fields: &NoteFields,
 ) -> CoreResult<Note> {
-    sqlx::query_as::<_, Note>(concat!(
+    let mut write = AccountWrite::begin(pool, user_id).await?;
+    let note = sqlx::query_as::<_, Note>(concat!(
         "UPDATE notes SET title = $3, content = $4, kind = $5, application_id = $6, \
          is_private = $7, tags = $8, updated_at = now() \
          WHERE id = $1 AND user_id = $2 RETURNING ",
@@ -113,9 +118,11 @@ pub async fn update(
     .bind(fields.application_id)
     .bind(fields.is_private)
     .bind(&fields.tags)
-    .fetch_optional(pool)
+    .fetch_optional(&mut *write.tx)
     .await?
-    .ok_or(CoreError::NotFound)
+    .ok_or(CoreError::NotFound)?;
+    write.commit().await?;
+    Ok(note)
 }
 
 /// Supprime une note.

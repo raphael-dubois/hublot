@@ -4,6 +4,8 @@
 # - hadolint sur les Dockerfiles backend et frontend ;
 # - shellcheck sur les scripts Bash de .github/scripts/ ;
 # - actionlint sur l'ensemble des workflows GitHub Actions ;
+# - démarrage réel de nginx avec la configuration du dépôt, et contrôle des
+#   limites de débit de la connexion et de l'inscription ;
 # - démarrage réel de `db` et `db-backup` (pile de production) avec contrôle
 #   de la sauvegarde écrite dans /var/backups/hublot.
 name: infra
@@ -52,6 +54,9 @@ jobs:
           else
             echo "Aucun script dans .github/scripts/ à contrôler sur ce sprint."
           fi
+
+      - name: Start nginx and check its rate limits
+        run: .github/scripts/nginx-smoke.sh
 
       - name: Install latest actionlint
         run: |

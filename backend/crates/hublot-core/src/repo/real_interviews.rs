@@ -7,6 +7,7 @@ use uuid::Uuid;
 use crate::domain::interview::{RealInterview, RealInterviewFields, RealInterviewQuery};
 use crate::domain::{Page, Pagination};
 use crate::error::{CoreError, CoreResult};
+use crate::repo::storage::AccountWrite;
 
 macro_rules! real_interview_columns {
     () => {
@@ -128,7 +129,8 @@ pub async fn create(
     company: &str,
     fields: &RealInterviewFields,
 ) -> CoreResult<RealInterview> {
-    Ok(sqlx::query_as::<_, RealInterview>(concat!(
+    let mut write = AccountWrite::begin(pool, user_id).await?;
+    let interview = sqlx::query_as::<_, RealInterview>(concat!(
         "INSERT INTO real_interviews (id, user_id, application_id, company, date, round_number, \
          kind, questions_asked, went_well, went_badly, feeling, outcome) \
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING ",
@@ -146,8 +148,10 @@ pub async fn create(
     .bind(&fields.went_badly)
     .bind(fields.feeling)
     .bind(fields.outcome)
-    .fetch_one(pool)
-    .await?)
+    .fetch_one(&mut *write.tx)
+    .await?;
+    write.commit().await?;
+    Ok(interview)
 }
 
 /// Enregistre tous les champs modifiables (après un PATCH appliqué en mémoire).
@@ -158,7 +162,8 @@ pub async fn update(
     company: &str,
     fields: &RealInterviewFields,
 ) -> CoreResult<RealInterview> {
-    sqlx::query_as::<_, RealInterview>(concat!(
+    let mut write = AccountWrite::begin(pool, user_id).await?;
+    let interview = sqlx::query_as::<_, RealInterview>(concat!(
         "UPDATE real_interviews SET application_id = $3, company = $4, date = $5, \
          round_number = $6, kind = $7, questions_asked = $8, went_well = $9, went_badly = $10, \
          feeling = $11, outcome = $12, updated_at = now() \
@@ -177,9 +182,11 @@ pub async fn update(
     .bind(&fields.went_badly)
     .bind(fields.feeling)
     .bind(fields.outcome)
-    .fetch_optional(pool)
+    .fetch_optional(&mut *write.tx)
     .await?
-    .ok_or(CoreError::NotFound)
+    .ok_or(CoreError::NotFound)?;
+    write.commit().await?;
+    Ok(interview)
 }
 
 /// Supprime un entretien réel.

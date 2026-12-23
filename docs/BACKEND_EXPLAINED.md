@@ -97,7 +97,8 @@ Les migrations sont **embarquées dans le binaire** et appliquées **automatique
 | `dashboard.rs` | Forme de la réponse du tableau de bord. |
 | `mod.rs` | `Page<T>` (`{ items, total }`) et la pagination (50 par défaut, 200 au plus). |
 
-**`repo/`** : l'accès à PostgreSQL, **une fonction par requête SQL**, toutes filtrées par `user_id`.
+**`repo/`** : l'accès à PostgreSQL, **une fonction par requête SQL**, toutes filtrées par `user_id`. Les écritures
+qui peuvent agrandir un compte passent en plus par `storage.rs`, qui les annule si le compte est plein.
 
 | Fichier | Rôle |
 |---|---|
@@ -107,6 +108,7 @@ Les migrations sont **embarquées dans le binaire** et appliquées **automatique
 | `applications.rs`, `notes.rs`, `stories.rs` | Candidatures, notes, mémoire de carrière. |
 | `ai_settings.rs` | Réglages IA et clé Gemini chiffrée. |
 | `real_interviews.rs`, `mock_interviews.rs` | Entretiens réels et simulations (avec leurs tours). |
+| `storage.rs` | La place occupée par un compte : 10 Mo de texte au plus. Au-delà, créer ou allonger répond `409 CONFLICT` ; lire, raccourcir, supprimer et exporter reste possible. |
 
 **`ai/`** : tout ce qui touche à l'intelligence artificielle.
 
@@ -142,6 +144,7 @@ Les migrations sont **embarquées dans le binaire** et appliquées **automatique
 | `state.rs` | `AppState` : pool PostgreSQL, configuration, service IA, client LinkedIn, clé de signature des cookies. |
 | `startup.rs` | Connexion à la base avec nouvelles tentatives, puis migrations. |
 | `error.rs` | Le **seul** endroit qui associe un code d'erreur à un statut HTTP, et produit `{ "error": { code, message, details } }`. |
+| `gate.rs` | La file d'attente devant les opérations coûteuses : deux calculs Argon2 et deux exports à la fois, les autres attendent leur tour (10 s au plus, puis `429 RATE_LIMITED`). |
 | `extract.rs` | Extracteurs : `AuthUser` (session obligatoire), `JsonBody` (erreurs 422 qui nomment le champ), `QueryParams`, `ResourceId` (UUID invalide → 404). |
 | `session.rs` | Le cookie `hublot_session` (`HttpOnly`, `SameSite=Lax`, `Path=/`, `Secure` en production, 30 jours). |
 | `linkedin.rs` | Client OpenID Connect de LinkedIn (URL d'autorisation, échange du code, `id_token`, `userinfo`). |
@@ -186,9 +189,10 @@ donc introuvable : `404 NOT_FOUND` (et pas `403`, pour ne même pas révéler qu
 
 ## 4. Comment fonctionne une session
 
-1. **Inscription** (`POST /api/auth/register`) : le mot de passe est haché avec Argon2id (calcul volontairement
-   lent, exécuté hors de la boucle asynchrone avec `spawn_blocking`). Dans **une seule transaction** : le compte,
-   un profil vide et une session.
+1. **Inscription** (`POST /api/auth/register`) : le mot de passe est haché avec Argon2id, un calcul volontairement
+   lent et gourmand (19 Mio de mémoire). Il s'exécute hors de la boucle asynchrone, deux à la fois (`gate.rs`) : la
+   mémoire utilisée ne dépend pas du nombre de visiteurs. nginx limite en plus les tentatives de chaque visiteur
+   (`frontend/nginx/default.conf`). Dans **une seule transaction** : le compte, un profil vide et une session.
 2. **Session** : le serveur tire 32 octets au hasard. Le navigateur reçoit ce jeton dans le cookie ; la base ne
    garde que son **SHA-256** et une date d'expiration. Même si la table `sessions` fuitait, personne ne pourrait
    s'en servir.
@@ -266,7 +270,8 @@ donc introuvable : `404 NOT_FOUND` (et pas `403`, pour ne même pas révéler qu
 `/start` redirige vers LinkedIn avec un `state` (contre les attaques CSRF) et un `nonce` (contre le rejeu), gardés
 dans un **cookie signé** de 10 minutes. Au retour, le backend vérifie le `state`, échange le code **côté serveur**
 avec le secret, vérifie l'`id_token` (émetteur, audience, expiration, nonce), lit le profil, puis connecte, lie ou
-crée le compte. Détails et erreurs fréquentes : [`LINKEDIN_SETUP.md`](LINKEDIN_SETUP.md).
+crée le compte. Un compte existant n'est lié que depuis les paramètres, par la personne qui y est connectée : une
+adresse e-mail identique ne suffit pas. Détails et erreurs fréquentes : [`LINKEDIN_SETUP.md`](LINKEDIN_SETUP.md).
 
 ---
 

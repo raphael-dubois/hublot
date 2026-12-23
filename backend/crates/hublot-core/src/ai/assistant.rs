@@ -69,6 +69,7 @@ pub async fn prepare(
         None => None,
     };
     let system = system_prompt(pool, user, ask.page, ask.page_id).await?;
+    repo::storage::ensure_room(pool, user.id).await?;
     let handle = ai.acquire(pool, user.id).await?;
 
     let (conversation, created_conversation) = match existing {

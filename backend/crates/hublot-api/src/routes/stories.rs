@@ -6,6 +6,7 @@ use axum::http::StatusCode;
 use hublot_core::domain::Page;
 use hublot_core::domain::story::{CareerStory, NewStory, StoryPatch, StoryQuery};
 use hublot_core::messages::field as msg;
+use hublot_core::repo::storage::AccountWrite;
 use hublot_core::{CoreError, repo};
 use uuid::Uuid;
 
@@ -48,7 +49,9 @@ pub async fn create(
 ) -> ApiResult<(StatusCode, Json<CareerStory>)> {
     let fields = input.validate()?;
     ensure_note_owned(&state, auth_user.id(), fields.source_note_id).await?;
-    let story = repo::stories::create(&state.pool, auth_user.id(), &fields).await?;
+    let mut write = AccountWrite::begin(&state.pool, auth_user.id()).await?;
+    let story = repo::stories::create(&mut *write.tx, auth_user.id(), &fields).await?;
+    write.commit().await?;
     Ok((StatusCode::CREATED, Json(story)))
 }
 

@@ -289,8 +289,12 @@ async fn link(
     }
 }
 
-/// `mode=login` : compte déjà lié, sinon compte existant avec le même e-mail
-/// **vérifié** par LinkedIn (on lie), sinon nouveau compte sans mot de passe.
+/// `mode=login` : compte déjà lié, sinon nouveau compte sans mot de passe.
+///
+/// Un compte qui utilise déjà cette adresse n'est **jamais** rattaché ici :
+/// Hublot ne vérifie pas les adresses à l'inscription, rien ne prouve donc que
+/// ce compte appartient à la même personne. La création répond `CONFLICT`, et
+/// son propriétaire lie LinkedIn depuis les paramètres, une fois connecté.
 async fn login_or_register(
     state: &AppState,
     identity: &LinkedInIdentity,
@@ -309,17 +313,6 @@ async fn login_or_register(
         .map(hublot_core::domain::user::normalize_email)
         .filter(|email| !email.is_empty())
         .ok_or("LINKEDIN_EMAIL_MISSING")?;
-    if identity.email_verified
-        && let Some(user_id) = repo::users::find_id_by_email(pool, &email)
-            .await
-            .map_err(|_| "INTERNAL")?
-    {
-        repo::users::link_linkedin(pool, user_id, &identity.sub, identity.picture.as_deref())
-            .await
-            .map_err(|err| error_code(&err))?;
-        return Ok((user_id, false));
-    }
-
     let display_name: String = identity
         .name
         .clone()
@@ -353,7 +346,7 @@ async fn login_or_register(
 fn error_code(err: &CoreError) -> &'static str {
     match err {
         CoreError::LinkedinAlreadyLinked => "LINKEDIN_ALREADY_LINKED",
-        // E-mail déjà utilisé par un compte, mais non vérifié par LinkedIn.
+        // Adresse déjà utilisée par un compte Hublot (voir `login_or_register`).
         CoreError::Conflict(_) => "CONFLICT",
         _ => "INTERNAL",
     }

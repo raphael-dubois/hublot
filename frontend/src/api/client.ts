@@ -19,6 +19,7 @@ const API_PREFIX = '/api';
 const FALLBACK_MESSAGES = {
   network: 'Impossible de joindre le serveur Hublot. Vérifiez votre connexion, puis réessayez.',
   unexpected: 'Le serveur a renvoyé une réponse inattendue. Réessayez dans un instant.',
+  rateLimited: 'Trop de tentatives en peu de temps. Patientez une minute, puis réessayez.',
 } as const;
 
 /** Erreur normalisée renvoyée par toutes les fonctions du client. */
@@ -80,11 +81,11 @@ export async function parseApiError(response: Response): Promise<ApiError> {
       details && typeof details === 'object' && !Array.isArray(details) ? details : null;
     return new ApiError(response.status, code, message, safeDetails);
   }
-  return new ApiError(
-    response.status,
-    codeFromStatus(response.status),
-    FALLBACK_MESSAGES.unexpected,
-  );
+  const code = codeFromStatus(response.status);
+  // Un 429 peut venir de Cloudflare, avec sa propre page HTML.
+  const message =
+    code === 'RATE_LIMITED' ? FALLBACK_MESSAGES.rateLimited : FALLBACK_MESSAGES.unexpected;
+  return new ApiError(response.status, code, message);
 }
 
 /** Code d'erreur déduit du statut HTTP quand le corps est absent ou illisible. */
@@ -102,6 +103,8 @@ function codeFromStatus(status: number): ErrorCode {
       return 'UNSUPPORTED_MEDIA';
     case 422:
       return 'VALIDATION_ERROR';
+    case 429:
+      return 'RATE_LIMITED';
     // 503 : statut actuel de l'erreur IA ; 502 : ancien statut, et page d'un
     // proxy quand l'API ne répond pas.
     case 502:
