@@ -5,7 +5,8 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use hublot_core::ai::offer_reading::{self, ExtractedOffer, OfferText};
 use hublot_core::domain::Page;
-use hublot_core::domain::similar::{ApplicationSummary, SimilarQuery};
+use hublot_core::domain::application::ApplicationSummary;
+use hublot_core::domain::similar::SimilarQuery;
 use hublot_core::repo;
 
 use crate::error::ApiResult;

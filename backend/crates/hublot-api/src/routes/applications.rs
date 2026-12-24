@@ -3,10 +3,12 @@
 use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
+use axum::response::{IntoResponse, Response};
 use hublot_core::ai::tasks;
-use hublot_core::domain::Page;
-use hublot_core::domain::application::{
-    Application, ApplicationPatch, ApplicationQuery, NewApplication,
+use hublot_core::domain::Pagination;
+use hublot_core::domain::application::{Application, ApplicationPatch, NewApplication};
+use hublot_core::domain::application_filter::{
+    ApplicationFacets, ApplicationFilter, ApplicationListParams, ApplicationView,
 };
 use hublot_core::repo;
 
@@ -14,14 +16,34 @@ use crate::error::ApiResult;
 use crate::extract::{AuthUser, JsonBody, QueryParams, ResourceId};
 use crate::state::AppState;
 
-/// `GET /api/applications?status=&contract_type=&q=&sort=&limit=&offset=`.
+/// `GET /api/applications` : filtres et tri dans [`ApplicationFilter`], candidatures
+/// complètes ou, avec `view=summary`, sans leurs textes longs.
 pub async fn list(
     State(state): State<AppState>,
     auth_user: AuthUser,
-    QueryParams(query): QueryParams<ApplicationQuery>,
-) -> ApiResult<Json<Page<Application>>> {
+    QueryParams(filter): QueryParams<ApplicationFilter>,
+    QueryParams(params): QueryParams<ApplicationListParams>,
+) -> ApiResult<Response> {
+    let (pool, user_id) = (&state.pool, auth_user.id());
+    let page = Pagination::new(params.limit, params.offset);
+    Ok(match params.view {
+        Some(ApplicationView::Summary) => {
+            Json(repo::applications::list_summaries(pool, user_id, &filter, page).await?)
+                .into_response()
+        }
+        None => Json(repo::applications::list(pool, user_id, &filter, page).await?).into_response(),
+    })
+}
+
+/// `GET /api/applications/facets` : nombre de candidatures derrière chaque
+/// choix, avec les mêmes filtres que la liste.
+pub async fn facets(
+    State(state): State<AppState>,
+    auth_user: AuthUser,
+    QueryParams(filter): QueryParams<ApplicationFilter>,
+) -> ApiResult<Json<ApplicationFacets>> {
     Ok(Json(
-        repo::applications::list(&state.pool, auth_user.id(), &query).await?,
+        repo::applications::facets(&state.pool, auth_user.id(), &filter).await?,
     ))
 }
 

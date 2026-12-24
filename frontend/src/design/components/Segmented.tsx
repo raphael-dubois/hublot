@@ -16,6 +16,8 @@ interface SegmentedProps<T extends string> {
   value: T;
   options: readonly SegmentedOption<T>[];
   onChange: (value: T) => void;
+  /** `sm` : aussi bas que des puces compactes, sur une même ligne. */
+  size?: 'sm' | 'md';
 }
 
 export function Segmented<T extends string>({
@@ -24,9 +26,10 @@ export function Segmented<T extends string>({
   value,
   options,
   onChange,
+  size = 'md',
 }: SegmentedProps<T>) {
   return (
-    <fieldset className={styles.group}>
+    <fieldset className={styles.group} data-size={size}>
       <legend className="visually-hidden">{label}</legend>
       {options.map((option) => (
         <label key={option.value} className={styles.option}>

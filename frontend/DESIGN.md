@@ -258,7 +258,21 @@ L'écran dit l'essentiel en une phrase ; l'explication attend derrière un « ? 
 - **À la souris**, elle s'ouvre au survol ; un clic la fixe. **Au clavier et au toucher**, le bouton l'ouvre et la referme. Échap la referme sans fermer le panneau latéral qui la contient.
 - **Placée** sous le bouton, au-dessus s'il n'y a pas la place, toujours entière à l'écran, jamais coupée par un panneau ou un tableau.
 - **Annoncée** à l'ouverture. Son nom dit ce qu'elle explique : « Aide : Le suivi des compétences ».
-- **Emplacements prévus** : `info` de `PageHeader` et de `Field`, ou juste après un titre de section.
+- **Emplacements prévus** : `info` de `PageHeader`, de `Field` et de `Drawer`, ou juste après un titre de section.
+
+### Les filtres des candidatures (`<FilterPanel>`)
+
+Un critère par ligne, son nom à gauche et ses choix à la suite, comme un registre. **Seules les lignes qui départagent les candidatures de la personne s'affichent** : le panneau est court avec trois candidatures, complet avec trois cents.
+
+- **Des puces** (stade) pour les choix qui s'ajoutent, chacune avec son nombre ; **un contrôle segmenté** pour ceux qui s'excluent. La forme dit la règle. Un choix sans candidature s'efface mais garde sa place.
+- **Au repos, rien de plus** que la recherche et le bouton « Filtres ». Un filtre actif ajoute une seule ligne : le nombre de candidatures, une étiquette Ciel par filtre à retirer d'un clic, « Tout effacer » et « Enregistrer ces filtres ».
+- **Les filtres enregistrés** sont des vues nommées, à un clic. Celle qui est appliquée passe à l'Encre, comme une puce cochée.
+- **Dans le tableau**, une colonne écartée par le filtre de statut reste en place (« Hors de vos filtres ») : on peut toujours y déposer une carte.
+- **Sur téléphone**, le panneau devient un panneau latéral dont le bouton dit ce qu'il va montrer : « Voir 12 candidatures ».
+
+### Le niveau (`<ScoreLevel>`)
+
+La compatibilité, dans une liste : un hublot de 20 px où la mer monte avec le score, suivi du nombre. Une colonne se lit d'un coup d'œil, sans couleur de jugement (ni rouge ni vert).
 
 ### L'horizon d'une nouvelle candidature (`<OfferReader>`)
 

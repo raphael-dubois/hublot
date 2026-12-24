@@ -8,12 +8,8 @@
 
 use std::collections::BTreeSet;
 
-use chrono::{DateTime, NaiveDate, Utc};
-use serde::{Deserialize, Serialize};
-use uuid::Uuid;
+use serde::Deserialize;
 
-use crate::domain::enums::{ApplicationSource, ApplicationStatus, ContractType, RemotePolicy};
-use crate::domain::serde_ext::utc_seconds;
 use crate::domain::skill::unaccented;
 
 /// Nombre maximal de candidatures semblables renvoyées (contrat).
@@ -27,29 +23,6 @@ pub struct SimilarQuery {
     pub company: String,
     pub job_title: String,
     pub offer_url: String,
-}
-
-/// Candidature sans ses textes longs (`ApplicationSummary` du contrat).
-#[derive(Debug, Clone, Serialize, sqlx::FromRow)]
-pub struct ApplicationSummary {
-    pub id: Uuid,
-    pub company: String,
-    pub job_title: String,
-    pub contract_type: Option<ContractType>,
-    pub source: Option<ApplicationSource>,
-    pub location: Option<String>,
-    pub remote_policy: Option<RemotePolicy>,
-    pub salary: Option<String>,
-    pub status: ApplicationStatus,
-    pub applied_at: Option<NaiveDate>,
-    pub follow_up_at: Option<NaiveDate>,
-    pub score: Option<i32>,
-    pub has_offer_text: bool,
-    pub analysis_todo: bool,
-    #[serde(serialize_with = "utc_seconds")]
-    pub created_at: DateTime<Utc>,
-    #[serde(serialize_with = "utc_seconds")]
-    pub updated_at: DateTime<Utc>,
 }
 
 /// Ce qui identifie une annonce, sans les différences d'écriture.

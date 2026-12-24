@@ -4,8 +4,10 @@ use sqlx::PgPool;
 use uuid::Uuid;
 
 use crate::domain::Page;
-use crate::domain::similar::{ApplicationSummary, MAX_SIMILAR, OfferIdentity, SimilarQuery};
+use crate::domain::application::ApplicationSummary;
+use crate::domain::similar::{MAX_SIMILAR, OfferIdentity, SimilarQuery};
 use crate::error::CoreResult;
+use crate::repo::applications::summary_columns;
 
 /// Candidature lue, avec l'adresse de son annonce pour la comparaison.
 #[derive(sqlx::FromRow)]
@@ -26,13 +28,11 @@ pub async fn find(
     query: &SimilarQuery,
 ) -> CoreResult<Page<ApplicationSummary>> {
     let wanted = OfferIdentity::new(&query.company, &query.job_title, &query.offer_url);
-    let candidates: Vec<Candidate> = sqlx::query_as(
-        "SELECT id, company, job_title, contract_type, source, offer_url, location, \
-         remote_policy, salary, status, applied_at, follow_up_at, \
-         (match_analysis ->> 'score')::int AS score, offer_text IS NOT NULL AS has_offer_text, \
-         analysis_todo, created_at, updated_at \
-         FROM applications WHERE user_id = $1 ORDER BY updated_at DESC, id",
-    )
+    let candidates: Vec<Candidate> = sqlx::query_as(concat!(
+        "SELECT offer_url, ",
+        summary_columns!(),
+        " FROM applications WHERE user_id = $1 ORDER BY updated_at DESC, id"
+    ))
     .bind(user_id)
     .fetch_all(pool)
     .await?;

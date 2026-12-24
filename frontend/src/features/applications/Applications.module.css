@@ -1,54 +1,3 @@
-/* Barre d'outils et filtres ------------------------------------------------- */
-
-.toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
-  margin-bottom: var(--space-5);
-}
-
-.filters {
-  display: flex;
-  flex: 1 1 auto;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-3);
-}
-
-.search {
-  position: relative;
-  display: flex;
-  align-items: center;
-  flex: 0 1 18rem;
-}
-
-.search svg {
-  position: absolute;
-  left: var(--space-3);
-  top: 50%;
-  margin-top: 0.125rem;
-  transform: translateY(-50%);
-  color: var(--ink-muted);
-  pointer-events: none;
-}
-
-.search input {
-  padding-left: 2.5rem;
-}
-
-.filter {
-  flex: 0 1 13rem;
-}
-
-.filter select,
-.search input {
-  margin-top: 0;
-}
-
-.noResult,
 .quiet {
   color: var(--ink-muted);
 }
@@ -60,12 +9,6 @@
   color: var(--sea);
   font-weight: 700;
   text-decoration: underline;
-}
-
-.boardHint {
-  margin-bottom: var(--space-3);
-  color: var(--ink-muted);
-  font-size: var(--step--1);
 }
 
 /* Kanban ---------------------------------------------------------------- */
@@ -252,36 +195,6 @@
   background: var(--ink);
 }
 
-/* Liste ---------------------------------------------------------------- */
-
-.table {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-.table th {
-  padding: var(--space-2) var(--space-3);
-  border-bottom: 2px solid var(--ink);
-  color: var(--ink-muted);
-  font-size: var(--step--1);
-  font-weight: 700;
-  text-align: left;
-}
-
-.table td {
-  padding: var(--space-3);
-  border-bottom: 1px solid var(--line);
-  vertical-align: top;
-}
-
-.table tbody tr:hover {
-  background: var(--paper);
-}
-
-.tableLink {
-  font-weight: 700;
-}
-
 /* Formulaire ------------------------------------------------------------ */
 
 .form {
@@ -456,42 +369,6 @@
 @media (max-width: 48rem) {
   .formGrid {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .filter,
-  .search {
-    flex-basis: 100%;
-  }
-
-  /* Le tableau devient une pile de fiches. */
-  .table thead {
-    display: none;
-  }
-
-  .table,
-  .table tbody,
-  .table tr,
-  .table td {
-    display: block;
-  }
-
-  .table tr {
-    padding: var(--space-3) 0;
-    border-bottom: 1px solid var(--line);
-  }
-
-  .table td {
-    display: grid;
-    grid-template-columns: 8rem minmax(0, 1fr);
-    gap: var(--space-2);
-    padding: var(--space-1) 0;
-    border: 0;
-  }
-
-  .table td::before {
-    content: attr(data-label);
-    color: var(--ink-muted);
-    font-size: var(--step--1);
   }
 }
 
