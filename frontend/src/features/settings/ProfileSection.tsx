@@ -15,6 +15,7 @@ import { useToast } from '../../design/components/toastContext';
 import { SITUATIONS } from '../../lib/enums';
 import { errorMessage } from '../../lib/errors';
 import { situationDescriptions, situationLabels } from '../../lib/labels';
+import { CvImport } from '../onboarding/CvImport';
 import {
   onboardingSchema,
   type OnboardingValues,
@@ -26,7 +27,14 @@ import { BackgroundStep } from '../onboarding/steps/BackgroundStep';
 import { CapStep } from '../onboarding/steps/CapStep';
 import styles from './Settings.module.css';
 
-export function ProfileSection({ profile, user }: { profile: Profile; user: User }) {
+interface ProfileSectionProps {
+  profile: Profile;
+  user: User;
+  /** Mène à la section IA, où s'ajoute la clé Gemini. */
+  onOpenKey: () => void;
+}
+
+export function ProfileSection({ profile, user, onOpenKey }: ProfileSectionProps) {
   const save = useSaveProfile();
   const toast = useToast();
   const [formError, setFormError] = useState<string | null>(null);
@@ -54,6 +62,7 @@ export function ProfileSection({ profile, user }: { profile: Profile; user: User
   return (
     <FormProvider {...methods}>
       <form className={styles.form} onSubmit={onSubmit} noValidate aria-label="Profil">
+        <CvImport onOpenKey={onOpenKey} />
         <FormAlert>{formError}</FormAlert>
         <Controller
           control={methods.control}
