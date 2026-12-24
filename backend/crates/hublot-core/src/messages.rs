@@ -68,6 +68,9 @@ pub mod field {
         "Envoyez la réponse au format multipart/form-data (champs index, audio ou text).";
     pub const ANSWER_EXCLUSIVE: &str =
         "Envoyez un fichier audio OU une réponse écrite, pas les deux.";
+    pub const CV_REQUIRED: &str = "Choisissez votre CV au format PDF.";
+    pub const CV_NOT_PDF: &str =
+        "Ce fichier n'est pas un PDF. Exportez votre CV en PDF, puis réessayez.";
     pub const API_KEY_REQUIRED: &str = "Saisissez votre clé API Gemini.";
     pub const CONFIRM_DELETE: &str = "Tapez SUPPRIMER pour confirmer la suppression du compte.";
     pub const OFFER_OR_TITLE_REQUIRED: &str =

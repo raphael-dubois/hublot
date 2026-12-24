@@ -242,6 +242,15 @@ Le cadre du hublot se remplit en arc (de 0 à 100), le score s'affiche au centre
 
 Hublot n'héberge pas d'IA : chacun crée sa clé Gemini. Le guide est un vrai parcours, donc des étapes numérotées (ouvrir Google AI Studio, créer la clé, la coller), reliées par un filet vertical comme une route sur une carte marine. L'étape en cours porte la lumière Ciré cerclée d'Encre, comme le repère actif de la navigation ; une étape faite passe au Large avec une coche. Le parcours avance avec ce que fait la personne (ouvrir le lien, coller une clé), sans bouton « Suivant ». Une fois la clé enregistrée, le guide laisse place à un panneau Ciel sobre : la fin de la clé, « Remplacer ma clé », « Supprimer ma clé ». Partout ailleurs, une action IA sans clé mène à « Ajouter ma clé Gemini ».
 
+### L'import du CV (`<CvImport>`)
+
+Une surface Ciel, une feuille, une phrase, un bouton. La disposition ne bouge pas d'un état à l'autre. La feuille est un CV traversé par la ligne d'horizon, la mer en dessous, comme le hublot. Pendant la lecture, **la mer monte et descend** ; une fois le CV lu, elle s'est retirée. C'est le seul mouvement, et il répond à un geste.
+
+- **Ni pointillés ni nuage** : la phrase dit qu'on peut déposer un fichier, et la surface se cerne de Large quand il la survole.
+- **Un seul bouton**, qui change de rôle et garde le focus : « Choisir mon CV », « Annuler », « Choisir un autre CV », ou « Ajouter ma clé Gemini » quand elle manque.
+- **Le résultat** est la seule phrase en Encre grasse : « 3 expériences, 2 formations et 8 compétences ajoutées. »
+- Mouvement réduit : l'horizon reste immobile, la phrase annonce l'état (`role="status"`).
+
 ### L'infobulle « ? » (`<InfoTip>`)
 
 L'écran dit l'essentiel en une phrase ; l'explication attend derrière un « ? ». Le bouton est un instrument, donc un cercle, cerclé de `--control`. Il ouvre une bulle pleine (`--solid`), celle du logo : c'est Hublot qui explique. Sa pointe arrondie désigne le bouton.

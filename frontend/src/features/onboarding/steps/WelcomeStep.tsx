@@ -1,5 +1,5 @@
 /**
- * Étape 1 : prénom et nom, puis situation professionnelle.
+ * Étape « Bienvenue » : prénom et nom, puis situation professionnelle.
  */
 import { Controller, useFormContext } from 'react-hook-form';
 import type { Situation } from '../../../api/types';

@@ -10,7 +10,9 @@
 #![allow(dead_code)]
 
 use std::collections::HashMap;
+use std::io::{Read, Write};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use async_trait::async_trait;
 use axum::Router;
@@ -111,6 +113,57 @@ impl TestApp {
             router: self.router.clone(),
             session: Mutex::new(None),
         }
+    }
+
+    /// Envoie un formulaire sur un vrai port TCP, avec la session de `client`,
+    /// et renvoie la réponse HTTP brute.
+    ///
+    /// Si le serveur répond en plein envoi, il ferme la connexion pendant que le
+    /// client écrit encore : l'écriture échoue ici, comme elle échoue pour un
+    /// proxy (Vite, nginx, cloudflared), qui renvoie alors un `502` vide au
+    /// navigateur au lieu de l'erreur du contrat. Les requêtes en mémoire
+    /// ([`Client::send`]) ne peuvent pas le voir.
+    pub async fn post_multipart_over_tcp(
+        &self,
+        client: &Client,
+        path: &str,
+        parts: &[FormPart<'_>],
+    ) -> String {
+        // Petits tampons TCP des deux côtés : sinon le noyau absorbe la fin de
+        // l'envoi et masquerait une réponse donnée avant la fin de la lecture.
+        let server_socket = tokio::net::TcpSocket::new_v4().unwrap();
+        server_socket.set_recv_buffer_size(8 * 1024).unwrap();
+        server_socket.bind("127.0.0.1:0".parse().unwrap()).unwrap();
+        let listener = server_socket.listen(16).unwrap();
+        let address = listener.local_addr().unwrap();
+        let router = self.router.clone();
+        let server = tokio::spawn(async move { axum::serve(listener, router).await });
+        let client_socket = tokio::net::TcpSocket::new_v4().unwrap();
+        client_socket.set_send_buffer_size(8 * 1024).unwrap();
+        let stream = client_socket.connect(address).await.unwrap();
+        let mut stream = stream.into_std().unwrap();
+        stream.set_nonblocking(false).unwrap();
+
+        let token = client.session_token().expect("session cookie");
+        let (content_type, body) = multipart_body(parts);
+        let head = format!(
+            "POST {path} HTTP/1.1\r\nHost: {address}\r\nCookie: {SESSION_COOKIE}={token}\r\n\
+             Content-Type: {content_type}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+            body.len()
+        );
+        let response = tokio::task::spawn_blocking(move || -> std::io::Result<String> {
+            stream.set_read_timeout(Some(Duration::from_secs(30)))?;
+            stream.write_all(head.as_bytes())?;
+            stream.write_all(&body)?;
+            let mut response = Vec::new();
+            stream.read_to_end(&mut response)?;
+            Ok(String::from_utf8_lossy(&response).into_owned())
+        })
+        .await
+        .unwrap()
+        .expect("the server reads the whole upload before answering");
+        server.abort();
+        response
     }
 }
 
@@ -340,38 +393,11 @@ impl Client {
         self.request(Method::DELETE, path, None).await
     }
 
-    /// Envoie un formulaire `multipart/form-data` (réponse d'entretien).
+    /// Envoie un formulaire `multipart/form-data` (réponse d'entretien, CV).
     pub async fn post_multipart(&self, path: &str, parts: &[FormPart<'_>]) -> TestResponse {
-        const BOUNDARY: &str = "hublot-test-boundary-7MA4YWxkTrZu0gW";
-        let mut body: Vec<u8> = Vec::new();
-        for part in parts {
-            match part {
-                FormPart::Text(name, value) => {
-                    body.extend_from_slice(
-                        format!(
-                            "--{BOUNDARY}\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\n{value}\r\n"
-                        )
-                        .as_bytes(),
-                    );
-                }
-                FormPart::File(name, mime, bytes) => {
-                    body.extend_from_slice(
-                        format!(
-                            "--{BOUNDARY}\r\nContent-Disposition: form-data; name=\"{name}\"; filename=\"answer.wav\"\r\nContent-Type: {mime}\r\n\r\n"
-                        )
-                        .as_bytes(),
-                    );
-                    body.extend_from_slice(bytes);
-                    body.extend_from_slice(b"\r\n");
-                }
-            }
-        }
-        body.extend_from_slice(format!("--{BOUNDARY}--\r\n").as_bytes());
+        let (content_type, body) = multipart_body(parts);
         let request = Request::post(path)
-            .header(
-                header::CONTENT_TYPE,
-                format!("multipart/form-data; boundary={BOUNDARY}"),
-            )
+            .header(header::CONTENT_TYPE, content_type)
             .body(Body::from(body))
             .unwrap();
         self.send(request).await
@@ -425,6 +451,36 @@ impl Client {
             };
         }
     }
+}
+
+/// En-tête `Content-Type` et corps d'un formulaire.
+fn multipart_body(parts: &[FormPart<'_>]) -> (String, Vec<u8>) {
+    const BOUNDARY: &str = "hublot-test-boundary-7MA4YWxkTrZu0gW";
+    let mut body: Vec<u8> = Vec::new();
+    for part in parts {
+        match part {
+            FormPart::Text(name, value) => {
+                body.extend_from_slice(
+                    format!(
+                        "--{BOUNDARY}\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\n{value}\r\n"
+                    )
+                    .as_bytes(),
+                );
+            }
+            FormPart::File(name, mime, bytes) => {
+                body.extend_from_slice(
+                    format!(
+                        "--{BOUNDARY}\r\nContent-Disposition: form-data; name=\"{name}\"; filename=\"answer.wav\"\r\nContent-Type: {mime}\r\n\r\n"
+                    )
+                    .as_bytes(),
+                );
+                body.extend_from_slice(bytes);
+                body.extend_from_slice(b"\r\n");
+            }
+        }
+    }
+    body.extend_from_slice(format!("--{BOUNDARY}--\r\n").as_bytes());
+    (format!("multipart/form-data; boundary={BOUNDARY}"), body)
 }
 
 /// Partie d'un formulaire multipart de test.

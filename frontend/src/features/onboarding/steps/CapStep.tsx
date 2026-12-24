@@ -1,6 +1,6 @@
 /**
- * Étape 2 : le cap (contrats recherchés, poste visé, niveau, lieu, langue des
- * entretiens) et, pour une personne en poste, l'emploi actuel.
+ * Étape « Cap » : contrats recherchés, poste visé, niveau, lieu, langue des
+ * entretiens et, pour une personne en poste, l'emploi actuel.
  */
 import { Controller, useFormContext, useWatch } from 'react-hook-form';
 import type { ContractType, Language } from '../../../api/types';
@@ -34,7 +34,7 @@ export function CapStep() {
                 />
               )}
             </Field>
-            <Field label="Entreprise" error={errors.current_job?.company?.message}>
+            <Field label="Entreprise" optional error={errors.current_job?.company?.message}>
               {(c) => (
                 <TextInput
                   {...c}
@@ -45,6 +45,7 @@ export function CapStep() {
             </Field>
             <Field
               label="Depuis"
+              optional
               hint="Mois et année (AAAA-MM)."
               error={errors.current_job?.since?.message}
             >

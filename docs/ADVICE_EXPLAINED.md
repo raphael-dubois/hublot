@@ -64,7 +64,34 @@ Livré par l'issue #85.
 
 ## 9. Importer son CV
 
-Livré par l'issue #86.
+On dépose son CV en PDF, Gemini le lit, le formulaire du profil se complète et la personne relit. Rien n'est enregistré sans son geste, et le fichier n'est gardé nulle part.
+
+```
+ PDF ──► navigateur : un PDF ? 5 Mo au plus ? ──► nginx : session, 6 Mio, rien de gardé
+     ──► API : mêmes contrôles ──► Gemini ──► nettoyage ──► formulaire ──► relecture ──► PUT /api/profile
+```
+
+| Fichier | Rôle |
+|---|---|
+| `hublot-core`, `ai/cv_reading.rs` et `prompts/fr/read_cv.md` | la demande à Gemini, le nettoyage, le CV du mode démo |
+| `hublot-api`, `routes/profile_import.rs` et `upload.rs` | la route, et la lecture d'un fichier, partagée avec la réponse orale |
+| `features/onboarding/CvImport.tsx` et `cvMerge.ts` | la zone de dépôt, et la fusion avec ce qui est déjà saisi |
+
+**Les choix**
+
+- **Le nettoyage ne refuse jamais.** Un texte trop long est coupé, une date illisible devient `null`, une expérience sans intitulé est écartée. Un test soumet les pires réponses possibles et vérifie que `PUT /api/profile` accepte toujours le résultat. Beaucoup de CV ne donnent que des années : janvier complète un début, décembre une fin.
+- **La personne garde le dernier mot.** `mergeCv` remplit les champs vides et ajoute ce qui manque, sans rien remplacer. Importer deux fois le même CV n'ajoute rien.
+- **La clé avant le parcours.** À l'inscription, l'étape « Votre IA » passe avant « Parcours » et « Cap » : une fois la clé ajoutée, le CV remplit les deux étapes suivantes. Sans clé, on continue à la main.
+- **Huit lectures à la fois** (`CV_PLACES`). Mesuré : un CV de 5 Mo occupe 19 Mio pendant l'appel, et l'API monte à 165 Mio avec huit lectures. C'est assez pour une classe, car chacun commence quand sa clé est prête.
+- **60 secondes par modèle**, au lieu de 25 : recopier un long CV prend du temps, et il en reste assez à un second modèle avant la limite de 85 secondes.
+
+**Les pièges**
+
+- La réponse est lue comme un JSON quelconque. Avec un type strict, un seul champ mal écrit ferait perdre tout le CV, et le message d'erreur en citerait un morceau dans les journaux.
+- Le schéma envoyé à Gemini n'a pas de `maxItems` : Gemini recopie le schéma d'un élément autant de fois, et refuse un schéma devenu trop grand.
+- Pour le profil, un poste sans date de fin est « en cours » : « fin inconnue » n'existe pas. La consigne réserve donc `null` aux postes en cours.
+- Le formulaire du profil exigeait l'entreprise, le mois de début et l'établissement, facultatifs pour l'API : un CV importé aurait bloqué l'inscription. Il accepte désormais tout ce que l'API accepte.
+- Un PDF lâché à côté de la zone s'ouvrirait à la place de Hublot : la page l'ignore.
 
 ## 10. Suivre ses compétences
 

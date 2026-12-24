@@ -20,6 +20,7 @@ use hublot_core::{CoreError, Validator, repo};
 use crate::error::{ApiError, ApiResult};
 use crate::extract::{AuthUser, JsonBody, QueryParams, ResourceId};
 use crate::state::AppState;
+use crate::upload;
 
 /// `GET /api/mock-interviews?status=`, les plus récentes d'abord.
 pub async fn list(
@@ -88,15 +89,8 @@ pub async fn delete(
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// Lit les champs multipart. L'audio est lu morceau par morceau et n'est
-/// jamais écrit sur disque ni en base.
-///
-/// Au-delà de `max_audio_bytes`, la suite de l'envoi est **lue puis jetée**
-/// (sans être gardée en mémoire) avant de répondre `413`. Répondre en plein
-/// envoi ferait fermer la connexion pendant que le client écrit encore : un
-/// proxy (Vite, nginx, cloudflared) le vit comme une panne et renvoie un `502`
-/// vide au navigateur. La limite de corps de la route (`UPLOAD_BODY_LIMIT`)
-/// borne ce qui est ainsi lu.
+/// Lit les champs multipart. L'audio n'est jamais écrit sur disque ni en base ;
+/// trop lourd, il est lu jusqu'au bout avant le `413` (voir [`upload::read_file`]).
 async fn read_submission(mut multipart: Multipart) -> ApiResult<AnswerSubmission> {
     let mut index: Option<String> = None;
     let mut audio: Option<Vec<u8>> = None;
@@ -104,27 +98,16 @@ async fn read_submission(mut multipart: Multipart) -> ApiResult<AnswerSubmission
     let mut duration: Option<String> = None;
     let mut audio_too_large = false;
 
-    while let Some(mut field) = multipart.next_field().await.map_err(multipart_error)? {
+    while let Some(field) = multipart.next_field().await.map_err(multipart_error)? {
         match field.name().unwrap_or_default() {
             "index" => index = Some(field.text().await.map_err(multipart_error)?),
             "text" => text = Some(field.text().await.map_err(multipart_error)?),
             "duration_ms" => duration = Some(field.text().await.map_err(multipart_error)?),
             "audio" => {
-                let mut bytes = Vec::new();
-                while let Some(chunk) = field.chunk().await.map_err(multipart_error)? {
-                    if audio_too_large {
-                        continue;
-                    }
-                    if bytes.len() + chunk.len() > MAX_AUDIO_BYTES {
-                        audio_too_large = true;
-                        bytes = Vec::new();
-                        continue;
-                    }
-                    bytes.extend_from_slice(&chunk);
-                }
-                if !audio_too_large {
-                    audio = Some(bytes);
-                }
+                audio = upload::read_file(field, MAX_AUDIO_BYTES)
+                    .await
+                    .map_err(multipart_error)?;
+                audio_too_large |= audio.is_none();
             }
             // Champ inconnu : ignoré (compatibilité ascendante).
             _ => {}
@@ -179,9 +162,5 @@ async fn read_submission(mut multipart: Multipart) -> ApiResult<AnswerSubmission
 
 /// Erreur de lecture multipart : `413` si le corps est trop gros, sinon `422`.
 fn multipart_error(err: MultipartError) -> ApiError {
-    if err.status() == StatusCode::PAYLOAD_TOO_LARGE {
-        ApiError(CoreError::PayloadTooLarge)
-    } else {
-        ApiError(CoreError::field("body", msg::MULTIPART_EXPECTED))
-    }
+    upload::read_error(err, "body", msg::MULTIPART_EXPECTED)
 }
