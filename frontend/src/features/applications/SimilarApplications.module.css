@@ -1,0 +1,35 @@
+.region {
+  grid-column: 1 / -1;
+}
+
+/* Vide, elle reste connue des lecteurs d'écran sans prendre de place dans la grille. */
+.region:empty {
+  display: contents;
+}
+
+.notice {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-surface);
+  background: var(--sky);
+}
+
+.title {
+  font-weight: 700;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 var(--space-4);
+}

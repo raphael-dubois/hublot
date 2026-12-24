@@ -128,13 +128,13 @@ function applicationFields(v: Validator, creating: boolean): Partial<Application
   if (source !== undefined) out.source = source;
   const url = v.optionalUrl('offer_url');
   if (url !== undefined) out.offer_url = url;
-  const text = v.optionalString('offer_text', 20000);
+  const text = v.optionalString('offer_text', 50000);
   if (text !== undefined) out.offer_text = text;
-  const location = v.optionalString('location', 120);
+  const location = v.optionalString('location', 200);
   if (location !== undefined) out.location = location;
   const remote = v.enumValue('remote_policy', REMOTE_POLICIES, { nullable: true });
   if (remote !== undefined) out.remote_policy = remote;
-  const salary = v.optionalString('salary', 60);
+  const salary = v.optionalString('salary', 200);
   if (salary !== undefined) out.salary = salary;
   const status = v.enumValue('status', APPLICATION_STATUSES);
   if (status) out.status = status;

@@ -1,15 +1,21 @@
 /**
  * Panneau latéral de création ou de modification d'une candidature.
  * Les erreurs de validation du serveur s'affichent sous les champs.
+ *
+ * À la création, la première chose proposée est de coller l'annonce, si l'IA
+ * peut la lire. Sans clé Gemini, le formulaire se remplit à la main.
  */
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
+import { useAiSettings } from '../../api/ai';
 import { useCreateApplication, useUpdateApplication } from '../../api/applications';
 import type { Application } from '../../api/types';
+import { AiKeyStatus } from '../../components/AiKeyStatus';
 import { Button } from '../../design/components/Button';
 import { Drawer } from '../../design/components/Drawer';
 import { Field, FormAlert, Select, TextArea, TextInput } from '../../design/components/Field';
+import { LoadingState } from '../../design/components/States';
 import { useToast } from '../../design/components/toastContext';
 import {
   APPLICATION_SOURCES,
@@ -28,11 +34,16 @@ import {
   APPLICATION_FIELDS,
   applicationSchema,
   type ApplicationFormValues,
+  sourceFromUrl,
   statusSideEffects,
   toApplicationBody,
+  toAutoValues,
   toFormValues,
 } from './applicationForm';
 import styles from './Applications.module.css';
+import { OfferReader } from './OfferReader';
+import { SimilarApplications } from './SimilarApplications';
+import { useAutoFill } from './useAutoFill';
 
 interface ApplicationFormDrawerProps {
   open: boolean;
@@ -48,6 +59,11 @@ export function ApplicationFormDrawer({
   application,
   onSaved,
 }: ApplicationFormDrawerProps) {
+  const ai = useAiSettings();
+  // Les réglages de l'IA décident de la disposition. Déjà connus en général, ils
+  // arrivent après la page quand son adresse est ouverte directement : on les
+  // attend, plutôt que de déplacer les champs sous les yeux de la personne.
+  const ready = Boolean(application) || !ai.isPending || ai.failureCount > 0;
   return (
     <Drawer
       open={open}
@@ -59,7 +75,8 @@ export function ApplicationFormDrawer({
           : "Seuls l'entreprise et le poste sont obligatoires."
       }
     >
-      {open && (
+      {open && !ready && <LoadingState />}
+      {open && ready && (
         <ApplicationForm
           key={application?.id ?? 'new'}
           application={application}
@@ -84,17 +101,26 @@ export function ApplicationForm({ application, onCancel, onSaved }: ApplicationF
   const create = useCreateApplication();
   const update = useUpdateApplication();
   const toast = useToast();
+  const { data: ai } = useAiSettings();
+  const canReadOffer = !application && Boolean(ai?.has_own_key || ai?.mock_mode);
   const [formError, setFormError] = useState<string | null>(null);
+  const form = useForm<ApplicationFormValues>({
+    resolver: zodResolver(applicationSchema),
+    defaultValues: toFormValues(application),
+  });
   const {
     register,
     handleSubmit,
     setError,
     setValue,
     getValues,
+    control,
     formState: { errors },
-  } = useForm<ApplicationFormValues>({
-    resolver: zodResolver(applicationSchema),
-    defaultValues: toFormValues(application),
+  } = form;
+  const { fill, isFilled } = useAutoFill(form);
+  const [company, jobTitle, offerUrl, offerText] = useWatch({
+    control,
+    name: ['company', 'job_title', 'offer_url', 'offer_text'],
   });
 
   const statusField = register('status', {
@@ -110,6 +136,21 @@ export function ApplicationForm({ application, onCancel, onSaved }: ApplicationF
       if (extra.follow_up_at) setValue('follow_up_at', extra.follow_up_at);
     },
   });
+
+  const urlField = register('offer_url', {
+    onChange: (event: { target: { value: string } }) => {
+      fill({ source: sourceFromUrl(event.target.value) });
+    },
+  });
+
+  /** Un lien collé à la place de l'annonce rejoint son champ, s'il est libre. */
+  const moveLink = (url: string): boolean => {
+    if (getValues('offer_url') !== '') return false;
+    setValue('offer_text', '');
+    setValue('offer_url', url);
+    fill({ source: sourceFromUrl(url) });
+    return true;
+  };
 
   const onSubmit = handleSubmit(async (values) => {
     setFormError(null);
@@ -127,14 +168,37 @@ export function ApplicationForm({ application, onCancel, onSaved }: ApplicationF
 
   return (
     <form className={styles.form} onSubmit={onSubmit} noValidate aria-label="Candidature">
+      {canReadOffer && (
+        <OfferReader
+          register={register}
+          text={offerText}
+          error={errors.offer_text?.message}
+          automatic={ai?.auto_analysis ?? false}
+          onRead={(offer) => fill(toAutoValues(offer))}
+          onLink={moveLink}
+        />
+      )}
       <FormAlert>{formError}</FormAlert>
       <div className={styles.formGrid}>
-        <Field label="Entreprise" required error={errors.company?.message}>
+        <Field
+          label="Entreprise"
+          required
+          filled={isFilled('company')}
+          error={errors.company?.message}
+        >
           {(c) => <TextInput {...c} {...register('company')} autoComplete="organization" />}
         </Field>
-        <Field label="Intitulé du poste" required error={errors.job_title?.message}>
+        <Field
+          label="Intitulé du poste"
+          required
+          filled={isFilled('job_title')}
+          error={errors.job_title?.message}
+        >
           {(c) => <TextInput {...c} {...register('job_title')} />}
         </Field>
+        {!application && (
+          <SimilarApplications company={company} jobTitle={jobTitle} offerUrl={offerUrl} />
+        )}
         <Field label="Statut" error={errors.status?.message}>
           {(c) => (
             <Select {...c} {...statusField}>
@@ -146,7 +210,11 @@ export function ApplicationForm({ application, onCancel, onSaved }: ApplicationF
             </Select>
           )}
         </Field>
-        <Field label="Type de contrat" error={errors.contract_type?.message}>
+        <Field
+          label="Type de contrat"
+          filled={isFilled('contract_type')}
+          error={errors.contract_type?.message}
+        >
           {(c) => (
             <Select {...c} {...register('contract_type')}>
               <option value="">Non précisé</option>
@@ -158,10 +226,14 @@ export function ApplicationForm({ application, onCancel, onSaved }: ApplicationF
             </Select>
           )}
         </Field>
-        <Field label="Lieu" error={errors.location?.message}>
+        <Field label="Lieu" filled={isFilled('location')} error={errors.location?.message}>
           {(c) => <TextInput {...c} {...register('location')} />}
         </Field>
-        <Field label="Télétravail" error={errors.remote_policy?.message}>
+        <Field
+          label="Télétravail"
+          filled={isFilled('remote_policy')}
+          error={errors.remote_policy?.message}
+        >
           {(c) => (
             <Select {...c} {...register('remote_policy')}>
               <option value="">Non précisé</option>
@@ -173,10 +245,15 @@ export function ApplicationForm({ application, onCancel, onSaved }: ApplicationF
             </Select>
           )}
         </Field>
-        <Field label="Salaire" hint="Par exemple : 38-42 k€." error={errors.salary?.message}>
+        <Field
+          label="Salaire"
+          hint="Par exemple : 38-42 k€."
+          filled={isFilled('salary')}
+          error={errors.salary?.message}
+        >
           {(c) => <TextInput {...c} {...register('salary')} />}
         </Field>
-        <Field label="Source" error={errors.source?.message}>
+        <Field label="Source" filled={isFilled('source')} error={errors.source?.message}>
           {(c) => (
             <Select {...c} {...register('source')}>
               <option value="">Non précisée</option>
@@ -201,22 +278,21 @@ export function ApplicationForm({ application, onCancel, onSaved }: ApplicationF
       </div>
       <Field label="Lien de l'offre" error={errors.offer_url?.message}>
         {(c) => (
-          <TextInput
-            {...c}
-            {...register('offer_url')}
-            type="url"
-            placeholder="https://"
-            inputMode="url"
-          />
+          <TextInput {...c} {...urlField} type="url" placeholder="https://" inputMode="url" />
         )}
       </Field>
-      <Field
-        label="Texte de l'offre"
-        hint="Collez l'annonce : l'IA s'en servira pour analyser votre compatibilité."
-        error={errors.offer_text?.message}
-      >
-        {(c) => <TextArea {...c} {...register('offer_text')} rows={6} />}
-      </Field>
+      {!canReadOffer && (
+        <div className={styles.offerField}>
+          <Field
+            label="Texte de l'offre"
+            hint="L'IA s'en sert pour mesurer votre compatibilité."
+            error={errors.offer_text?.message}
+          >
+            {(c) => <TextArea {...c} {...register('offer_text')} rows={6} />}
+          </Field>
+          <AiKeyStatus />
+        </div>
+      )}
       <Field label="Notes" error={errors.notes?.message}>
         {(c) => <TextArea {...c} {...register('notes')} rows={3} />}
       </Field>

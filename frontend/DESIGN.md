@@ -251,6 +251,21 @@ L'écran dit l'essentiel en une phrase ; l'explication attend derrière un « ? 
 - **Annoncée** à l'ouverture. Son nom dit ce qu'elle explique : « Aide : Le suivi des compétences ».
 - **Emplacements prévus** : `info` de `PageHeader` et de `Field`, ou juste après un titre de section.
 
+### L'horizon d'une nouvelle candidature (`<OfferReader>`)
+
+Au-dessus de l'horizon, l'annonce telle qu'elle est (Ciel) ; en dessous, la candidature (Papier). L'orbe est posée sur la ligne, comme un hublot : son trait la prolonge au repos, écrit pendant la lecture, puis se pose en coche et les champs s'éclairent (voir « Le surligneur »). À côté, Hublot dit une seule phrase, en Spectral :
+
+| Moment | Orbe | Phrase |
+|---|---|---|
+| Rien n'est collé | `idle` | « Collez l'annonce, Hublot remplit la suite. » |
+| Lecture | `thinking` | « Hublot lit l'annonce… » |
+| Champs remplis | `done` | « 5 champs remplis. Relisez-les avant d'enregistrer. » |
+| Texte pas encore lu | `idle` | « Hublot peut remplir la suite. », avec « Remplir le formulaire » |
+| Échec | `error` | l'erreur et « Réessayer », puis « Vous pouvez aussi remplir à la main. » |
+
+- **Le champ prend le focus** à l'ouverture : il n'y a plus qu'à coller. La phrase garde sa hauteur d'un moment à l'autre, pour que les champs ne bougent pas.
+- **Sans clé Gemini**, la bande n'existe pas : le formulaire commence par l'entreprise et le poste.
+
 ### Le surligneur (`filled` de `<Field>`)
 
 Quand Hublot remplit un champ à la place de la personne, il le surligne en Ciré doux, comme on surligne une annonce sur papier. C'est la mise en avant de l'écran : tout ce qui est surligné est à relire.
