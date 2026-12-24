@@ -156,8 +156,8 @@ fn clean_steps(drafts: Vec<StepDraft>, skill_name: &str) -> CoreResult<Vec<PlanS
     let steps: Vec<PlanStep> = drafts
         .into_iter()
         .map(|draft| PlanStep {
-            title: clean_text(&draft.title, skill_name, STEP_TITLE_MAX),
-            detail: clean_text(&draft.detail, skill_name, STEP_DETAIL_MAX),
+            title: reply_guard::clean_line(&draft.title, &[skill_name], STEP_TITLE_MAX),
+            detail: reply_guard::clean_line(&draft.detail, &[skill_name], STEP_DETAIL_MAX),
             done: false,
         })
         .filter(|step| !step.title.is_empty())
@@ -170,20 +170,6 @@ fn clean_steps(drafts: Vec<StepDraft>, skill_name: &str) -> CoreResult<Vec<PlanS
         )));
     }
     Ok(steps)
-}
-
-/// Texte d'une étape : sur une seule ligne, sans adresse web, borné.
-fn clean_text(text: &str, skill_name: &str, max_chars: usize) -> String {
-    let line = text.split_whitespace().collect::<Vec<_>>().join(" ");
-    // « Monday.com » ou « Socket.io » ressemblent à une adresse : le nom de la
-    // compétence, lui, reste.
-    let safe = if reply_guard::clean(skill_name) == skill_name {
-        reply_guard::clean(&line)
-    } else {
-        let parts: Vec<String> = line.split(skill_name).map(reply_guard::clean).collect();
-        parts.join(skill_name)
-    };
-    safe.chars().take(max_chars).collect()
 }
 
 /// Réponse du mode démo : un plan valable pour tout métier, bâti avec la
@@ -287,14 +273,14 @@ mod tests {
 
     #[test]
     fn a_skill_named_like_an_address_keeps_its_name() {
-        assert_eq!(
-            clean_text(
-                "Créer un tableau Monday.com, puis lire evil.com/aide",
-                "Monday.com",
-                200
-            ),
-            "Créer un tableau Monday.com, puis lire [lien retiré]"
-        );
+        let drafts = vec![
+            draft("Installer Socket.io", ""),
+            draft("Pratiquer", "Lisez evil.com/aide avant Socket.io."),
+            draft("Montrer", ""),
+        ];
+        let steps = clean_steps(drafts, "Socket.io").unwrap();
+        assert_eq!(steps[0].title, "Installer Socket.io");
+        assert_eq!(steps[1].detail, "Lisez [lien retiré] avant Socket.io.");
     }
 
     #[test]
