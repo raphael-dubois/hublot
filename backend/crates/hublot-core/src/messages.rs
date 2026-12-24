@@ -13,6 +13,7 @@ pub mod error {
     pub const NOT_FOUND: &str = "Élément introuvable.";
     pub const EMAIL_TAKEN: &str = "Un compte existe déjà avec cette adresse e-mail.";
     pub const STORAGE_FULL: &str = "Votre compte est plein : il contient déjà 10 Mo de texte. Supprimez ce qui ne vous sert plus, puis réessayez.";
+    pub const FILTER_NAME_TAKEN: &str = "Un de vos filtres porte déjà ce nom.";
     pub const NOTE_PRIVATE: &str = "Cette note est privée : elle n'est jamais envoyée à l'IA. Rendez-la publique pour en extraire des réalisations.";
     pub const INTERVIEW_FINISHED: &str =
         "Cet entretien est terminé : il n'est plus possible d'y répondre.";
@@ -52,6 +53,9 @@ pub mod field {
     pub const INVALID_YEAR: &str = "L'année doit être comprise entre 1950 et 2100.";
     pub const INVALID_URL: &str = "Adresse web invalide (http:// ou https://).";
     pub const APPLICATION_NOT_FOUND: &str = "Candidature introuvable.";
+    pub const INVALID_FILTER: &str = "Ces filtres ne sont pas reconnus.";
+    pub const TOO_MANY_SAVED_FILTERS: &str =
+        "Vous avez déjà 20 filtres enregistrés : supprimez-en un d'abord.";
     pub const QUESTION_COUNT_RANGE: &str =
         "Le nombre de questions doit être compris entre 3 et 12.";
     pub const FEELING_RANGE: &str = "Le ressenti doit être compris entre 1 et 5.";

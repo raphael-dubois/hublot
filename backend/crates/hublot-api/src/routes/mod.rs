@@ -12,6 +12,7 @@ pub mod mock_interviews;
 pub mod notes;
 pub mod profile;
 pub mod real_interviews;
+pub mod saved_filters;
 pub mod skills;
 pub mod stats;
 pub mod stories;
@@ -145,6 +146,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/stats/progress", get(stats::progress))
         // Fonctions du sprint P9 : chacune déclare ses routes dans son module.
         .merge(skills::routes())
+        .merge(saved_filters::routes())
         .layer(DefaultBodyLimit::max(DEFAULT_BODY_LIMIT))
         .layer(RequestBodyLimitLayer::new(DEFAULT_BODY_LIMIT));
 
