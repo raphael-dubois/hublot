@@ -252,7 +252,8 @@ donc introuvable : `404 NOT_FOUND` (et pas `403`, pour ne même pas révéler qu
    voix Gemini du personnage : Gemini renvoie du son brut (PCM), le backend ajoute un en-tête WAV et l'encode en
    base64.
 2. **Réponse** (`POST /api/mock-interviews/{id}/answer`, multipart) : le candidat répond à l'oral (fichier WAV
-   mono 16 kHz) ou au clavier. Le backend vérifie l'en-tête du WAV (sinon `415`) et sa taille : au-delà de 10 Mio,
+   mono 16 kHz) ou au clavier. En production, nginx vérifie d'abord la session, puis transmet l'envoi au fur et à
+   mesure, sans en garder de copie. Le backend vérifie l'en-tête du WAV (sinon `415`) et sa taille : au-delà de 10 Mio,
    il lit la fin de l'envoi sans la garder, puis répond `413`, pour qu'un proxy transmette bien la réponse. Ensuite, il
    fait **un seul appel** à Gemini avec l'audio : Gemini renvoie la transcription et la question suivante (il peut
    relancer si la réponse est vague). **L'audio n'est jamais enregistré**, seulement la transcription. Si la voix
