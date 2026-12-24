@@ -1,5 +1,5 @@
 //! Ce que l'IA lit et écrit sur les compétences : le plan d'apprentissage
-//! (`POST /api/skills/{key}/plan`).
+//! (`POST /api/skills/{key}/plan`) et les noms donnés à l'analyse d'une annonce.
 
 mod common;
 
@@ -27,6 +27,8 @@ const PLAN: &str = "/api/skills/kubernetes/plan";
 struct RecordingProvider {
     /// Données lues pour chaque plan, dans l'ordre des demandes.
     plans: Mutex<Vec<String>>,
+    /// Noms de compétences donnés à la dernière analyse d'annonce.
+    known_skills: Mutex<Vec<String>>,
     /// Réponse imposée, à la place de celle du mode démo.
     answer: Option<Value>,
     /// Base où la personne marque la compétence acquise pendant l'écriture.
@@ -62,6 +64,7 @@ impl AiProvider for RecordingProvider {
         &self,
         request: &OfferAnalysisRequest<'_>,
     ) -> Result<OfferAnalysisDraft, AiError> {
+        *self.known_skills.lock().unwrap() = request.known_skills.to_vec();
         MockProvider.analyze_offer(request).await
     }
 
@@ -362,4 +365,31 @@ async fn a_choice_made_while_the_ai_writes_is_kept(pool: PgPool) {
     let written = client.post_empty(PLAN).await.json();
     assert_eq!(written["status"], "acquired");
     assert_eq!(written["plan"]["steps"].as_array().unwrap().len(), 5);
+}
+
+#[sqlx::test(migrator = "hublot_core::repo::MIGRATOR")]
+async fn a_skill_seen_only_in_an_achievement_is_not_named_to_the_ai(pool: PgPool) {
+    let provider = Arc::new(RecordingProvider::default());
+    let app = TestApp::with_key_provider(pool, test_config(&[]), provider.clone());
+    let client = person(&app).await;
+    client
+        .post(
+            "/api/stories",
+            json!({
+                "title": "Audit", "situation": "s", "task": "t", "action": "a", "result": "r",
+                "skills": ["Projet Neptune"]
+            }),
+        )
+        .await
+        .assert_status(StatusCode::CREATED);
+    client
+        .post("/api/skills", json!({ "name": "Scala" }))
+        .await
+        .assert_status(StatusCode::CREATED);
+    read_offer(&client, "Développeuse Rust", "Rust et Kubernetes.").await;
+
+    // Sa note est peut-être privée ; le profil et les choix de la personne, non.
+    let mut known = provider.known_skills.lock().unwrap().clone();
+    known.sort();
+    assert_eq!(known, ["Rust", "Scala"]);
 }
