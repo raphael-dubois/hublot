@@ -20,9 +20,22 @@ pub fn offer_analysis() -> Value {
             "strengths": string_list(1, 6),
             "gaps": string_list(0, 6),
             "likely_questions": string_list(3, 8),
-            "advice": string_list(2, 6)
+            "advice": string_list(2, 6),
+            "skills": {
+                "type": "array",
+                "maxItems": 15,
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "name": { "type": "string" },
+                        "importance": { "type": "string", "enum": ["required", "nice_to_have"] },
+                        "covered": { "type": "boolean" }
+                    },
+                    "required": ["name", "importance", "covered"]
+                }
+            }
         },
-        "required": ["score", "summary", "strengths", "gaps", "likely_questions", "advice"]
+        "required": ["score", "summary", "strengths", "gaps", "likely_questions", "advice", "skills"]
     })
 }
 

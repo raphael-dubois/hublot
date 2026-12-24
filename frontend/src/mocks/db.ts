@@ -9,16 +9,21 @@
 import type {
   AiProvider,
   Application,
+  ApplicationMessage,
   AssistantConversation,
   AssistantMessage,
   CareerStory,
   Evaluation,
   MockInterview,
   Note,
+  OfferComparison,
   Profile,
   RealInterview,
+  SavedFilter,
+  Skill,
   Turn,
   User,
+  UserCertification,
 } from '../api/types';
 import { addDays, nowIso, todayIso } from './time';
 
@@ -29,7 +34,15 @@ export interface StoredUser extends User {
 export interface StoredAi {
   provider: AiProvider;
   api_key: string | null;
+  /** Absent d'un état enregistré plus ancien : l'IA automatique est activée. */
+  auto_analysis?: boolean;
 }
+
+/** Compétence dont la personne a choisi le statut. */
+export type StoredSkill = Pick<Skill, 'key' | 'name' | 'status' | 'plan'> & {
+  created_at: string;
+  updated_at: string;
+};
 
 export type Owned<T> = T & { user_id: string };
 
@@ -59,6 +72,12 @@ export interface MockDbState {
   /** Conversations avec Hublot (absentes d'un état enregistré plus ancien). */
   assistantConversations?: Owned<AssistantConversation>[];
   assistantMessages?: Owned<AssistantMessage>[];
+  /** Sprint P9 (absents d'un état enregistré plus ancien). */
+  trackedSkills?: Owned<StoredSkill>[];
+  certifications?: Owned<UserCertification>[];
+  savedFilters?: Owned<SavedFilter>[];
+  messages?: Owned<ApplicationMessage>[];
+  comparisons?: Owned<OfferComparison>[];
   /** Jeton de session → identifiant utilisateur. */
   sessions: Record<string, string>;
   /**
@@ -256,6 +275,7 @@ function seedDemo(s: MockDbState): void {
       follow_up_at: null,
       notes: null,
       match_analysis: null,
+      analysis_todo: Boolean(partial.offer_text),
       created_at: at,
       updated_at: at,
       ...partial,
@@ -473,6 +493,7 @@ function seedDemo(s: MockDbState): void {
         status: 'completed',
         current_index: 3,
         overall_score: score,
+        focus_skills: [],
         started_at: started,
         ended_at: addMinutes(started, 18),
       },
@@ -519,6 +540,7 @@ function seedDemo(s: MockDbState): void {
         strengths: ['Discours clair'],
         improvements: ['Chiffrer vos résultats'],
         next_steps: ['Préparer trois histoires STAR'],
+        skills: [],
       },
     });
   });

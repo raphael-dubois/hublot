@@ -34,6 +34,9 @@ SELECT \
      + octet_length(task) + octet_length(action) + octet_length(result) \
      + octet_length(array_to_string(skills, ''))), 0) \
    FROM career_stories WHERE user_id = $1) \
++ (SELECT coalesce(sum(512 + octet_length(key) + octet_length(name) \
+     + coalesce(pg_column_size(plan), 0)), 0) \
+   FROM tracked_skills WHERE user_id = $1) \
 + (SELECT coalesce(sum(512 + octet_length(company) + coalesce(octet_length(questions_asked), 0) \
      + coalesce(octet_length(went_well), 0) + coalesce(octet_length(went_badly), 0)), 0) \
    FROM real_interviews WHERE user_id = $1) \

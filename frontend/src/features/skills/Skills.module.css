@@ -1,0 +1,33 @@
+.groups {
+  display: grid;
+  gap: var(--space-7);
+}
+
+.groupTitle {
+  margin-bottom: var(--space-3);
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-4);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.name {
+  font-weight: 700;
+}
+
+.meta {
+  color: var(--ink-muted);
+  font-size: var(--step--1);
+}

@@ -1,0 +1,170 @@
+//! Suivi des compétences : table `tracked_skills`, et lecture de ce que le
+//! profil, les réalisations et les annonces en disent.
+
+use sqlx::types::Json;
+use sqlx::{PgConnection, PgPool};
+use uuid::Uuid;
+
+use crate::domain::SkillStatus;
+use crate::domain::application::OfferSkill;
+use crate::domain::profile::MAX_ITEMS as MAX_PROFILE_SKILLS;
+use crate::domain::skill::{
+    MAX_TRACKED_SKILLS, Skill, SkillPlan, SkillSources, SkillsOverview, TrackedSkill, build_skills,
+    skill_key,
+};
+use crate::error::{CoreError, CoreResult};
+use crate::messages::field as msg;
+use crate::repo::storage::AccountWrite;
+
+/// Candidatures en cours : seules leurs annonces comptent dans le suivi.
+macro_rules! open_applications {
+    () => {
+        "user_id = $1 AND status IN ('wishlist', 'applied', 'interview', 'offer')"
+    };
+}
+
+/// Suivi complet (`GET /api/skills`), les compétences les plus demandées d'abord.
+pub async fn overview(pool: &PgPool, user_id: Uuid) -> CoreResult<SkillsOverview> {
+    let items = build_skills(sources(pool, user_id).await?);
+    let (offers_analyzed, offers_todo): (i64, i64) = sqlx::query_as(concat!(
+        "SELECT count(*) FILTER (WHERE match_analysis IS NOT NULL AND NOT analysis_todo), \
+         count(*) FILTER (WHERE analysis_todo) FROM applications WHERE ",
+        open_applications!()
+    ))
+    .bind(user_id)
+    .fetch_one(pool)
+    .await?;
+    Ok(SkillsOverview {
+        total: items.len(),
+        items,
+        offers_analyzed,
+        offers_todo,
+    })
+}
+
+/// Une compétence du suivi, sinon `404 NOT_FOUND`.
+pub async fn get(pool: &PgPool, user_id: Uuid, key: &str) -> CoreResult<Skill> {
+    build_skills(sources(pool, user_id).await?)
+        .into_iter()
+        .find(|skill| skill.key == key)
+        .ok_or(CoreError::NotFound)
+}
+
+async fn sources(pool: &PgPool, user_id: Uuid) -> CoreResult<SkillSources> {
+    let profile: Option<Vec<String>> =
+        sqlx::query_scalar("SELECT skills FROM profiles WHERE user_id = $1")
+            .bind(user_id)
+            .fetch_optional(pool)
+            .await?;
+    let stories = sqlx::query_scalar(
+        "SELECT skills FROM career_stories WHERE user_id = $1 AND skills <> '{}' \
+         ORDER BY updated_at DESC, id",
+    )
+    .bind(user_id)
+    .fetch_all(pool)
+    .await?;
+    let offers: Vec<Json<Vec<OfferSkill>>> = sqlx::query_scalar(concat!(
+        "SELECT match_analysis -> 'skills' FROM applications WHERE ",
+        open_applications!(),
+        " AND jsonb_typeof(match_analysis -> 'skills') = 'array' ORDER BY updated_at DESC, id"
+    ))
+    .bind(user_id)
+    .fetch_all(pool)
+    .await?;
+    Ok(SkillSources {
+        profile: profile.unwrap_or_default(),
+        stories,
+        offers: offers.into_iter().map(|Json(skills)| skills).collect(),
+        tracked: list_tracked(pool, user_id).await?,
+    })
+}
+
+/// Compétences dont la personne a choisi le statut (aussi pour l'export RGPD).
+pub async fn list_tracked(pool: &PgPool, user_id: Uuid) -> CoreResult<Vec<TrackedSkill>> {
+    Ok(sqlx::query_as(
+        "SELECT key, name, status, plan, created_at, updated_at FROM tracked_skills \
+         WHERE user_id = $1 ORDER BY created_at, key",
+    )
+    .bind(user_id)
+    .fetch_all(pool)
+    .await?)
+}
+
+/// Enregistre le statut choisi par la personne, et le plan. Une compétence
+/// acquise rejoint le profil : les prochaines analyses en tiendront compte.
+pub async fn save(
+    pool: &PgPool,
+    user_id: Uuid,
+    name: &str,
+    status: SkillStatus,
+    plan: Option<&SkillPlan>,
+) -> CoreResult<()> {
+    let key = skill_key(name);
+    let mut write = AccountWrite::begin(pool, user_id).await?;
+    let others: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM tracked_skills WHERE user_id = $1 AND key <> $2")
+            .bind(user_id)
+            .bind(&key)
+            .fetch_one(&mut *write.tx)
+            .await?;
+    if others >= MAX_TRACKED_SKILLS {
+        return Err(CoreError::field("name", msg::TOO_MANY_ITEMS));
+    }
+    sqlx::query(
+        "INSERT INTO tracked_skills (user_id, key, name, status, plan) \
+         VALUES ($1, $2, $3, $4, $5) \
+         ON CONFLICT (user_id, key) DO UPDATE SET name = EXCLUDED.name, \
+         status = EXCLUDED.status, plan = EXCLUDED.plan, updated_at = now()",
+    )
+    .bind(user_id)
+    .bind(&key)
+    .bind(name)
+    .bind(status)
+    .bind(plan.map(Json))
+    .execute(&mut *write.tx)
+    .await?;
+    if status == SkillStatus::Acquired {
+        add_to_profile(&mut write.tx, user_id, &key, name).await?;
+    }
+    write.commit().await
+}
+
+/// Ajoute la compétence au profil, sauf si elle y est déjà ou s'il est plein.
+async fn add_to_profile(
+    connection: &mut PgConnection,
+    user_id: Uuid,
+    key: &str,
+    name: &str,
+) -> CoreResult<()> {
+    let skills: Vec<String> =
+        sqlx::query_scalar("SELECT skills FROM profiles WHERE user_id = $1 FOR UPDATE")
+            .bind(user_id)
+            .fetch_optional(&mut *connection)
+            .await?
+            .unwrap_or_default();
+    if skills.len() >= MAX_PROFILE_SKILLS || skills.iter().any(|known| skill_key(known) == key) {
+        return Ok(());
+    }
+    sqlx::query(
+        "UPDATE profiles SET skills = array_append(skills, $2), updated_at = now() \
+         WHERE user_id = $1",
+    )
+    .bind(user_id)
+    .bind(name)
+    .execute(&mut *connection)
+    .await?;
+    Ok(())
+}
+
+/// Rend le statut automatique et oublie le plan.
+pub async fn delete(pool: &PgPool, user_id: Uuid, key: &str) -> CoreResult<()> {
+    let result = sqlx::query("DELETE FROM tracked_skills WHERE user_id = $1 AND key = $2")
+        .bind(user_id)
+        .bind(key)
+        .execute(pool)
+        .await?;
+    if result.rows_affected() == 0 {
+        return Err(CoreError::NotFound);
+    }
+    Ok(())
+}

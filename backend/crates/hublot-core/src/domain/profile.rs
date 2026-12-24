@@ -12,7 +12,7 @@ use crate::error::{CoreResult, Validator};
 use crate::messages::field as msg;
 
 /// Nombre maximal de compétences, d'expériences ou de formations.
-const MAX_ITEMS: usize = 50;
+pub const MAX_ITEMS: usize = 50;
 
 /// Profil renvoyé par `GET /api/profile`.
 #[derive(Debug, Clone, Serialize, sqlx::FromRow)]

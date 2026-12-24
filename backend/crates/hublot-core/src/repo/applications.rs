@@ -16,7 +16,7 @@ macro_rules! application_columns {
     () => {
         "id, company, job_title, contract_type, source, offer_url, offer_text, location, \
          remote_policy, salary, status, applied_at, follow_up_at, notes, match_analysis, \
-         created_at, updated_at"
+         analysis_todo, created_at, updated_at"
     };
 }
 
@@ -30,6 +30,9 @@ fn push_filters(builder: &mut QueryBuilder<Postgres>, user_id: Uuid, query: &App
         builder
             .push(" AND contract_type = ")
             .push_bind(contract_type);
+    }
+    if let Some(todo) = query.analysis_todo {
+        builder.push(" AND analysis_todo = ").push_bind(todo);
     }
     if let Some(q) = &query.q {
         let pattern = like_pattern(q);
@@ -109,7 +112,7 @@ pub async fn exists(pool: &PgPool, user_id: Uuid, id: Uuid) -> CoreResult<bool> 
     .await?)
 }
 
-/// Crée une candidature.
+/// Crée une candidature. Une annonce fournie reste à analyser.
 pub async fn create(
     pool: &PgPool,
     user_id: Uuid,
@@ -119,8 +122,9 @@ pub async fn create(
     let application = sqlx::query_as::<_, Application>(concat!(
         "INSERT INTO applications (id, user_id, company, job_title, contract_type, source, \
          offer_url, offer_text, location, remote_policy, salary, status, applied_at, \
-         follow_up_at, notes) \
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) RETURNING ",
+         follow_up_at, notes, analysis_todo) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, \
+         $8 IS NOT NULL) RETURNING ",
         application_columns!()
     ))
     .bind(Uuid::new_v4())
@@ -145,6 +149,7 @@ pub async fn create(
 }
 
 /// Enregistre tous les champs modifiables (après un PATCH appliqué en mémoire).
+/// Une annonce modifiée est à analyser de nouveau.
 pub async fn update(
     pool: &PgPool,
     user_id: Uuid,
@@ -155,7 +160,9 @@ pub async fn update(
     let application = sqlx::query_as::<_, Application>(concat!(
         "UPDATE applications SET company = $3, job_title = $4, contract_type = $5, source = $6, \
          offer_url = $7, offer_text = $8, location = $9, remote_policy = $10, salary = $11, \
-         status = $12, applied_at = $13, follow_up_at = $14, notes = $15, updated_at = now() \
+         status = $12, applied_at = $13, follow_up_at = $14, notes = $15, \
+         analysis_todo = ($8 IS NOT NULL AND (analysis_todo OR offer_text IS DISTINCT FROM $8)), \
+         updated_at = now() \
          WHERE id = $1 AND user_id = $2 RETURNING ",
         application_columns!()
     ))
@@ -181,21 +188,28 @@ pub async fn update(
     Ok(application)
 }
 
-/// Enregistre le résultat de l'analyse IA de l'offre.
+/// Enregistre le résultat de l'analyse IA de `analyzed_offer`.
+///
+/// Si l'annonce a changé pendant l'analyse, elle reste à analyser.
+/// `updated_at` ne bouge pas : la personne n'a rien modifié, et une analyse
+/// lancée toute seule ne doit pas remonter la candidature dans sa liste.
 pub async fn set_match_analysis(
     pool: &PgPool,
     user_id: Uuid,
     id: Uuid,
+    analyzed_offer: Option<&str>,
     analysis: &MatchAnalysis,
 ) -> CoreResult<Application> {
     sqlx::query_as::<_, Application>(concat!(
-        "UPDATE applications SET match_analysis = $3, updated_at = now() \
+        "UPDATE applications SET match_analysis = $3, \
+         analysis_todo = (offer_text IS NOT NULL AND offer_text IS DISTINCT FROM $4) \
          WHERE id = $1 AND user_id = $2 RETURNING ",
         application_columns!()
     ))
     .bind(id)
     .bind(user_id)
     .bind(sqlx::types::Json(analysis))
+    .bind(analyzed_offer)
     .fetch_optional(pool)
     .await?
     .ok_or(CoreError::NotFound)

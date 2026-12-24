@@ -21,6 +21,7 @@ use hublot_api::{AppState, Config, routes};
 use hublot_core::ai::http::build_client;
 use hublot_core::ai::mock::MockProvider;
 use hublot_core::ai::service::{AiService, KeyedProviderFactory};
+use hublot_core::ai::structured::StructuredRequest;
 use hublot_core::ai::{
     AiError, AiProvider, AssistantRequest, DeltaSender, EvaluationDraft, EvaluationRequest,
     InterviewTurnReply, InterviewTurnRequest, OfferAnalysisDraft, OfferAnalysisRequest, StoryDraft,
@@ -164,6 +165,10 @@ impl AiProvider for KeyCheckingProvider {
         deltas: &DeltaSender,
     ) -> Result<String, AiError> {
         MockProvider.assistant_reply(request, deltas).await
+    }
+
+    async fn structured(&self, request: &StructuredRequest) -> Result<Value, AiError> {
+        MockProvider.structured(request).await
     }
 
     async fn validate_key(&self) -> Result<(), AiError> {

@@ -7,14 +7,19 @@
 //! offre, note), pour que la démonstration reste crédible sans aucune clé.
 
 use async_trait::async_trait;
+use serde_json::Value;
 
 use crate::ai::context::keywords;
+use crate::ai::structured::StructuredRequest;
 use crate::ai::{
     AiError, AiProvider, AssistantRequest, CandidateAnswer, CriterionDraft, DeltaSender,
     EvaluationDraft, EvaluationRequest, InterviewTurnReply, InterviewTurnRequest,
-    OfferAnalysisDraft, OfferAnalysisRequest, QuestionDraft, StoryDraft, StoryExtractionRequest,
+    OfferAnalysisDraft, OfferAnalysisRequest, OfferSkillDraft, QuestionDraft, StoryDraft,
+    StoryExtractionRequest,
 };
-use crate::domain::{AssistantPage, CriterionKey, Language, MockDifficulty, MockKind};
+use crate::domain::{
+    AssistantPage, CriterionKey, Language, MockDifficulty, MockKind, SkillImportance,
+};
 
 /// Transcription renvoyée pour une réponse orale en mode démo.
 pub const DEMO_TRANSCRIPT: &str = "[Transcription simulée en mode démo]";
@@ -295,6 +300,79 @@ const KNOWN_SKILLS: &[&str] = &[
     "communication",
 ];
 
+/// Nom affiché d'une compétence de [`KNOWN_SKILLS`] ; `None` pour un mot trop
+/// vague pour en être une.
+fn skill_label(skill: &str) -> Option<String> {
+    Some(match skill {
+        "api" | "power" => return None,
+        "javascript" => "JavaScript".to_owned(),
+        "typescript" => "TypeScript".to_owned(),
+        "postgresql" => "PostgreSQL".to_owned(),
+        "mysql" => "MySQL".to_owned(),
+        "mongodb" => "MongoDB".to_owned(),
+        "graphql" => "GraphQL".to_owned(),
+        "node" => "Node.js".to_owned(),
+        "devops" => "DevOps".to_owned(),
+        "english" => "Anglais".to_owned(),
+        "aws" | "gcp" | "sql" | "seo" => skill.to_uppercase(),
+        _ => {
+            let mut letters = skill.chars();
+            let first = letters.next()?;
+            first.to_uppercase().chain(letters).collect()
+        }
+    })
+}
+
+/// Compétences repérées dans l'offre : celles du profil, puis les compétences
+/// courantes. Une phrase qui parle d'un « plus » donne une importance moindre.
+fn offer_skills(request: &OfferAnalysisRequest<'_>) -> Vec<OfferSkillDraft> {
+    let text = format!(
+        "{}.\n{}",
+        request.job_title,
+        request.offer_text.unwrap_or_default()
+    )
+    .to_lowercase();
+    let sentences = split_sentences(&text);
+    let importance = |needle: &str| {
+        let optional = sentences.iter().filter(|s| s.contains(needle)).all(|s| {
+            ["un plus", "apprécié", "idéalement", "nice to have"]
+                .iter()
+                .any(|hint| s.contains(hint))
+        });
+        if optional {
+            SkillImportance::NiceToHave
+        } else {
+            SkillImportance::Required
+        }
+    };
+    let mut skills: Vec<OfferSkillDraft> = Vec::new();
+    for skill in request.profile_skills {
+        let needle = skill.to_lowercase();
+        if text.contains(&needle) {
+            skills.push(OfferSkillDraft {
+                name: skill.clone(),
+                importance: importance(&needle),
+                covered: true,
+            });
+        }
+    }
+    let words = keywords(&text);
+    for skill in KNOWN_SKILLS {
+        let Some(name) = skill_label(skill) else {
+            continue;
+        };
+        let known = skills.iter().any(|s| s.name.to_lowercase().contains(skill));
+        if !known && words.iter().any(|w| w == skill) {
+            skills.push(OfferSkillDraft {
+                name,
+                importance: importance(skill),
+                covered: false,
+            });
+        }
+    }
+    skills
+}
+
 /// Fournisseur simulé, sans état.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct MockProvider;
@@ -425,6 +503,7 @@ impl AiProvider for MockProvider {
                 tr(lang, "Renseignez-vous sur l'entreprise : produit, clients, actualité récente.", "Research the company: product, customers, recent news."),
                 tr(lang, "Entraînez-vous avec une simulation d'entretien dans Hublot.", "Practise with a mock interview in Hublot."),
             ],
+            skills: offer_skills(request),
         })
     }
 
@@ -670,6 +749,10 @@ impl AiProvider for MockProvider {
         Ok(None)
     }
 
+    async fn structured(&self, request: &StructuredRequest) -> Result<Value, AiError> {
+        Ok(request.demo.clone())
+    }
+
     async fn validate_key(&self) -> Result<(), AiError> {
         Ok(())
     }
@@ -703,6 +786,12 @@ fn demo_assistant_answer(page: AssistantPage, display_name: &str) -> String {
     let advice = match page {
         AssistantPage::Dashboard | AssistantPage::Applications => {
             "Commencez par les relances dues : un message court, qui rappelle le poste et une réalisation précise, suffit souvent.\n\n- Relancez les candidatures envoyées il y a plus d'une semaine.\n- Notez la date de relance dans chaque candidature."
+        }
+        AssistantPage::Comparison => {
+            "Regardez d'abord ce qui ne se négocie pas pour vous : le lieu, le contrat, le salaire. Ensuite, comparez les compétences que chaque poste vous ferait gagner."
+        }
+        AssistantPage::Skills => {
+            "Travaillez d'abord la compétence que le plus d'annonces demandent. Une heure par semaine et un petit projet à montrer valent mieux qu'un long cours."
         }
         AssistantPage::Application => {
             "Pour cette candidature, relisez l'offre et choisissez deux réalisations de votre mémoire de carrière qui y répondent. Vous pourrez ensuite lancer une simulation d'entretien sur ce poste."
@@ -763,6 +852,7 @@ mod tests {
             job_title: "Développeur backend Rust",
             offer_text: offer,
             profile_skills: skills,
+            known_skills: &[],
         }
     }
 
@@ -783,6 +873,32 @@ mod tests {
         assert!(first.strengths.iter().any(|s| s.contains("Rust")));
         assert!(first.gaps.iter().any(|g| g.contains("kubernetes")));
         assert!(first.summary.contains("Acme"));
+    }
+
+    #[tokio::test]
+    async fn offer_skills_say_what_is_covered_and_what_is_a_plus() {
+        let skills = vec!["PostgreSQL".to_owned()];
+        let offer = Some("Rust et PostgreSQL au quotidien. Kubernetes apprécié.");
+        let analysis = MockProvider
+            .analyze_offer(&offer_request(&skills, offer))
+            .await
+            .unwrap();
+        let seen: Vec<(&str, bool, bool)> = analysis
+            .skills
+            .iter()
+            .map(|s| {
+                let required = s.importance == SkillImportance::Required;
+                (s.name.as_str(), required, s.covered)
+            })
+            .collect();
+        assert_eq!(
+            seen,
+            [
+                ("PostgreSQL", true, true),
+                ("Rust", true, false),
+                ("Kubernetes", false, false)
+            ]
+        );
     }
 
     #[tokio::test]

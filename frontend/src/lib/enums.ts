@@ -5,10 +5,12 @@
 import type {
   ApplicationSource,
   ApplicationStatus,
+  CertificationStatus,
   ContractType,
   CriterionKey,
   ExperienceLevel,
   Language,
+  MessageKind,
   MockDifficulty,
   MockKind,
   NoteKind,
@@ -16,6 +18,7 @@ import type {
   RealInterviewOutcome,
   RemotePolicy,
   Situation,
+  SkillStatus,
 } from '../api/types';
 
 export const SITUATIONS: readonly Situation[] = [
@@ -83,6 +86,19 @@ export const MOCK_KINDS: readonly MockKind[] = [
 ];
 export const MOCK_DIFFICULTIES: readonly MockDifficulty[] = ['easy', 'standard', 'hard'];
 export const LANGUAGES: readonly Language[] = ['fr', 'en'];
+export const SKILL_STATUSES: readonly SkillStatus[] = [
+  'to_learn',
+  'learning',
+  'acquired',
+  'ignored',
+];
+export const CERTIFICATION_STATUSES: readonly CertificationStatus[] = [
+  'suggested',
+  'planned',
+  'passed',
+  'dismissed',
+];
+export const MESSAGE_KINDS: readonly MessageKind[] = ['cover_letter', 'follow_up', 'thank_you'];
 
 /** Critères évalués selon le type d'entretien (contrat, objet Evaluation). */
 export const CRITERIA_BY_KIND: Record<MockKind, readonly CriterionKey[]> = {

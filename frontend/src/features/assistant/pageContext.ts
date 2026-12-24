@@ -17,8 +17,10 @@ const LABELS: Record<AssistantPage, string> = {
   dashboard: "Aujourd'hui",
   applications: 'Candidatures',
   application: 'cette candidature',
+  comparison: 'la comparaison de ces annonces',
   journal: 'Journal de bord',
   memory: 'Mémoire de carrière',
+  skills: 'Compétences',
   interviews: 'Entretiens',
   interview_results: 'les résultats de cet entretien',
   settings: 'Paramètres',
@@ -41,11 +43,14 @@ export function pageContextFor(pathname: string): AssistantPageContext {
     case undefined:
       return context('dashboard');
     case 'applications':
+      if (id === 'compare') return context('comparison');
       return id ? context('application', id) : context('applications');
     case 'journal':
       return context('journal');
     case 'memory':
       return context('memory');
+    case 'skills':
+      return context('skills');
     case 'interviews':
       if (id && sub === 'results') return context('interview_results', id);
       return context('interviews');
@@ -65,6 +70,10 @@ export function suggestionsFor(kind: AssistantPage): string[] {
       return ['Quelles candidatures relancer ?', 'Où en est ma recherche ?'];
     case 'application':
       return ['Comment me préparer pour ce poste ?', 'Comment relancer pour ce poste ?'];
+    case 'comparison':
+      return ['Laquelle me correspond le mieux ?', 'Que demander avant de choisir ?'];
+    case 'skills':
+      return ["Quelle compétence travailler d'abord ?", 'Comment prouver une compétence ?'];
     case 'journal':
       return ["Qu'est-ce qui fait une note utile ?", 'Quelles réussites mettre en avant ?'];
     case 'memory':

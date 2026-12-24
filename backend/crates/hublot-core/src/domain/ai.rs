@@ -16,6 +16,15 @@ pub struct AiSettings {
     /// Vrai quand les réponses IA de cet utilisateur sont simulées (mode
     /// démo, développement uniquement, et seulement sans clé personnelle).
     pub mock_mode: bool,
+    /// L'interface lance l'IA sans clic : analyse des annonces, comparaisons…
+    pub auto_analysis: bool,
+}
+
+/// Corps de `PATCH /api/ai/settings`.
+#[derive(Debug, Default, Deserialize)]
+pub struct AiSettingsPatch {
+    #[serde(default)]
+    pub auto_analysis: Option<bool>,
 }
 
 /// Corps de `PUT /api/ai/settings`.

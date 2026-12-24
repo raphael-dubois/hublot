@@ -15,6 +15,9 @@ export interface ControlProps {
 
 interface FieldProps {
   label: ReactNode;
+  /** Infobulle « ? » à côté du libellé (`InfoTip`). */
+  info?: ReactNode;
+  /** Aide courte, toujours visible. Le détail va dans `info`. */
   hint?: ReactNode;
   error?: string;
   /** Mention « obligatoire » à côté du libellé. */
@@ -29,6 +32,7 @@ interface FieldProps {
 
 export function Field({
   label,
+  info,
   hint,
   error,
   required,
@@ -47,11 +51,14 @@ export function Field({
       className={[styles.field, className].filter(Boolean).join(' ')}
       data-invalid={error ? true : undefined}
     >
-      <label htmlFor={id} className={hideLabel ? 'visually-hidden' : styles.label}>
-        {label}
-        {required && <span className={styles.mention}> (obligatoire)</span>}
-        {optional && <span className={styles.mention}> (facultatif)</span>}
-      </label>
+      <div className={styles.labelRow}>
+        <label htmlFor={id} className={hideLabel ? 'visually-hidden' : styles.label}>
+          {label}
+          {required && <span className={styles.mention}> (obligatoire)</span>}
+          {optional && <span className={styles.mention}> (facultatif)</span>}
+        </label>
+        {info}
+      </div>
       {children({ id, 'aria-describedby': describedBy, 'aria-invalid': error ? true : undefined })}
       {hint && (
         <p id={hintId} className={styles.hint}>

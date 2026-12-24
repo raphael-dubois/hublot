@@ -697,6 +697,7 @@ mod tests {
             follow_up_at: None,
             notes: None,
             match_analysis: None,
+            analysis_todo: false,
             created_at: Utc::now(),
             updated_at: Utc::now(),
         }

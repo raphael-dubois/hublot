@@ -21,6 +21,7 @@ pub mod pg_types;
 pub mod profiles;
 pub mod real_interviews;
 pub mod sessions;
+pub mod skills;
 pub mod storage;
 pub mod stories;
 pub mod users;

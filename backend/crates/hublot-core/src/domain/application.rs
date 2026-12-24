@@ -4,7 +4,9 @@ use chrono::{DateTime, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::domain::enums::{ApplicationSource, ApplicationStatus, ContractType, RemotePolicy};
+use crate::domain::enums::{
+    ApplicationSource, ApplicationStatus, ContractType, RemotePolicy, SkillImportance,
+};
 use crate::domain::serde_ext::{double_option, empty_as_none, utc_seconds};
 use crate::domain::validate::{
     LONG_TEXT_MAX, MEDIUM_TEXT_MAX, SHORT_TEXT_MAX, optional_text, optional_url, required_text,
@@ -30,6 +32,8 @@ pub struct Application {
     pub notes: Option<String>,
     #[sqlx(json(nullable))]
     pub match_analysis: Option<MatchAnalysis>,
+    /// Vrai quand l'annonce a changé depuis sa dernière analyse.
+    pub analysis_todo: bool,
     #[serde(serialize_with = "utc_seconds")]
     pub created_at: DateTime<Utc>,
     #[serde(serialize_with = "utc_seconds")]
@@ -46,8 +50,23 @@ pub struct MatchAnalysis {
     pub gaps: Vec<String>,
     pub likely_questions: Vec<String>,
     pub advice: Vec<String>,
+    /// Compétences demandées, les plus importantes d'abord (absentes des
+    /// analyses faites avant le sprint P9).
+    #[serde(default)]
+    pub skills: Vec<OfferSkill>,
     #[serde(serialize_with = "utc_seconds")]
     pub analyzed_at: DateTime<Utc>,
+}
+
+/// Compétence demandée par une annonce.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct OfferSkill {
+    /// Clé commune à tout Hublot ([`crate::domain::skill::skill_key`]).
+    pub key: String,
+    pub name: String,
+    pub importance: SkillImportance,
+    /// Vrai si le profil la couvrait au moment de l'analyse.
+    pub covered: bool,
 }
 
 /// Champs modifiables d'une candidature, déjà validés.
@@ -246,6 +265,8 @@ pub struct ApplicationQuery {
     #[serde(default, deserialize_with = "empty_as_none")]
     pub q: Option<String>,
     #[serde(default, deserialize_with = "empty_as_none")]
+    pub analysis_todo: Option<bool>,
+    #[serde(default, deserialize_with = "empty_as_none")]
     pub sort: Option<ApplicationSort>,
     #[serde(default, deserialize_with = "empty_as_none")]
     pub limit: Option<i64>,
@@ -274,6 +295,7 @@ mod tests {
             follow_up_at: None,
             notes: Some("Relancer RH".into()),
             match_analysis: None,
+            analysis_todo: false,
             created_at: Utc::now(),
             updated_at: Utc::now(),
         }
@@ -293,6 +315,16 @@ mod tests {
         assert_eq!(fields.contract_type, None);
         assert_eq!(fields.location.as_deref(), Some("Lyon"));
         assert_eq!(fields.company, "Acme");
+    }
+
+    #[test]
+    fn analyses_saved_before_the_skills_stay_readable() {
+        let old: MatchAnalysis = serde_json::from_value(serde_json::json!({
+            "score": 70, "summary": "Bon profil.", "strengths": [], "gaps": [],
+            "likely_questions": [], "advice": [], "analyzed_at": "2026-12-01T10:00:00Z"
+        }))
+        .unwrap();
+        assert!(old.skills.is_empty());
     }
 
     #[test]

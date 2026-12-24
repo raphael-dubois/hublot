@@ -101,6 +101,14 @@ export const router = createBrowserRouter([
                     },
                   },
                   {
+                    path: 'applications/compare',
+                    lazy: {
+                      Component: async () =>
+                        (await import('./features/applications/comparison/ComparisonPage'))
+                          .ComparisonPage,
+                    },
+                  },
+                  {
                     path: 'applications/:id',
                     lazy: {
                       Component: async () =>
@@ -120,6 +128,13 @@ export const router = createBrowserRouter([
                     lazy: {
                       Component: async () =>
                         (await import('./features/memory/MemoryPage')).MemoryPage,
+                    },
+                  },
+                  {
+                    path: 'skills',
+                    lazy: {
+                      Component: async () =>
+                        (await import('./features/skills/SkillsPage')).SkillsPage,
                     },
                   },
                   {
