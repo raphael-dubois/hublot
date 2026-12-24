@@ -27,6 +27,9 @@
 }
 
 .control {
+  /* Image posée sur le contrôle : le chevron des listes déroulantes. */
+  --icon: none;
+
   width: 100%;
   min-height: 2.75rem;
   margin-top: var(--space-1);
@@ -63,15 +66,48 @@
 }
 
 .select {
+  --icon: var(--chevron);
+
   appearance: none;
   padding-right: var(--space-7);
-  background-image: var(--chevron);
+  background-image: var(--icon);
   background-repeat: no-repeat;
   background-position: right var(--space-3) center;
 }
 
 .field[data-invalid] .control {
   border-color: var(--port);
+}
+
+/*
+ * Rempli par Hublot : un coup de surligneur, de gauche à droite. Il s'efface
+ * quand la personne modifie la valeur. Le pictogramme dit la même chose sans la
+ * couleur.
+ */
+.field[data-filled] .control {
+  background-image: var(--icon), linear-gradient(var(--cire-soft) 0 0);
+  background-position:
+    right var(--space-3) center,
+    0 0;
+  background-repeat: no-repeat;
+  background-size:
+    auto,
+    100% 100%;
+  animation: highlight var(--dur-panel) var(--ease-tide);
+}
+
+.mark {
+  /* Retient le texte masqué, qui sinon allongerait la page qui défile. */
+  position: relative;
+  color: var(--cire-ink);
+}
+
+@keyframes highlight {
+  from {
+    background-size:
+      auto,
+      0 100%;
+  }
 }
 
 .error {

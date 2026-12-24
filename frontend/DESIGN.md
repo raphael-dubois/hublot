@@ -251,6 +251,13 @@ L'écran dit l'essentiel en une phrase ; l'explication attend derrière un « ? 
 - **Annoncée** à l'ouverture. Son nom dit ce qu'elle explique : « Aide : Le suivi des compétences ».
 - **Emplacements prévus** : `info` de `PageHeader` et de `Field`, ou juste après un titre de section.
 
+### Le surligneur (`filled` de `<Field>`)
+
+Quand Hublot remplit un champ à la place de la personne, il le surligne en Ciré doux, comme on surligne une annonce sur papier. C'est la mise en avant de l'écran : tout ce qui est surligné est à relire.
+
+- **Le trait** se pose de gauche à droite, une seule fois (`--dur-panel`). Le pictogramme de l'IA, à côté du libellé, dit la même chose sans la couleur ; un lecteur d'écran entend « Rempli par Hublot ».
+- **Il s'efface** dès que la personne modifie la valeur : elle est à elle, et Hublot n'y touche plus. Un champ déjà rempli à la main n'est jamais remplacé.
+
 ### Le logo, « La bulle »
 
 Une bulle de dialogue ronde, cerclée d'Encre, avec une petite queue arrondie en bas à gauche. Dans la bulle : un ciel Ciel, un soleil Ciré plus qu'à moitié levé sur un horizon droit, une mer en deux tons (Large, et un croissant Large profond à gauche qui donne la profondeur) et un reflet Papier allongé sous l'horizon, à droite. Le soleil levant dit « la suite de votre carrière », la bulle dit « on en parle » : Hublot est un lieu où l'on s'entraîne à parler.
