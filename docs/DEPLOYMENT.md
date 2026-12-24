@@ -93,17 +93,6 @@ Passer un dépôt GitHub en public **ne rend pas automatiquement publics** les p
    sudo chown 70:70 /var/backups/hublot
    sudo chmod 750 /var/backups/hublot
    ```
-4. Vérifiez que Docker peut plafonner la mémoire des conteneurs (`mem_limit` dans `deploy/docker-compose.yml`). Sur Raspberry Pi OS, le noyau désactive cette fonction par défaut, et Docker ignore alors les plafonds sans bloquer le démarrage :
-   ```bash
-   sudo docker info 2>&1 | grep -i 'memory limit'     # rien ne s'affiche : tout est en ordre
-   ```
-   Si `WARNING: No memory limit support` s'affiche, ajoutez `cgroup_enable=memory` à la fin de la ligne de `/boot/firmware/cmdline.txt` (ce fichier doit garder **une seule ligne**), puis redémarrez :
-   ```bash
-   sudo cp /boot/firmware/cmdline.txt /boot/firmware/cmdline.txt.bak
-   sudo sed -i '1 s/$/ cgroup_enable=memory/' /boot/firmware/cmdline.txt
-   cat /boot/firmware/cmdline.txt
-   sudo reboot
-   ```
 
 ---
 
@@ -285,7 +274,6 @@ git show origin/production:deploy/docker-compose.yml | grep 'HUBLOT_TAG:-'
 | Bandeau « Mode démo IA » alors qu'une clé Gemini personnelle est enregistrée | Version d'avant #43 : le bandeau suivait l'absence de `GEMINI_API_KEY` sur le serveur, pas les réglages de l'utilisateur. Les appels utilisaient pourtant bien sa clé. Mettez à jour la stack. |
 | Une analyse ou un entretien répond « Ajoutez votre clé Gemini… » | Normal depuis #49 : Hublot n'a plus de clé à lui. La personne crée sa clé gratuite dans Google AI Studio et l'ajoute dans *Paramètres → IA*. `GEMINI_API_KEY` et `AI_DAILY_QUOTA` peuvent être retirées de Portainer. |
 | « Check the public site » échoue sur `violates the following Content Security Policy directive` | Un réglage Cloudflare ajoute un script que la CSP ne connaît pas. Depuis #47, Web Analytics et les JavaScript Detections (Bot Fight Mode) sont autorisés. Pour un autre script (Rocket Loader, Zaraz…), coupez la fonction dans Cloudflare ou ajoutez sa source dans `frontend/nginx/security-headers.conf`, jamais `'unsafe-inline'`. |
-| Un conteneur de la pile redémarre de temps en temps | Il a peut-être atteint son plafond de mémoire (`mem_limit`). `sudo dmesg \| grep -i 'memory cgroup out of memory'` le confirme, et `sudo docker stats --no-stream` montre l'occupation actuelle. Si l'usage est normal, relevez le plafond dans `deploy/docker-compose.yml` ; sinon, cherchez d'où vient la charge dans `sudo docker logs hublot-web-1`. |
 | `hublot-api-1` redémarre en boucle | Lisez `sudo docker logs hublot-api-1` : `ENCRYPTION_KEY` manquante/invalide (doit faire 32 octets décodés en base64) ou `POSTGRES_PASSWORD` différent de celui enregistré à l'initialisation du volume `hublot_prod_pgdata`, ou `AI_DEMO_MODE=true` définie dans Portainer (refusé en production depuis #49 : supprimez la variable). |
 
 ## Reproduire la pile de production en local
