@@ -1,5 +1,5 @@
-//! Régénère les listes du registre embarquées dans Hublot
-//! (`data/france_competences.csv` et `data/metiers.csv`).
+//! Régénère la liste du registre embarquée dans Hublot
+//! (`data/france_competences.csv`).
 //!
 //! ```bash
 //! cd backend
@@ -9,7 +9,7 @@
 //! ```
 //!
 //! Ce n'est jamais obligatoire : en production, le serveur met le registre à
-//! jour chaque semaine. Rafraîchir ces listes de temps en temps donne seulement
+//! jour chaque semaine. Rafraîchir cette liste de temps en temps donne seulement
 //! un meilleur point de départ à une installation neuve.
 
 use std::error::Error;
@@ -25,15 +25,12 @@ async fn main() -> Result<(), Box<dyn Error>> {
         Some(path) => export::read(BufReader::new(File::open(path)?))?,
         None => registry::visit().await?,
     };
-    let (certifications, jobs) = lists::write_registry(&extract)?;
-    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("data");
-    fs::write(folder.join("france_competences.csv"), certifications)?;
-    fs::write(folder.join("metiers.csv"), jobs)?;
+    let list = Path::new(env!("CARGO_MANIFEST_DIR")).join("data/france_competences.csv");
+    fs::write(list, lists::write_registry(&extract)?)?;
     println!(
-        "Registre du {} : {} certifications, {} métiers.",
+        "Registre du {} : {} certifications.",
         extract.published_on,
-        extract.certifications.len(),
-        extract.jobs.len()
+        extract.certifications.len()
     );
     Ok(())
 }

@@ -4,46 +4,33 @@
 //! commentaire qui commence par la date des données ; les thèmes y sont séparés
 //! par des barres verticales.
 //!
-//! - `france_competences.csv` et `metiers.csv` sont écrits par
+//! - `france_competences.csv` est écrit par
 //!   `cargo run -p hublot-core --example refresh_certifications` ;
 //! - `hublot.csv` est tenu à la main : chaque certification y a été vérifiée
-//!   sur son site officiel, à la date indiquée.
+//!   sur son site officiel, à la date indiquée. Une certification mondiale se
+//!   prépare partout : elle y compte pour 300 organismes.
 
-use chrono::NaiveDate;
-use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer};
 
 use crate::registry::{Extract, RegistryError};
 
 const REGISTRY: &str = include_str!("../../data/france_competences.csv");
-const JOBS: &str = include_str!("../../data/metiers.csv");
 const HUBLOT: &str = include_str!("../../data/hublot.csv");
 
 /// Répertoire spécifique de France compétences, à la date de cette version de
 /// Hublot.
 pub fn registry() -> Extract {
-    let (published_on, certifications) = read(REGISTRY);
-    let (_, jobs) = read(JOBS);
-    Extract {
-        published_on,
-        certifications,
-        jobs,
-    }
+    read(REGISTRY)
 }
 
 /// Certifications professionnelles mondiales, absentes du registre français.
 pub fn hublot() -> Extract {
-    let (published_on, certifications) = read(HUBLOT);
-    Extract {
-        published_on,
-        certifications,
-        jobs: Vec::new(),
-    }
+    read(HUBLOT)
 }
 
 /// Lit une liste embarquée. Un test vérifie chacune : elles ne peuvent pas être
 /// mal formées à l'exécution.
-fn read<T: DeserializeOwned>(list: &str) -> (NaiveDate, Vec<T>) {
+fn read(list: &str) -> Extract {
     let date = list.get(2..12).and_then(|date| date.parse().ok());
     let rows = csv::ReaderBuilder::new()
         .delimiter(b';')
@@ -51,10 +38,10 @@ fn read<T: DeserializeOwned>(list: &str) -> (NaiveDate, Vec<T>) {
         .from_reader(list.as_bytes())
         .deserialize()
         .collect::<Result<_, _>>();
-    (
-        date.expect("an embedded list starts with its date"),
-        rows.expect("an embedded list is valid"),
-    )
+    Extract {
+        published_on: date.expect("an embedded list starts with its date"),
+        certifications: rows.expect("an embedded list is valid"),
+    }
 }
 
 /// Thèmes d'une ligne : « Anglais|Traduction ».
@@ -67,60 +54,34 @@ pub(super) fn topics<'de, D: Deserializer<'de>>(cell: D) -> Result<Vec<String>, 
         .collect())
 }
 
-/// Écrit les deux listes tirées du registre : `france_competences.csv`, puis
-/// `metiers.csv`.
-pub fn write_registry(extract: &Extract) -> Result<(String, String), RegistryError> {
-    let certifications = extract.certifications.iter().map(|entry| {
-        [
-            entry.id.clone(),
-            entry.title.clone(),
-            entry.issuer.clone().unwrap_or_default(),
-            entry.topics.join("|"),
-            entry
-                .valid_until
-                .map(|date| date.to_string())
-                .unwrap_or_default(),
-            entry.partners.to_string(),
-        ]
-    });
-    let jobs = extract
-        .jobs
-        .iter()
-        .map(|job| [job.title.clone(), job.topics.join("|")]);
-    let date = extract.published_on;
-    Ok((
-        write(
-            &format!("# {date} Répertoire spécifique, France compétences"),
-            ["id", "title", "issuer", "topics", "valid_until", "partners"],
-            certifications,
-        )?,
-        write(
-            &format!("# {date} Métiers du RNCP et leurs thèmes, France compétences"),
-            ["title", "topics"],
-            jobs,
-        )?,
-    ))
-}
-
-fn write<const N: usize>(
-    heading: &str,
-    columns: [&str; N],
-    rows: impl Iterator<Item = [String; N]>,
-) -> Result<String, RegistryError> {
+/// Écrit `france_competences.csv`.
+pub fn write_registry(extract: &Extract) -> Result<String, RegistryError> {
     let mut writer = csv::WriterBuilder::new()
         .delimiter(b';')
         .from_writer(Vec::new());
-    writer.write_record(columns)?;
-    for row in rows {
-        writer.write_record(row)?;
+    writer.write_record(["id", "title", "issuer", "topics", "valid_until", "partners"])?;
+    for entry in &extract.certifications {
+        writer.write_record([
+            &entry.id,
+            &entry.title,
+            entry.issuer.as_deref().unwrap_or_default(),
+            &entry.topics.join("|"),
+            &entry
+                .valid_until
+                .map(|date| date.to_string())
+                .unwrap_or_default(),
+            &entry.partners.to_string(),
+        ])?;
     }
-    let body = writer
+    let rows = writer
         .into_inner()
         .map_err(|err| RegistryError::Format(err.to_string()))?;
     // La Licence Ouverte demande de citer la source et la date des données.
     Ok(format!(
-        "{heading} (data.gouv.fr, Licence Ouverte 2.0). Généré : ne pas modifier.\n{}",
-        String::from_utf8_lossy(&body)
+        "# {} Répertoire spécifique, France compétences (data.gouv.fr, Licence Ouverte 2.0). \
+         Généré : ne pas modifier.\n{}",
+        extract.published_on,
+        String::from_utf8_lossy(&rows)
     ))
 }
 
@@ -129,13 +90,11 @@ mod tests {
     use std::collections::HashSet;
 
     use super::*;
-    use crate::registry::Entry;
 
     #[test]
     fn embedded_lists_are_valid() {
         let (registry, hublot) = (registry(), hublot());
         assert!(registry.certifications.len() > 1_000);
-        assert!(registry.jobs.len() > 1_000);
         assert!(hublot.certifications.len() >= 40);
 
         let all = || registry.certifications.iter().chain(&hublot.certifications);
@@ -166,14 +125,8 @@ mod tests {
     }
 
     #[test]
-    fn written_lists_read_back_the_same() {
+    fn a_written_list_reads_back_the_same() {
         let extract = registry();
-        let (certifications, jobs) = write_registry(&extract).unwrap();
-        let (date, entries): (_, Vec<Entry>) = read(&certifications);
-        assert_eq!(
-            (date, entries),
-            (extract.published_on, extract.certifications)
-        );
-        assert_eq!(read(&jobs), (extract.published_on, extract.jobs));
+        assert_eq!(read(&write_registry(&extract).unwrap()), extract);
     }
 }

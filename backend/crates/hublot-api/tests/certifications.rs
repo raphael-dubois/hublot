@@ -195,30 +195,6 @@ async fn advice_answers_what_the_offers_ask_for(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "hublot_core::repo::MIGRATOR")]
-async fn a_job_alone_is_enough_to_advise(pool: PgPool) {
-    let app = app(&pool).await;
-    let client = app.client();
-    client.register("alex@example.com").await;
-
-    // Rien à étudier : aucun conseil, et toujours à faire.
-    let nothing = recommend(&client).await;
-    assert_eq!(nothing["total"], 0);
-    assert_eq!(nothing["outdated"], true);
-
-    client
-        .put("/api/profile", json!({ "target_role": "Cariste" }))
-        .await
-        .assert_status(StatusCode::OK);
-    let advice = recommend(&client).await;
-    assert_eq!(ids(&advice, "suggested")[0], "RS6869", "CACES R489 cat. 3");
-    assert_eq!(
-        advice["items"][0]["reason"],
-        "Elle est reconnue pour le poste que vous visez."
-    );
-    assert_eq!(advice["items"][0]["skills"], json!([]));
-}
-
-#[sqlx::test(migrator = "hublot_core::repo::MIGRATOR")]
 async fn a_decision_is_final_until_the_person_changes_it(pool: PgPool) {
     let app = app(&pool).await;
     let client = developer(&app, "alex@example.com").await;
@@ -289,21 +265,27 @@ async fn invalid_choices_are_refused(pool: PgPool) {
     assert_eq!(overview(&client).await["total"], 0);
 }
 
-/// IA de test : renvoie une réponse préparée, et garde ce qu'on lui envoie.
+/// IA de test : renvoie des réponses préparées, et garde ce qu'on lui envoie.
 struct ScriptedAi {
-    answer: Value,
+    themes: Value,
+    choice: Value,
     seen: Mutex<String>,
 }
 
 #[async_trait]
 impl AiProvider for ScriptedAi {
     async fn structured(&self, request: &StructuredRequest) -> Result<Value, AiError> {
+        let mut seen = self.seen.lock().await;
+        seen.push_str(&format!("# {}\n", request.task));
         for part in &request.parts {
             if let RequestPart::Data(text) = part {
-                self.seen.lock().await.push_str(text);
+                seen.push_str(text);
             }
         }
-        Ok(self.answer.clone())
+        Ok(match request.task {
+            "certification_themes" => self.themes.clone(),
+            _ => self.choice.clone(),
+        })
     }
     async fn analyze_offer(
         &self,
@@ -342,23 +324,16 @@ impl AiProvider for ScriptedAi {
     }
 }
 
-#[sqlx::test(migrator = "hublot_core::repo::MIGRATOR")]
-async fn the_ai_cannot_invent_a_certification(pool: PgPool) {
-    let demo = app(&pool).await;
-    let client = developer(&demo, "alex@example.com").await;
-    choose(&client, "RS7229", "passed").await;
-
+/// Reconnecte cette personne, avec une clé Gemini et cette IA derrière.
+async fn with_scripted_ai(
+    pool: &PgPool,
+    email: &str,
+    themes: Value,
+    choice: Value,
+) -> (Client, Arc<ScriptedAi>) {
     let ai = Arc::new(ScriptedAi {
-        answer: json!({ "recommendations": [
-            // Inventée, puis réelle mais hors de la présélection, puis déjà obtenue.
-            { "id": "RS999999", "reason": "Inventée.", "skills": [] },
-            { "id": "RS7430", "reason": "Du vin.", "skills": [] },
-            { "id": "RS7229", "reason": "Déjà obtenue.", "skills": [] },
-            { "id": "ckad", "reason": "  Utile.\n Voir https://piege.example.com pour payer. ",
-              "skills": ["k8s", "Kubernetes", "Magie"] },
-            { "id": "ckad", "reason": "En double.", "skills": [] },
-            { "id": "terraform-associate", "reason": " ", "skills": ["Terraform"] }
-        ] }),
+        themes,
+        choice,
         seen: Mutex::new(String::new()),
     });
     let app = TestApp::with_key_provider(pool.clone(), test_config(&[]), ai.clone());
@@ -366,11 +341,32 @@ async fn the_ai_cannot_invent_a_certification(pool: PgPool) {
     client
         .post(
             "/api/auth/login",
-            json!({ "email": "alex@example.com", "password": "correct horse battery" }),
+            json!({ "email": email, "password": "correct horse battery" }),
         )
         .await
         .assert_status(StatusCode::OK);
     client.add_gemini_key().await;
+    (client, ai)
+}
+
+#[sqlx::test(migrator = "hublot_core::repo::MIGRATOR")]
+async fn the_ai_cannot_invent_a_certification(pool: PgPool) {
+    let demo = app(&pool).await;
+    let client = developer(&demo, "alex@example.com").await;
+    choose(&client, "RS7229", "passed").await;
+
+    let themes = json!({ "themes": ["Kubernetes", " "] });
+    let choice = json!({ "recommendations": [
+        // Inventée, puis réelle mais hors de la présélection, puis déjà obtenue.
+        { "id": "RS999999", "reason": "Inventée.", "skills": [] },
+        { "id": "RS7430", "reason": "Du vin.", "skills": [] },
+        { "id": "RS7229", "reason": "Déjà obtenue.", "skills": [] },
+        { "id": "ckad", "reason": "  Utile.\n Voir https://piege.example.com pour payer. ",
+          "skills": ["k8s", "Kubernetes", "Magie"] },
+        { "id": "ckad", "reason": "En double.", "skills": [] },
+        { "id": "terraform-associate", "reason": " ", "skills": ["Terraform"] }
+    ] });
+    let (client, ai) = with_scripted_ai(&pool, "alex@example.com", themes, choice).await;
 
     let advice = recommend(&client).await;
     assert_eq!(ids(&advice, "suggested"), ["ckad", "terraform-associate"]);
@@ -390,6 +386,7 @@ async fn the_ai_cannot_invent_a_certification(pool: PgPool) {
     // rien qui dise de qui il s'agit.
     let seen = ai.seen.lock().await;
     for expected in [
+        "# certification_themes",
         "Développeur backend",
         "Kubernetes (annonces : 1)",
         "TOEIC",
@@ -398,6 +395,69 @@ async fn the_ai_cannot_invent_a_certification(pool: PgPool) {
         assert!(seen.contains(expected), "missing {expected}");
     }
     assert!(!seen.contains("Alex Martin") && !seen.contains("- RS7229"));
+}
+
+#[sqlx::test(migrator = "hublot_core::repo::MIGRATOR")]
+async fn a_job_alone_is_enough_to_advise(pool: PgPool) {
+    let app = app(&pool).await;
+    let client = app.client();
+    client.register("alex@example.com").await;
+
+    // Rien à étudier : aucun conseil, et toujours à faire.
+    let nothing = recommend(&client).await;
+    assert_eq!(nothing["total"], 0);
+    assert_eq!(nothing["outdated"], true);
+
+    client
+        .put("/api/profile", json!({ "target_role": "Cariste" }))
+        .await
+        .assert_status(StatusCode::OK);
+    // « Cariste » n'est pas un mot du registre : l'IA le traduit.
+    let choice = json!({ "recommendations": [
+        { "id": "RS6869", "reason": "Exigée en entrepôt.", "skills": [] }
+    ] });
+    let (client, ai) = with_scripted_ai(
+        &pool,
+        "alex@example.com",
+        json!({ "themes": ["Chariot automoteur", "Gestion des stocks"] }),
+        choice.clone(),
+    )
+    .await;
+    let advice = recommend(&client).await;
+    assert_eq!(ids(&advice, "suggested"), ["RS6869"]);
+    assert_eq!(advice["outdated"], false);
+    assert!(
+        ai.seen.lock().await.contains("- cpim :"),
+        "the second theme"
+    );
+
+    // Des thèmes illisibles, et rien d'autre à chercher : c'est une panne, pas
+    // l'absence de certification utile. Les conseils en place restent.
+    let (client, _) = with_scripted_ai(&pool, "alex@example.com", json!([]), choice).await;
+    let failed = client.post_empty("/api/certifications/recommend").await;
+    failed.assert_status(StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(ids(&overview(&client).await, "suggested"), ["RS6869"]);
+
+    // Avec une compétence à développer, on se passe des thèmes.
+    client
+        .post("/api/skills", json!({ "name": "CACES R489" }))
+        .await
+        .assert_status(StatusCode::CREATED);
+    assert_eq!(ids(&recommend(&client).await, "suggested"), ["RS6869"]);
+}
+
+#[sqlx::test(migrator = "hublot_core::repo::MIGRATOR")]
+async fn nothing_useful_is_an_answer_too(pool: PgPool) {
+    let app = app(&pool).await;
+    let client = app.client();
+    client.register("alex@example.com").await;
+    client
+        .post("/api/skills", json!({ "name": "Zythologie quantique" }))
+        .await
+        .assert_status(StatusCode::CREATED);
+    let advice = recommend(&client).await;
+    assert_eq!(advice["total"], 0);
+    assert_eq!(advice["outdated"], false, "no need to ask again");
 }
 
 #[sqlx::test(migrator = "hublot_core::repo::MIGRATOR")]
@@ -560,9 +620,9 @@ async fn a_certification_leaving_the_registry_stays_with_its_holder(pool: PgPool
     let client = app.client();
     client.register("alex@example.com").await;
     client
-        .put("/api/profile", json!({ "target_role": "Cariste" }))
+        .post("/api/skills", json!({ "name": "CACES R489 catégorie 3" }))
         .await
-        .assert_status(StatusCode::OK);
+        .assert_status(StatusCode::CREATED);
     choose(&client, "RS6894", "passed").await;
     assert!(ids(&recommend(&client).await, "suggested").contains(&"RS6869".into()));
 
@@ -599,14 +659,11 @@ async fn a_certification_leaving_the_registry_stays_with_its_holder(pool: PgPool
 #[sqlx::test(migrator = "hublot_core::repo::MIGRATOR")]
 async fn a_doubtful_export_leaves_the_catalogue_as_it_is(pool: PgPool) {
     registry::install_embedded(&pool).await.unwrap();
-    let count = async || -> (i64, i64) {
-        sqlx::query_as(
-            "SELECT (SELECT count(*) FROM certifications WHERE active), \
-             (SELECT count(*) FROM registry_jobs)",
-        )
-        .fetch_one(&pool)
-        .await
-        .unwrap()
+    let count = async || -> i64 {
+        sqlx::query_scalar("SELECT count(*) FROM certifications WHERE active")
+            .fetch_one(&pool)
+            .await
+            .unwrap()
     };
     let before = count().await;
 
@@ -622,7 +679,7 @@ async fn a_doubtful_export_leaves_the_catalogue_as_it_is(pool: PgPool) {
     registry::install_embedded(&pool).await.unwrap();
     // Une erreur au milieu de l'écriture annule tout.
     let mut broken = next_day(&["RS7229"]);
-    broken.jobs.push(broken.jobs[0].clone());
+    broken.certifications[0].title.push('\0');
     assert!(registry::apply(&pool, &broken).await.is_err());
 
     assert_eq!(count().await, before);
@@ -641,9 +698,9 @@ async fn an_expired_certification_is_not_active_even_if_the_registry_is_late(poo
     let client = app.client();
     client.register("alex@example.com").await;
     client
-        .put("/api/profile", json!({ "target_role": "Cariste" }))
+        .post("/api/skills", json!({ "name": "CACES R489" }))
         .await
-        .assert_status(StatusCode::OK);
+        .assert_status(StatusCode::CREATED);
     sqlx::query("UPDATE certifications SET valid_until = CURRENT_DATE - 1 WHERE id = 'RS7229'")
         .execute(&pool)
         .await

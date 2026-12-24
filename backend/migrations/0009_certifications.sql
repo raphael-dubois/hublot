@@ -24,14 +24,6 @@ CREATE TABLE certifications (
     search_text text NOT NULL
 );
 
--- Thèmes de chaque métier du registre national. Ils traduisent un poste visé
--- (« Cariste ») dans les mots des certifications (« Chariot automoteur »).
-CREATE TABLE registry_jobs (
-    title  text PRIMARY KEY,
-    topics text[] NOT NULL,
-    roots  text[] NOT NULL
-);
-
 -- Date des données de chaque source, et prochaine visite au registre.
 CREATE TABLE certification_sources (
     source        text PRIMARY KEY CHECK (source IN ('france_competences', 'hublot')),

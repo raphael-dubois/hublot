@@ -19,7 +19,7 @@ use std::io::Cursor;
 use std::time::Duration;
 
 use chrono::{NaiveDate, Utc};
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use sqlx::PgPool;
 
 use crate::domain::CertificationSource;
@@ -60,20 +60,11 @@ impl Entry {
     }
 }
 
-/// Métier du registre national, avec ses thèmes.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct Job {
-    pub title: String,
-    #[serde(deserialize_with = "lists::topics")]
-    pub topics: Vec<String>,
-}
-
 /// Contenu d'une source à une date donnée.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Extract {
     pub published_on: NaiveDate,
     pub certifications: Vec<Entry>,
-    pub jobs: Vec<Job>,
 }
 
 /// Raison de garder le catalogue en place (journaux seulement).

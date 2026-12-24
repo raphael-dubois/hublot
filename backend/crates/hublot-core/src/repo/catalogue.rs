@@ -1,23 +1,21 @@
 //! Catalogue des certifications, commun à tous les comptes : tables
-//! `certifications`, `registry_jobs` et `certification_sources`.
+//! `certifications` et `certification_sources`.
 
 use chrono::{DateTime, NaiveDate, Utc};
-use sqlx::{PgPool, Postgres, Transaction};
+use sqlx::PgPool;
 use uuid::Uuid;
 
 use crate::domain::certification::{Certification, search_text};
 use crate::domain::{CertificationSource, Page};
 use crate::error::CoreResult;
 use crate::registry::shortlist::Candidate;
-use crate::registry::{Extract, Job};
+use crate::registry::{Entry, Extract};
 
 /// Nombre maximal de résultats d'une recherche.
 const SEARCH_LIMIT: i64 = 20;
 /// Une certification qui expire plus tôt n'est pas conseillée : il faut le
 /// temps de s'y préparer.
 const MIN_DAYS_LEFT: i32 = 90;
-/// Thèmes gardés pour un métier.
-const MAX_JOB_TOPICS: i64 = 5;
 
 /// Vrai si la certification est encore au registre. La date d'échéance compte
 /// aussi : un catalogue en retard ne doit pas présenter une fiche expirée.
@@ -79,9 +77,8 @@ pub async fn store(
     }
 
     let entries = &extract.certifications;
-    let column = |value: fn(&crate::registry::Entry) -> String| -> Vec<String> {
-        entries.iter().map(value).collect()
-    };
+    let column =
+        |value: fn(&Entry) -> String| -> Vec<String> { entries.iter().map(value).collect() };
     let ids = column(|entry| entry.id.clone());
     // Seules les lignes qui changent sont écrites : la carte SD d'un Raspberry
     // Pi s'use à chaque écriture.
@@ -146,32 +143,8 @@ pub async fn store(
     .bind(&ids)
     .execute(&mut *tx)
     .await?;
-    if !extract.jobs.is_empty() {
-        replace_jobs(&mut tx, &extract.jobs).await?;
-    }
     tx.commit().await?;
     Ok(true)
-}
-
-async fn replace_jobs(tx: &mut Transaction<'static, Postgres>, jobs: &[Job]) -> CoreResult<()> {
-    sqlx::query("DELETE FROM registry_jobs")
-        .execute(&mut **tx)
-        .await?;
-    sqlx::query(concat!(
-        "INSERT INTO registry_jobs (title, topics, roots) \
-         SELECT title, string_to_array(topics, '|'), ",
-        roots!("title"),
-        " FROM unnest($1::text[], $2::text[]) AS new (title, topics)"
-    ))
-    .bind(jobs.iter().map(|job| job.title.clone()).collect::<Vec<_>>())
-    .bind(
-        jobs.iter()
-            .map(|job| job.topics.join("|"))
-            .collect::<Vec<_>>(),
-    )
-    .execute(&mut **tx)
-    .await?;
-    Ok(())
 }
 
 /// Date des données du registre ; `None` tant que rien n'est enregistré.
@@ -280,23 +253,6 @@ pub async fn roots(pool: &PgPool, texts: &[String]) -> CoreResult<Vec<Vec<String
         " FROM unnest($1::text[]) WITH ORDINALITY AS wanted (text, position) ORDER BY position"
     ))
     .bind(texts)
-    .fetch_all(pool)
-    .await?)
-}
-
-/// Thèmes du registre pour un métier, les plus fréquents d'abord. Un métier ne
-/// compte que s'il contient tous les mots cherchés : « Chef de projet digital »
-/// ne doit rien à « Chef de cuisine ».
-pub async fn job_topics(pool: &PgPool, job: &str) -> CoreResult<Vec<String>> {
-    Ok(sqlx::query_scalar(concat!(
-        "WITH wanted AS (SELECT ",
-        roots!("$1"),
-        " AS roots) SELECT topic FROM wanted, registry_jobs job, unnest(job.topics) AS topic \
-         WHERE wanted.roots <> '{}' AND job.roots @> wanted.roots \
-         GROUP BY topic ORDER BY count(*) DESC, topic LIMIT $2"
-    ))
-    .bind(job)
-    .bind(MAX_JOB_TOPICS)
     .fetch_all(pool)
     .await?)
 }

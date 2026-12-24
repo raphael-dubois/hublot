@@ -36,7 +36,7 @@ pub struct Candidate {
     pub roots: Vec<String>,
 }
 
-/// Ce que la personne cherche : une compétence, ou un thème du poste visé.
+/// Ce que la personne cherche : une compétence, son métier, un thème de ce métier.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Need {
     pub label: String,
@@ -48,6 +48,8 @@ pub struct Need {
 pub struct Pick<'a> {
     pub candidate: &'a Candidate,
     pub need: usize,
+    /// Vrai si tous les mots du besoin y sont.
+    pub is_complete: bool,
 }
 
 /// Rareté des mots dans le catalogue.
@@ -127,7 +129,11 @@ pub fn shortlist<'a>(catalogue: &'a [Candidate], needs: &[Need]) -> Vec<Pick<'a>
     ranked
         .into_iter()
         .filter(|(_, _, _, candidate)| kept.insert(candidate.id.as_str()))
-        .map(|(_, _, need, candidate)| Pick { candidate, need })
+        .map(|(is_partial, _, need, candidate)| Pick {
+            candidate,
+            need,
+            is_complete: !is_partial,
+        })
         .take(SHORTLIST_SIZE)
         .collect()
 }

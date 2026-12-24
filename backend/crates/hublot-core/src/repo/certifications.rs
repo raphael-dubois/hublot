@@ -178,19 +178,6 @@ pub async fn save_recommendations(
     write.commit().await
 }
 
-/// Efface les conseils : il n'y a pas, ou plus, de quoi en donner.
-pub async fn forget_recommendations(pool: &PgPool, user_id: Uuid) -> CoreResult<()> {
-    sqlx::query(
-        "WITH suggested AS (DELETE FROM user_certifications \
-           WHERE user_id = $1 AND status = 'suggested') \
-         DELETE FROM certification_advice WHERE user_id = $1",
-    )
-    .bind(user_id)
-    .execute(pool)
-    .await?;
-    Ok(())
-}
-
 /// Titres des certifications qu'une personne a obtenues, pour le contexte de l'IA.
 pub async fn passed_titles(pool: &PgPool, user_id: Uuid) -> CoreResult<Vec<String>> {
     Ok(sqlx::query_scalar(

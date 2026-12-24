@@ -9,31 +9,18 @@
 //! Rien n'est supposé : un fichier absent, une colonne renommée, une somme de
 //! contrôle fausse ou un contenu trop gros arrêtent la lecture avec une erreur.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::BTreeMap;
 use std::io::{Read, Seek};
 
 use chrono::NaiveDate;
 use zip::ZipArchive;
 
-use crate::registry::{Entry, Extract, Job, RegistryError};
+use crate::registry::{Entry, Extract, RegistryError};
 
 /// Taille maximale d'un fichier décompressé (le plus gros fait 34 Mo).
 const MAX_FILE_BYTES: u64 = 150 * 1024 * 1024;
 /// Longueur maximale d'un intitulé ou d'un nom d'organisme.
 const MAX_TEXT_CHARS: usize = 300;
-/// Au-delà de ce nombre de mots, un intitulé décrit un programme, pas un métier.
-const MAX_JOB_WORDS: usize = 8;
-/// Diplômes universitaires : leur intitulé nomme une discipline, pas un métier.
-const DEGREES: &[&str] = &[
-    "Master",
-    "Titre ingénieur",
-    "Licence",
-    "Bachelor",
-    "Diplôme visé",
-    "Diplôme conférant",
-    "Diplôme d'études",
-    "Doctorat",
-];
 
 /// Fiche en cours de lecture.
 #[derive(Default)]
@@ -45,78 +32,82 @@ struct Draft {
     partners: i32,
 }
 
-/// Lit le zip : certifications actives du Répertoire spécifique, et métiers du
-/// répertoire national avec leurs thèmes.
+/// Lit le zip : les certifications actives du Répertoire spécifique.
 pub fn read(archive: impl Read + Seek) -> Result<Extract, RegistryError> {
     let mut archive = ZipArchive::new(archive)?;
     let published_on = date_in_name(&file_name(&archive, "Standard")?)?;
-    let mut certifications: BTreeMap<String, Draft> = BTreeMap::new();
-    let mut jobs: BTreeMap<String, Draft> = BTreeMap::new();
+    let mut drafts: BTreeMap<String, Draft> = BTreeMap::new();
 
     let columns = [
         "Numero_Fiche",
         "Intitule",
         "Actif",
         "Date_Fin_Enregistrement",
-        "Abrege_Intitule",
     ];
     each_row(
         &mut archive,
         "Standard",
         columns,
-        |[id, title, active, until, degree]| {
-            let draft = Draft {
-                title: clean(title),
-                valid_until: NaiveDate::parse_from_str(until, "%d/%m/%Y").ok(),
-                ..Draft::default()
-            };
-            if active != "ACTIVE" || draft.title.is_empty() {
-                return;
-            }
+        |[id, title, active, until]| {
+            let title = clean(title);
             // Une certification sans échéance lisible est écartée : on ne saurait
             // pas quand cesser de la conseiller.
-            if is_number(id, "RS") && draft.valid_until.is_some() {
-                certifications.insert(id.to_owned(), draft);
-            } else if is_number(id, "RNCP")
-                && draft.title.split(' ').count() <= MAX_JOB_WORDS
-                && !DEGREES.iter().any(|name| degree.starts_with(name))
-            {
-                jobs.insert(id.to_owned(), draft);
+            let valid_until = NaiveDate::parse_from_str(until, "%d/%m/%Y").ok();
+            if active == "ACTIVE" && is_number(id) && !title.is_empty() && valid_until.is_some() {
+                let draft = Draft {
+                    title,
+                    valid_until,
+                    ..Draft::default()
+                };
+                drafts.insert(id.to_owned(), draft);
             }
         },
     )?;
-    each_row(
-        &mut archive,
-        "Formacode",
-        ["Numero_Fiche", "Formacode_Libelle"],
-        |[id, topic]| {
-            if let Some(draft) = certifications.get_mut(id).or_else(|| jobs.get_mut(id)) {
-                push_new(&mut draft.topics, clean(topic));
-            }
-        },
-    )?;
+    let columns = ["Numero_Fiche", "Formacode_Libelle"];
+    each_row(&mut archive, "Formacode", columns, |[id, topic]| {
+        if let Some(draft) = drafts.get_mut(id) {
+            push_new(&mut draft.topics, clean(topic));
+        }
+    })?;
     let columns = ["Numero_Fiche", "Nom_Certificateur"];
     each_row(&mut archive, "Certificateurs", columns, |[id, name]| {
-        if let Some(draft) = certifications.get_mut(id) {
+        if let Some(draft) = drafts.get_mut(id) {
             push_new(&mut draft.issuers, pretty_name(&clean(name)));
         }
     })?;
     each_row(&mut archive, "Partenaires", ["Numero_Fiche"], |[id]| {
-        if let Some(draft) = certifications.get_mut(id) {
+        if let Some(draft) = drafts.get_mut(id) {
             draft.partners += 1;
         }
     })?;
+    check_contents(&drafts)?;
 
-    check_contents(&certifications)?;
-    Ok(finish(published_on, certifications, jobs))
+    let certifications = drafts
+        .into_iter()
+        .map(|(id, mut draft)| {
+            draft.topics.extend(caces_code(&draft.title));
+            Entry {
+                id,
+                issuer: join_issuers(&draft.issuers),
+                title: draft.title,
+                topics: draft.topics,
+                valid_until: draft.valid_until,
+                partners: draft.partners,
+                url: None,
+            }
+        })
+        .collect();
+    Ok(Extract {
+        published_on,
+        certifications,
+    })
 }
 
 /// Chaque fichier doit parler de la plupart des fiches : un fichier vidé ou
 /// rempli autrement ne doit pas effacer les thèmes ou les organismes connus.
-fn check_contents(certifications: &BTreeMap<String, Draft>) -> Result<(), RegistryError> {
+fn check_contents(drafts: &BTreeMap<String, Draft>) -> Result<(), RegistryError> {
     let share = |has: fn(&Draft) -> bool| {
-        certifications.values().filter(|draft| has(draft)).count() * 100
-            / certifications.len().max(1)
+        drafts.values().filter(|draft| has(draft)).count() * 100 / drafts.len().max(1)
     };
     for (part, found, expected) in [
         ("Formacode", share(|draft| !draft.topics.is_empty()), 90),
@@ -134,55 +125,6 @@ fn check_contents(certifications: &BTreeMap<String, Draft>) -> Result<(), Regist
         }
     }
     Ok(())
-}
-
-fn finish(
-    published_on: NaiveDate,
-    certifications: BTreeMap<String, Draft>,
-    jobs: BTreeMap<String, Draft>,
-) -> Extract {
-    let certifications: Vec<Entry> = certifications
-        .into_iter()
-        .map(|(id, mut draft)| {
-            draft.topics.extend(caces_code(&draft.title));
-            Entry {
-                id,
-                issuer: join_issuers(&draft.issuers),
-                title: draft.title,
-                topics: draft.topics,
-                valid_until: draft.valid_until,
-                partners: draft.partners,
-                url: None,
-            }
-        })
-        .collect();
-
-    // Un métier n'est utile que par les thèmes d'au moins une certification.
-    let known: HashSet<&str> = certifications
-        .iter()
-        .flat_map(|entry| entry.topics.iter().map(String::as_str))
-        .collect();
-    let mut topics_by_title: BTreeMap<String, Vec<String>> = BTreeMap::new();
-    for draft in jobs.into_values() {
-        for topic in draft.topics {
-            if known.contains(topic.as_str()) {
-                push_new(
-                    topics_by_title.entry(draft.title.clone()).or_default(),
-                    topic,
-                );
-            }
-        }
-    }
-    let jobs = topics_by_title
-        .into_iter()
-        .map(|(title, topics)| Job { title, topics })
-        .collect();
-
-    Extract {
-        published_on,
-        certifications,
-        jobs,
-    }
 }
 
 /// Lit un fichier de l'archive ligne par ligne, et donne à `use_row` les
@@ -237,9 +179,9 @@ fn date_in_name(name: &str) -> Result<NaiveDate, RegistryError> {
         .ok_or_else(|| RegistryError::Format(format!("no date in the file name {name}")))
 }
 
-/// Vrai pour un numéro de fiche : le préfixe, puis des chiffres.
-fn is_number(id: &str, prefix: &str) -> bool {
-    id.strip_prefix(prefix).is_some_and(|digits| {
+/// Vrai pour un numéro du Répertoire spécifique : « RS », puis des chiffres.
+fn is_number(id: &str) -> bool {
+    id.strip_prefix("RS").is_some_and(|digits| {
         (1..=7).contains(&digits.len()) && digits.bytes().all(|b| b.is_ascii_digit())
     })
 }
@@ -400,22 +342,18 @@ mod tests {
     use super::*;
 
     const STANDARD: &str = "\
-\"Id_Fiche\";\"Numero_Fiche\";\"Intitule\";\"Abrege_Intitule\";\"Date_Fin_Enregistrement\";\"Actif\"
-\"1\";\"RS7229\";\"Certification  TOEIC \";\"\";\"18/07/2030\";\"ACTIVE\"
-\"2\";\"RS6869\";\"Certificat (CACES) - recommandation 489 catégorie 3\";\"\";\"31/10/2029\";\"ACTIVE\"
-\"3\";\"RS12\";\"Ancienne; avec un point-virgule\";\"\";\"01/01/2020\";\"INACTIVE\"
-\"4\";\"RS13\";\"Sans échéance\";\"\";\"\";\"ACTIVE\"
-\"5\";\"RNCP100\";\"Cariste d'entrepôt\";\"Titre professionnel\";\"01/01/2029\";\"ACTIVE\"
-\"6\";\"RNCP101\";\"Logistique\";\"Master\";\"01/01/2029\";\"ACTIVE\"
-\"7\";\"RNCP102\";\"Fleuriste\";\"Titre professionnel\";\"01/01/2029\";\"ACTIVE\"
+\"Id_Fiche\";\"Numero_Fiche\";\"Intitule\";\"Date_Fin_Enregistrement\";\"Actif\"
+\"1\";\"RS7229\";\"Certification  TOEIC \";\"18/07/2030\";\"ACTIVE\"
+\"2\";\"RS6869\";\"Certificat (CACES) - recommandation 489 catégorie 3\";\"31/10/2029\";\"ACTIVE\"
+\"3\";\"RS12\";\"Ancienne; avec un point-virgule\";\"01/01/2020\";\"INACTIVE\"
+\"4\";\"RS13\";\"Sans échéance\";\"\";\"ACTIVE\"
+\"5\";\"RNCP100\";\"Cariste d'entrepôt\";\"01/01/2029\";\"ACTIVE\"
 ";
     const TOPICS: &str = "\
 \"Numero_Fiche\";\"Formacode_Code\";\"Formacode_Libelle\"
 \"RS7229\";\"15234\";\"Anglais\"
 \"RS6869\";\"31768\";\"Chariot automoteur\"
 \"RNCP100\";\"31768\";\"Chariot automoteur\"
-\"RNCP100\";\"31845\";\"Magasinage\"
-\"RNCP102\";\"21037\";\"Fleuristerie\"
 ";
     const ISSUERS: &str = "\
 \"Numero_Fiche\";\"Siret_Certificateur\";\"Nom_Certificateur\"
@@ -475,14 +413,6 @@ mod tests {
             extract.certifications[0].topics,
             ["Chariot automoteur", "CACES R489"]
         );
-        // Un métier, avec les seuls thèmes qu'une certification partage.
-        assert_eq!(
-            extract.jobs,
-            [Job {
-                title: "Cariste d'entrepôt".to_owned(),
-                topics: vec!["Chariot automoteur".to_owned()]
-            }]
-        );
     }
 
     #[test]
@@ -519,8 +449,9 @@ mod tests {
         for part in ["Standard", "Formacode", "Certificateurs", "Partenaires"] {
             let name = format!("export_fiches_CSV_{part}_2026_12_23.csv");
             zip.start_file(name, SimpleFileOptions::default()).unwrap();
-            zip.write_all(b"\"Numero_Fiche\";\"Intitule\";\"Actif\";\"Date_Fin_Enregistrement\";\"Abrege_Intitule\"\n").unwrap();
-            zip.write_all(b"\"RS1\";\"Qualit\xE9\";\"ACTIVE\";\"01/01/2030\";\"\"\n")
+            zip.write_all(b"\"Numero_Fiche\";\"Intitule\";\"Actif\";\"Date_Fin_Enregistrement\"\n")
+                .unwrap();
+            zip.write_all(b"\"RS1\";\"Qualit\xE9\";\"ACTIVE\";\"01/01/2030\"\n")
                 .unwrap();
         }
         let error = read_bytes(zip.finish().unwrap().into_inner()).unwrap_err();
@@ -563,9 +494,9 @@ mod tests {
 
     #[test]
     fn only_registry_numbers_are_kept() {
-        assert!(is_number("RS7229", "RS"));
+        assert!(is_number("RS7229"));
         for refused in ["RNCP7229", "RS", "RS12a", "RS 12", "RS12345678", "rs7229"] {
-            assert!(!is_number(refused, "RS"), "{refused}");
+            assert!(!is_number(refused), "{refused}");
         }
         assert!(date_in_name("export_Standard_2026_12_23.csv").is_ok());
         assert!(date_in_name("Standard.csv").is_err());
