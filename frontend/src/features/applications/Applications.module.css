@@ -531,6 +531,36 @@
   line-height: 1.4;
 }
 
+/* Compétences demandées : ce qui manque, puis ce qui est là. */
+.offerSkills {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.offerSkillGroups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.offerSkillGroup {
+  display: grid;
+  grid-template-columns: 8rem minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--space-2) var(--space-4);
+}
+
+.offerSkillGroup dt {
+  color: var(--ink-muted);
+}
+
+.offerSkillGroup dd {
+  max-width: none;
+  margin: 0;
+}
+
 .analysisGrid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -569,5 +599,9 @@
   .analysisScore {
     flex-direction: column;
     align-items: flex-start;
+  }
+
+  .offerSkillGroup {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
