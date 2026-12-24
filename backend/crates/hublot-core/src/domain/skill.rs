@@ -158,6 +158,14 @@ impl SkillPatch {
     }
 }
 
+/// Note obtenue sur une compétence à la fin d'une simulation.
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct PracticeScore {
+    pub name: String,
+    pub score: i32,
+    pub ended_at: DateTime<Utc>,
+}
+
 /// Tout ce qui parle des compétences d'une personne.
 #[derive(Debug, Default)]
 pub struct SkillSources {
@@ -167,6 +175,8 @@ pub struct SkillSources {
     /// Compétences demandées par chaque annonce d'une candidature en cours.
     pub offers: Vec<Vec<OfferSkill>>,
     pub tracked: Vec<TrackedSkill>,
+    /// Entraînements, du plus ancien au plus récent.
+    pub practice: Vec<PracticeScore>,
 }
 
 /// Ce que les sources disent d'une compétence, avant de décider du statut.
@@ -180,6 +190,7 @@ struct Evidence {
     /// Annonces dont l'analyse la juge déjà couverte par le profil.
     covered: usize,
     tracked: Option<TrackedSkill>,
+    practice: Option<SkillPractice>,
 }
 
 /// Rassemble les sources en un suivi, les compétences les plus demandées
@@ -217,6 +228,13 @@ pub fn build_skills(sources: SkillSources) -> Vec<Skill> {
             });
         }
     }
+    // Un entraînement complète une compétence du suivi, il n'en ajoute pas : une
+    // candidature close emporte les siennes.
+    for session in &sources.practice {
+        if let Some(evidence) = found.get_mut(&skill_key(&session.name)) {
+            evidence.add_practice(session);
+        }
+    }
 
     let mut skills: Vec<Skill> = found
         .into_iter()
@@ -242,6 +260,20 @@ fn distinct<T>(items: impl Iterator<Item = (String, T)>) -> Vec<(String, T)> {
 }
 
 impl Evidence {
+    /// Compte un entraînement de plus, le plus récent jusqu'ici.
+    fn add_practice(&mut self, session: &PracticeScore) {
+        let (count, best_score) = self
+            .practice
+            .as_ref()
+            .map_or((0, session.score), |known| (known.count, known.best_score));
+        self.practice = Some(SkillPractice {
+            count: count + 1,
+            last_score: session.score,
+            best_score: best_score.max(session.score),
+            last_at: session.ended_at,
+        });
+    }
+
     fn into_skill(self, key: String) -> Skill {
         let covered_by_most = self.covered * 2 > self.demand.total;
         let deduced = if self.in_profile || self.stories > 0 || covered_by_most {
@@ -257,7 +289,7 @@ impl Evidence {
             in_profile: self.in_profile,
             offers: self.demand,
             stories: self.stories,
-            practice: None,
+            practice: self.practice,
             updated_at: self.tracked.as_ref().map(|t| t.updated_at),
             plan: self.tracked.and_then(|t| t.plan),
         }
@@ -462,7 +494,7 @@ mod tests {
                     asked("Conception d'API", Required, true),
                 ],
             ],
-            tracked: vec![],
+            ..SkillSources::default()
         });
 
         let kubernetes = find(&skills, "kubernetes");
@@ -529,6 +561,39 @@ mod tests {
         assert_eq!(find(&skills, "scala").status, SkillStatus::Ignored);
         assert!(find(&skills, "couture").tracked);
         assert_eq!(find(&skills, "couture").offers, SkillDemand::default());
+    }
+
+    #[test]
+    fn practice_sums_up_the_interviews_that_targeted_the_skill() {
+        let day = |day: i64| DateTime::from_timestamp(day * 86_400, 0).unwrap();
+        let session = |name: &str, score, ended| PracticeScore {
+            name: name.to_owned(),
+            score,
+            ended_at: day(ended),
+        };
+        let skills = build_skills(SkillSources {
+            profile: names(&["Rust"]),
+            tracked: vec![tracked("Kubernetes", SkillStatus::Learning)],
+            practice: vec![
+                session("Kubernetes", 48, 1),
+                session("K8s", 81, 2),
+                session("Cobol", 90, 3),
+                session("Kubernetes", 62, 4),
+            ],
+            ..SkillSources::default()
+        });
+        assert_eq!(
+            find(&skills, "kubernetes").practice,
+            Some(SkillPractice {
+                count: 3,
+                last_score: 62,
+                best_score: 81,
+                last_at: day(4),
+            })
+        );
+        assert_eq!(find(&skills, "rust").practice, None);
+        // S'entraîner ne fait pas entrer une compétence dans le suivi.
+        assert!(skills.iter().all(|skill| skill.key != "cobol"));
     }
 
     #[test]

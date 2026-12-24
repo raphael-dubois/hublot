@@ -1,5 +1,5 @@
 //! Suivi des compétences : table `tracked_skills`, et lecture de ce que le
-//! profil, les réalisations et les annonces en disent.
+//! profil, les réalisations, les annonces et les simulations en disent.
 
 use sqlx::types::Json;
 use sqlx::{PgConnection, PgExecutor, PgPool};
@@ -9,8 +9,8 @@ use crate::domain::SkillStatus;
 use crate::domain::application::OfferSkill;
 use crate::domain::profile::MAX_ITEMS as MAX_PROFILE_SKILLS;
 use crate::domain::skill::{
-    MAX_TRACKED_SKILLS, Skill, SkillPlan, SkillSources, SkillsOverview, TrackedSkill, build_skills,
-    skill_key,
+    MAX_TRACKED_SKILLS, PracticeScore, Skill, SkillPlan, SkillSources, SkillsOverview,
+    TrackedSkill, build_skills, skill_key,
 };
 use crate::error::{CoreError, CoreResult};
 use crate::messages::field as msg;
@@ -76,7 +76,22 @@ async fn sources(pool: &PgPool, user_id: Uuid) -> CoreResult<SkillSources> {
         stories,
         offers: offers.into_iter().map(|Json(skills)| skills).collect(),
         tracked: list_tracked(pool, user_id).await?,
+        practice: practice_scores(pool, user_id).await?,
     })
+}
+
+/// Note de chaque compétence visée par une simulation terminée, de la plus
+/// ancienne à la plus récente. Un bilan sans note n'en donne aucune.
+async fn practice_scores(pool: &PgPool, user_id: Uuid) -> CoreResult<Vec<PracticeScore>> {
+    Ok(sqlx::query_as(
+        "SELECT skill ->> 'name' AS name, (skill ->> 'score')::integer AS score, ended_at \
+         FROM mock_interviews, jsonb_array_elements(evaluation -> 'skills') AS skill \
+         WHERE user_id = $1 AND status = 'completed' AND focus_skills <> '{}' \
+         ORDER BY ended_at, id",
+    )
+    .bind(user_id)
+    .fetch_all(pool)
+    .await?)
 }
 
 /// Annonce qui demande une compétence, telle que l'IA la lit pour écrire un plan.
