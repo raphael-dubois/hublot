@@ -98,6 +98,7 @@ frontend/
 - `components/Orb.tsx` : **l'orbe**, le compagnon animé (section 13). `components/Logo.tsx` : le logo « La bulle », dont la géométrie (`logoArt.ts`) est partagée avec `assets/logo.svg`.
 - `components/AppShell.tsx` : la coque des pages connectées, avec la navigation groupée par les trois temps du produit (Chercher, Décrocher, Évoluer).
 - `components/ScoreRing.tsx`, `StatusBar.tsx`, `AiKeyStatus.tsx`, `AiErrorNotice.tsx` : jauge de score, répartition des candidatures, rappel « L'IA a besoin de votre clé Gemini », erreurs IA avec la bonne sortie (« Ajouter ma clé Gemini »…).
+- `components/AtWork.tsx` : « Hublot lit cette annonce… », ce que Hublot est en train de faire, avec le trait qui s'écrit.
 
 ### `src/features/` : une page par dossier
 
@@ -112,7 +113,7 @@ frontend/
 | `memory/` | mémoire de carrière (cartes STAR) |
 | `skills/` | suivi des compétences et certifications ([guide des conseils](ADVICE_EXPLAINED.md)) |
 | `interviews/` | préparation, salle d'entretien (`room/`), audio (`audio/`), résultats, progression, entretiens réels |
-| `ai/` | choix de l'IA, partagé par l'onboarding et les paramètres |
+| `ai/` | clé Gemini (partagée par l'onboarding et les paramètres), lecture automatique des annonces et son réglage |
 | `settings/` | paramètres : profil, IA, compte, données |
 | `studio/` | le Studio (`/studio`), atelier interne présent seulement en développement : logo, orbe, variantes, et les emplacements de l'entretien, du chatbot et des micro-interactions |
 
@@ -236,12 +237,13 @@ Points clés :
   - la salle d'entretien suit l'orbe du recruteur (`data-state` : repos, écoute, réflexion, terminé ; immobile en mouvement réduit), et l'entretien simulé du Studio enchaîne ses étapes, se met en pause et change de recruteur.
 
   Le même lancement produit les captures de `assets/`.
-- **Playwright contre la vraie API** (`npm run e2e:integration`, `tests/integration/`). La configuration `playwright.integration.config.ts` démarre l'API (`cargo run`, port 8090, mode démo IA, LinkedIn avec des identifiants factices) et Vite (port 5175, mocks coupés, proxy `/api`). Il suffit que PostgreSQL tourne. Les 21 scénarios passent tous par l'interface ; l'API ne sert qu'à semer des données ou à vérifier ce que le backend a enregistré :
+- **Playwright contre la vraie API** (`npm run e2e:integration`, `tests/integration/`). La configuration `playwright.integration.config.ts` démarre l'API (`cargo run`, port 8090, mode démo IA, LinkedIn avec des identifiants factices) et Vite (port 5175, mocks coupés, proxy `/api`). Il suffit que PostgreSQL tourne. Les 23 scénarios passent tous par l'interface ; l'API ne sert qu'à semer des données ou à vérifier ce que le backend a enregistré :
   - inscription, onboarding, messages `409` et `401`, déconnexion et session expirée ;
   - candidatures : filtres et tri appliqués par l'API, analyse d'offre, statut, entretien réel déclaré depuis la fiche, suppression, page introuvable ;
   - journal : note privée jamais envoyée à l'IA, extraction STAR, modification, filtres, suppression ; mémoire de carrière ;
   - entretien écrit jusqu'au bilan, réponse orale acceptée en WAV, reprise et suppression, entretien réel modifié ;
   - profil (règles de l'API vérifiées avant l'envoi), nom, mot de passe, export, suppression du compte, tableau de bord ;
+  - compétences : une annonce lue sans clic, un plan coché jusqu'au profil, et rien d'envoyé une fois l'automatisme coupé ;
   - LinkedIn : départ vers LinkedIn, connexion annulée et demande expirée, avec les vrais codes du backend.
 
   Chaque test échoue si l'API a renvoyé une erreur 5xx, même masquée par l'interface. Avec `E2E_BASE_URL`, la suite vise une instance déjà lancée, par exemple la pile Docker derrière nginx, au lieu de démarrer l'API et Vite. La CI la lance à chaque PR (`.github/workflows/integration.yml`).

@@ -219,6 +219,8 @@ Les énumérations du contrat sont stockées en `text` avec une contrainte `CHEC
 | `tests/ai_settings.rs` | `own_key` par défaut, `hublot` refusé, clé personnelle testée, chiffrée, jamais renvoyée ; clé refusée, IA locale refusée |
 | `tests/ai_features.rs` | analyse d'offre, extraction STAR, `403 NOTE_PRIVATE`, CRUD de la mémoire de carrière (mode démo) |
 | `tests/ai_access.rs` | `409 AI_NOT_CONFIGURED` sans clé, mode démo seulement sans clé, panne de Google sans rien enregistrer, table du quota supprimée |
+| `tests/skills.rs` | suivi des compétences : statut déduit ou choisi, compétence acquise ajoutée au profil, annonce à relire après un changement, isolation, export et suppression |
+| `tests/skills_ai.rs` | plan d'apprentissage : écrit, coché, refait ; ce que l'IA reçoit (jamais une note privée ni le nom), rien d'enregistré sans clé ou en cas d'échec |
 | `tests/real_interviews.rs` | CRUD, entreprise recopiée depuis la candidature, validation, isolation, entretiens à venir |
 | `tests/mock_interviews.rs` | parcours complet (réponse texte, réponse audio WAV générée dans le test, fin, score 0–100), `415`, `413` (y compris sur un vrai port TCP : l'envoi trop lourd est lu jusqu'au bout avant la réponse), `409`, index faux, abandon, tour visé, isolation, relance, voix WAV en base64 ou `null` |
 | `tests/progress.rs` | progression vide, puis scores, moyennes par critère et tendance |
