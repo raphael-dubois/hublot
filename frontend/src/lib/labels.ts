@@ -4,12 +4,14 @@
  * Les formulations évitent l'accord en genre (voir DESIGN.md, section 8).
  */
 import type {
+  ApplicationSort,
   ApplicationSource,
   ApplicationStatus,
   CertificationStatus,
   ContractType,
   CriterionKey,
   ExperienceLevel,
+  FollowUpFilter,
   Language,
   MessageKind,
   MockDifficulty,
@@ -88,6 +90,22 @@ export const remotePolicyLabels: Record<RemotePolicy, string> = {
   onsite: 'Sur site',
   hybrid: 'Hybride',
   remote: 'Télétravail complet',
+};
+
+/** Critères de tri, lus après « Tri : ». */
+export const applicationSortLabels: Record<ApplicationSort, string> = {
+  updated_desc: 'mise à jour',
+  created_desc: 'ajout',
+  applied_desc: 'envoi',
+  follow_up_asc: 'relance',
+  score_desc: 'compatibilité',
+  company_asc: 'entreprise',
+};
+
+export const followUpFilterLabels: Record<FollowUpFilter, string> = {
+  due: 'À faire',
+  planned: 'Prévue',
+  none: 'Aucune',
 };
 
 export const noteKindLabels: Record<NoteKind, string> = {

@@ -6,8 +6,8 @@
  *   déplace la carte ; l'annonce est lue par les lecteurs d'écran.
  */
 import { type DragEvent, useState } from 'react';
-import { Link } from 'react-router';
-import type { Application, ApplicationStatus } from '../../api/types';
+import { Link, useLocation } from 'react-router';
+import type { ApplicationStatus, ApplicationSummary } from '../../api/types';
 import { daysFromToday, formatRelativeDay } from '../../lib/dates';
 import { APPLICATION_STATUSES } from '../../lib/enums';
 import {
@@ -18,13 +18,18 @@ import {
 import styles from './Applications.module.css';
 
 interface KanbanBoardProps {
-  applications: Application[];
-  onMove: (application: Application, status: ApplicationStatus) => void;
+  applications: ApplicationSummary[];
+  /** Statuts choisis dans les filtres ; vide : tous. Les autres colonnes restent
+   *  en place, pour y déposer une carte. */
+  shownStatuses: string[];
+  /** Nombre réel de cartes par colonne, quand elles ne sont pas toutes chargées. */
+  counts?: Record<ApplicationStatus, number>;
+  onMove: (application: ApplicationSummary, status: ApplicationStatus) => void;
 }
 
 const DRAG_TYPE = 'application/x-hublot-application';
 
-export function KanbanBoard({ applications, onMove }: KanbanBoardProps) {
+export function KanbanBoard({ applications, shownStatuses, counts, onMove }: KanbanBoardProps) {
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [overStatus, setOverStatus] = useState<ApplicationStatus | null>(null);
 
@@ -43,6 +48,7 @@ export function KanbanBoard({ applications, onMove }: KanbanBoardProps) {
     <div className={styles.board}>
       {APPLICATION_STATUSES.map((status) => {
         const items = byStatus(status);
+        const filteredOut = shownStatuses.length > 0 && !shownStatuses.includes(status);
         return (
           <section
             key={status}
@@ -64,11 +70,15 @@ export function KanbanBoard({ applications, onMove }: KanbanBoardProps) {
           >
             <h2 id={`column-${status}`} className={styles.columnTitle}>
               <span className={styles.badgeDot} data-status={status} aria-hidden="true" />
-              {applicationColumnLabels[status]}
-              <span className={`${styles.columnCount} tabular`}>{items.length}</span>
+              {applicationColumnLabels[status]}{' '}
+              <span className={`${styles.columnCount} tabular`}>
+                {filteredOut ? '–' : (counts?.[status] ?? items.length)}
+              </span>
             </h2>
             {items.length === 0 ? (
-              <p className={styles.columnEmpty}>Aucune candidature</p>
+              <p className={styles.columnEmpty}>
+                {filteredOut ? 'Hors de vos filtres' : 'Aucune candidature'}
+              </p>
             ) : (
               <ul className={styles.cards}>
                 {items.map((application) => (
@@ -98,7 +108,7 @@ export function KanbanBoard({ applications, onMove }: KanbanBoardProps) {
 }
 
 interface KanbanCardProps {
-  application: Application;
+  application: ApplicationSummary;
   dragging: boolean;
   onDragStart: (event: DragEvent<HTMLLIElement>) => void;
   onDragEnd: () => void;
@@ -106,6 +116,7 @@ interface KanbanCardProps {
 }
 
 function KanbanCard({ application, dragging, onDragStart, onDragEnd, onMove }: KanbanCardProps) {
+  const { search } = useLocation();
   const due =
     application.status === 'applied' &&
     application.follow_up_at !== null &&
@@ -121,6 +132,7 @@ function KanbanCard({ application, dragging, onDragStart, onDragEnd, onMove }: K
     >
       <Link
         to={`/app/applications/${application.id}`}
+        state={{ search }}
         className={styles.cardCompany}
         draggable={false}
       >

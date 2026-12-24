@@ -64,6 +64,7 @@ Le backend est un **workspace Cargo** avec deux « crates » (paquets Rust) :
 | `migrations/0003_ai.sql` | Tables `ai_settings`, `ai_usage` (quota), `career_stories` (STAR). |
 | `migrations/0004_interviews.sql` | Tables `real_interviews`, `mock_interviews`, `mock_interview_turns`. |
 | `migrations/0005_own_key_only.sql` | Retire l'IA Hublot : les réglages `hublot` passent à `own_key`, et la table `ai_usage` (quota) est supprimée. |
+| `migrations/0008_application_filters.sql` | Colonnes calculées pour filtrer les candidatures (`search_text`, `score`, `offer_skills`) et table `saved_filters`. |
 | `migrations/0009_certifications.sql` | Tables `certifications`, `certification_sources` (le catalogue), `user_certifications`, `certification_advice`. |
 
 Les migrations sont **embarquées dans le binaire** et appliquées **automatiquement au démarrage** : rien à lancer
@@ -97,7 +98,9 @@ Les migrations sont **embarquées dans le binaire** et appliquées **automatique
 | `validate.rs` | Fonctions de nettoyage : texte obligatoire, longueur maximale, liste sans doublon, e-mail, URL, mois `AAAA-MM`. |
 | `user.rs` | `User` (sans jamais le hash), inscription, connexion, changement de mot de passe, confirmation de suppression. |
 | `profile.rs` | Profil professionnel (expériences, formation, emploi actuel). |
-| `application.rs` | Candidature, analyse IA (`MatchAnalysis`), création, PATCH, filtres et tris. |
+| `application.rs` | Candidature, analyse IA (`MatchAnalysis`), création et PATCH. |
+| `application_filter.rs` | Filtres et tris de la liste, et nombre de candidatures derrière chaque choix ([guide des conseils](ADVICE_EXPLAINED.md)). |
+| `saved_filter.rs` | Filtre enregistré sous un nom. |
 | `note.rs` | Note du journal de bord (dont `is_private`). |
 | `story.rs` | Histoire STAR de la mémoire de carrière. |
 | `skill.rs` | Compétences : la clé commune (`skill_key`), le suivi et le plan d'apprentissage ([guide des conseils](ADVICE_EXPLAINED.md)). |
@@ -118,6 +121,7 @@ qui peuvent agrandir un compte passent en plus par `storage.rs`, qui les annule 
 | `applications.rs`, `notes.rs`, `stories.rs` | Candidatures, notes, mémoire de carrière. |
 | `skills.rs` | Suivi des compétences : rassemble le profil, les réalisations, les annonces et les choix de la personne. |
 | `catalogue.rs`, `certifications.rs` | Le catalogue des certifications (commun à tous), et celles d'une personne. |
+| `saved_filters.rs` | Filtres enregistrés : 20 par compte, un seul par nom. |
 | `ai_settings.rs` | Réglages IA et clé Gemini chiffrée. |
 | `real_interviews.rs`, `mock_interviews.rs` | Entretiens réels et simulations (avec leurs tours). |
 | `storage.rs` | La place occupée par un compte : 10 Mo de texte au plus. Au-delà, créer ou allonger répond `409 CONFLICT` ; lire, raccourcir, supprimer et exporter reste possible. |
@@ -176,7 +180,7 @@ qui peuvent agrandir un compte passent en plus par `storage.rs`, qui les annule 
 | `session.rs` | Le cookie `hublot_session` (`HttpOnly`, `SameSite=Lax`, `Path=/`, `Secure` en production, 30 jours). |
 | `linkedin.rs` | Client OpenID Connect de LinkedIn (URL d'autorisation, échange du code, `id_token`, `userinfo`). |
 | `routes/mod.rs` | **La table de routage** : chaque URL du contrat et son handler ; limites de taille (1 Mo, 12 Mo pour l'audio, 6 Mo pour un CV), CORS, traces. |
-| `routes/*.rs` | Un fichier par groupe de routes : `system`, `auth`, `profile`, `profile_import`, `account`, `linkedin`, `ai_settings`, `applications`, `notes`, `stories`, `real_interviews`, `mock_interviews`, `dashboard`, `stats`, `skills`, `certifications`. |
+| `routes/*.rs` | Un fichier par groupe de routes : `system`, `auth`, `profile`, `profile_import`, `account`, `linkedin`, `ai_settings`, `applications`, `notes`, `stories`, `real_interviews`, `mock_interviews`, `dashboard`, `stats`, `skills`, `certifications`, `saved_filters`. |
 
 ### `crates/hublot-api/tests/` — les tests d'intégration
 

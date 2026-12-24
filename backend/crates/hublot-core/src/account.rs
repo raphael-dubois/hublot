@@ -15,6 +15,7 @@ use crate::domain::certification::UserCertification;
 use crate::domain::interview::{MockInterviewDetail, RealInterview};
 use crate::domain::note::Note;
 use crate::domain::profile::Profile;
+use crate::domain::saved_filter::SavedFilter;
 use crate::domain::serde_ext::utc_seconds;
 use crate::domain::skill::TrackedSkill;
 use crate::domain::story::CareerStory;
@@ -43,6 +44,7 @@ pub struct AccountExport {
     pub tracked_skills: Vec<TrackedSkill>,
     /// Certifications conseillées, préparées, obtenues ou écartées.
     pub certifications: Vec<UserCertification>,
+    pub saved_filters: Vec<SavedFilter>,
 }
 
 /// Réglages IA exportés : jamais la clé, même chiffrée.
@@ -78,5 +80,6 @@ pub async fn export(pool: &PgPool, user: &User) -> CoreResult<AccountExport> {
         assistant_conversations: repo::assistant::list_all(pool, user.id).await?,
         tracked_skills: repo::skills::list_tracked(pool, user.id).await?,
         certifications: repo::certifications::list(pool, user.id).await?,
+        saved_filters: repo::saved_filters::list(pool, user.id).await?,
     })
 }

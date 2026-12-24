@@ -27,6 +27,9 @@ export const queryKeys = {
   applications: {
     all: ['applications'] as const,
     list: (filters: ApplicationFilters) => ['applications', 'list', filters] as const,
+    /** Pages chargées d'une liste filtrée ; sans argument, celles de toutes les listes. */
+    pages: (...list: [] | [query: string, pageSize: number]) =>
+      ['applications', 'pages', ...list] as const,
     detail: (id: string) => ['applications', 'detail', id] as const,
     facets: (query: string) => ['applications', 'facets', query] as const,
     comparison: (first: string, second: string) =>
