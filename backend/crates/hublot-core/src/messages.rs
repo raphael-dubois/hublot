@@ -51,6 +51,7 @@ pub mod field {
     pub const INVALID_MONTH: &str = "Format attendu : AAAA-MM.";
     pub const INVALID_YEAR: &str = "L'année doit être comprise entre 1950 et 2100.";
     pub const INVALID_URL: &str = "Adresse web invalide (http:// ou https://).";
+    pub const SEARCH_TOO_SHORT: &str = "Tapez au moins deux caractères.";
     pub const APPLICATION_NOT_FOUND: &str = "Candidature introuvable.";
     pub const QUESTION_COUNT_RANGE: &str =
         "Le nombre de questions doit être compris entre 3 et 12.";

@@ -11,6 +11,7 @@ use sqlx::PgPool;
 use crate::domain::AiProviderKind;
 use crate::domain::application::Application;
 use crate::domain::assistant::AssistantConversationDetail;
+use crate::domain::certification::UserCertification;
 use crate::domain::interview::{MockInterviewDetail, RealInterview};
 use crate::domain::note::Note;
 use crate::domain::profile::Profile;
@@ -40,6 +41,8 @@ pub struct AccountExport {
     pub assistant_conversations: Vec<AssistantConversationDetail>,
     /// Compétences dont la personne a choisi le statut, avec leur plan.
     pub tracked_skills: Vec<TrackedSkill>,
+    /// Certifications conseillées, préparées, obtenues ou écartées.
+    pub certifications: Vec<UserCertification>,
 }
 
 /// Réglages IA exportés : jamais la clé, même chiffrée.
@@ -74,5 +77,6 @@ pub async fn export(pool: &PgPool, user: &User) -> CoreResult<AccountExport> {
         mock_interviews,
         assistant_conversations: repo::assistant::list_all(pool, user.id).await?,
         tracked_skills: repo::skills::list_tracked(pool, user.id).await?,
+        certifications: repo::certifications::list(pool, user.id).await?,
     })
 }

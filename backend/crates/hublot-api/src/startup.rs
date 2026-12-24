@@ -1,4 +1,5 @@
-//! Étapes de démarrage : connexion à PostgreSQL et migrations automatiques.
+//! Étapes de démarrage : connexion à PostgreSQL, migrations automatiques et
+//! catalogue des certifications.
 
 use std::time::Duration;
 
@@ -12,12 +13,15 @@ pub enum StartupError {
     Database(#[from] sqlx::Error),
     #[error("cannot apply migrations: {0}")]
     Migration(#[from] sqlx::migrate::MigrateError),
+    #[error("cannot install the certifications: {0}")]
+    Catalogue(#[from] hublot_core::CoreError),
 }
 
 /// Nombre de tentatives de connexion avant d'abandonner.
 const CONNECT_ATTEMPTS: u32 = 10;
 
-/// Ouvre le pool de connexions et applique les migrations en attente.
+/// Ouvre le pool de connexions, applique les migrations en attente et installe
+/// les certifications embarquées si elles sont plus récentes que la base.
 ///
 /// Réessaie quelques fois : juste après `docker compose up`, PostgreSQL peut
 /// mettre quelques secondes à accepter les connexions.
@@ -40,5 +44,6 @@ pub async fn connect_and_migrate(database_url: &str) -> Result<PgPool, StartupEr
         }
     };
     hublot_core::repo::MIGRATOR.run(&pool).await?;
+    hublot_core::registry::install_embedded(&pool).await?;
     Ok(pool)
 }

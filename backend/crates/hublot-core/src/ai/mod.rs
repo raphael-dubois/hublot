@@ -16,6 +16,7 @@
 //! (contexte, prompts, notation) est réutilisé tel quel.
 //!
 //! Sous-modules :
+//! - [`certifications`] : conseils de certifications, choisies dans le catalogue ;
 //! - [`context`] : construction du contexte de personnalisation ;
 //! - [`prompts`] : prompts système (fichiers `prompts/fr` et `prompts/en`) ;
 //! - [`reply_guard`] : filet de sécurité sur les réponses de l'assistant ;
@@ -27,6 +28,7 @@
 //!   appel → enregistrement).
 
 pub mod assistant;
+pub mod certifications;
 pub mod context;
 pub mod gemini;
 pub mod http;
