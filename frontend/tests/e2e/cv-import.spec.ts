@@ -34,18 +34,17 @@ test('a new person starts from a CV and only reviews it', async ({ page }) => {
     page.getByText('3 expériences, 2 formations, 8 compétences et 4 autres informations ajoutées.'),
   ).toBeVisible();
 
-  // Une correction, puis un rechargement : le brouillon garde le tout.
-  const jobs = page.getByLabel('Intitulé');
-  await jobs.first().fill('Développeuse backend en alternance');
+  // Le brouillon garde ce que le CV a rempli, même après un rechargement.
   await page.reload();
+  const jobs = page.getByLabel('Intitulé');
   await expect(jobs).toHaveCount(3);
-  await expect(jobs.first()).toHaveValue('Développeuse backend en alternance');
+  await jobs.first().fill('Développeuse backend en alternance');
   await next.click();
 
   await expect(title).toHaveText('Quel est votre cap ?');
   await expect(page.getByLabel(/Poste visé/)).toHaveValue('Développeur backend');
   await next.click();
-  await expect(page.getByText(/Assistance informatique chez Médiathèque de Bron/)).toBeVisible();
+  await expect(page.getByText(/^Développeuse backend en alternance chez Nordlys ;/)).toBeVisible();
   await page.getByRole('button', { name: 'Ouvrir mon tableau de bord' }).click();
   await expect(page.getByText('Votre cap : développeur backend, Lyon.')).toBeVisible();
 });

@@ -41,7 +41,11 @@ const ACTIONS: Record<Step, string> = {
  * regarde son contenu : son nom ne prouve rien.
  */
 async function checkFile(file: File): Promise<void> {
-  const start = await file.slice(0, 1024).text();
+  // Un dossier déposé, ou un fichier supprimé entre-temps, ne se lit pas.
+  const start = await file
+    .slice(0, 1024)
+    .text()
+    .catch(() => '');
   if (!start.includes('%PDF-'))
     throw new Error("Ce fichier n'est pas un PDF. Exportez votre CV en PDF, puis réessayez.");
   if (file.size > MAX_CV_BYTES)

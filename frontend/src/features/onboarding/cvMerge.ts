@@ -65,6 +65,7 @@ function addMissing<T>(kept: T[], found: T[], isSame: (a: T, b: T) => boolean): 
   return [...kept, ...missing].slice(0, PROFILE_LIMITS.maxItems);
 }
 
+/** Le formulaire complété, et le compte de ce qui lui a été ajouté. */
 export function mergeCv(
   current: OnboardingValues,
   draft: ProfileDraft,

@@ -29,6 +29,7 @@ async fn import(
 ) -> ApiResult<Json<ProfileDraft>> {
     let cv = read_form(multipart).await?;
     let ai = state.ai.acquire(&state.pool, auth_user.id()).await?;
+    // Seulement une fois le fichier reçu : un envoi lent n'occupe pas de place.
     let _place = state.cv_gate.enter().await?;
     Ok(Json(cv_reading::read_cv(&ai, cv).await?))
 }

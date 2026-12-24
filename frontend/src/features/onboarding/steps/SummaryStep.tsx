@@ -1,6 +1,6 @@
 /**
- * Étape « Récapitulatif » avant l'enregistrement, avec un retour possible vers
- * chaque étape.
+ * Étape « Récapitulatif » : tout relire avant l'enregistrement, avec un retour
+ * possible vers chaque étape.
  */
 import { useFormContext } from 'react-hook-form';
 import { useAiSettings } from '../../../api/ai';

@@ -126,6 +126,18 @@ describe('CvImport', () => {
     expect(screen.getByRole('button', { name: 'Choisir mon CV' })).toBeEnabled();
   });
 
+  it('explains a dropped folder like any other wrong file', async () => {
+    const folder = pdf();
+    vi.spyOn(folder, 'slice').mockReturnValue({
+      text: () => Promise.reject(new DOMException('A requested file could not be found')),
+    } as unknown as Blob);
+    renderForm();
+    const dataTransfer = { files: [folder], types: ['Files'] };
+    fireEvent.dragOver(panel(), { dataTransfer });
+    fireEvent.drop(panel(), { dataTransfer });
+    expect(await screen.findByRole('alert')).toHaveTextContent(/n'est pas un PDF/);
+  });
+
   it('can be cancelled, and keeps the focus on its button', async () => {
     const send = vi.spyOn(api, 'postForm').mockReturnValue(new Promise(() => {}));
     const { user } = renderForm();
