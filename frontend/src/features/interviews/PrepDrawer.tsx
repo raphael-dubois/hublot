@@ -6,7 +6,7 @@
  */
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
-import { useApplications } from '../../api/applications';
+import { useApplicationOptions } from '../../api/applications';
 import { useRealInterviews, useStartMockInterview } from '../../api/interviews';
 import { useProfile } from '../../api/profile';
 import { useConfig } from '../../api/system';
@@ -72,7 +72,7 @@ function PrepForm({ defaults }: { defaults: PrepDefaults }) {
   const navigate = useNavigate();
   const { data: config } = useConfig();
   const { data: profile } = useProfile();
-  const applications = useApplications();
+  const applications = useApplicationOptions(defaults.applicationId);
   const start = useStartMockInterview();
   const mic = useMicrophoneTest();
 
@@ -194,7 +194,7 @@ function PrepForm({ defaults }: { defaults: PrepDefaults }) {
             onChange={(event) => setApplicationId(event.target.value)}
           >
             <option value="">Aucune</option>
-            {(applications.data?.items ?? []).map((a) => (
+            {applications.map((a) => (
               <option key={a.id} value={a.id}>
                 {a.company}, {a.job_title}
               </option>
