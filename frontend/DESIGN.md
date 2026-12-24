@@ -253,7 +253,7 @@ L'écran dit l'essentiel en une phrase ; l'explication attend derrière un « ? 
 
 ### L'horizon d'une nouvelle candidature (`<OfferReader>`)
 
-Au-dessus de l'horizon, l'annonce telle qu'elle est (Ciel) ; en dessous, la candidature (Papier). L'orbe est posée sur la ligne, comme un hublot : son trait la prolonge au repos, écrit pendant la lecture, puis se pose en coche et les champs s'éclairent (voir « Le surligneur »). À côté, Hublot dit une seule phrase, en Spectral :
+Au-dessus de l'horizon, l'annonce telle qu'elle est (Ciel) ; en dessous, la candidature (Papier). L'orbe est posée sur la ligne, comme un hublot. Elle réfléchit pendant la lecture, puis pose sa coche, et les champs s'éclairent (voir « Le surligneur »). À côté, Hublot dit une seule phrase, en Spectral :
 
 | Moment | Orbe | Phrase |
 |---|---|---|

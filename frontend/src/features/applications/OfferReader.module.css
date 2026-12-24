@@ -26,13 +26,15 @@
   padding: 0 0 var(--space-3) calc(var(--orb) + var(--space-3));
 }
 
-/* L'orbe est posée sur l'horizon : son trait en prolonge la ligne. */
+/* L'orbe est posée sur l'horizon, dans un hublot de Ciel qui en coupe la ligne. */
 .orb {
   position: absolute;
   bottom: calc(var(--orb) / -2 - 1px);
   left: 0;
   width: var(--orb);
   height: var(--orb);
+  border-radius: 50%;
+  background: var(--sky);
 }
 
 /* Hublot parle : Spectral. */
