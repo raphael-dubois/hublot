@@ -1663,6 +1663,7 @@ export const handlers = [
               .messages.filter((m) => m.conversation_id === c.id)
               .map(strip),
           })),
+        certifications: mine(s.certifications ?? []),
       };
       return new HttpResponse(JSON.stringify(payload, null, 2), {
         status: 200,
@@ -1689,6 +1690,8 @@ export const handlers = [
       s.applications = s.applications.filter((x) => x.user_id !== user.id);
       s.notes = s.notes.filter((x) => x.user_id !== user.id);
       s.stories = s.stories.filter((x) => x.user_id !== user.id);
+      s.certifications = s.certifications?.filter((x) => x.user_id !== user.id);
+      delete s.certificationAdvice?.[user.id];
       s.realInterviews = s.realInterviews.filter((x) => x.user_id !== user.id);
       s.mockInterviews = s.mockInterviews.filter((x) => x.user_id !== user.id);
       s.assistantConversations = assistantStore().conversations.filter(

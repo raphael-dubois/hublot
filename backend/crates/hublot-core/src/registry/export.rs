@@ -261,6 +261,7 @@ const ACCENTS: &[(&str, &str)] = &[
     ("generale", "générale"),
     ("hygiene", "hygiène"),
     ("ingenierie", "ingénierie"),
+    ("interet", "intérêt"),
     ("interieur", "intérieur"),
     ("metallurgie", "métallurgie"),
     ("metiers", "métiers"),
@@ -289,7 +290,7 @@ fn pretty_name(name: &str) -> String {
     if name.chars().any(char::is_lowercase) {
         return name.to_owned();
     }
-    let name = name.replace("' ", "'");
+    let name = name.replace("' ", "'").replace(" D INTERET", " D'INTERET");
     // Un ministère est connu par le début de son nom.
     let short = match name.strip_prefix("MINISTERE ") {
         Some(_) => name.split([',']).next().unwrap_or(&name),
@@ -474,6 +475,10 @@ mod tests {
                 "Ministère de l'Intérieur",
             ),
             ("CCI FRANCE", "CCI France"),
+            (
+                "GROUPEMENT D INTERET PUBLIC PIX",
+                "Groupement d'Intérêt Public PIX",
+            ),
             ("EDITIONS ENI", "Éditions ENI"),
             ("ECOLE DU VIN DE FRANCE", "École du Vin de France"),
             ("BI'COM", "BI'COM"),
