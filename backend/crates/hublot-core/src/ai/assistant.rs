@@ -32,8 +32,9 @@ use crate::domain::assistant::{
     AssistantAsk, AssistantConversation, AssistantMessage, conversation_title,
 };
 use crate::domain::interview::MockInterviewDetail;
+use crate::domain::skill::Skill;
 use crate::domain::user::User;
-use crate::domain::{ApplicationStatus, AssistantPage, AssistantRole, Language};
+use crate::domain::{ApplicationStatus, AssistantPage, AssistantRole, Language, SkillStatus};
 use crate::error::{CoreError, CoreResult};
 use crate::interview::engine;
 use crate::repo;
@@ -42,6 +43,8 @@ use crate::repo;
 pub const HISTORY_LIMIT: i64 = 20;
 /// Nombre maximal de candidatures résumées pour le tableau de bord.
 const PIPELINE_LIMIT: usize = 40;
+/// Nombre maximal de compétences citées : en cours, puis à développer.
+const SKILLS_LIMIT: usize = 10;
 
 /// Message enregistré, prêt à recevoir sa réponse.
 pub struct PreparedTurn {
@@ -212,6 +215,8 @@ async fn system_prompt(
     )
     .await?;
     let mut data = sources.render(Language::Fr);
+    let skills = repo::skills::overview(pool, user.id).await?.items;
+    render_skills(&mut data, &skills);
 
     match (page, page_id) {
         (AssistantPage::Dashboard | AssistantPage::Applications, _) => {
@@ -291,6 +296,47 @@ fn render_pipeline(out: &mut String, applications: &[Application]) {
             let _ = write!(out, ", relance prévue le {follow_up_at}");
         }
         let _ = writeln!(out);
+    }
+}
+
+/// Suivi des compétences : celles en cours avec leur plan, puis les plus
+/// demandées parmi celles à développer. Les acquises sont déjà dans le profil.
+fn render_skills(out: &mut String, skills: &[Skill]) {
+    let with = |status: SkillStatus| {
+        skills
+            .iter()
+            .filter(move |skill| skill.status == status)
+            .take(SKILLS_LIMIT)
+    };
+    let mut chosen = with(SkillStatus::Learning)
+        .chain(with(SkillStatus::ToLearn))
+        .peekable();
+    if chosen.peek().is_none() {
+        return;
+    }
+    let _ = writeln!(
+        out,
+        "\n## Compétences à développer (les plus demandées d'abord)"
+    );
+    for skill in chosen {
+        let status = if skill.status == SkillStatus::Learning {
+            "en cours d'apprentissage"
+        } else {
+            "à développer"
+        };
+        let _ = write!(out, "- {} : {status}", skill.name);
+        if skill.offers.total > 0 {
+            let _ = write!(
+                out,
+                ", annonces qui la demandent : {}, dont {} qui l'exigent",
+                skill.offers.total, skill.offers.required
+            );
+        }
+        let _ = writeln!(out);
+        for step in skill.plan.iter().flat_map(|plan| &plan.steps) {
+            let state = if step.done { "faite" } else { "à faire" };
+            let _ = writeln!(out, "  - Étape {state} : {}", step.title);
+        }
     }
 }
 
