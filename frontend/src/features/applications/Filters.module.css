@@ -150,12 +150,6 @@
   padding-inline: var(--space-3);
 }
 
-.drawerTitle {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-3);
-}
-
 .rows {
   display: grid;
   gap: 0.625rem;
@@ -301,7 +295,8 @@
   .tag,
   .linkButton,
   .date input,
-  .nameField input {
+  .nameField input,
+  .nameForm button {
     min-height: 2.75rem;
   }
 }

@@ -137,7 +137,7 @@ export function ApplicationsPage() {
         sort={filter.sort}
         onSort={(sort) => show({ ...filter, sort })}
         active={tags.length}
-        panelId={panelId}
+        panelId={phone ? undefined : panelId}
         panelOpen={panelOpen}
         onTogglePanel={() => setPanelOpen(!panelOpen)}
         filtersButton={filtersButton}
@@ -153,12 +153,8 @@ export function ApplicationsPage() {
         <Drawer
           open={panelOpen}
           onClose={() => setPanelOpen(false)}
-          title={
-            <span className={styles.drawerTitle}>
-              Filtres
-              {filterHelp}
-            </span>
-          }
+          title="Filtres"
+          info={filterHelp}
           footer={
             <>
               <Button onClick={() => setPanelOpen(false)}>
@@ -232,6 +228,7 @@ export function ApplicationsPage() {
             <ApplicationList
               applications={items}
               total={total ?? items.length}
+              hasMore={pages.hasNextPage}
               onMore={() => {
                 if (!pages.isFetching) void pages.fetchNextPage();
               }}

@@ -28,7 +28,8 @@ interface FilterBarProps {
   onSort: (sort: ApplicationSort) => void;
   /** Nombre de filtres actifs, rappelé sur le bouton. */
   active: number;
-  panelId: string;
+  /** Panneau que le bouton déplie ; absent sur téléphone, où il ouvre une boîte de dialogue. */
+  panelId?: string;
   panelOpen: boolean;
   onTogglePanel: () => void;
   filtersButton: Ref<HTMLButtonElement>;
@@ -72,6 +73,7 @@ export function FilterBar({
             className={styles.filtersButton}
             aria-expanded={panelOpen}
             aria-controls={panelOpen ? panelId : undefined}
+            aria-haspopup={panelId ? undefined : 'dialog'}
             onClick={onTogglePanel}
           >
             Filtres

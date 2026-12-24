@@ -41,43 +41,43 @@ export function ResultsBar({ active, total, tags, onChange, onClear, ...saving }
     removed.current = null;
   }, [tags]);
 
-  // Le nombre est annoncé quand il change : sa région existe avant le premier filtre.
-  const count = (
-    <p className={styles.total} aria-live="polite">
-      {active &&
-        (total === 0
-          ? 'Aucune candidature ne correspond à ces filtres.'
-          : total !== null && countLabel(total))}
-    </p>
-  );
-  if (!active) return count;
   return (
-    <div className={styles.results}>
-      {count}
-      <ul ref={list} className={styles.tags} aria-label="Filtres actifs">
-        {tags.map((tag, i) => (
-          <li key={tag.id}>
-            <button
-              type="button"
-              className={styles.tag}
-              aria-label={`Retirer le filtre ${tag.label}`}
-              onClick={() => {
-                removed.current = i;
-                onChange(tag.without);
-              }}
-            >
-              {tag.label}
-              <CloseIcon size={14} />
-            </button>
-          </li>
-        ))}
-        <li>
-          <button type="button" className={styles.linkButton} onClick={onClear}>
-            Tout effacer
-          </button>
-        </li>
-      </ul>
-      <Saving {...saving} />
+    <div className={active ? styles.results : undefined}>
+      {/* Annoncé quand il change : la région existe donc avant le premier filtre. */}
+      <p className={styles.total} aria-live="polite">
+        {active &&
+          (total === 0
+            ? 'Aucune candidature ne correspond à ces filtres.'
+            : total !== null && countLabel(total))}
+      </p>
+      {active && (
+        <>
+          <ul ref={list} className={styles.tags} aria-label="Filtres actifs">
+            {tags.map((tag, i) => (
+              <li key={tag.id}>
+                <button
+                  type="button"
+                  className={styles.tag}
+                  aria-label={`Retirer le filtre ${tag.label}`}
+                  onClick={() => {
+                    removed.current = i;
+                    onChange(tag.without);
+                  }}
+                >
+                  {tag.label}
+                  <CloseIcon size={14} />
+                </button>
+              </li>
+            ))}
+            <li>
+              <button type="button" className={styles.linkButton} onClick={onClear}>
+                Tout effacer
+              </button>
+            </li>
+          </ul>
+          <Saving {...saving} />
+        </>
+      )}
     </div>
   );
 }

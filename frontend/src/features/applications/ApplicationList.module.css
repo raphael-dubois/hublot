@@ -102,6 +102,13 @@
   box-shadow: var(--shadow-float);
 }
 
+@media (pointer: coarse) {
+  .compare :is(a, button),
+  .more button {
+    min-height: 2.75rem;
+  }
+}
+
 @container (max-width: 62rem) {
   .table .updated,
   .table th:last-child {

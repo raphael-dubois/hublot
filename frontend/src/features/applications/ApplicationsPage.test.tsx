@@ -5,7 +5,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { useLocation } from 'react-router';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../../api/client';
 import type { Application } from '../../api/types';
 import { db, uuid } from '../../mocks/db';
@@ -17,6 +17,7 @@ import { ApplicationsPage } from './ApplicationsPage';
 beforeEach(async () => {
   await loginAsDemo();
 });
+afterEach(() => vi.unstubAllGlobals());
 
 /** Affiche l'adresse courante, pour vérifier ce qu'une page rechargée retrouverait. */
 function Address() {
@@ -225,6 +226,28 @@ describe('ApplicationsPage: many applications', () => {
     await user.click(screen.getByRole('button', { name: 'Afficher la suite' }));
     await waitFor(() => expect(companies()).toHaveLength(66));
     expect(screen.queryByRole('button', { name: 'Afficher la suite' })).toBeNull();
+  });
+
+  it('loads the rest when the end comes near, even if signals arrive together', async () => {
+    let signal: (...visible: boolean[]) => void = () => {};
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(callback: (entries: { isIntersecting: boolean }[]) => void) {
+          signal = (...visible) => callback(visible.map((isIntersecting) => ({ isIntersecting })));
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    addApplications(60, () => ({}));
+    openPage('?view=list');
+    await screen.findByText('50 sur 66');
+
+    act(() => signal(false));
+    expect(companies()).toHaveLength(50);
+    act(() => signal(false, true));
+    await waitFor(() => expect(companies()).toHaveLength(66));
   });
 
   it('says so, and offers to try again, when the rest does not load', async () => {

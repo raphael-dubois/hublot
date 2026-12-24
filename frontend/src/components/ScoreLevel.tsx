@@ -9,7 +9,7 @@ import styles from './ScoreLevel.module.css';
 export function ScoreLevel({ score }: { score: number | null }) {
   if (score === null)
     return (
-      <span>
+      <span title="Pas encore analysée">
         <span aria-hidden="true">–</span>
         <span className="visually-hidden">Pas encore analysée</span>
       </span>

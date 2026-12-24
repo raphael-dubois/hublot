@@ -3,7 +3,7 @@
  * sur téléphone. La suite se charge en descendant. Deux candidatures cochées se
  * comparent.
  */
-import { useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import type { ApplicationSummary } from '../../api/types';
 import { ScoreLevel } from '../../components/ScoreLevel';
@@ -17,18 +17,26 @@ interface ApplicationListProps {
   applications: ApplicationSummary[];
   /** Nombre total de candidatures, celles qui restent à charger comprises. */
   total: number;
+  hasMore: boolean;
   onMore: () => void;
   loadingMore: boolean;
   /** La suite n'a pas pu se charger. */
   moreFailed: boolean;
 }
 
-export function ApplicationList({ applications, total, ...more }: ApplicationListProps) {
+export function ApplicationList({ applications, total, hasMore, ...more }: ApplicationListProps) {
   // Les candidatures cochées restent choisies quand les filtres changent : on
   // peut en chercher une, puis l'autre.
   const [chosen, setChosen] = useState<ApplicationSummary[]>([]);
   const { search } = useLocation();
-  const isChosen = (id: string) => chosen.some((application) => application.id === id);
+  const isTicked = ({ id }: ApplicationSummary) => chosen.some((other) => other.id === id);
+  const tick = useCallback(
+    (application: ApplicationSummary, ticked: boolean) =>
+      setChosen((list) =>
+        ticked ? [...list, application] : list.filter((other) => other.id !== application.id),
+      ),
+    [],
+  );
 
   return (
     <div className={styles.list}>
@@ -48,49 +56,20 @@ export function ApplicationList({ applications, total, ...more }: ApplicationLis
         </thead>
         <tbody>
           {applications.map((application) => (
-            <tr key={application.id} data-chosen={isChosen(application.id) || undefined}>
-              <td className={styles.choose}>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={isChosen(application.id)}
-                    disabled={chosen.length === 2 && !isChosen(application.id)}
-                    onChange={(event) =>
-                      setChosen(
-                        event.target.checked
-                          ? [...chosen, application]
-                          : chosen.filter((other) => other.id !== application.id),
-                      )
-                    }
-                  />
-                  <span className="visually-hidden">Comparer {application.company}</span>
-                </label>
-              </td>
-              <td className={styles.company}>
-                <Link to={`/app/applications/${application.id}`} state={{ search }}>
-                  {application.company}
-                </Link>
-              </td>
-              <td className={styles.jobTitle}>{application.job_title}</td>
-              <td className={styles.score} data-empty={application.score === null || undefined}>
-                <ScoreLevel score={application.score} />
-              </td>
-              <td className={styles.status}>
-                <StatusBadge status={application.status} />
-              </td>
-              <td className={styles.contract} data-empty={!application.contract_type || undefined}>
-                {application.contract_type ? contractTypeLabels[application.contract_type] : '–'}
-              </td>
-              <td className={styles.followUp} data-empty={!application.follow_up_at || undefined}>
-                <FollowUp application={application} />
-              </td>
-              <td className={styles.updated}>{formatRelativeDay(application.updated_at)}</td>
-            </tr>
+            <Row
+              key={application.id}
+              application={application}
+              ticked={isTicked(application)}
+              // Une comparaison porte sur deux candidatures.
+              locked={chosen.length === 2 && !isTicked(application)}
+              onTick={tick}
+              search={search}
+            />
           ))}
         </tbody>
       </table>
 
-      {applications.length < total && <More shown={applications.length} total={total} {...more} />}
+      {hasMore && <More shown={applications.length} total={total} {...more} />}
 
       <div aria-live="polite" className={styles.compareRegion}>
         {chosen.length > 0 && (
@@ -116,6 +95,53 @@ export function ApplicationList({ applications, total, ...more }: ApplicationLis
     </div>
   );
 }
+
+interface RowProps {
+  application: ApplicationSummary;
+  ticked: boolean;
+  locked: boolean;
+  onTick: (application: ApplicationSummary, ticked: boolean) => void;
+  /** Filtres de la liste, pour y revenir depuis la candidature. */
+  search: string;
+}
+
+/** Une candidature. Mémorisée : cocher une ligne n'en redessine pas mille autres. */
+const Row = memo(function Row({ application, ticked, locked, onTick, search }: RowProps) {
+  return (
+    <tr data-chosen={ticked || undefined}>
+      <td className={styles.choose}>
+        <label>
+          <input
+            type="checkbox"
+            checked={ticked}
+            disabled={locked}
+            onChange={(event) => onTick(application, event.target.checked)}
+          />
+          <span className="visually-hidden">Comparer {application.company}</span>
+        </label>
+      </td>
+      <td className={styles.company}>
+        <Link to={`/app/applications/${application.id}`} state={{ search }}>
+          {application.company}
+        </Link>
+      </td>
+      <td className={styles.jobTitle}>{application.job_title}</td>
+      <td className={styles.score} data-empty={application.score === null || undefined}>
+        <ScoreLevel score={application.score} />
+      </td>
+      <td className={styles.status}>
+        <StatusBadge status={application.status} />
+      </td>
+      <td className={styles.contract} data-empty={!application.contract_type || undefined}>
+        {application.contract_type ? contractTypeLabels[application.contract_type] : '–'}
+      </td>
+      <td className={styles.followUp} data-empty={!application.follow_up_at || undefined}>
+        <FollowUp application={application} />
+      </td>
+      <td className={styles.updated}>{formatRelativeDay(application.updated_at)}</td>
+    </tr>
+  );
+});
 
 /** Jour de la relance, mis en avant quand elle est à faire. */
 function FollowUp({ application }: { application: ApplicationSummary }) {
@@ -147,8 +173,9 @@ function More({
     const node = end.current;
     if (!node || !waiting || typeof IntersectionObserver === 'undefined') return;
     const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry?.isIntersecting) onMore();
+      (entries) => {
+        // Le navigateur regroupe parfois plusieurs signaux : le dernier fait foi.
+        if (entries.at(-1)?.isIntersecting) onMore();
       },
       { rootMargin: '600px' },
     );
