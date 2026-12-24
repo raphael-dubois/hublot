@@ -75,7 +75,7 @@ frontend/
 | `client.ts` | `request()` et ses raccourcis `api.get/post/put/patch/delete/postForm`. Ajoute `credentials: 'include'` (cookie de session), sérialise le JSON, et transforme toute réponse non 2xx en `ApiError { status, code, message, details }`. Un 401 hors connexion appelle le gestionnaire de session expirée. `download()` sert à l'export RGPD. |
 | `keys.ts` | clés de cache de TanStack Query, toutes au même endroit. |
 | `queryClient.ts` | réglages du cache : nouvelle tentative seulement pour les erreurs passagères (réseau, 5xx). |
-| `auth.ts`, `profile.ts`, `ai.ts`, `applications.ts`, `notes.ts`, `stories.ts`, `interviews.ts`, `dashboard.ts`, `skills.ts`, `account.ts`, `system.ts` | un fichier par ressource du contrat, avec ses hooks `useQuery` (lecture) et `useMutation` (écriture). |
+| `auth.ts`, `profile.ts`, `ai.ts`, `applications.ts`, `notes.ts`, `stories.ts`, `interviews.ts`, `dashboard.ts`, `skills.ts`, `certifications.ts`, `account.ts`, `system.ts` | un fichier par ressource du contrat, avec ses hooks `useQuery` (lecture) et `useMutation` (écriture). |
 
 ### `src/mocks/` : le backend simulé
 

@@ -64,9 +64,17 @@ Le backend est un **workspace Cargo** avec deux « crates » (paquets Rust) :
 | `migrations/0003_ai.sql` | Tables `ai_settings`, `ai_usage` (quota), `career_stories` (STAR). |
 | `migrations/0004_interviews.sql` | Tables `real_interviews`, `mock_interviews`, `mock_interview_turns`. |
 | `migrations/0005_own_key_only.sql` | Retire l'IA Hublot : les réglages `hublot` passent à `own_key`, et la table `ai_usage` (quota) est supprimée. |
+| `migrations/0009_certifications.sql` | Tables `certifications`, `certification_sources` (le catalogue), `user_certifications`, `certification_advice`. |
 
 Les migrations sont **embarquées dans le binaire** et appliquées **automatiquement au démarrage** : rien à lancer
 à la main.
+
+### `crates/hublot-core/`, à côté du code
+
+| Fichier | Rôle |
+|---|---|
+| `data/*.csv` | Les certifications embarquées dans le binaire : le registre national et la liste mondiale de Hublot. |
+| `examples/refresh_certifications.rs` | Le petit outil qui régénère l'extrait du registre. |
 
 ### `crates/hublot-core/src/` — le métier
 
@@ -93,6 +101,7 @@ Les migrations sont **embarquées dans le binaire** et appliquées **automatique
 | `note.rs` | Note du journal de bord (dont `is_private`). |
 | `story.rs` | Histoire STAR de la mémoire de carrière. |
 | `skill.rs` | Compétences : la clé commune (`skill_key`), le suivi et le plan d'apprentissage ([guide des conseils](ADVICE_EXPLAINED.md)). |
+| `certification.rs` | Certifications : le catalogue, les choix de la personne, et l'empreinte qui dit si les conseils sont à refaire. |
 | `ai.rs` | Réglages IA renvoyés au frontend (fournisseur, fin de la clé, mode démo). |
 | `interview.rs` | Entretiens réels, simulations, tours, évaluation, progression. |
 | `dashboard.rs` | Forme de la réponse du tableau de bord. |
@@ -108,6 +117,7 @@ qui peuvent agrandir un compte passent en plus par `storage.rs`, qui les annule 
 | `users.rs`, `sessions.rs`, `profiles.rs` | Comptes, sessions, profils. |
 | `applications.rs`, `notes.rs`, `stories.rs` | Candidatures, notes, mémoire de carrière. |
 | `skills.rs` | Suivi des compétences : rassemble le profil, les réalisations, les annonces et les choix de la personne. |
+| `catalogue.rs`, `certifications.rs` | Le catalogue des certifications (commun à tous), et celles d'une personne. |
 | `ai_settings.rs` | Réglages IA et clé Gemini chiffrée. |
 | `real_interviews.rs`, `mock_interviews.rs` | Entretiens réels et simulations (avec leurs tours). |
 | `storage.rs` | La place occupée par un compte : 10 Mo de texte au plus. Au-delà, créer ou allonger répond `409 CONFLICT` ; lire, raccourcir, supprimer et exporter reste possible. |
@@ -125,7 +135,19 @@ qui peuvent agrandir un compte passent en plus par `storage.rs`, qui les annule 
 | `structured.rs` | La demande générique « consigne, données, schéma » : ajouter une fonction IA ne touche plus ni au trait, ni à Gemini, ni au mode démo. |
 | `service.rs` | Choix du fournisseur pour un utilisateur : sa clé Gemini, le mode démo, ou `409 AI_NOT_CONFIGURED`. |
 | `tasks.rs` | Les actions IA complètes : analyser une offre, extraire des histoires STAR. |
+| `certifications.rs` | Conseils de certifications, choisies dans le catalogue. |
 | `http.rs` | Client HTTPS partagé (rustls). |
+
+**`registry/`** : le catalogue des certifications, que le serveur tient à jour lui-même
+([guide des conseils](ADVICE_EXPLAINED.md), section 12).
+
+| Fichier | Rôle |
+|---|---|
+| `mod.rs` | La visite hebdomadaire du registre, et ce qui la fait renoncer. |
+| `lists.rs` | Les listes embarquées dans le binaire. |
+| `download.rs` | Le dernier export de data.gouv.fr : seulement en HTTPS, seulement ce site, taille bornée. |
+| `export.rs` | La lecture du zip, ligne par ligne. |
+| `shortlist.rs` | La présélection donnée à l'IA. |
 
 **`interview/`** : les simulations d'entretien.
 
@@ -141,18 +163,18 @@ qui peuvent agrandir un compte passent en plus par `storage.rs`, qui les annule 
 
 | Fichier | Rôle |
 |---|---|
-| `main.rs` | Démarrage : lit la configuration, se connecte à la base (avec plusieurs essais), applique les migrations, écoute sur le port 8080, s'arrête proprement sur Ctrl+C. |
+| `main.rs` | Démarrage : lit la configuration, se connecte à la base (avec plusieurs essais), applique les migrations, écoute sur le port 8080, s'arrête proprement sur Ctrl+C. En production, lance aussi la mise à jour hebdomadaire des certifications. |
 | `lib.rs` | Expose les modules pour que les tests construisent l'application exactement comme `main.rs`. |
 | `config.rs` | Lit et vérifie les variables d'environnement. Refuse de démarrer en production sans `ENCRYPTION_KEY`. N'affiche jamais un secret dans les logs. |
 | `state.rs` | `AppState` : pool PostgreSQL, configuration, service IA, client LinkedIn, clé de signature des cookies. |
-| `startup.rs` | Connexion à la base avec nouvelles tentatives, puis migrations. |
+| `startup.rs` | Connexion à la base avec nouvelles tentatives, migrations, puis certifications embarquées. |
 | `error.rs` | Le **seul** endroit qui associe un code d'erreur à un statut HTTP, et produit `{ "error": { code, message, details } }`. |
 | `gate.rs` | La file d'attente devant les opérations coûteuses : deux calculs Argon2 et deux exports à la fois, les autres attendent leur tour (10 s au plus, puis `429 RATE_LIMITED`). |
 | `extract.rs` | Extracteurs : `AuthUser` (session obligatoire), `JsonBody` (erreurs 422 qui nomment le champ), `QueryParams`, `ResourceId` (UUID invalide → 404). |
 | `session.rs` | Le cookie `hublot_session` (`HttpOnly`, `SameSite=Lax`, `Path=/`, `Secure` en production, 30 jours). |
 | `linkedin.rs` | Client OpenID Connect de LinkedIn (URL d'autorisation, échange du code, `id_token`, `userinfo`). |
 | `routes/mod.rs` | **La table de routage** : chaque URL du contrat et son handler ; limites de taille (1 Mo, 12 Mo pour l'audio), CORS, traces. |
-| `routes/*.rs` | Un fichier par groupe de routes : `system`, `auth`, `profile`, `account`, `linkedin`, `ai_settings`, `applications`, `notes`, `stories`, `real_interviews`, `mock_interviews`, `dashboard`, `stats`, `skills`. |
+| `routes/*.rs` | Un fichier par groupe de routes : `system`, `auth`, `profile`, `account`, `linkedin`, `ai_settings`, `applications`, `notes`, `stories`, `real_interviews`, `mock_interviews`, `dashboard`, `stats`, `skills`, `certifications`. |
 
 ### `crates/hublot-api/tests/` — les tests d'intégration
 
