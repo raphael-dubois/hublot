@@ -80,6 +80,7 @@ pub fn router(state: AppState) -> Router {
             "/api/applications",
             get(applications::list).post(applications::create),
         )
+        .route("/api/applications/facets", get(applications::facets))
         .route(
             "/api/applications/{id}",
             get(applications::get)
