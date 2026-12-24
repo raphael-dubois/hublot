@@ -18,18 +18,25 @@
 }
 
 .list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  margin: var(--space-1) 0 0;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
 
+/* Le statut reste à droite, même quand l'intitulé passe à la ligne. */
 .item {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: baseline;
-  justify-content: space-between;
-  gap: 0 var(--space-4);
+  gap: var(--space-4);
+}
+
+.link {
+  padding: var(--space-1) 0;
+}
+
+@media (pointer: coarse) {
+  .link {
+    padding: var(--space-3) 0;
+  }
 }

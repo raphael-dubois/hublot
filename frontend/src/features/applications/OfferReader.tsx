@@ -108,7 +108,7 @@ export function OfferReader({
     state = 'done';
     sentence = filledSentence(filledCount);
   } else if (offer !== '') {
-    sentence = 'Hublot peut remplir la suite.';
+    sentence = 'Hublot peut la lire.';
   }
   const canRead = offer !== '' && !tooLong && !upToDate && !reading.isPending && !reading.isError;
 
@@ -144,7 +144,7 @@ export function OfferReader({
           {sentence}
         </p>
         {canRead && (
-          <Button size="sm" variant="secondary" icon={<SparkIcon />} onClick={() => read(text)}>
+          <Button variant="secondary" icon={<SparkIcon />} onClick={() => read(text)}>
             Remplir le formulaire
           </Button>
         )}

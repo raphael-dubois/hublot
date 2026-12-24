@@ -29,7 +29,7 @@ export function SimilarApplications({ company, jobTitle, offerUrl }: SimilarAppl
           <ul className={styles.list}>
             {similar.map((application) => (
               <li key={application.id} className={styles.item}>
-                <Link to={`/app/applications/${application.id}`}>
+                <Link to={`/app/applications/${application.id}`} className={styles.link}>
                   {application.job_title}, {application.company}
                 </Link>
                 <StatusBadge status={application.status} />
