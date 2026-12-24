@@ -274,6 +274,28 @@ Un critère par ligne, son nom à gauche et ses choix à la suite, comme un regi
 
 La compatibilité, dans une liste : un hublot de 20 px où la mer monte avec le score, suivi du nombre. Une colonne se lit d'un coup d'œil, sans couleur de jugement (ni rouge ni vert).
 
+### L'horizon d'une nouvelle candidature (`<OfferReader>`)
+
+Au-dessus de l'horizon, l'annonce telle qu'elle est (Ciel) ; en dessous, la candidature (Papier). L'orbe est posée sur la ligne, comme un hublot. Elle réfléchit pendant la lecture, puis pose sa coche, et les champs s'éclairent (voir « Le surligneur »). À côté, Hublot dit une seule phrase, en Spectral :
+
+| Moment | Orbe | Phrase |
+|---|---|---|
+| Rien n'est collé | `idle` | « Collez l'annonce, Hublot remplit la suite. » |
+| Lecture | `thinking` | « Hublot lit l'annonce… » |
+| Champs remplis | `done` | « 5 champs remplis. Relisez-les avant d'enregistrer. » |
+| Texte pas encore lu | `idle` | « Hublot peut la lire. », avec « Remplir le formulaire » |
+| Échec | `error` | l'erreur et « Réessayer », puis « Vous pouvez aussi remplir à la main. » |
+
+- **Le champ prend le focus** à l'ouverture : il n'y a plus qu'à coller. La phrase garde sa hauteur d'un moment à l'autre, pour que les champs ne bougent pas.
+- **Sans clé Gemini**, la bande n'existe pas : le formulaire commence par l'entreprise et le poste.
+
+### Le surligneur (`filled` de `<Field>`)
+
+Quand Hublot remplit un champ à la place de la personne, il le surligne en Ciré doux, comme on surligne une annonce sur papier. C'est la mise en avant de l'écran : tout ce qui est surligné est à relire.
+
+- **Le trait** se pose de gauche à droite, une seule fois (`--dur-panel`). Le pictogramme de l'IA, à côté du libellé, dit la même chose sans la couleur ; un lecteur d'écran entend « Rempli par Hublot ».
+- **Il s'efface** dès que la personne modifie la valeur : elle est à elle, et Hublot n'y touche plus. Un champ déjà rempli à la main n'est jamais remplacé.
+
 ### Le logo, « La bulle »
 
 Une bulle de dialogue ronde, cerclée d'Encre, avec une petite queue arrondie en bas à gauche. Dans la bulle : un ciel Ciel, un soleil Ciré plus qu'à moitié levé sur un horizon droit, une mer en deux tons (Large, et un croissant Large profond à gauche qui donne la profondeur) et un reflet Papier allongé sous l'horizon, à droite. Le soleil levant dit « la suite de votre carrière », la bulle dit « on en parle » : Hublot est un lieu où l'on s'entraîne à parler.

@@ -78,7 +78,26 @@ Livré par l'issue #83.
 
 ## 7. Coller une annonce
 
-Livré par l'issue #84.
+Une nouvelle candidature commence par l'annonce. On la colle, Hublot remplit l'entreprise, le poste, le contrat, le lieu, le télétravail et le salaire ; la personne relit, puis enregistre.
+
+```
+ texte collé ──► POST /applications/extract ──► champs surlignés ──► relecture ──► enregistrement
+                                                       │
+                                                       └──► GET /applications/similar ──► « déjà suivie ? »
+```
+
+**La lecture** (`ai/offer_reading.rs`). L'IA reçoit le texte de l'annonce, et rien d'autre sur la personne. Rien n'est enregistré. Ce que l'annonce ne dit pas vaut `null` : le schéma l'autorise partout, sinon l'IA serait obligée d'inventer. Sa réponse est ensuite vérifiée (`OfferDraft::clean`) : un contrat inconnu, une adresse web ou un salaire sans montant laissent le champ vide. En mode démo, `offer_reading/demo.rs` retrouve de vraies valeurs avec quelques mots courants (« chez », « Lieu : », « CDI », « k€ »).
+
+**Ce que Hublot a le droit d'écrire** (`useAutoFill.ts`). Un champ vide, ou encore tel qu'il l'a rempli. Une valeur tapée n'est jamais remplacée, même pendant la lecture ; une seconde annonce remplace ce que la première avait rempli. Le surlignage s'efface dès que la personne modifie la valeur.
+
+**La même offre, deux fois** (`domain/similar.rs`). Deux candidatures se ressemblent si elles ont la même adresse, ou la même entreprise et un intitulé proche. Les intitulés se comparent mot à mot, sans accent, genre, pluriel, « H/F » ni « CDI » : tous les mots de l'un doivent être dans l'autre, et il en faut au moins deux. « Développeur backend » ressemble à « Développeuse back-end Rust (H/F) », pas à « Développeur mobile ». L'alerte informe, avec un lien ; elle n'empêche jamais d'enregistrer.
+
+Les pièges :
+
+- **Coller ne prévient pas toujours.** Sur un téléphone, le clavier insère lui-même le presse-papiers, sans événement `paste`. On mesure donc le texte arrivé d'un coup (`arrivedAtOnce`) : moins de 80 caractères, c'est un nom ou un titre.
+- **Un lien n'est pas une annonce.** Hublot n'ouvre pas les pages. Un lien collé rejoint son champ, donne la source (LinkedIn, Indeed, Welcome to the Jungle), et Hublot redemande le texte.
+- **Des adresses qui changent à chaque visite.** Les paramètres de suivi (`utm_*`, `trackingId` de LinkedIn) ne comptent pas. La page d'accueil d'un site non plus : elle est commune à toutes ses annonces.
+- **Deux fois la même règle.** Le backend simulé la refait (`mocks/features/offerReading.ts`). Ses tests et ceux de Rust ont les mêmes exemples : une règle se change des deux côtés.
 
 ## 8. Messages prêts à envoyer
 

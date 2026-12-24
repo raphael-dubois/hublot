@@ -16,6 +16,7 @@ pub mod note;
 pub mod profile;
 pub mod saved_filter;
 pub mod serde_ext;
+pub mod similar;
 pub mod skill;
 pub mod story;
 pub mod user;

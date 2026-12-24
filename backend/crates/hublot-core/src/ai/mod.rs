@@ -18,6 +18,7 @@
 //! Sous-modules :
 //! - [`context`] : construction du contexte de personnalisation ;
 //! - [`cv_reading`] : lecture d'un CV en PDF, pour remplir le profil ;
+//! - [`offer_reading`] : lecture d'une annonce collée ;
 //! - [`prompts`] : prompts système (fichiers `prompts/fr` et `prompts/en`) ;
 //! - [`reply_guard`] : filet de sécurité sur les réponses de l'assistant ;
 //! - [`schema`] : schémas JSON des sorties structurées ;
@@ -33,6 +34,7 @@ pub mod cv_reading;
 pub mod gemini;
 pub mod http;
 pub mod mock;
+pub mod offer_reading;
 pub mod prompts;
 pub mod reply_guard;
 pub mod routing;

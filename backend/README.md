@@ -216,6 +216,7 @@ Les énumérations du contrat sont stockées en `text` avec une contrainte `CHEC
 | `tests/applications.rs` | CRUD complet, PATCH partiel avec `null`, filtres, recherche, tris, pagination, notes détachées à la suppression |
 | `tests/application_filters.rs` | chaque filtre et leurs combinaisons, recherche sans accents, tris, forme légère, total de chaque page, facettes, `422` sur le paramètre fautif, isolation |
 | `tests/saved_filters.rs` | enregistrer, renommer, supprimer ; critères relus comme ceux de la liste ; 20 au plus, un par nom ; compte plein, export, suppression du compte, isolation |
+| `tests/offer_reading.rs` | annonce collée lue sans rien enregistrer, texte refusé avant tout appel à l'IA, `409` sans clé ; candidatures semblables (forme exacte du contrat, isolation, cinq au plus) |
 | `tests/notes.rs` | CRUD, valeurs par défaut, filtres, tri, lien interdit vers la candidature d'un autre utilisateur |
 | `tests/storage_limit.rs` | compte plein : `409` à la création et à l'ajout de texte, même avec des requêtes simultanées ; raccourcir, supprimer et exporter reste possible ; aucun appel à l'IA |
 | `tests/dashboard.rs` | compteurs par statut, relances dues, notes de la semaine |

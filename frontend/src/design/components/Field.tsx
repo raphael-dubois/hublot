@@ -6,6 +6,7 @@
  */
 import { type ComponentProps, type ReactNode, useId } from 'react';
 import styles from './Field.module.css';
+import { SparkIcon } from './icons';
 
 export interface ControlProps {
   id: string;
@@ -26,6 +27,8 @@ interface FieldProps {
   optional?: boolean;
   /** Masque le libellé visuellement (il reste lu par les lecteurs d'écran). */
   hideLabel?: boolean;
+  /** Valeur remplie par Hublot, à relire : surlignée tant que la personne n'y touche pas. */
+  filled?: boolean;
   className?: string;
   children: (control: ControlProps) => ReactNode;
 }
@@ -38,18 +41,21 @@ export function Field({
   required,
   optional,
   hideLabel,
+  filled,
   className,
   children,
 }: FieldProps) {
   const id = useId();
+  const filledId = filled ? `${id}-filled` : undefined;
   const hintId = hint ? `${id}-hint` : undefined;
   const errorId = error ? `${id}-error` : undefined;
-  const describedBy = [hintId, errorId].filter(Boolean).join(' ') || undefined;
+  const describedBy = [filledId, hintId, errorId].filter(Boolean).join(' ') || undefined;
 
   return (
     <div
       className={[styles.field, className].filter(Boolean).join(' ')}
       data-invalid={error ? true : undefined}
+      data-filled={filled || undefined}
     >
       <div className={styles.labelRow}>
         <label htmlFor={id} className={hideLabel ? 'visually-hidden' : styles.label}>
@@ -57,6 +63,12 @@ export function Field({
           {required && <span className={styles.mention}> (obligatoire)</span>}
           {optional && <span className={styles.mention}> (facultatif)</span>}
         </label>
+        {filled && (
+          <span id={filledId} className={styles.mark}>
+            <SparkIcon size={14} />
+            <span className="visually-hidden">Rempli par Hublot</span>
+          </span>
+        )}
         {info}
       </div>
       {children({ id, 'aria-describedby': describedBy, 'aria-invalid': error ? true : undefined })}
