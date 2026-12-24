@@ -47,14 +47,14 @@ const LAUNCHER_CASES: readonly {
   hover?: AssistantMotion['hover'];
   readySignal?: AssistantMotion['ready'];
 }[] = [
-  { label: 'Repos : respiration' },
-  { label: 'Survol : éveil (application)', preview: 'hover', hover: 'wake' },
+  { label: 'Repos : le soleil sur l’horizon' },
+  { label: 'Survol : le soleil se lève (application)', preview: 'hover', hover: 'wake' },
   { label: 'Survol : écoute', preview: 'hover', hover: 'listen' },
   { label: 'Survol : envol', preview: 'hover', hover: 'lift' },
   { label: 'Focus clavier', preview: 'focus' },
   { label: 'Hublot répond, fenêtre fermée', state: 'speaking', busy: true },
   ...READY_SIGNALS.filter(({ id }) => id !== 'none').map(({ id, label }) => ({
-    label: `Réponse prête : ${label.toLowerCase()}`,
+    label: `Réponse prête : ${label.toLowerCase()}${id === APP_MOTION.ready ? ' (application)' : ''}`,
     ready: true,
     readySignal: id,
   })),
@@ -185,7 +185,7 @@ function SpeakingBox() {
     streaming ? { pending: { question: SAMPLE_QUESTION, answer: text } } : { messages: HISTORY },
     getLevel,
   );
-  return <PanelBox chat={chat} caption="Réponse en flux : mots en fondu, trait au bout" />;
+  return <PanelBox chat={chat} caption="Réponse en flux : mots en fondu, petite aube au bout" />;
 }
 
 export function PhaseGallery() {
@@ -206,7 +206,7 @@ export function PhaseGallery() {
         />
         <PanelBox
           chat={stillChat('thinking', { pending: { question: SAMPLE_QUESTION, answer: '' } })}
-          caption="Jusqu'au premier mot : orbe et pastille"
+          caption="Jusqu'au premier mot : la lumière fait le tour du cadre"
         />
         <SpeakingBox />
         <PanelBox
@@ -218,7 +218,7 @@ export function PhaseGallery() {
             pending: { question: SAMPLE_QUESTION, answer: 'Un message court suffit :' },
             error: new Error('Gemini ne répond pas pour le moment.'),
           })}
-          caption="Échec : l'orbe fait « non »"
+          caption="Échec : le soleil rougit et s'enfonce"
         />
         <PanelBox chat={stillChat('idle', {})} caption="Sans clé Gemini" needsKey />
       </ul>

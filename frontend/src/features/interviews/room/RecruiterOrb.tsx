@@ -1,11 +1,11 @@
 /**
- * Le recruteur à l'écran : son orbe (son tempérament, les étincelles de son
- * heure) et, sous elle, une courte étiquette en pastille (« À vous »,
- * « Lecture de votre réponse »), comme dans Claude Duet.
+ * Le recruteur à l'écran : son orbe (son tempérament, le soleil de son heure)
+ * et, sous elle, une courte ligne en italique (« À vous », « Lecture de votre
+ * réponse »).
  *
- * Tout est décoratif : l'orbe et l'étiquette sont masquées aux lecteurs
+ * Tout est décoratif : l'orbe et la ligne sont masquées aux lecteurs
  * d'écran, et l'appelant annonce l'état en phrase complète dans une région
- * `aria-live`. L'étiquette garde son dernier texte le temps de s'effacer.
+ * `aria-live`. La ligne garde son dernier texte le temps de s'effacer.
  */
 import { useState } from 'react';
 import { Orb } from '../../../components/Orb';

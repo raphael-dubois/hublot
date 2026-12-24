@@ -40,15 +40,14 @@
   flex: 1;
 }
 
-/* La coche ou le trait d'erreur, centré sur la première ligne du message. */
+/* La coche ou l'orbe de l'erreur, centrée sur la première ligne du message. */
 .sign {
   margin-top: 0.15rem;
   color: var(--on-solid);
 }
 
 .toast[data-tone='error'] .sign {
-  margin-top: 0.45rem;
-  color: var(--port-soft);
+  margin-top: 0;
 }
 
 .close {

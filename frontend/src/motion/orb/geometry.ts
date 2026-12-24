@@ -1,26 +1,44 @@
 /**
- * Proportions de l'orbe, en unités du viewBox (de -100 à 100). Elles
- * reprennent celles du compagnon de Claude Duet : un disque de fond à peine
- * visible, une forme d'un tiers de son diamètre, un trait deux fois plus large
- * que la forme.
+ * Proportions de l'orbe, en unités du viewBox (de -100 à 100), et ce qui
+ * change avec sa taille à l'écran : plus elle est grande, plus le trait est
+ * fin ; toute petite, elle se réduit à l'essentiel.
  */
+import { clamp } from '../math';
 
-export const ORB_VIEWBOX = '-100 -100 200 200';
-export const ORB_VIEW_SIZE = 200;
+/** `stage` : de l'air autour du cadre (la salle) ; `tight` : le cadre remplit la boîte. */
+export type OrbFit = 'stage' | 'tight';
 
-/** Disque de fond. */
-export const DISC_RADIUS = 96;
-/** Rayon de la forme au repos. */
-export const BLOB_RADIUS = 34;
-/** Demi-largeur du trait au repos. */
-export const LINE_HALF_WIDTH = 64;
-/** Épaisseur du trait à grande taille. */
-export const STROKE_WIDTH = 7.5;
-/** Épaisseur minimale à l'écran, en pixels : le trait reste lisible en petit. */
-export const MIN_STROKE_PX = 1.75;
+const HALF_VIEW: Record<OrbFit, number> = { stage: 100, tight: 70 };
 
-/** Épaisseur du trait (unités du viewBox) pour une orbe de `size` pixels. */
-export function strokeWidthFor(size: number): number {
-  if (!(size > 0)) return STROKE_WIDTH;
-  return Math.max(STROKE_WIDTH, (MIN_STROKE_PX * ORB_VIEW_SIZE) / size);
+/** Rayon du cadre. */
+export const FRAME_RADIUS = 62;
+
+/** Diamètre du cadre à l'écran, en pixels, pour une orbe de `size` pixels. */
+export function frameDiameter(size: number, fit: OrbFit): number {
+  return (size * FRAME_RADIUS) / HALF_VIEW[fit];
+}
+
+export function orbViewBox(fit: OrbFit): string {
+  const half = HALF_VIEW[fit];
+  return `${-half} ${-half} ${2 * half} ${2 * half}`;
+}
+
+export interface OrbDetail {
+  /** Nombre de lignes d'eau, horizon compris. */
+  lines: number;
+  /** Épaisseur d'un trait de `width` unités, jamais trop fine pour l'écran. */
+  hair: (width: number) => number;
+}
+
+/** Le plus grand nombre de lignes d'eau. */
+export const MAX_WATER_LINES = 7;
+
+export function orbDetail(size: number, fit: OrbFit): OrbDetail {
+  const px = size > 0 ? size : 1;
+  const scale = px / (2 * HALF_VIEW[fit]);
+  const frame = frameDiameter(px, fit);
+  const lines = frame >= 90 ? MAX_WATER_LINES : frame >= 40 ? 5 : frame >= 22 ? 3 : 2;
+  const minPx = frame >= 90 ? 1.15 : frame >= 25 ? 1.25 : 1.35;
+  const finer = clamp(Math.pow(118 / frame, 0.45), 0.5, 1);
+  return { lines, hair: (width) => Math.max(width * finer, minPx / scale) };
 }

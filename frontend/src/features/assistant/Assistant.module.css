@@ -89,7 +89,10 @@
   opacity: 0;
 }
 
-/* « Horizon » : la ligne d'où s'ouvre le panneau. */
+/*
+ * « Horizon » : la ligne d'où s'ouvre le panneau, à la hauteur de l'orbe
+ * repliée (`panelTransitions`), avec un éclat de Ciré là où elle se tenait.
+ */
 .horizon {
   position: absolute;
   top: 50%;
@@ -98,10 +101,10 @@
   z-index: 2;
   height: 2px;
   margin-top: -1px;
-  background: var(--sea);
+  background: linear-gradient(90deg, var(--sea) 72%, var(--cire) 90%, var(--sea));
   opacity: 0;
   pointer-events: none;
-  transform-origin: 100% 50%;
+  transform-origin: 90% 50%;
 }
 
 /* --- Panneau -------------------------------------------------------------- */
@@ -259,7 +262,7 @@
 
 /*
  * L'orbe de la conversation (56 px), au-dessus de la dernière réponse :
- * assez grande pour que ses états se lisent (boucles, dédoublement, coche).
+ * assez grande pour que ses états se lisent. Ce qui l'accompagne se pose à côté.
  */
 .liveRow {
   display: flex;
@@ -268,15 +271,13 @@
 
 .liveOrb {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-1);
-  margin-left: -6px;
+  align-items: center;
+  gap: var(--space-3);
+  margin-left: -3px;
 }
 
-/* L'étiquette en pastille sous l'orbe pendant la réflexion, comme chez Duet. */
+/* Studio : l'étiquette en pastille pendant la réflexion. */
 .pill {
-  margin-left: 6px;
   padding: 0.125rem var(--space-3);
   border-radius: var(--radius-pill);
   background: var(--sky);
@@ -286,11 +287,11 @@
 }
 
 .liveOrb .thinking {
-  margin-left: 6px;
+  font-size: var(--step-1);
+  animation: pill-in var(--dur-panel) var(--ease-tide) both;
 }
 
 .thinkingGlyph {
-  margin-left: 8px;
   color: var(--sea);
 }
 
@@ -312,11 +313,11 @@
   }
 }
 
-/* … et un petit trait ondule au bout du texte (pas un curseur qui clignote). */
-.quill {
-  margin-left: 0.2em;
-  color: var(--sea);
-  vertical-align: 0.05em;
+/* … et une petite aube suit le bout du texte (pas un curseur qui clignote). */
+svg.quill {
+  display: inline-block;
+  margin: -0.4em 0 -0.4em 0.25em;
+  vertical-align: -0.1em;
 }
 
 .error {
@@ -339,7 +340,7 @@
 .welcomeLogo {
   display: grid;
   justify-items: start;
-  margin-left: -6px;
+  margin-left: -4px;
   line-height: 0;
 }
 
@@ -348,8 +349,8 @@
 }
 
 /*
- * Accueil animé, une fois par ouverture : l'orbe salue (variante « Bonjour »,
- * environ 1,9 s), puis la salutation, puis les questions, une à une.
+ * Accueil animé, une fois par ouverture : l'orbe se dessine (variante
+ * « Bonjour », environ 1,8 s), puis la salutation, puis les questions, une à une.
  */
 .welcome[data-animate] > :is(.greeting, .voice) {
   animation: welcome-in 480ms var(--ease-tide) both;
@@ -543,6 +544,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .pill,
+  .liveOrb .thinking,
   .word,
   .welcome[data-animate] > *,
   .welcome[data-animate] .suggestions li,
