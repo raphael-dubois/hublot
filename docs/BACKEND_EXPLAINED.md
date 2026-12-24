@@ -103,6 +103,7 @@ Les migrations sont **embarquées dans le binaire** et appliquées **automatique
 | `saved_filter.rs` | Filtre enregistré sous un nom. |
 | `note.rs` | Note du journal de bord (dont `is_private`). |
 | `story.rs` | Histoire STAR de la mémoire de carrière. |
+| `similar.rs` | Candidatures semblables : reconnaître une annonce déjà suivie, malgré une autre écriture ([guide des conseils](ADVICE_EXPLAINED.md)). |
 | `skill.rs` | Compétences : la clé commune (`skill_key`), le suivi et le plan d'apprentissage ([guide des conseils](ADVICE_EXPLAINED.md)). |
 | `certification.rs` | Certifications : le catalogue, les choix de la personne, et l'empreinte qui dit si les conseils sont à refaire. |
 | `ai.rs` | Réglages IA renvoyés au frontend (fournisseur, fin de la clé, mode démo). |
@@ -119,6 +120,7 @@ qui peuvent agrandir un compte passent en plus par `storage.rs`, qui les annule 
 | `pg_types.rs` | Explique à SQLx comment lire et écrire nos énumérations stockées en `text`. |
 | `users.rs`, `sessions.rs`, `profiles.rs` | Comptes, sessions, profils. |
 | `applications.rs`, `notes.rs`, `stories.rs` | Candidatures, notes, mémoire de carrière. |
+| `similar.rs` | Candidatures qui semblent viser la même annonce, au plus cinq. |
 | `skills.rs` | Suivi des compétences : rassemble le profil, les réalisations, les annonces et les choix de la personne. |
 | `catalogue.rs`, `certifications.rs` | Le catalogue des certifications (commun à tous), et celles d'une personne. |
 | `saved_filters.rs` | Filtres enregistrés : 20 par compte, un seul par nom. |
@@ -138,6 +140,7 @@ qui peuvent agrandir un compte passent en plus par `storage.rs`, qui les annule 
 | `schema.rs` | Les schémas JSON que Gemini doit respecter. |
 | `cv_reading.rs` | La lecture d'un CV en PDF : la demande à Gemini et le nettoyage du profil proposé ([guide des conseils](ADVICE_EXPLAINED.md)). |
 | `structured.rs` | La demande générique « consigne, données, schéma » : ajouter une fonction IA ne touche plus ni au trait, ni à Gemini, ni au mode démo. |
+| `offer_reading.rs`, `offer_reading/demo.rs` | Lecture d'une annonce collée et vérification de la réponse ; lecture simulée du mode démo. |
 | `service.rs` | Choix du fournisseur pour un utilisateur : sa clé Gemini, le mode démo, ou `409 AI_NOT_CONFIGURED`. |
 | `tasks.rs` | Les actions IA complètes : analyser une offre, extraire des histoires STAR. |
 | `certifications.rs` | Conseils de certifications, choisies dans le catalogue. |
@@ -180,7 +183,7 @@ qui peuvent agrandir un compte passent en plus par `storage.rs`, qui les annule 
 | `session.rs` | Le cookie `hublot_session` (`HttpOnly`, `SameSite=Lax`, `Path=/`, `Secure` en production, 30 jours). |
 | `linkedin.rs` | Client OpenID Connect de LinkedIn (URL d'autorisation, échange du code, `id_token`, `userinfo`). |
 | `routes/mod.rs` | **La table de routage** : chaque URL du contrat et son handler ; limites de taille (1 Mo, 12 Mo pour l'audio, 6 Mo pour un CV), CORS, traces. |
-| `routes/*.rs` | Un fichier par groupe de routes : `system`, `auth`, `profile`, `profile_import`, `account`, `linkedin`, `ai_settings`, `applications`, `notes`, `stories`, `real_interviews`, `mock_interviews`, `dashboard`, `stats`, `skills`, `certifications`, `saved_filters`. |
+| `routes/*.rs` | Un fichier par groupe de routes : `system`, `auth`, `profile`, `profile_import`, `account`, `linkedin`, `ai_settings`, `applications`, `notes`, `stories`, `real_interviews`, `mock_interviews`, `dashboard`, `stats`, `skills`, `certifications`, `saved_filters`, `offer_reading`. |
 
 ### `crates/hublot-api/tests/` — les tests d'intégration
 
