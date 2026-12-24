@@ -56,7 +56,7 @@ Le backend est un **workspace Cargo** avec deux « crates » (paquets Rust) :
 | `Cargo.toml` | Déclare le workspace et centralise les versions des dépendances. |
 | `Cargo.lock` | Versions exactes installées (builds reproductibles, `--locked` en CI). |
 | `.env.example` | Toutes les variables d'environnement, commentées en français. À copier en `.env`. |
-| `Dockerfile` | Image de l'API en deux étapes : compilation avec Rust, puis image Debian minimale avec le binaire seul. |
+| `Dockerfile` | Image de l'API en deux étapes : compilation avec Rust, puis image Debian minimale avec le binaire seul. Un réglage (`MALLOC_MMAP_THRESHOLD_`) rend la mémoire des gros envois au système dès qu'ils sont traités (piège 15). |
 | `.dockerignore` | N'envoie ni `target/` ni `.env` à Docker. |
 | `README.md` | Lancement, variables, tests, architecture, schéma de la base. |
 | `migrations/0001_init.sql` | Tables `users`, `sessions`, `profiles`. |
@@ -344,3 +344,10 @@ Claude, et la façon dont ils ont été corrigés.
     l'envoi, dans la limite de 12 Mio de la route, avant de répondre. Le test sur un vrai port TCP, avec de petits
     tampons, échouait sur l'ancien code (« Broken pipe ») ; les tests en mémoire (`oneshot`) ne pouvaient pas le
     voir.
+15. **Une mémoire plafonnée sans avoir été mesurée.** Pour protéger le Raspberry Pi, un plafond de 512 Mo avait été
+    proposé sur le conteneur de l'API. Mesure faite, 30 réponses orales de 3 minutes envoyées ensemble en demandent
+    plus de 600 : Linux aurait tué l'API en pleine séance, et toutes les réponses avec elle. Le plafond a été
+    abandonné, et la consommation réduite à la source. nginx ne garde plus les envois dans son `/tmp`, qui est en
+    mémoire. L'API rend au système la place des gros blocs dès qu'ils ne servent plus : par défaut, la bibliothèque
+    C (glibc) la garde pour elle, et l'API restait à plusieurs centaines de Mo après une séance. Règle retenue :
+    mesurer l'usage principal avant de fixer une limite.
