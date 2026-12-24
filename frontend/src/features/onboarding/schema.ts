@@ -5,6 +5,9 @@
 import { z } from 'zod';
 import type {
   ContractType,
+  CurrentJob,
+  Education,
+  Experience,
   ExperienceLevel,
   Language,
   Profile,
@@ -19,12 +22,15 @@ const monthMessage = 'Mois attendu au format AAAA-MM.';
 
 /**
  * Limites du profil, identiques à celles de l'API (contrat, objet `Profile`) :
- * un profil accepté ici n'est jamais refusé par le serveur.
+ * un profil accepté ici n'est jamais refusé par le serveur, et un CV lu par
+ * l'API est toujours accepté ici.
  */
 export const PROFILE_LIMITS = {
-  /** Intitulé, entreprise, diplôme, établissement. */
+  /** Intitulé, entreprise, diplôme, établissement, poste visé, lieu. */
   shortText: 200,
-  /** Expériences ou formations au maximum. */
+  /** Présentation, et description d'une expérience. */
+  longText: 5000,
+  /** Compétences, expériences ou formations au maximum. */
   maxItems: 50,
   /** Caractères par compétence. */
   skillLength: 80,
@@ -33,17 +39,20 @@ export const PROFILE_LIMITS = {
 } as const;
 const shortTextMessage = `${PROFILE_LIMITS.shortText} caractères au maximum.`;
 const shortText = () => z.string().trim().max(PROFILE_LIMITS.shortText, shortTextMessage);
+const longText = () =>
+  z.string().trim().max(PROFILE_LIMITS.longText, '5 000 caractères au maximum.');
 
 const experienceSchema = z
   .object({
     title: shortText().min(1, "Indiquez l'intitulé du poste."),
-    company: shortText().min(1, "Indiquez l'entreprise."),
-    start_date: z.string().regex(MONTH, monthMessage),
+    company: shortText(),
+    start_date: z.union([z.literal(''), z.string().regex(MONTH, monthMessage)]),
     ongoing: z.boolean(),
     end_date: z.string(),
-    description: z.string().max(1000, '1 000 caractères au maximum.'),
+    description: longText(),
   })
   .superRefine((value, ctx) => {
+    // Pour l'API, un poste sans mois de fin est en cours.
     if (!value.ongoing && !MONTH.test(value.end_date)) {
       ctx.addIssue({
         code: 'custom',
@@ -55,7 +64,7 @@ const experienceSchema = z
 
 const educationSchema = z.object({
   degree: shortText().min(1, 'Indiquez le diplôme.'),
-  school: shortText().min(1, "Indiquez l'établissement."),
+  school: shortText(),
   year: z
     .string()
     .trim()
@@ -77,12 +86,12 @@ export const onboardingSchema = z
       .max(80, '80 caractères au maximum.'),
     situation: z.enum(SITUATIONS as [Situation, ...Situation[]]),
     contract_types: z.array(z.enum(CONTRACT_TYPES as [ContractType, ...ContractType[]])),
-    target_role: z.string().trim().max(120, '120 caractères au maximum.'),
+    target_role: shortText(),
     experience_level: z.union([
       z.enum(EXPERIENCE_LEVELS as [ExperienceLevel, ...ExperienceLevel[]]),
       z.literal(''),
     ]),
-    location: z.string().trim().max(120, '120 caractères au maximum.'),
+    location: shortText(),
     interview_language: z.enum(LANGUAGES as [Language, ...Language[]]),
     current_job: z.object({
       title: shortText(),
@@ -92,7 +101,7 @@ export const onboardingSchema = z
     experiences: z.array(experienceSchema),
     education: z.array(educationSchema),
     skills: z.array(z.string()),
-    summary: z.string().max(2000, '2 000 caractères au maximum.'),
+    summary: longText(),
   })
   .superRefine((value, ctx) => {
     if (value.situation !== 'employed') return;
@@ -102,13 +111,7 @@ export const onboardingSchema = z
         path: ['current_job', 'title'],
         message: 'Indiquez votre poste actuel.',
       });
-    if (!value.current_job.company)
-      ctx.addIssue({
-        code: 'custom',
-        path: ['current_job', 'company'],
-        message: 'Indiquez votre entreprise.',
-      });
-    if (!MONTH.test(value.current_job.since))
+    if (value.current_job.since && !MONTH.test(value.current_job.since))
       ctx.addIssue({ code: 'custom', path: ['current_job', 'since'], message: monthMessage });
   });
 
@@ -116,11 +119,15 @@ export type OnboardingValues = z.infer<typeof onboardingSchema>;
 
 export type StepId = 'welcome' | 'cap' | 'background' | 'ai' | 'summary';
 
+/**
+ * La clé Gemini vient tôt : elle permet de lire le CV, qui remplit ensuite le
+ * parcours et le cap.
+ */
 export const STEPS: { id: StepId; label: string }[] = [
   { id: 'welcome', label: 'Bienvenue' },
-  { id: 'cap', label: 'Cap' },
-  { id: 'background', label: 'Parcours' },
   { id: 'ai', label: 'Votre IA' },
+  { id: 'background', label: 'Parcours' },
+  { id: 'cap', label: 'Cap' },
   { id: 'summary', label: 'Récapitulatif' },
 ];
 
@@ -149,6 +156,32 @@ export function stepOfField(field: string): StepId {
   return found?.[0] ?? 'welcome';
 }
 
+// Seuls les intitulés et les diplômes sont garantis par l'API : tout le reste
+// peut valoir `null` et devient un champ vide.
+
+export function toExperienceFields(e: Experience): OnboardingValues['experiences'][number] {
+  return {
+    title: e.title,
+    company: e.company ?? '',
+    start_date: e.start_date ?? '',
+    ongoing: e.end_date === null,
+    end_date: e.end_date ?? '',
+    description: e.description ?? '',
+  };
+}
+
+export function toEducationFields(e: Education): OnboardingValues['education'][number] {
+  return {
+    degree: e.degree,
+    school: e.school ?? '',
+    year: e.year === null ? '' : String(e.year),
+  };
+}
+
+export function toJobFields(job: CurrentJob | null | undefined): OnboardingValues['current_job'] {
+  return { title: job?.title ?? '', company: job?.company ?? '', since: job?.since ?? '' };
+}
+
 /** Valeurs initiales à partir du profil existant et du compte. */
 export function toFormValues(profile: Profile | undefined, user: User): OnboardingValues {
   return {
@@ -159,26 +192,9 @@ export function toFormValues(profile: Profile | undefined, user: User): Onboardi
     experience_level: profile?.experience_level ?? '',
     location: profile?.location ?? '',
     interview_language: profile?.interview_language ?? 'fr',
-    // Seuls les intitulés et les diplômes sont garantis par l'API : tout
-    // le reste peut valoir `null` et devient un champ vide.
-    current_job: {
-      title: profile?.current_job?.title ?? '',
-      company: profile?.current_job?.company ?? '',
-      since: profile?.current_job?.since ?? '',
-    },
-    experiences: (profile?.experiences ?? []).map((e) => ({
-      title: e.title,
-      company: e.company ?? '',
-      start_date: e.start_date ?? '',
-      ongoing: e.end_date === null,
-      end_date: e.end_date ?? '',
-      description: e.description ?? '',
-    })),
-    education: (profile?.education ?? []).map((e) => ({
-      degree: e.degree,
-      school: e.school ?? '',
-      year: e.year === null ? '' : String(e.year),
-    })),
+    current_job: toJobFields(profile?.current_job),
+    experiences: (profile?.experiences ?? []).map(toExperienceFields),
+    education: (profile?.education ?? []).map(toEducationFields),
     skills: profile?.skills ?? [],
     summary: profile?.summary ?? '',
   };
@@ -197,23 +213,23 @@ export function toProfileInput(values: OnboardingValues): ProfileInput {
     skills: values.skills,
     experiences: values.experiences.map((e) => ({
       title: e.title.trim(),
-      company: e.company.trim(),
-      start_date: e.start_date,
+      company: orNull(e.company),
+      start_date: orNull(e.start_date),
       end_date: e.ongoing ? null : e.end_date,
       description: orNull(e.description),
     })),
     education: values.education.map((e) => ({
       degree: e.degree.trim(),
-      school: e.school.trim(),
+      school: orNull(e.school),
       year: e.year ? Number(e.year) : null,
     })),
     summary: orNull(values.summary),
     current_job:
       values.situation === 'employed'
         ? {
-            title: values.current_job.title,
-            company: values.current_job.company,
-            since: values.current_job.since,
+            title: values.current_job.title.trim(),
+            company: orNull(values.current_job.company),
+            since: orNull(values.current_job.since),
           }
         : null,
     interview_language: values.interview_language,

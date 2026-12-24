@@ -4,7 +4,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './client';
 import { queryKeys } from './keys';
-import type { AccountPatch, Profile, ProfileInput, User } from './types';
+import type { AccountPatch, Profile, ProfileDraft, ProfileInput, User } from './types';
 
 export function useProfile() {
   return useQuery({
@@ -21,8 +21,22 @@ export function useSaveProfile() {
     onSuccess: (profile) => {
       queryClient.setQueryData(queryKeys.profile, profile);
       void queryClient.invalidateQueries({ queryKey: queryKeys.dashboard });
+      // Le suivi des compétences part du profil.
+      void queryClient.invalidateQueries({ queryKey: queryKeys.skills });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.certifications });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.priorities });
     },
   });
+}
+
+/**
+ * `POST /api/profile/import` : un profil proposé d'après un CV en PDF. Rien
+ * n'est enregistré, et interrompre la requête arrête aussi la lecture.
+ */
+export function importCv(file: File, signal?: AbortSignal): Promise<ProfileDraft> {
+  const form = new FormData();
+  form.append('file', file);
+  return api.postForm<ProfileDraft>('/profile/import', form, { signal });
 }
 
 export function useUpdateAccount() {

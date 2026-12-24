@@ -1,6 +1,6 @@
 /**
- * Étape 5 : récapitulatif avant l'enregistrement, avec un retour possible
- * vers chaque étape.
+ * Étape « Récapitulatif » avant l'enregistrement, avec un retour possible vers
+ * chaque étape.
  */
 import { useFormContext } from 'react-hook-form';
 import { useAiSettings } from '../../../api/ai';
@@ -26,6 +26,11 @@ function Row({ label, value }: { label: string; value: string }) {
       <dd>{value || <span className={styles.muted}>Non renseigné</span>}</dd>
     </div>
   );
+}
+
+/** Relie par des virgules ce qui est renseigné. */
+function joined(...parts: string[]): string {
+  return parts.filter(Boolean).join(', ');
 }
 
 export function SummaryStep({ onEdit }: SummaryStepProps) {
@@ -70,11 +75,11 @@ export function SummaryStep({ onEdit }: SummaryStepProps) {
           {v.situation === 'employed' && (
             <Row
               label="Poste actuel"
-              value={
-                v.current_job.title
-                  ? `${v.current_job.title}, ${v.current_job.company}${v.current_job.since ? `, depuis ${formatMonth(v.current_job.since)}` : ''}`
-                  : ''
-              }
+              value={joined(
+                v.current_job.title,
+                v.current_job.company,
+                v.current_job.since && `depuis ${formatMonth(v.current_job.since)}`,
+              )}
             />
           )}
           <Row
@@ -103,11 +108,13 @@ export function SummaryStep({ onEdit }: SummaryStepProps) {
         <dl>
           <Row
             label="Expériences"
-            value={v.experiences.map((e) => `${e.title} chez ${e.company}`).join(' ; ')}
+            value={v.experiences
+              .map((e) => (e.company ? `${e.title} chez ${e.company}` : e.title))
+              .join(' ; ')}
           />
           <Row
             label="Formations"
-            value={v.education.map((e) => `${e.degree}, ${e.school}`).join(' ; ')}
+            value={v.education.map((e) => joined(e.degree, e.school)).join(' ; ')}
           />
           <Row label="Compétences" value={v.skills.join(', ')} />
         </dl>
