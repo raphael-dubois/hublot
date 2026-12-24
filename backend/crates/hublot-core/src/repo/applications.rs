@@ -1,11 +1,22 @@
 //! Table `applications` : candidatures, toujours filtrées par `user_id`.
+//!
+//! Trois colonnes sont calculées par PostgreSQL (migration 0008) pour que les
+//! filtres restent rapides sur des milliers d'annonces : `search_text` (textes
+//! en minuscules, sans accent), `score` et `offer_skills` (compétences
+//! demandées, `{ "kubernetes": "Kubernetes" }`).
 
-use chrono::NaiveDate;
-use sqlx::{PgPool, Postgres, QueryBuilder};
+use std::fmt::Display;
+
+use chrono::{NaiveDate, Utc};
+use sqlx::postgres::PgRow;
+use sqlx::{FromRow, PgPool, Postgres, QueryBuilder};
 use uuid::Uuid;
 
 use crate::domain::application::{
-    Application, ApplicationFields, ApplicationQuery, ApplicationSort, MatchAnalysis,
+    Application, ApplicationFields, ApplicationSummary, MatchAnalysis,
+};
+use crate::domain::application_filter::{
+    ApplicationFacets, ApplicationFilter, ApplicationSort, FacetCount, FollowUpFilter,
 };
 use crate::domain::{ApplicationStatus, Page, Pagination};
 use crate::error::{CoreError, CoreResult};
@@ -20,71 +31,217 @@ macro_rules! application_columns {
     };
 }
 
-/// Ajoute la clause WHERE commune à la liste et au comptage.
-fn push_filters(builder: &mut QueryBuilder<Postgres>, user_id: Uuid, query: &ApplicationQuery) {
-    builder.push(" WHERE user_id = ").push_bind(user_id);
-    if let Some(status) = query.status {
-        builder.push(" AND status = ").push_bind(status);
+macro_rules! summary_columns {
+    () => {
+        "id, company, job_title, contract_type, source, location, remote_policy, salary, status, \
+         applied_at, follow_up_at, score, offer_text IS NOT NULL AS has_offer_text, \
+         analysis_todo, created_at, updated_at"
+    };
+}
+
+/// Condition d'un filtre à plusieurs valeurs (toujours vraie s'il est vide).
+/// `none` désigne une valeur absente.
+fn push_choices<T: Display>(sql: &mut QueryBuilder<Postgres>, column: &str, choices: &[T]) {
+    if choices.is_empty() {
+        sql.push("true");
+        return;
     }
-    if let Some(contract_type) = query.contract_type {
-        builder
-            .push(" AND contract_type = ")
-            .push_bind(contract_type);
+    let values: Vec<String> = choices.iter().map(T::to_string).collect();
+    sql.push("coalesce(")
+        .push(column)
+        .push(", 'none') = ANY(")
+        .push_bind(values)
+        .push(")");
+}
+
+/// Condition sur les compétences demandées : au moins une de celles choisies.
+fn push_skills(sql: &mut QueryBuilder<Postgres>, skills: &[String]) {
+    if skills.is_empty() {
+        sql.push("true");
+    } else {
+        sql.push("offer_skills ?| ").push_bind(skills.to_vec());
     }
-    if let Some(todo) = query.analysis_todo {
-        builder.push(" AND analysis_todo = ").push_bind(todo);
+}
+
+/// Filtres qui n'ont pas de facette : compatibilité, dates, relance, analyse et
+/// recherche.
+fn push_other_filters(sql: &mut QueryBuilder<Postgres>, filter: &ApplicationFilter) {
+    if let Some(min_score) = filter.min_score {
+        sql.push(" AND score >= ").push_bind(min_score);
     }
-    if let Some(q) = &query.q {
-        let pattern = like_pattern(q);
-        builder
-            .push(" AND (company ILIKE ")
-            .push_bind(pattern.clone())
-            .push(" OR job_title ILIKE ")
-            .push_bind(pattern.clone())
-            .push(" OR coalesce(location, '') ILIKE ")
-            .push_bind(pattern.clone())
-            .push(" OR coalesce(notes, '') ILIKE ")
-            .push_bind(pattern)
-            .push(")");
+    if let Some(from) = filter.applied_from {
+        sql.push(" AND applied_at >= ").push_bind(from);
     }
+    if let Some(to) = filter.applied_to {
+        sql.push(" AND applied_at <= ").push_bind(to);
+    }
+    match filter.follow_up {
+        // Comme les relances du tableau de bord (`follow_ups_due`).
+        Some(FollowUpFilter::Due) => {
+            sql.push(" AND status = 'applied' AND follow_up_at <= ")
+                .push_bind(Utc::now().date_naive());
+        }
+        Some(FollowUpFilter::Planned) => {
+            sql.push(" AND follow_up_at IS NOT NULL");
+        }
+        Some(FollowUpFilter::Unset) => {
+            sql.push(" AND follow_up_at IS NULL");
+        }
+        None => {}
+    }
+    if let Some(todo) = filter.analysis_todo {
+        sql.push(" AND analysis_todo = ").push_bind(todo);
+    }
+    for word in &filter.q {
+        // Le mot est préparé comme `search_text`. La sous-requête ne le fait
+        // qu'une fois, et pas à chaque candidature.
+        sql.push(" AND search_text LIKE (SELECT searchable_text(")
+            .push_bind(like_pattern(word))
+            .push("))");
+    }
+}
+
+/// Candidatures d'une personne qui respectent tous les filtres.
+fn push_matching(sql: &mut QueryBuilder<Postgres>, user_id: Uuid, filter: &ApplicationFilter) {
+    sql.push(" FROM applications WHERE user_id = ")
+        .push_bind(user_id)
+        .push(" AND ");
+    push_choices(sql, "status", &filter.status);
+    sql.push(" AND ");
+    push_choices(sql, "contract_type", &filter.contract_type);
+    sql.push(" AND ");
+    push_choices(sql, "source", &filter.source);
+    sql.push(" AND ");
+    push_choices(sql, "remote_policy", &filter.remote_policy);
+    sql.push(" AND ");
+    push_skills(sql, &filter.skill);
+    push_other_filters(sql, filter);
+}
+
+fn order_by(sort: ApplicationSort) -> &'static str {
+    match sort {
+        ApplicationSort::UpdatedDesc => " ORDER BY updated_at DESC, id",
+        ApplicationSort::CreatedDesc => " ORDER BY created_at DESC, id",
+        ApplicationSort::AppliedDesc => " ORDER BY applied_at DESC NULLS LAST, updated_at DESC, id",
+        ApplicationSort::FollowUpAsc => {
+            " ORDER BY follow_up_at ASC NULLS LAST, updated_at DESC, id"
+        }
+        ApplicationSort::ScoreDesc => " ORDER BY score DESC NULLS LAST, updated_at DESC, id",
+        // « Élan » se range avec les E, quelle que soit la langue de la base.
+        ApplicationSort::CompanyAsc => " ORDER BY lower(unaccent(company)), updated_at DESC, id",
+    }
+}
+
+/// Ligne d'une page, avec le nombre total de candidatures trouvées.
+#[derive(FromRow)]
+struct Counted<T> {
+    #[sqlx(flatten)]
+    item: T,
+    total: i64,
+}
+
+/// Lit une page de candidatures avec les colonnes demandées. Le total est
+/// compté au passage : une recherche ne parcourt les annonces qu'une fois.
+async fn fetch_page<T>(
+    pool: &PgPool,
+    user_id: Uuid,
+    columns: &str,
+    filter: &ApplicationFilter,
+    page: Pagination,
+) -> CoreResult<Page<T>>
+where
+    T: for<'r> FromRow<'r, PgRow> + Send + Unpin,
+{
+    let mut select = QueryBuilder::new("SELECT ");
+    select.push(columns).push(", count(*) OVER () AS total");
+    push_matching(&mut select, user_id, filter);
+    select
+        .push(order_by(filter.sort.unwrap_or_default()))
+        .push(" LIMIT ")
+        .push_bind(page.limit)
+        .push(" OFFSET ")
+        .push_bind(page.offset);
+    let rows: Vec<Counted<T>> = select.build_query_as().fetch_all(pool).await?;
+
+    let total = match rows.first() {
+        Some(row) => row.total,
+        // Page demandée après la fin : aucune ligne ne porte le total.
+        None if page.offset > 0 => {
+            let mut count = QueryBuilder::new("SELECT count(*)");
+            push_matching(&mut count, user_id, filter);
+            count.build_query_scalar().fetch_one(pool).await?
+        }
+        None => 0,
+    };
+    Ok(Page {
+        items: rows.into_iter().map(|row| row.item).collect(),
+        total,
+    })
 }
 
 /// Liste filtrée, triée et paginée (`GET /api/applications`).
 pub async fn list(
     pool: &PgPool,
     user_id: Uuid,
-    query: &ApplicationQuery,
+    filter: &ApplicationFilter,
+    page: Pagination,
 ) -> CoreResult<Page<Application>> {
-    let page = Pagination::new(query.limit, query.offset);
+    fetch_page(pool, user_id, application_columns!(), filter, page).await
+}
 
-    let mut count = QueryBuilder::new("SELECT count(*) FROM applications");
-    push_filters(&mut count, user_id, query);
-    let total: i64 = count.build_query_scalar().fetch_one(pool).await?;
+/// La même liste, sans les textes longs (`view=summary`).
+pub async fn list_summaries(
+    pool: &PgPool,
+    user_id: Uuid,
+    filter: &ApplicationFilter,
+    page: Pagination,
+) -> CoreResult<Page<ApplicationSummary>> {
+    fetch_page(pool, user_id, summary_columns!(), filter, page).await
+}
 
-    let mut select = QueryBuilder::new(concat!(
-        "SELECT ",
-        application_columns!(),
-        " FROM applications"
-    ));
-    push_filters(&mut select, user_id, query);
-    select.push(match query.sort.unwrap_or_default() {
-        ApplicationSort::UpdatedDesc => " ORDER BY updated_at DESC, id",
-        ApplicationSort::CreatedDesc => " ORDER BY created_at DESC, id",
-        ApplicationSort::FollowUpAsc => {
-            " ORDER BY follow_up_at ASC NULLS LAST, updated_at DESC, id"
-        }
-    });
-    select
-        .push(" LIMIT ")
-        .push_bind(page.limit)
-        .push(" OFFSET ")
-        .push_bind(page.offset);
-    let items = select
-        .build_query_as::<Application>()
-        .fetch_all(pool)
-        .await?;
-
-    Ok(Page { items, total })
+/// Nombre de candidatures derrière chaque choix (`GET /api/applications/facets`).
+///
+/// Une facette applique tous les filtres sauf le sien : chaque candidature est
+/// lue une seule fois, avec la liste des filtres qu'elle respecte (`*_ok`).
+pub async fn facets(
+    pool: &PgPool,
+    user_id: Uuid,
+    filter: &ApplicationFilter,
+) -> CoreResult<ApplicationFacets> {
+    let mut sql = QueryBuilder::new(
+        "WITH matching AS MATERIALIZED (SELECT status, \
+         coalesce(contract_type, 'none') AS contract_type, \
+         coalesce(source, 'none') AS source, \
+         coalesce(remote_policy, 'none') AS remote_policy, offer_skills, ",
+    );
+    push_choices(&mut sql, "status", &filter.status);
+    sql.push(" AS status_ok, ");
+    push_choices(&mut sql, "contract_type", &filter.contract_type);
+    sql.push(" AS contract_ok, ");
+    push_choices(&mut sql, "source", &filter.source);
+    sql.push(" AS source_ok, ");
+    push_choices(&mut sql, "remote_policy", &filter.remote_policy);
+    sql.push(" AS remote_ok, ");
+    push_skills(&mut sql, &filter.skill);
+    sql.push(" AS skill_ok FROM applications WHERE user_id = ")
+        .push_bind(user_id);
+    push_other_filters(&mut sql, filter);
+    sql.push(
+        ") SELECT 'status' AS facet, status AS key, '' AS name, count(*) AS count FROM matching \
+         WHERE contract_ok AND source_ok AND remote_ok AND skill_ok GROUP BY status \
+         UNION ALL SELECT 'contract_type', contract_type, '', count(*) FROM matching \
+         WHERE status_ok AND source_ok AND remote_ok AND skill_ok GROUP BY contract_type \
+         UNION ALL SELECT 'source', source, '', count(*) FROM matching \
+         WHERE status_ok AND contract_ok AND remote_ok AND skill_ok GROUP BY source \
+         UNION ALL SELECT 'remote_policy', remote_policy, '', count(*) FROM matching \
+         WHERE status_ok AND contract_ok AND source_ok AND skill_ok GROUP BY remote_policy \
+         UNION ALL SELECT 'skill', key, value, count(*) \
+         FROM matching, jsonb_each_text(offer_skills) \
+         WHERE status_ok AND contract_ok AND source_ok AND remote_ok GROUP BY key, value \
+         ORDER BY facet, key, count DESC, name",
+    );
+    let rows: Vec<FacetCount> = sql.build_query_as().fetch_all(pool).await?;
+    Ok(ApplicationFacets::from_counts(rows, &filter.skill))
 }
 
 /// Une candidature de l'utilisateur, sinon `404 NOT_FOUND`.

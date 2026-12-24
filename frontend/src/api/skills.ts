@@ -3,7 +3,7 @@
  * déjà, le statut qu'elle choisit et son plan d'apprentissage.
  */
 import { useMutation, useMutationState, useQuery, useQueryClient } from '@tanstack/react-query';
-import { isOneOf, OPEN_STATUSES } from '../lib/enums';
+import { OPEN_STATUSES } from '../lib/enums';
 import { api } from './client';
 import { queryKeys } from './keys';
 import type {
@@ -35,14 +35,12 @@ export function useAskingOffers(key: string) {
     queryFn: async ({ signal }): Promise<AskingOffer[]> => {
       const { items } = await api.get<Paginated<Application>>('/applications', {
         signal,
-        query: { skill: key, limit: 200 },
+        query: { skill: key, status: OPEN_STATUSES.join(','), limit: 200 },
       });
-      return items
-        .filter((application) => isOneOf(OPEN_STATUSES, application.status))
-        .flatMap(({ id, company, job_title, match_analysis }) => {
-          const asked = match_analysis?.skills.find((skill) => skill.key === key);
-          return asked ? [{ id, company, job_title, importance: asked.importance }] : [];
-        });
+      return items.flatMap(({ id, company, job_title, match_analysis }) => {
+        const asked = match_analysis?.skills.find((skill) => skill.key === key);
+        return asked ? [{ id, company, job_title, importance: asked.importance }] : [];
+      });
     },
   });
 }

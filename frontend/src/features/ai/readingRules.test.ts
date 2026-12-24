@@ -17,7 +17,6 @@ import {
 const offer = (id: string, updated_at = '2026-12-24T09:00:00Z'): OfferToRead => ({
   id,
   company: id,
-  status: 'applied',
   updated_at,
 });
 

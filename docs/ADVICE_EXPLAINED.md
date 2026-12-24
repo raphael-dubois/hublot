@@ -48,7 +48,29 @@ Les règles de sécurité communes, le délai (85 s) et le nouvel essai sont dé
 
 ## 5. Filtrer ses candidatures
 
-Livré par l'issue #82.
+Un compte peut contenir des centaines de candidatures : retrouver la bonne doit rester immédiat, sans rien ajouter à l'écran de qui n'en a que trois.
+
+**Les filtres vivent dans l'adresse.** `features/applications/filters.ts` les lit (en ignorant ce qu'il ne connaît pas) et les écrit toujours dans le même ordre, avec les noms de l'API. Ce même texte sert à l'adresse, à la requête, au cache et aux filtres enregistrés : comparer deux filtres revient à comparer deux textes. Les anciennes adresses (`?contract=cdi`) s'ouvrent toujours.
+
+**Le panneau ne montre que ce qui départage.** Chaque choix porte le nombre de candidatures qu'il montrerait (`GET /api/applications/facets`) : un critère ignore son propre filtre et applique tous les autres. Une ligne sans deux choix possibles ne s'affiche pas.
+
+**PostgreSQL prépare le travail** (migration 0008), dans trois colonnes calculées que le code n'écrit jamais : `search_text` (textes en minuscules, sans accent), `score` et `offer_skills` (`{ "docker": "Docker" }`). Mesures sur un compte de 2 000 candidatures aux annonces de 5 Ko, parmi 200 comptes :
+
+| Requête | Avant | Après |
+|---|---|---|
+| liste par défaut, forme légère | 30 ms | 3 ms |
+| recherche de deux mots | 261 ms | 31 ms |
+| cinq critères, tri par compatibilité | 9 ms | 1 ms |
+| facettes | 52 ms | 14 ms |
+| facettes et recherche de deux mots | 201 ms | 24 ms |
+
+Pièges et choix :
+
+- **Pas d'index trigramme.** Mesuré, il ramène un mot rare à 1 ms, mais pèse 24 Mo pour 8 500 candidatures, ralentit chaque écriture et n'aide pas un mot présent partout. La recherche complète suffit largement.
+- **Un seul passage.** La page et son total viennent de la même requête (`count(*) OVER ()`) : deux requêtes liraient deux fois les annonces.
+- **Mot par mot.** Tous les mots doivent être trouvés, chacun dans n'importe quel champ. Les plus longs sont cherchés d'abord : plus rares, ils écartent vite.
+- **Un filtre enregistré se lit comme l'adresse de la liste** : il reste donc toujours valable, et ne contient rien d'autre.
+- **La suite de la liste.** Le navigateur regroupe parfois deux signaux (« sorti », « entré ») : il faut lire le dernier, sinon le chargement s'arrête pour de bon.
 
 ## 6. Comparer deux annonces
 

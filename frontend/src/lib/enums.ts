@@ -3,12 +3,14 @@
  * (colonnes du kanban, options des formulaires, filtres).
  */
 import type {
+  ApplicationSort,
   ApplicationSource,
   ApplicationStatus,
   CertificationStatus,
   ContractType,
   CriterionKey,
   ExperienceLevel,
+  FollowUpFilter,
   Language,
   MessageKind,
   MockDifficulty,
@@ -65,6 +67,15 @@ export const APPLICATION_SOURCES: readonly ApplicationSource[] = [
   'other',
 ];
 export const REMOTE_POLICIES: readonly RemotePolicy[] = ['onsite', 'hybrid', 'remote'];
+export const APPLICATION_SORTS: readonly ApplicationSort[] = [
+  'updated_desc',
+  'created_desc',
+  'applied_desc',
+  'follow_up_asc',
+  'score_desc',
+  'company_asc',
+];
+export const FOLLOW_UP_FILTERS: readonly FollowUpFilter[] = ['due', 'planned', 'none'];
 export const NOTE_KINDS: readonly NoteKind[] = [
   'work_journal',
   'interview_prep',

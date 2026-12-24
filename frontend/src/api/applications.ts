@@ -1,30 +1,95 @@
 /**
- * Candidatures : liste filtrée, détail, création, modification (avec mise à
- * jour optimiste du statut pour le kanban), suppression et analyse IA.
+ * Candidatures : listes filtrées, facettes, détail, création, modification (avec
+ * mise à jour optimiste du statut pour le kanban), suppression et analyse IA.
  */
 import {
+  type InfiniteData,
   keepPreviousData,
   type QueryClient,
+  useInfiniteQuery,
   useMutation,
   useMutationState,
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import { isOneOf, OPEN_STATUSES } from '../lib/enums';
+import { OPEN_STATUSES } from '../lib/enums';
 import { api } from './client';
 import { type ApplicationFilters, queryKeys } from './keys';
-import type { Application, ApplicationCreate, ApplicationPatch, Paginated } from './types';
+import type {
+  Application,
+  ApplicationCreate,
+  ApplicationFacets,
+  ApplicationPatch,
+  ApplicationSummary,
+  Paginated,
+} from './types';
 
+/** Les 200 premières candidatures qui respectent quelques filtres simples. */
 export function useApplications(filters: ApplicationFilters = {}) {
   return useQuery({
     queryKey: queryKeys.applications.list(filters),
     queryFn: ({ signal }) =>
-      api.get<Paginated<Application>>('/applications', {
+      api.get<Paginated<ApplicationSummary>>('/applications', {
         signal,
-        query: { ...filters, limit: 200 },
+        query: { ...filters, view: 'summary', limit: 200 },
       }),
+  });
+}
+
+/**
+ * Candidatures proposées dans un menu : les 200 dernières modifiées, et celle
+ * déjà choisie, même plus ancienne.
+ */
+export function useApplicationOptions(
+  chosenId?: string | null,
+): Pick<Application, 'id' | 'company' | 'job_title'>[] {
+  const { data } = useApplications();
+  const items = data?.items ?? [];
+  const missing = data && chosenId && !items.some((a) => a.id === chosenId);
+  const chosen = useApplication(missing ? chosenId : undefined);
+  return missing && chosen.data ? [chosen.data, ...items] : items;
+}
+
+type Pages = InfiniteData<Paginated<ApplicationSummary>, number>;
+
+/**
+ * Candidatures filtrées, page par page. `query` : filtres et tri écrits comme
+ * dans une adresse (`features/applications/filters.ts`).
+ */
+export function useApplicationPages(query: string, pageSize: number) {
+  return useInfiniteQuery({
+    queryKey: queryKeys.applications.pages(query, pageSize),
+    queryFn: ({ pageParam, signal }) =>
+      api.get<Paginated<ApplicationSummary>>('/applications', {
+        signal,
+        query: {
+          ...Object.fromEntries(new URLSearchParams(query)),
+          view: 'summary',
+          limit: pageSize,
+          offset: pageParam,
+        },
+      }),
+    initialPageParam: 0,
+    getNextPageParam: (last, pages) => {
+      const loaded = pages.reduce((sum, page) => sum + page.items.length, 0);
+      return last.items.length > 0 && loaded < last.total ? loaded : undefined;
+    },
     // Garde la liste affichée pendant qu'un nouveau filtre se charge.
     placeholderData: keepPreviousData,
+  });
+}
+
+/** Nombre de candidatures derrière chaque choix, avec les mêmes filtres. */
+export function useApplicationFacets(query: string, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.applications.facets(query),
+    queryFn: ({ signal }) =>
+      api.get<ApplicationFacets>('/applications/facets', {
+        signal,
+        query: Object.fromEntries(new URLSearchParams(query)),
+      }),
+    placeholderData: keepPreviousData,
+    enabled,
   });
 }
 
@@ -70,7 +135,7 @@ interface UpdateVariables {
   patch: ApplicationPatch;
 }
 
-type ListSnapshot = [readonly unknown[], Paginated<Application> | undefined][];
+type ListSnapshot = [readonly unknown[], Pages | undefined][];
 
 export function useUpdateApplication() {
   const queryClient = useQueryClient();
@@ -81,14 +146,17 @@ export function useUpdateApplication() {
     // Mise à jour optimiste : la carte change de colonne avant la réponse.
     onMutate: async ({ id, patch }): Promise<{ lists: ListSnapshot }> => {
       await queryClient.cancelQueries({ queryKey: queryKeys.applications.all });
-      const lists = queryClient.getQueriesData<Paginated<Application>>({
-        queryKey: [...queryKeys.applications.all, 'list'],
+      const lists = queryClient.getQueriesData<Pages>({
+        queryKey: queryKeys.applications.pages(),
       });
       for (const [key, data] of lists) {
         if (!data) continue;
-        queryClient.setQueryData<Paginated<Application>>(key, {
+        queryClient.setQueryData<Pages>(key, {
           ...data,
-          items: data.items.map((a) => (a.id === id ? { ...a, ...patch } : a)),
+          pages: data.pages.map((page) => ({
+            ...page,
+            items: page.items.map((a) => (a.id === id ? { ...a, ...patch } : a)),
+          })),
         });
       }
       return { lists };
@@ -119,14 +187,19 @@ export function useDeleteApplication() {
 }
 
 /** Ce qu'il faut savoir d'une candidature pour en faire lire l'annonce. */
-export type OfferToRead = Pick<Application, 'id' | 'company' | 'status' | 'updated_at'>;
+export type OfferToRead = Pick<Application, 'id' | 'company' | 'updated_at'>;
 
 /** Annonces à lire : ajoutées ou modifiées, sur une candidature en cours. */
 export async function fetchOffersToRead(): Promise<OfferToRead[]> {
   const { items } = await api.get<Paginated<OfferToRead>>('/applications', {
-    query: { analysis_todo: true, view: 'summary', limit: 200 },
+    query: {
+      analysis_todo: true,
+      status: OPEN_STATUSES.join(','),
+      view: 'summary',
+      limit: 200,
+    },
   });
-  return items.filter((offer) => isOneOf(OPEN_STATUSES, offer.status));
+  return items;
 }
 
 export function useOffersToRead(enabled: boolean) {
