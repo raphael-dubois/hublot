@@ -93,9 +93,10 @@ export function useUpdateSkill() {
     scope: { id: 'skills' },
     mutationFn: ({ key, patch }: UpdateVariables) =>
       api.patch<Skill>(`/skills/${encodeURIComponent(key)}`, patch),
-    // Mise à jour optimiste : la case se coche avant la réponse.
-    onMutate: async ({ key, patch }) => {
-      await queryClient.cancelQueries({ queryKey: queryKeys.skills });
+    // Mise à jour optimiste : la case se coche tout de suite, sans même attendre
+    // la fin d'une relecture en cours.
+    onMutate: ({ key, patch }) => {
+      void queryClient.cancelQueries({ queryKey: queryKeys.skills });
       const previous = queryClient.getQueryData<SkillsOverview>(queryKeys.skills);
       if (previous) {
         queryClient.setQueryData<SkillsOverview>(queryKeys.skills, {
