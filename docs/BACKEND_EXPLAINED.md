@@ -92,6 +92,7 @@ Les migrations sont **embarquées dans le binaire** et appliquées **automatique
 | `application.rs` | Candidature, analyse IA (`MatchAnalysis`), création, PATCH, filtres et tris. |
 | `note.rs` | Note du journal de bord (dont `is_private`). |
 | `story.rs` | Histoire STAR de la mémoire de carrière. |
+| `similar.rs` | Candidatures semblables : reconnaître une annonce déjà suivie, malgré une autre écriture ([guide des conseils](ADVICE_EXPLAINED.md)). |
 | `skill.rs` | Compétences : la clé commune (`skill_key`), le suivi et le plan d'apprentissage ([guide des conseils](ADVICE_EXPLAINED.md)). |
 | `ai.rs` | Réglages IA renvoyés au frontend (fournisseur, fin de la clé, mode démo). |
 | `interview.rs` | Entretiens réels, simulations, tours, évaluation, progression. |
@@ -107,6 +108,7 @@ qui peuvent agrandir un compte passent en plus par `storage.rs`, qui les annule 
 | `pg_types.rs` | Explique à SQLx comment lire et écrire nos énumérations stockées en `text`. |
 | `users.rs`, `sessions.rs`, `profiles.rs` | Comptes, sessions, profils. |
 | `applications.rs`, `notes.rs`, `stories.rs` | Candidatures, notes, mémoire de carrière. |
+| `similar.rs` | Candidatures qui semblent viser la même annonce, au plus cinq. |
 | `skills.rs` | Suivi des compétences : rassemble le profil, les réalisations, les annonces et les choix de la personne. |
 | `ai_settings.rs` | Réglages IA et clé Gemini chiffrée. |
 | `real_interviews.rs`, `mock_interviews.rs` | Entretiens réels et simulations (avec leurs tours). |
@@ -123,6 +125,7 @@ qui peuvent agrandir un compte passent en plus par `storage.rs`, qui les annule 
 | `prompts.rs` + `prompts/fr/*.md`, `prompts/en/*.md` | Les **prompts système**, rédigés en Markdown lisible, avec un bloc de sécurité contre l'injection de prompt. |
 | `schema.rs` | Les schémas JSON que Gemini doit respecter. |
 | `structured.rs` | La demande générique « consigne, données, schéma » : ajouter une fonction IA ne touche plus ni au trait, ni à Gemini, ni au mode démo. |
+| `offer_reading.rs`, `offer_reading/demo.rs` | Lecture d'une annonce collée et vérification de la réponse ; lecture simulée du mode démo. |
 | `service.rs` | Choix du fournisseur pour un utilisateur : sa clé Gemini, le mode démo, ou `409 AI_NOT_CONFIGURED`. |
 | `tasks.rs` | Les actions IA complètes : analyser une offre, extraire des histoires STAR. |
 | `http.rs` | Client HTTPS partagé (rustls). |
@@ -152,7 +155,7 @@ qui peuvent agrandir un compte passent en plus par `storage.rs`, qui les annule 
 | `session.rs` | Le cookie `hublot_session` (`HttpOnly`, `SameSite=Lax`, `Path=/`, `Secure` en production, 30 jours). |
 | `linkedin.rs` | Client OpenID Connect de LinkedIn (URL d'autorisation, échange du code, `id_token`, `userinfo`). |
 | `routes/mod.rs` | **La table de routage** : chaque URL du contrat et son handler ; limites de taille (1 Mo, 12 Mo pour l'audio), CORS, traces. |
-| `routes/*.rs` | Un fichier par groupe de routes : `system`, `auth`, `profile`, `account`, `linkedin`, `ai_settings`, `applications`, `notes`, `stories`, `real_interviews`, `mock_interviews`, `dashboard`, `stats`, `skills`. |
+| `routes/*.rs` | Un fichier par groupe de routes : `system`, `auth`, `profile`, `account`, `linkedin`, `ai_settings`, `applications`, `notes`, `stories`, `real_interviews`, `mock_interviews`, `dashboard`, `stats`, `skills`, `offer_reading`. |
 
 ### `crates/hublot-api/tests/` — les tests d'intégration
 

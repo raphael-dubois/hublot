@@ -211,6 +211,7 @@ Les énumérations du contrat sont stockées en `text` avec une contrainte `CHEC
 | `tests/auth.rs` | inscription (cookie conforme), doublon d'e-mail, validation, connexion, même erreur pour e-mail inconnu et mot de passe faux, déconnexion (jeton révoqué), `401` sans session, `413` sur corps trop gros, `429` quand la file des mots de passe est pleine |
 | `tests/profile.rs` | profil vide à l'inscription, remplacement complet, validation, nom affiché, onboarding |
 | `tests/applications.rs` | CRUD complet, PATCH partiel avec `null`, filtres, recherche, tris, pagination, notes détachées à la suppression |
+| `tests/offer_reading.rs` | annonce collée lue sans rien enregistrer, texte refusé avant tout appel à l'IA, `409` sans clé ; candidatures semblables (forme exacte du contrat, isolation, cinq au plus) |
 | `tests/notes.rs` | CRUD, valeurs par défaut, filtres, tri, lien interdit vers la candidature d'un autre utilisateur |
 | `tests/storage_limit.rs` | compte plein : `409` à la création et à l'ajout de texte, même avec des requêtes simultanées ; raccourcir, supprimer et exporter reste possible ; aucun appel à l'IA |
 | `tests/dashboard.rs` | compteurs par statut, relances dues, notes de la semaine |
