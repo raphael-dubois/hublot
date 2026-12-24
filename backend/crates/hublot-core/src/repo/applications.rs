@@ -38,6 +38,7 @@ macro_rules! summary_columns {
          analysis_todo, created_at, updated_at"
     };
 }
+pub(crate) use summary_columns;
 
 /// Condition d'un filtre à plusieurs valeurs (toujours vraie s'il est vide).
 /// `none` désigne une valeur absente.

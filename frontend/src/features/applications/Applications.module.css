@@ -209,6 +209,13 @@
   gap: var(--space-4);
 }
 
+/* Le texte de l'offre et le rappel de la clé Gemini, qui le concerne. */
+.offerField {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
 .formActions {
   display: flex;
   flex-wrap: wrap;
