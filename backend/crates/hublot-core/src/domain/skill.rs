@@ -344,7 +344,7 @@ pub fn skill_key(name: &str) -> String {
 }
 
 /// Lettre accentuée du français (et de ses voisins) sans son accent.
-fn unaccented(c: char) -> Option<&'static str> {
+pub(crate) fn unaccented(c: char) -> Option<&'static str> {
     Some(match c {
         'à' | 'á' | 'â' | 'ã' | 'ä' | 'å' => "a",
         'ç' => "c",
