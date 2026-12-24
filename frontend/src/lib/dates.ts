@@ -14,6 +14,13 @@ export function parseDate(value: string): Date {
   return new Date(value);
 }
 
+/** Vrai pour une date seule qui existe (`2026-02-31` n'existe pas). */
+export function isDay(value: string): boolean {
+  if (!DATE_ONLY.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
+}
+
 const dayFormat = new Intl.DateTimeFormat('fr-FR', {
   day: 'numeric',
   month: 'long',

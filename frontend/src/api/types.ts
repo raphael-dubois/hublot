@@ -16,6 +16,11 @@ export type ApplicationStatus =
 export type ApplicationSource =
   'linkedin' | 'indeed' | 'welcome_to_the_jungle' | 'company_site' | 'referral' | 'other';
 export type RemotePolicy = 'onsite' | 'hybrid' | 'remote';
+/** Tri de `GET /api/applications` (contrat, section 4.5). */
+export type ApplicationSort =
+  'updated_desc' | 'created_desc' | 'applied_desc' | 'follow_up_asc' | 'score_desc' | 'company_asc';
+/** Filtre sur la relance : à faire, prévue, ou aucune date. */
+export type FollowUpFilter = 'due' | 'planned' | 'none';
 export type NoteKind = 'work_journal' | 'interview_prep' | 'application' | 'general';
 export type RealInterviewKind = 'hr' | 'technical' | 'manager' | 'case_study' | 'other';
 export type RealInterviewOutcome = 'pending' | 'next_round' | 'rejected' | 'offer';
