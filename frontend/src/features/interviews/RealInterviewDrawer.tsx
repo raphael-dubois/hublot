@@ -5,7 +5,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
-import { useApplications } from '../../api/applications';
+import { useApplicationOptions } from '../../api/applications';
 import {
   useCreateRealInterview,
   useDeleteRealInterview,
@@ -73,7 +73,7 @@ interface RealInterviewFormProps {
 }
 
 function RealInterviewForm({ interview, applicationId, onDone }: RealInterviewFormProps) {
-  const applications = useApplications();
+  const applications = useApplicationOptions(interview?.application_id ?? applicationId);
   const create = useCreateRealInterview();
   const update = useUpdateRealInterview();
   const remove = useDeleteRealInterview();
@@ -113,7 +113,7 @@ function RealInterviewForm({ interview, applicationId, onDone }: RealInterviewFo
           {(c) => (
             <Select {...c} {...register('application_id')}>
               <option value="">Aucune</option>
-              {(applications.data?.items ?? []).map((a) => (
+              {applications.map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.company}, {a.job_title}
                 </option>

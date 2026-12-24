@@ -54,6 +54,23 @@ where
     }
 }
 
+/// Paramètre de requête à plusieurs valeurs séparées par des virgules
+/// (`?status=applied,interview`) : absent ou vide → liste vide.
+/// À utiliser avec `#[serde(default, deserialize_with = "comma_list")]`.
+pub fn comma_list<'de, T, D>(deserializer: D) -> Result<Vec<T>, D::Error>
+where
+    T: FromStr,
+    T::Err: Display,
+    D: Deserializer<'de>,
+{
+    let raw = Option::<String>::deserialize(deserializer)?.unwrap_or_default();
+    raw.split(',')
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(|value| value.parse().map_err(de::Error::custom))
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

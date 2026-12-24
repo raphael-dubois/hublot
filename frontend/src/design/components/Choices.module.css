@@ -137,6 +137,29 @@
   outline-offset: var(--focus-offset);
 }
 
+.chip:has(.input:disabled) {
+  border-color: var(--line);
+  color: var(--ink-muted);
+  cursor: default;
+}
+
+.chips[data-size='sm'] {
+  margin-top: 0;
+}
+
+.chips[data-size='sm'] .chip {
+  min-height: 2.25rem;
+  padding: 0 var(--space-3);
+  font-size: var(--step--1);
+  font-weight: 500;
+}
+
+@media (pointer: coarse) {
+  .chips[data-size='sm'] .chip {
+    min-height: 2.75rem;
+  }
+}
+
 .error {
   margin-top: var(--space-2);
   color: var(--port);

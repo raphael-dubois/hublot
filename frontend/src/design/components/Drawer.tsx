@@ -12,6 +12,8 @@ interface DrawerProps {
   open: boolean;
   onClose: () => void;
   title: ReactNode;
+  /** Infobulle « ? » à côté du titre (`InfoTip`). */
+  info?: ReactNode;
   description?: ReactNode;
   children: ReactNode;
   /** Actions fixées en bas du panneau (Enregistrer, Annuler…). */
@@ -23,6 +25,7 @@ export function Drawer({
   open,
   onClose,
   title,
+  info,
   description,
   children,
   footer,
@@ -49,9 +52,12 @@ export function Drawer({
         <div className={styles.panel}>
           <header className={styles.header}>
             <div>
-              <h2 id={titleId} className={styles.title}>
-                {title}
-              </h2>
+              <div className={styles.titleRow}>
+                <h2 id={titleId} className={styles.title}>
+                  {title}
+                </h2>
+                {info}
+              </div>
               {description && <p className={styles.description}>{description}</p>}
             </div>
             <button
