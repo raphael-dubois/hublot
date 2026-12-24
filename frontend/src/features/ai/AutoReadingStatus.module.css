@@ -2,12 +2,14 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2) var(--space-3);
+  gap: var(--space-1) var(--space-2);
   padding: 0 var(--space-3);
+  font-size: var(--step--1);
 }
 
-/* Barre du téléphone : poussé à droite, contre le bouton « Menu ». */
+/* Barre du téléphone : à droite, contre le bouton « Menu ». */
 .status[data-compact] {
+  gap: var(--space-3);
   margin-left: auto;
   padding: 0 var(--space-3) 0 0;
 }
@@ -16,17 +18,16 @@
   color: var(--sea);
 }
 
-.text {
-  flex: 1;
-  min-width: 0;
-  font-size: var(--step--1);
-  line-height: 1.35;
+.queue {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  color: var(--ink-muted);
 }
 
-.detail {
-  display: block;
+.queue span {
   overflow: hidden;
-  color: var(--ink-muted);
   text-overflow: ellipsis;
   white-space: nowrap;
 }

@@ -48,20 +48,29 @@ export function AutoReadingStatus({ compact = false }: { compact?: boolean }) {
   }
   if (!current) return null;
   const queue = queueText(current.company, waiting.length);
+  const glyph = <StrokeGlyph glyph={WRITING_GLYPH} height={11} className={styles.glyph} />;
+  const help = (
+    <InfoTip label="Ce que Hublot fait en ce moment">
+      {compact && <>Hublot lit une annonce : {queue}. </>}
+      Chaque annonce ajoutée ou modifiée est comparée à votre profil, avec votre clé Gemini.{' '}
+      <Link to={SETTINGS_AI}>Régler l'IA automatique</Link>
+    </InfoTip>
+  );
+  if (compact)
+    return (
+      <div className={styles.status} data-compact>
+        {glyph}
+        {help}
+      </div>
+    );
   return (
-    <div className={styles.status} data-compact={compact || undefined}>
-      <StrokeGlyph glyph={WRITING_GLYPH} height={11} className={styles.glyph} />
-      {!compact && (
-        <p className={styles.text}>
-          Hublot lit une annonce
-          <span className={styles.detail}>{queue}</span>
-        </p>
-      )}
-      <InfoTip label="Ce que Hublot fait en ce moment">
-        {compact && <>Hublot lit une annonce : {queue}. </>}
-        Chaque annonce ajoutée ou modifiée est comparée à votre profil, avec votre clé Gemini.{' '}
-        <Link to={SETTINGS_AI}>Régler l'IA automatique</Link>
-      </InfoTip>
+    <div className={styles.status}>
+      <p className={styles.text}>Hublot lit une annonce</p>
+      {help}
+      <p className={styles.queue}>
+        {glyph}
+        <span>{queue}</span>
+      </p>
     </div>
   );
 }

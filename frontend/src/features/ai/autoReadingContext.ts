@@ -6,6 +6,8 @@ import { createContext, useContext } from 'react';
 import type { OfferToRead } from '../../api/applications';
 
 export interface AutoReading {
+  /** Faux le temps de savoir si l'IA est disponible et ce qui reste à lire. */
+  ready: boolean;
   /** L'IA peut être appelée : une clé est enregistrée, ou le mode démo répond. */
   available: boolean;
   /** Hublot lance l'IA sans clic (réglage de la personne). */
@@ -14,6 +16,8 @@ export interface AutoReading {
   current: OfferToRead | null;
   /** Annonces que Hublot va lire, celle en cours comprise. */
   waiting: readonly OfferToRead[];
+  /** Toutes les annonces pas encore lues, même s'il ne les lira pas seul. */
+  unread: readonly OfferToRead[];
   /** Erreur qui a arrêté la lecture ; `null` si rien ne l'arrête. */
   error: unknown;
   /** Lit les annonces en attente : sans l'automatisme, ou après un arrêt. */
@@ -21,10 +25,12 @@ export interface AutoReading {
 }
 
 export const AutoReadingContext = createContext<AutoReading>({
+  ready: false,
   available: false,
   automatic: false,
   current: null,
   waiting: [],
+  unread: [],
   error: null,
   start: () => {},
 });

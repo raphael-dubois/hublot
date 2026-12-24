@@ -42,7 +42,7 @@ export function AutoReadingProvider({ children }: { children: ReactNode }) {
   const { data: settings } = useAiSettings();
   const available = settings !== undefined && (settings.has_own_key || settings.mock_mode);
   const automatic = available && settings.auto_analysis;
-  const { data: offers = NO_OFFER } = useOffersToRead(available);
+  const { data: offers = NO_OFFER, isSuccess } = useOffersToRead(available);
   const { mutateAsync: analyze } = useAnalyzeApplication();
   const viewedId = useMatch('/app/applications/:id')?.params.id;
 
@@ -135,10 +135,12 @@ export function AutoReadingProvider({ children }: { children: ReactNode }) {
   return (
     <AutoReadingContext
       value={{
+        ready: settings !== undefined && (isSuccess || !available),
         available,
         automatic,
         current,
         waiting: active ? waiting : NO_OFFER,
+        unread: offers,
         error: stopped ? stop.error : null,
         start,
       }}

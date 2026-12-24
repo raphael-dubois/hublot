@@ -1643,7 +1643,11 @@ export const handlers = [
         exported_at: nowIso(),
         user: publicUser(user),
         profile: s.profiles[user.id] ?? null,
-        ai_settings: { provider: ai.provider, has_own_key: ai.api_key !== null },
+        ai_settings: {
+          provider: ai.provider,
+          has_own_key: ai.api_key !== null,
+          auto_analysis: ai.auto_analysis ?? true,
+        },
         applications: mine(s.applications),
         notes: mine(s.notes),
         stories: mine(s.stories),
@@ -1663,6 +1667,7 @@ export const handlers = [
               .messages.filter((m) => m.conversation_id === c.id)
               .map(strip),
           })),
+        tracked_skills: mine(s.trackedSkills ?? []),
       };
       return new HttpResponse(JSON.stringify(payload, null, 2), {
         status: 200,
@@ -1695,6 +1700,7 @@ export const handlers = [
         (x) => x.user_id !== user.id,
       );
       s.assistantMessages = assistantStore().messages.filter((x) => x.user_id !== user.id);
+      s.trackedSkills = s.trackedSkills?.filter((x) => x.user_id !== user.id);
       for (const [token, userId] of Object.entries(s.sessions))
         if (userId === user.id) delete s.sessions[token];
       return noContent(headers);
