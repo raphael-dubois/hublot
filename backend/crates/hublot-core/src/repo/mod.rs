@@ -17,6 +17,7 @@ pub mod applications;
 pub mod assistant;
 pub mod mock_interviews;
 pub mod notes;
+pub mod offer_comparisons;
 pub mod pg_types;
 pub mod profiles;
 pub mod real_interviews;
