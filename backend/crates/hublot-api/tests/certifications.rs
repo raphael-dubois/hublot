@@ -398,6 +398,29 @@ async fn the_ai_cannot_invent_a_certification(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "hublot_core::repo::MIGRATOR")]
+async fn a_skill_known_only_from_an_achievement_is_not_sent(pool: PgPool) {
+    let demo = app(&pool).await;
+    let client = developer(&demo, "alex@example.com").await;
+    // Cette réalisation vient peut-être d'une note devenue privée depuis.
+    let story = json!({
+        "title": "Un châssis réparé", "situation": "S", "task": "T", "action": "A", "result": "R",
+        "skills": ["Soudure", "Rust"]
+    });
+    client
+        .post("/api/stories", story)
+        .await
+        .assert_status(StatusCode::CREATED);
+
+    let choice = json!({ "recommendations": [] });
+    let (client, ai) =
+        with_scripted_ai(&pool, "alex@example.com", json!({ "themes": [] }), choice).await;
+    recommend(&client).await;
+    let seen = ai.seen.lock().await;
+    assert!(seen.contains("- Rust"), "it is in the profile too");
+    assert!(!seen.contains("Soudure"));
+}
+
+#[sqlx::test(migrator = "hublot_core::repo::MIGRATOR")]
 async fn a_job_alone_is_enough_to_advise(pool: PgPool) {
     let app = app(&pool).await;
     let client = app.client();

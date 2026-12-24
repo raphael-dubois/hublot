@@ -13,8 +13,6 @@ pub enum StartupError {
     Database(#[from] sqlx::Error),
     #[error("cannot apply migrations: {0}")]
     Migration(#[from] sqlx::migrate::MigrateError),
-    #[error("cannot install the certifications: {0}")]
-    Catalogue(#[from] hublot_core::CoreError),
 }
 
 /// Nombre de tentatives de connexion avant d'abandonner.
@@ -44,6 +42,10 @@ pub async fn connect_and_migrate(database_url: &str) -> Result<PgPool, StartupEr
         }
     };
     hublot_core::repo::MIGRATOR.run(&pool).await?;
-    hublot_core::registry::install_embedded(&pool).await?;
+    // Un catalogue en retard n'empêche pas Hublot de servir : le prochain
+    // démarrage, ou la visite hebdomadaire au registre, le rattrape.
+    if let Err(err) = hublot_core::registry::install_embedded(&pool).await {
+        tracing::warn!(error = %err, "embedded certifications not installed");
+    }
     Ok(pool)
 }

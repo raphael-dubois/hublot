@@ -180,7 +180,7 @@ impl Person {
     fn new(profile: Profile, skills: Vec<Skill>) -> Self {
         let (mut to_learn, mut acquired): (Vec<Skill>, Vec<Skill>) = skills
             .into_iter()
-            .filter(|skill| skill.status != SkillStatus::Ignored)
+            .filter(|skill| skill.status != SkillStatus::Ignored && skill.can_reach_ai())
             .partition(repo_certifications::is_to_learn);
         // Le suivi est déjà trié : les plus demandées par les annonces d'abord.
         to_learn.truncate(MAX_TO_LEARN);
