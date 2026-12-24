@@ -1646,7 +1646,11 @@ export const handlers = [
         exported_at: nowIso(),
         user: publicUser(user),
         profile: s.profiles[user.id] ?? null,
-        ai_settings: { provider: ai.provider, has_own_key: ai.api_key !== null },
+        ai_settings: {
+          provider: ai.provider,
+          has_own_key: ai.api_key !== null,
+          auto_analysis: ai.auto_analysis ?? true,
+        },
         applications: mine(s.applications),
         notes: mine(s.notes),
         stories: mine(s.stories),

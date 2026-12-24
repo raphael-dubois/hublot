@@ -136,7 +136,28 @@ On dépose son CV en PDF, Gemini le lit, le formulaire du profil se complète et
 
 ## 10. Suivre ses compétences
 
-Livré par l'issue #88.
+La page Compétences répond d'abord à une question : **laquelle travailler, et pourquoi ?** Elle suit l'horizon du tableau de bord : au-dessus, la compétence en cours et son plan (sinon la plus demandée, à commencer), puis les autres à développer ; en dessous, les acquises.
+
+**La lecture automatique** (`features/ai/AutoReading.tsx`, monté dans la coque) lit chaque annonce dont `analysis_todo` vaut `true`, sur les candidatures en cours, une à la fois. Ses règles protègent la clé de la personne (`readingRules.ts`) :
+
+| Situation | Ce que fait Hublot |
+|---|---|
+| plusieurs annonces | 6 s de pause entre deux, et d'abord celle que la personne regarde |
+| une annonce échoue | les autres passent devant ; deux lectures par jour et par version, retenues par le navigateur |
+| trois échecs de suite | pauses de 30 puis 60 s, puis arrêt jusqu'à la visite suivante ou « Reprendre la lecture » |
+| clé refusée par Google | arrêt immédiat, reprise dès qu'une autre clé est enregistrée |
+| deux onglets | un seul travaille (`tabLock.ts` : `navigator.locks`, ou un jeton daté dans `localStorage`) ; l'autre se met à jour |
+| automatisme coupé | rien ne part ; « Lire maintenant » ne vaut que pour les annonces du moment |
+
+**Le plan** (`ai/skill_plan.rs`) tient en 3 à 6 étapes. L'IA lit le profil, les réalisations partageables et trois annonces au plus qui demandent la compétence. Demander un plan, c'est commencer : la compétence passe « en cours », sauf si la personne a changé son statut pendant l'écriture. En refaire un remplace l'ancien, mais l'IA sait quelles étapes étaient cochées.
+
+**L'état d'une analyse ou d'un plan n'est rangé nulle part** : `useLastAnalysis` et `useLastPlan` le lisent dans le cache des mutations de TanStack Query. Un écran sait donc que Hublot travaille, que la demande vienne d'un clic, de l'automatisme ou d'une page quittée depuis.
+
+Pièges rencontrés :
+
+- Le formulaire du profil partait d'une copie en cache et aurait effacé une compétence tout juste acquise : cette copie est jetée à chaque changement du suivi.
+- L'analyse recevait le nom de compétences connues par une seule réalisation, peut-être tirée d'une note privée : elles en sont exclues.
+- Un bouton cliqué disparaît souvent avec sa ligne : le focus passe alors à la suite, sinon le clavier repart du haut de la page.
 
 ## 11. S'entraîner sur une compétence
 

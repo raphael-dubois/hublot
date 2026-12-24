@@ -1,64 +1,89 @@
 /**
- * Analyse IA d'une offre par rapport au profil (`POST /api/applications/{id}/analyze`) :
- * score de compatibilité, forces, manques, questions probables et conseils.
+ * Analyse IA d'une offre par rapport au profil : score de compatibilité,
+ * compétences demandées, forces, manques, questions probables et conseils.
+ *
+ * Hublot la lance le plus souvent tout seul (`features/ai/AutoReading.tsx`) :
+ * l'écran suit alors la lecture, puis se met à jour sans toucher au focus.
  */
-import { useAnalyzeApplication } from '../../api/applications';
+import { useRef } from 'react';
+import { useAnalyzeApplication, useLastAnalysis } from '../../api/applications';
 import type { Application } from '../../api/types';
 import { AiErrorNotice } from '../../components/AiErrorNotice';
 import { AiKeyStatus } from '../../components/AiKeyStatus';
+import { AtWork } from '../../components/AtWork';
 import { ScoreRing } from '../../components/ScoreRing';
 import { Button } from '../../design/components/Button';
 import { SparkIcon } from '../../design/components/icons';
 import { formatDate } from '../../lib/dates';
 import { frenchSpacing } from '../../lib/typography';
+import { useAutoReading } from '../ai/autoReadingContext';
 import styles from './Applications.module.css';
+import { OfferSkills } from './OfferSkills';
 
 export function OfferAnalysis({ application }: { application: Application }) {
   const analyze = useAnalyzeApplication();
-  // Le résultat de la mutation s'affiche aussitôt, sans attendre que la page relise la candidature.
-  const analysis = analyze.data?.match_analysis ?? application.match_analysis;
-  const run = () => analyze.mutate(application.id);
+  // La dernière analyse, qu'elle vienne du bouton ou de Hublot.
+  const last = useLastAnalysis(application.id);
+  const { waiting } = useAutoReading();
+  const titleRef = useRef<HTMLHeadingElement>(null);
+
+  const analysis = application.match_analysis;
+  const reading = last?.status === 'pending';
+  const queued = !reading && waiting.some(({ id }) => id === application.id);
+  const busy = reading || queued;
+  const run = () => {
+    analyze.mutate(application.id);
+    // Le bouton cliqué laisse la place à « Hublot lit… » : le focus reste là.
+    titleRef.current?.focus({ preventScroll: true });
+  };
+  const progress = (
+    <AtWork>
+      {reading ? 'Hublot lit cette annonce…' : 'Hublot lira cette annonce dans un instant.'}
+    </AtWork>
+  );
 
   return (
     <section
       className={styles.analysis}
       aria-labelledby="analysis-title"
-      aria-busy={analyze.isPending || undefined}
+      aria-busy={reading || undefined}
     >
       <div className={styles.sectionHead}>
-        <h2 id="analysis-title" className={styles.sectionTitle}>
+        <h2 id="analysis-title" ref={titleRef} tabIndex={-1} className={styles.sectionTitle}>
           Analyse de l'offre
         </h2>
-        {analysis && (
-          <Button
-            variant="ghost"
-            size="sm"
-            icon={<SparkIcon />}
-            loading={analyze.isPending}
-            onClick={run}
-          >
+        {analysis && busy && progress}
+        {analysis && !busy && (
+          <Button variant="ghost" size="sm" icon={<SparkIcon />} onClick={run}>
             Relancer l'analyse
           </Button>
         )}
       </div>
+      <p className="visually-hidden" role="status">
+        {analyze.isPending && 'Hublot lit cette annonce.'}
+        {last?.status === 'success' &&
+          analysis &&
+          `Analyse terminée : compatibilité ${analysis.score} sur 100.`}
+      </p>
 
-      {analyze.isError && <AiErrorNotice error={analyze.error} onRetry={run} />}
+      {!busy && last?.status === 'error' && <AiErrorNotice error={last.error} onRetry={run} />}
 
       {!analysis && (
         <div className={styles.analysisEmpty}>
-          <p>
-            L'IA compare l'offre à votre profil : score de compatibilité, forces, manques, questions
-            probables et conseils pour l'entretien.
-          </p>
+          <p>Votre compatibilité, vos forces, vos manques et les questions probables.</p>
           {!application.offer_text && (
             <p className={styles.quiet}>
               Ajoutez le texte de l'annonce pour une analyse plus précise.
             </p>
           )}
           <div className={styles.analysisActions}>
-            <Button icon={<SparkIcon />} loading={analyze.isPending} onClick={run}>
-              {analyze.isPending ? 'Analyse en cours…' : "Analyser l'offre"}
-            </Button>
+            {busy ? (
+              progress
+            ) : (
+              <Button icon={<SparkIcon />} onClick={run}>
+                Analyser l'offre
+              </Button>
+            )}
             <AiKeyStatus />
           </div>
         </div>
@@ -74,9 +99,14 @@ export function OfferAnalysis({ application }: { application: Application }) {
             />
             <div>
               <p className={styles.analysisSummary}>{frenchSpacing(analysis.summary)}</p>
-              <p className={styles.quiet}>Analysée le {formatDate(analysis.analyzed_at)}</p>
+              <p className={styles.quiet}>
+                {application.analysis_todo && !busy
+                  ? "L'annonce attend une nouvelle analyse : celle-ci n'est plus à jour."
+                  : `Analysée le ${formatDate(analysis.analyzed_at)}`}
+              </p>
             </div>
           </div>
+          <OfferSkills skills={analysis.skills} />
           <div className={styles.analysisGrid}>
             <AnalysisList title="Vos forces" items={analysis.strengths} tone="strength" />
             <AnalysisList title="Vos manques" items={analysis.gaps} tone="gap" />

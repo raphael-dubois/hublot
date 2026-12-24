@@ -1,15 +1,21 @@
 /**
- * Compétences (`/app/skills`) : ce que les annonces demandent, ce que la
- * personne a déjà, et les certifications qui le prouvent.
+ * Compétences (`/app/skills`) : laquelle travailler d'abord et pourquoi, ce que
+ * la personne a déjà, et les certifications qui le prouvent.
  */
+import { useState } from 'react';
+import { Button } from '../../design/components/Button';
 import { InfoTip } from '../../design/components/InfoTip';
+import { PlusIcon } from '../../design/components/icons';
 import { PageHeader } from '../../design/components/PageHeader';
 import { useDocumentTitle } from '../../lib/useDocumentTitle';
+import { AddSkillDrawer } from './AddSkillDrawer';
 import { CertificationsSection } from './CertificationsSection';
+import styles from './Skills.module.css';
 import { SkillsTracker } from './SkillsTracker';
 
 export function SkillsPage() {
   useDocumentTitle('Compétences');
+  const [adding, setAdding] = useState(false);
   return (
     <>
       <PageHeader
@@ -18,12 +24,20 @@ export function SkillsPage() {
         info={
           <InfoTip label="Le suivi des compétences">
             Hublot lit les annonces de vos candidatures en cours et les compare à votre profil et à
-            vos réalisations. Les compétences les plus demandées viennent en premier.
+            vos réalisations. Vous gardez le dernier mot sur chaque compétence.
           </InfoTip>
         }
+        actions={
+          <Button variant="secondary" icon={<PlusIcon />} onClick={() => setAdding(true)}>
+            Ajouter une compétence
+          </Button>
+        }
       />
-      <SkillsTracker />
-      <CertificationsSection />
+      <div className={styles.page}>
+        <SkillsTracker />
+        <CertificationsSection />
+      </div>
+      <AddSkillDrawer open={adding} onClose={() => setAdding(false)} />
     </>
   );
 }

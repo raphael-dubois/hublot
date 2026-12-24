@@ -24,6 +24,7 @@
 //! - [`reply_guard`] : filet de sécurité sur les réponses de l'assistant ;
 //! - [`schema`] : schémas JSON des sorties structurées ;
 //! - [`service`] : choix du fournisseur (clé Hublot, clé perso, démo) et quota ;
+//! - [`skill_plan`] : plan d'apprentissage d'une compétence ;
 //! - [`structured`] : demande générique « consigne, données, schéma », pour les
 //!   fonctions qui n'ont pas de méthode à elles dans le trait ;
 //! - [`tasks`] : orchestration complète d'une action IA (quota → contexte →
@@ -42,6 +43,7 @@ pub mod reply_guard;
 pub mod routing;
 pub mod schema;
 pub mod service;
+pub mod skill_plan;
 pub mod structured;
 pub mod tasks;
 

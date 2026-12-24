@@ -142,6 +142,7 @@ qui peuvent agrandir un compte passent en plus par `storage.rs`, qui les annule 
 | `structured.rs` | La demande générique « consigne, données, schéma » : ajouter une fonction IA ne touche plus ni au trait, ni à Gemini, ni au mode démo. |
 | `offer_reading.rs`, `offer_reading/demo.rs` | Lecture d'une annonce collée et vérification de la réponse ; lecture simulée du mode démo. |
 | `service.rs` | Choix du fournisseur pour un utilisateur : sa clé Gemini, le mode démo, ou `409 AI_NOT_CONFIGURED`. |
+| `skill_plan.rs` | Le plan d'apprentissage d'une compétence, en 3 à 6 étapes ([guide des conseils](ADVICE_EXPLAINED.md)). |
 | `tasks.rs` | Les actions IA complètes : analyser une offre, extraire des histoires STAR. |
 | `certifications.rs` | Conseils de certifications, choisies dans le catalogue. |
 | `http.rs` | Client HTTPS partagé (rustls). |

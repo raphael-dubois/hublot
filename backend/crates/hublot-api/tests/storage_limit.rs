@@ -175,6 +175,11 @@ async fn a_full_account_stops_before_calling_the_ai(pool: PgPool) {
             .post_empty(&format!("/api/notes/{id}/extract-stories"))
             .await,
     );
+    client
+        .put("/api/profile", json!({ "skills": ["Rust"] }))
+        .await
+        .assert_status(StatusCode::OK);
+    assert_full(&client.post_empty("/api/skills/rust/plan").await);
 }
 
 #[sqlx::test(migrator = "hublot_core::repo::MIGRATOR")]
