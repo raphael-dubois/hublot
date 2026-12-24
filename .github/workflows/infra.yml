@@ -72,7 +72,8 @@ jobs:
   # `docker compose config -q` ne lance aucun conteneur : il ne voit ni un
   # entrypoint absent de l'image ni un script de sauvegarde cassé (cf. #41).
   # Ce job démarre réellement `db` et `db-backup` de la pile de production et
-  # vérifie que la sauvegarde pré-migration est écrite et lisible.
+  # vérifie que la sauvegarde pré-migration est écrite et lisible, puis que la
+  # commande de sauvegarde manuelle du guide fonctionne (cf. #94).
   backup-smoke:
     name: db-backup smoke test
     runs-on: ubuntu-latest
@@ -102,6 +103,15 @@ jobs:
           gzip -dc "$RUNNER_TEMP/backup.sql.gz" > "$RUNNER_TEMP/dump.sql"
           grep -q 'PostgreSQL database dump' "$RUNNER_TEMP/dump.sql"
           echo "Sauvegarde valide : $backup"
+
+      - name: Run the manual backup command of the runbook
+        run: |
+          # Lue dans le guide : le jour où elle ne marche plus, la CI le dit.
+          mapfile -t commands < <(grep 'hublot-backup.sh' docs/RUNBOOK.md | sort -u)
+          test "${#commands[@]}" -eq 1
+          file="$(bash -c "${commands[0]}")"
+          sudo gzip -t "/var/backups/hublot/$(basename "$file")"
+          echo "Sauvegarde manuelle valide : $file"
 
       - name: Show container logs
         if: failure()

@@ -125,7 +125,7 @@ impl ReplyGuard {
         self.pending.push_str(piece);
         let cut = sentence_end(&self.pending).or_else(|| {
             (self.pending.len() > MAX_PENDING)
-                .then(|| self.pending.rfind(char::is_whitespace).map(|at| at + 1))
+                .then(|| last_space_end(&self.pending))
                 .flatten()
         });
         match cut {
@@ -170,6 +170,14 @@ fn sentence_end(text: &str) -> Option<usize> {
         end = Some(end.unwrap_or(0) + at);
     }
     end
+}
+
+/// Position juste après le dernier blanc. Celui qui précède « : » ou « ? » en
+/// français est insécable et occupe plusieurs octets : on compte sa vraie taille.
+fn last_space_end(text: &str) -> Option<usize> {
+    text.char_indices()
+        .rfind(|(_, ch)| ch.is_whitespace())
+        .map(|(at, ch)| at + ch.len_utf8())
 }
 
 /// Découpe en phrases (fin de phrase incluse) et filtre chacune.
@@ -405,6 +413,18 @@ mod tests {
             "Votre clé Gemini est bien enregistrée dans Paramètres.",
         ] {
             assert_eq!(clean(text), text);
+        }
+    }
+
+    #[test]
+    fn a_long_sentence_can_be_cut_after_any_kind_of_space() {
+        for space in [' ', '\u{a0}', '\u{202f}', '\u{3000}'] {
+            let start = format!("{}voici le plan{space}:", "mot ".repeat(100));
+            let end = format!(" commencer{space}! Puis relancer.");
+            let mut guard = ReplyGuard::default();
+            let shown = guard.push(&start) + &guard.push(&end) + &guard.finish();
+            assert_eq!(shown, format!("{start}{end}"), "{space:?}");
+            assert_eq!(guard.text(), shown);
         }
     }
 
