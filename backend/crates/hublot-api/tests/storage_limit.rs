@@ -219,14 +219,20 @@ async fn every_kind_of_content_counts(pool: PgPool) {
         used = now;
     }
 
-    let interview = client
-        .post(
-            "/api/mock-interviews",
-            json!({ "kind": "hr", "question_count": 3 }),
-        )
-        .await;
-    interview.assert_status(StatusCode::CREATED);
-    let now = storage::used_bytes(&app.pool, user_id).await.unwrap();
+    let mut sizes = Vec::new();
+    for focus_skills in [json!([]), json!(["é".repeat(80)])] {
+        let interview = client
+            .post(
+                "/api/mock-interviews",
+                json!({ "kind": "hr", "question_count": 3, "focus_skills": focus_skills }),
+            )
+            .await;
+        interview.assert_status(StatusCode::CREATED);
+        let now = storage::used_bytes(&app.pool, user_id).await.unwrap();
+        sizes.push(now - used);
+        used = now;
+    }
     // Une ligne pour la simulation, une pour sa première question.
-    assert!(now > used + 2 * 512, "interviews are not counted");
+    assert!(sizes[0] > 2 * 512, "interviews are not counted");
+    assert_eq!(sizes[1], sizes[0] + 160, "targeted skills are not counted");
 }

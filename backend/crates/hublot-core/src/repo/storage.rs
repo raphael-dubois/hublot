@@ -44,6 +44,7 @@ SELECT \
      + coalesce(octet_length(went_well), 0) + coalesce(octet_length(went_badly), 0)), 0) \
    FROM real_interviews WHERE user_id = $1) \
 + (SELECT coalesce(sum(512 + pg_column_size(interviewer) \
+     + octet_length(array_to_string(focus_skills, '')) \
      + coalesce(pg_column_size(evaluation), 0)), 0) \
    FROM mock_interviews WHERE user_id = $1) \
 + (SELECT coalesce(sum(512 + octet_length(turn.question_text) \

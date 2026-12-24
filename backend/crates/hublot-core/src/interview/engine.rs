@@ -28,6 +28,7 @@ use uuid::Uuid;
 
 use crate::ai::context::{self, ContextSources};
 use crate::ai::service::AiService;
+use crate::ai::skill_plan::clean_text;
 use crate::ai::{
     AiProvider, CandidateAnswer, EvaluationDraft, EvaluationRequest, Exchange, InterviewSetup,
     InterviewTurnRequest, mock, within,
@@ -35,7 +36,7 @@ use crate::ai::{
 use crate::domain::interview::{
     AnswerOutcome, CriterionAverage, CriterionScore, Evaluation, FinishedInterview, Interviewer,
     MockInterview, MockInterviewDetail, NewMockInterview, Progress, QuestionAudio,
-    QuestionFeedback, StartedInterview, Turn,
+    QuestionFeedback, SkillScore, StartedInterview, Turn,
 };
 use crate::domain::user::User;
 use crate::domain::{AnswerMode, CriterionKey, Language, MockKind, MockStatus};
@@ -47,6 +48,8 @@ use crate::repo::mock_interviews::{NewMock, RecordedAnswer};
 
 /// Longueur maximale d'une réponse écrite (caractères).
 pub const MAX_TEXT_ANSWER_CHARS: usize = 10_000;
+/// Longueur gardée du commentaire d'une compétence : deux phrases, largement.
+const SKILL_COMMENT_MAX: usize = 600;
 
 /// Délai pour obtenir la question suivante (transcription comprise).
 pub const QUESTION_DEADLINE: Duration = Duration::from_secs(60);
@@ -103,7 +106,14 @@ pub async fn start(
         None => 1,
     };
     let interviewer = personas::interviewer(settings.kind, language);
-    let sources = interview_sources(pool, user, settings.kind, settings.application_id).await?;
+    let sources = interview_sources(
+        pool,
+        user,
+        settings.kind,
+        settings.application_id,
+        &settings.focus_skills,
+    )
+    .await?;
     let context = sources.render_untrusted(language);
     let setup = InterviewSetup {
         kind: settings.kind,
@@ -113,6 +123,7 @@ pub async fn start(
         target_round,
         interviewer: &interviewer,
         candidate_name: &user.display_name,
+        focus_skills: &settings.focus_skills,
     };
 
     let started = Instant::now();
@@ -133,8 +144,8 @@ pub async fn start(
     )
     .await;
     let reply = handle.settle(result)?;
-    let question = non_empty(reply.next_question)
-        .unwrap_or_else(|| mock::fallback_question(settings.kind, language, 1));
+    let question =
+        non_empty(reply.next_question).unwrap_or_else(|| mock::fallback_question(&setup, 1));
     let audio = speak(handle.provider.as_ref(), &question, settings.kind, language).await;
 
     let mut tx = pool.begin().await?;
@@ -149,6 +160,7 @@ pub async fn start(
             language,
             target_round,
             interviewer: &interviewer,
+            focus_skills: &settings.focus_skills,
         },
     )
     .await?;
@@ -210,7 +222,7 @@ pub async fn answer(
     let history = exchanges(turns.iter().filter(|turn| turn.index < submission.index));
     let is_last = submission.index + 1 >= interview.question_count;
 
-    let sources = interview_sources(pool, user, interview.kind, interview.application_id).await?;
+    let sources = sources_of(pool, user, &interview).await?;
     let context = sources.render_untrusted(interview.language);
     let setup = setup_for(&interview, &user.display_name);
 
@@ -242,9 +254,8 @@ pub async fn answer(
             .unwrap_or_else(|| fallback::TRANSCRIPT_UNAVAILABLE.to_owned()),
     };
     let next_question = (!is_last).then(|| {
-        non_empty(reply.next_question.clone()).unwrap_or_else(|| {
-            mock::fallback_question(interview.kind, interview.language, submission.index + 1)
-        })
+        non_empty(reply.next_question.clone())
+            .unwrap_or_else(|| mock::fallback_question(&request.setup, submission.index + 1))
     });
     let next_audio = match &next_question {
         Some(question) => {
@@ -327,7 +338,7 @@ pub async fn finish(
     }
 
     let history = exchanges(answered.iter().copied());
-    let sources = interview_sources(pool, user, interview.kind, interview.application_id).await?;
+    let sources = sources_of(pool, user, &interview).await?;
     let context = sources.render_untrusted(interview.language);
     let criteria = scoring::criteria_for(interview.kind);
 
@@ -345,7 +356,7 @@ pub async fn finish(
     )
     .await;
     let draft = handle.settle(result)?;
-    let evaluation = build_evaluation(interview.kind, draft, &answered);
+    let evaluation = build_evaluation(interview.kind, draft, &answered, &interview.focus_skills);
 
     let mut tx = pool.begin().await?;
     repo::mock_interviews::delete_unanswered_turns(&mut *tx, interview.id).await?;
@@ -415,10 +426,15 @@ pub fn trend(scores: &[i32]) -> Option<i32> {
 
 /// Assemble l'évaluation finale : grille fixe du type, notes bornées, score
 /// global et verdict calculés ici (jamais recopiés de l'IA).
-pub fn build_evaluation(kind: MockKind, draft: EvaluationDraft, answered: &[&Turn]) -> Evaluation {
-    // Un critère ou une question que l'IA n'a pas notés reçoivent une note
-    // neutre, jamais la moyenne des autres : une réponse piégée qui ne ferait
-    // noter qu'un critère à 100 ne gonfle pas le score global.
+pub fn build_evaluation(
+    kind: MockKind,
+    draft: EvaluationDraft,
+    answered: &[&Turn],
+    focus_skills: &[String],
+) -> Evaluation {
+    // Un critère, une question ou une compétence que l'IA n'a pas notés reçoivent
+    // une note neutre, jamais la moyenne des autres : une réponse piégée qui ne
+    // ferait noter qu'un critère à 100 ne gonfle pas le score global.
     let estimate = scoring::NOT_EVALUATED_SCORE;
     let criteria: Vec<CriterionScore> = scoring::criteria_for(kind)
         .iter()
@@ -460,6 +476,23 @@ pub fn build_evaluation(kind: MockKind, draft: EvaluationDraft, answered: &[&Tur
             },
         )
         .collect();
+    let skills = (1..)
+        .zip(focus_skills)
+        .map(|(number, name)| {
+            let (score, comment) = match draft.skills.iter().find(|s| s.number == number) {
+                Some(s) => (
+                    s.score.clamp(0, 100),
+                    clean_text(&s.comment, name, SKILL_COMMENT_MAX),
+                ),
+                None => (estimate, fallback::SKILL_NOT_EVALUATED.to_owned()),
+            };
+            SkillScore {
+                name: name.clone(),
+                score,
+                comment,
+            }
+        })
+        .collect();
     let overall_score = scoring::overall_score(&criteria);
     Evaluation {
         overall_score,
@@ -469,6 +502,7 @@ pub fn build_evaluation(kind: MockKind, draft: EvaluationDraft, answered: &[&Tur
         strengths: clean(draft.strengths),
         improvements: clean(draft.improvements),
         next_steps: clean(draft.next_steps),
+        skills,
     }
 }
 
@@ -478,13 +512,32 @@ async fn interview_sources(
     user: &User,
     kind: MockKind,
     application_id: Option<Uuid>,
+    focus_skills: &[String],
 ) -> CoreResult<ContextSources> {
-    context::load_interview_sources(
+    let mut sources = context::load_interview_sources(
         pool,
         user.id,
         &user.display_name,
         application_id,
         personas::is_employee_kind(kind),
+    )
+    .await?;
+    sources.focus_skills = focus_skills.to_vec();
+    Ok(sources)
+}
+
+/// Sources du contexte d'une simulation déjà commencée.
+async fn sources_of(
+    pool: &PgPool,
+    user: &User,
+    interview: &MockInterview,
+) -> CoreResult<ContextSources> {
+    interview_sources(
+        pool,
+        user,
+        interview.kind,
+        interview.application_id,
+        &interview.focus_skills,
     )
     .await
 }
@@ -500,6 +553,7 @@ fn setup_for<'a>(interview: &'a MockInterview, candidate_name: &'a str) -> Inter
         target_round: interview.target_round,
         interviewer,
         candidate_name,
+        focus_skills: &interview.focus_skills,
     }
 }
 
@@ -551,7 +605,7 @@ fn clean(items: Vec<String>) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ai::{CriterionDraft, QuestionDraft};
+    use crate::ai::{CriterionDraft, QuestionDraft, SkillDraft};
 
     fn turn(index: i32, answer: &str) -> Turn {
         Turn {
@@ -605,10 +659,11 @@ mod tests {
             strengths: vec!["a".into(), " ".into()],
             improvements: vec!["b".into()],
             next_steps: vec!["c".into()],
+            skills: vec![],
         };
         let turns = [turn(0, "réponse"), turn(1, "autre")];
         let refs: Vec<&Turn> = turns.iter().collect();
-        let evaluation = build_evaluation(MockKind::Hr, draft, &refs);
+        let evaluation = build_evaluation(MockKind::Hr, draft, &refs, &[]);
 
         let keys: Vec<CriterionKey> = evaluation.criteria.iter().map(|c| c.key).collect();
         assert_eq!(keys, scoring::criteria_for(MockKind::Hr));
@@ -630,6 +685,51 @@ mod tests {
             fallback::QUESTION_NOT_EVALUATED
         );
         assert_eq!(evaluation.strengths, vec!["a".to_owned()]);
+        assert!(evaluation.skills.is_empty());
+    }
+
+    #[test]
+    fn every_chosen_skill_gets_a_score_whatever_the_ai_returns() {
+        let note = |number, score, comment: &str| SkillDraft {
+            number,
+            score,
+            comment: comment.to_owned(),
+        };
+        let draft = EvaluationDraft {
+            criteria: vec![],
+            per_question: vec![],
+            strengths: vec![],
+            improvements: vec![],
+            next_steps: vec![],
+            skills: vec![
+                note(2, 140, " Un cas\nprécis. Voir https://exemple.com/cours "),
+                note(2, 10, "En double."),
+                // La troisième compétence n'existe pas, la première est oubliée.
+                note(3, 90, "Hors liste."),
+                note(-1, 90, "Hors liste."),
+            ],
+        };
+        let turns = [turn(0, "réponse")];
+        let refs: Vec<&Turn> = turns.iter().collect();
+        let focus = ["Kubernetes".to_owned(), "Rust".to_owned()];
+        let evaluation = build_evaluation(MockKind::Technical, draft, &refs, &focus);
+
+        let skill = |name: &str, score, comment: &str| SkillScore {
+            name: name.to_owned(),
+            score,
+            comment: comment.to_owned(),
+        };
+        assert_eq!(
+            evaluation.skills,
+            [
+                skill(
+                    "Kubernetes",
+                    scoring::NOT_EVALUATED_SCORE,
+                    fallback::SKILL_NOT_EVALUATED
+                ),
+                skill("Rust", 100, "Un cas précis. Voir [lien retiré]"),
+            ]
+        );
     }
 
     #[test]
@@ -657,10 +757,11 @@ mod tests {
             strengths: vec!["a".into()],
             improvements: vec!["b".into()],
             next_steps: vec!["c".into()],
+            skills: vec![],
         };
         let turns = [turn(0, "réponse")];
         let refs: Vec<&Turn> = turns.iter().collect();
-        let evaluation = build_evaluation(MockKind::Hr, draft, &refs);
+        let evaluation = build_evaluation(MockKind::Hr, draft, &refs, &[]);
 
         let scores: Vec<i32> = evaluation.criteria.iter().map(|c| c.score).collect();
         assert_eq!(scores, vec![100, 50, 50, 50, 50]);

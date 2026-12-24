@@ -13,13 +13,14 @@ use crate::ai::context::keywords;
 use crate::ai::structured::StructuredRequest;
 use crate::ai::{
     AiError, AiProvider, AssistantRequest, CandidateAnswer, CriterionDraft, DeltaSender,
-    EvaluationDraft, EvaluationRequest, InterviewTurnReply, InterviewTurnRequest,
-    OfferAnalysisDraft, OfferAnalysisRequest, OfferSkillDraft, QuestionDraft, StoryDraft,
-    StoryExtractionRequest,
+    EvaluationDraft, EvaluationRequest, InterviewSetup, InterviewTurnReply, InterviewTurnRequest,
+    OfferAnalysisDraft, OfferAnalysisRequest, OfferSkillDraft, QuestionDraft, SkillDraft,
+    StoryDraft, StoryExtractionRequest,
 };
 use crate::domain::{
     AssistantPage, CriterionKey, Language, MockDifficulty, MockKind, SkillImportance,
 };
+use crate::interview::focus_of;
 
 /// Transcription renvoyée pour une réponse orale en mode démo.
 pub const DEMO_TRANSCRIPT: &str = "[Transcription simulée en mode démo]";
@@ -130,10 +131,43 @@ fn question_bank(kind: MockKind, language: Language) -> &'static [&'static str] 
     }
 }
 
-/// Question de secours (aussi utilisée quand une vraie IA renvoie une
-/// question vide) : déterministe pour un type, une langue et un index donnés.
-pub fn fallback_question(kind: MockKind, language: Language, index: i32) -> String {
-    let bank = question_bank(kind, language);
+/// Questions sur une compétence visée. « La compétence » précède son nom : la
+/// phrase reste correcte pour « Kubernetes » comme pour « Gestion de projet ».
+fn focus_bank(language: Language) -> &'static [&'static str] {
+    match language {
+        Language::Fr => &[
+            "Parlons de la compétence {skill}. Racontez-moi une situation où elle vous a servi, et le résultat obtenu.",
+            "À ce poste, à quoi vous servirait la compétence {skill} au quotidien ? Prenez un exemple concret.",
+            "Sur la compétence {skill}, quelle difficulté avez-vous rencontrée, et comment l'avez-vous dépassée ?",
+            "Si je vous confiais demain une mission qui demande la compétence {skill}, par quoi commenceriez-vous ?",
+            "Comment vérifiez-vous la qualité de votre travail quand il repose sur la compétence {skill} ?",
+            "Comment expliqueriez-vous la compétence {skill} à une personne qui découvre le sujet ?",
+            "Qu'avez-vous appris récemment sur la compétence {skill}, et qu'en avez-vous fait ?",
+            "Quel progrès visez-vous sur la compétence {skill} dans les six prochains mois ?",
+        ],
+        Language::En => &[
+            "Let's talk about {skill}. Tell me about a time it helped you, and the result you got.",
+            "In this role, how would {skill} help you day to day? Give me a concrete example.",
+            "What difficulty have you met with {skill}, and how did you overcome it?",
+            "If I gave you a task that needs {skill} tomorrow, where would you start?",
+            "How do you check the quality of your work when it relies on {skill}?",
+            "How would you explain {skill} to someone who is new to it?",
+            "What have you learned recently about {skill}, and what did you do with it?",
+            "What progress are you aiming for with {skill} in the next six months?",
+        ],
+    }
+}
+
+/// Question du mode démo, aussi posée quand une vraie IA renvoie une question
+/// vide : toujours la même pour une simulation et un index donnés.
+pub fn fallback_question(setup: &InterviewSetup<'_>, index: i32) -> String {
+    let count = setup.focus_skills.len();
+    if let Some(skill) = focus_of(index, count) {
+        let bank = focus_bank(setup.language);
+        let already_asked = (1..index).filter(|i| focus_of(*i, count).is_some()).count();
+        return bank[already_asked % bank.len()].replace("{skill}", &setup.focus_skills[skill]);
+    }
+    let bank = question_bank(setup.kind, setup.language);
     let position = usize::try_from(index.max(1) - 1).unwrap_or(0) % bank.len();
     bank[position].to_owned()
 }
@@ -254,6 +288,32 @@ fn criterion_comment(key: CriterionKey, score: i32, language: Language) -> Strin
         Language::Fr => fr.to_owned(),
         Language::En => en.to_owned(),
     }
+}
+
+/// Commentaire simulé d'une compétence visée : ce que les réponses montrent,
+/// puis le prochain progrès.
+fn skill_comment(skill: &str, score: i32, language: Language) -> String {
+    let text = match (language, score) {
+        (Language::Fr, 75..) => {
+            "Vos exemples prouvent la compétence {skill}. Gardez le plus parlant pour l'entretien."
+        }
+        (Language::Fr, 55..=74) => {
+            "Vos réponses montrent de bonnes bases sur la compétence {skill}. Ajoutez un résultat chiffré."
+        }
+        (Language::Fr, _) => {
+            "Vos réponses restent générales sur la compétence {skill}. Préparez une situation vécue : le problème, vos actions, le résultat."
+        }
+        (Language::En, 75..) => {
+            "Your examples prove your {skill} skills. Keep the most telling one for the interview."
+        }
+        (Language::En, 55..=74) => {
+            "Your answers show a good grounding in {skill}. Add a measurable result."
+        }
+        (Language::En, _) => {
+            "Your answers about {skill} stay general. Prepare a real situation: the problem, your actions, the result."
+        }
+    };
+    text.replace("{skill}", skill)
 }
 
 /// Compétences courantes repérées dans les offres pour simuler les « écarts ».
@@ -606,7 +666,7 @@ impl AiProvider for MockProvider {
                 "Could you be more specific? Give me a concrete example with a measurable result.",
             )
         } else {
-            fallback_question(setup.kind, lang, request.next_index)
+            fallback_question(setup, request.next_index)
         };
         let interviewer_note = if request.answer.is_none() {
             String::new()
@@ -696,9 +756,32 @@ impl AiProvider for MockProvider {
             })
             .collect();
 
+        // Une compétence se note sur les réponses aux questions qui la visaient.
+        let focus_count = setup.focus_skills.len();
+        let skills = (0..focus_count)
+            .filter_map(|skill| {
+                let scores: Vec<i32> = request
+                    .exchanges
+                    .iter()
+                    .filter(|exchange| focus_of(exchange.index, focus_count) == Some(skill))
+                    .map(|exchange| answer_score(exchange.answer, difficulty))
+                    .collect();
+                let score = scores
+                    .iter()
+                    .sum::<i32>()
+                    .checked_div(scores.len() as i32)?;
+                Some(SkillDraft {
+                    number: skill as i32 + 1,
+                    score,
+                    comment: skill_comment(&setup.focus_skills[skill], score, lang),
+                })
+            })
+            .collect();
+
         Ok(EvaluationDraft {
             criteria,
             per_question,
+            skills,
             strengths: vec![
                 tr(
                     lang,
@@ -843,6 +926,9 @@ fn push_sentence(sentences: &mut Vec<String>, current: &mut String) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ai::Exchange;
+    use crate::domain::interview::Interviewer;
+    use crate::interview::personas;
 
     fn offer_request<'a>(skills: &'a [String], offer: Option<&'a str>) -> OfferAnalysisRequest<'a> {
         OfferAnalysisRequest {
@@ -899,6 +985,72 @@ mod tests {
                 ("Kubernetes", false, false)
             ]
         );
+    }
+
+    /// Simulation ciblée sur ces compétences, en mode démo.
+    fn practice<'a>(
+        interviewer: &'a Interviewer,
+        focus_skills: &'a [String],
+    ) -> InterviewSetup<'a> {
+        InterviewSetup {
+            kind: MockKind::Mixed,
+            difficulty: MockDifficulty::Standard,
+            language: Language::Fr,
+            question_count: 6,
+            target_round: 1,
+            interviewer,
+            candidate_name: "Alex",
+            focus_skills,
+        }
+    }
+
+    #[test]
+    fn targeted_questions_name_the_skill_and_never_repeat() {
+        let nadia = personas::interviewer(MockKind::Mixed, Language::Fr);
+        let focus = ["Kubernetes".to_owned(), "Gestion de projet".to_owned()];
+        let setup = practice(&nadia, &focus);
+        let questions: Vec<String> = (1..6).map(|i| fallback_question(&setup, i)).collect();
+        let naming = |skill: &str| questions.iter().filter(|q| q.contains(skill)).count();
+        assert_eq!(naming("la compétence Kubernetes"), 2, "{questions:?}");
+        assert_eq!(naming("la compétence Gestion de projet"), 2);
+        let distinct: std::collections::HashSet<&String> = questions.iter().collect();
+        assert_eq!(distinct.len(), questions.len());
+
+        // Sans compétence visée, les questions ne changent pas.
+        let general = practice(&nadia, &[]);
+        for (index, question) in (1..).zip(question_bank(MockKind::Mixed, Language::Fr)) {
+            assert_eq!(fallback_question(&general, index), *question);
+        }
+    }
+
+    #[tokio::test]
+    async fn a_skill_is_scored_on_the_questions_about_it() {
+        let nadia = personas::interviewer(MockKind::Mixed, Language::Fr);
+        let focus = ["Kubernetes", "Rust", "Anglais"].map(str::to_owned);
+        let good = "Par exemple, j'ai migré douze services en trois semaines. ".repeat(8);
+        let answers = ["Bonjour.", good.as_str(), "Un peu."];
+        let exchanges: Vec<Exchange<'_>> = (0..)
+            .zip(answers)
+            .map(|(index, answer)| Exchange {
+                index,
+                question: "",
+                answer,
+            })
+            .collect();
+        let draft = MockProvider
+            .evaluate_interview(&EvaluationRequest {
+                setup: practice(&nadia, &focus),
+                context: "",
+                exchanges: &exchanges,
+                criteria: &[CriterionKey::Clarity],
+            })
+            .await
+            .unwrap();
+        // Arrêté avant la question sur l'anglais : pas de note pour elle.
+        let numbers: Vec<i32> = draft.skills.iter().map(|s| s.number).collect();
+        assert_eq!(numbers, [1, 2]);
+        assert!(draft.skills[0].score >= 75 && draft.skills[1].score < 55);
+        assert!(draft.skills[0].comment.contains("Kubernetes"));
     }
 
     #[tokio::test]
