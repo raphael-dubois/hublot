@@ -122,6 +122,7 @@ qui peuvent agrandir un compte passent en plus par `storage.rs`, qui les annule 
 | `context.rs` | Le **constructeur de contexte** : profil, offre, 8 histoires STAR les plus pertinentes, entretiens réels, axes d'amélioration, notes (jamais privées). |
 | `prompts.rs` + `prompts/fr/*.md`, `prompts/en/*.md` | Les **prompts système**, rédigés en Markdown lisible, avec un bloc de sécurité contre l'injection de prompt. |
 | `schema.rs` | Les schémas JSON que Gemini doit respecter. |
+| `cv_reading.rs` | La lecture d'un CV en PDF : la demande à Gemini et le nettoyage du profil proposé ([guide des conseils](ADVICE_EXPLAINED.md)). |
 | `structured.rs` | La demande générique « consigne, données, schéma » : ajouter une fonction IA ne touche plus ni au trait, ni à Gemini, ni au mode démo. |
 | `service.rs` | Choix du fournisseur pour un utilisateur : sa clé Gemini, le mode démo, ou `409 AI_NOT_CONFIGURED`. |
 | `tasks.rs` | Les actions IA complètes : analyser une offre, extraire des histoires STAR. |
@@ -147,12 +148,13 @@ qui peuvent agrandir un compte passent en plus par `storage.rs`, qui les annule 
 | `state.rs` | `AppState` : pool PostgreSQL, configuration, service IA, client LinkedIn, clé de signature des cookies. |
 | `startup.rs` | Connexion à la base avec nouvelles tentatives, puis migrations. |
 | `error.rs` | Le **seul** endroit qui associe un code d'erreur à un statut HTTP, et produit `{ "error": { code, message, details } }`. |
-| `gate.rs` | La file d'attente devant les opérations coûteuses : deux calculs Argon2 et deux exports à la fois, les autres attendent leur tour (10 s au plus, puis `429 RATE_LIMITED`). |
+| `gate.rs` | La file d'attente devant les opérations coûteuses : deux calculs Argon2, deux exports et huit lectures de CV à la fois, les autres attendent leur tour (10 s au plus, puis `429 RATE_LIMITED`). |
+| `upload.rs` | Lit un fichier envoyé (réponse orale, CV) sans jamais l'écrire, et jusqu'au bout même s'il est trop lourd (piège 14). |
 | `extract.rs` | Extracteurs : `AuthUser` (session obligatoire), `JsonBody` (erreurs 422 qui nomment le champ), `QueryParams`, `ResourceId` (UUID invalide → 404). |
 | `session.rs` | Le cookie `hublot_session` (`HttpOnly`, `SameSite=Lax`, `Path=/`, `Secure` en production, 30 jours). |
 | `linkedin.rs` | Client OpenID Connect de LinkedIn (URL d'autorisation, échange du code, `id_token`, `userinfo`). |
-| `routes/mod.rs` | **La table de routage** : chaque URL du contrat et son handler ; limites de taille (1 Mo, 12 Mo pour l'audio), CORS, traces. |
-| `routes/*.rs` | Un fichier par groupe de routes : `system`, `auth`, `profile`, `account`, `linkedin`, `ai_settings`, `applications`, `notes`, `stories`, `real_interviews`, `mock_interviews`, `dashboard`, `stats`, `skills`. |
+| `routes/mod.rs` | **La table de routage** : chaque URL du contrat et son handler ; limites de taille (1 Mo, 12 Mo pour l'audio, 6 Mo pour un CV), CORS, traces. |
+| `routes/*.rs` | Un fichier par groupe de routes : `system`, `auth`, `profile`, `profile_import`, `account`, `linkedin`, `ai_settings`, `applications`, `notes`, `stories`, `real_interviews`, `mock_interviews`, `dashboard`, `stats`, `skills`. |
 
 ### `crates/hublot-api/tests/` — les tests d'intégration
 
@@ -343,7 +345,7 @@ Claude, et la façon dont ils ont été corrigés.
 14. **Un `413` transformé en `502` par les proxys.** Dès qu'un audio dépassait 10 Mio, la route répondait `413`
     sans lire la fin de l'envoi. hyper fermait alors la connexion pendant que le client écrivait encore. En appel
     direct, le navigateur recevait bien le `413`. À travers le proxy Vite, comme derrière nginx ou cloudflared, il
-    recevait un `502` vide (`write EPIPE` côté proxy). Correction : `read_submission` lit et jette la fin de
+    recevait un `502` vide (`write EPIPE` côté proxy). Correction : `upload::read_file` lit et jette la fin de
     l'envoi, dans la limite de 12 Mio de la route, avant de répondre. Le test sur un vrai port TCP, avec de petits
     tampons, échouait sur l'ancien code (« Broken pipe ») ; les tests en mémoire (`oneshot`) ne pouvaient pas le
     voir.

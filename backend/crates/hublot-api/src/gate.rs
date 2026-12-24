@@ -1,10 +1,10 @@
 //! File d'attente devant les opérations coûteuses.
 //!
 //! Vérifier un mot de passe avec Argon2 occupe environ 19 Mio et un cœur, et
-//! c'est voulu. Exporter un compte charge toutes ses données en mémoire. Une
-//! [`Gate`] n'en laisse passer que quelques-unes à la fois, les autres attendent
-//! leur tour : la mémoire prise par ces opérations ne dépend pas du nombre de
-//! visiteurs.
+//! c'est voulu. Exporter un compte charge toutes ses données en mémoire, et
+//! envoyer un CV à Gemini en garde plusieurs copies. Une [`Gate`] n'en laisse
+//! passer que quelques-unes à la fois, les autres attendent leur tour : la
+//! mémoire prise par ces opérations ne dépend pas du nombre de visiteurs.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -17,6 +17,11 @@ use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 pub const PASSWORD_PLACES: usize = 2;
 /// Exports de compte préparés en même temps.
 pub const EXPORT_PLACES: usize = 2;
+/// CV lus en même temps par Gemini. Un CV de 5 Mo en occupe environ 20 pendant
+/// l'appel (le fichier, sa copie en base64, la requête) : huit restent sous
+/// 160 Mo. C'est assez pour une classe entière : une lecture dure de 5 à 30 s, et
+/// chacun commence quand sa clé est prête.
+pub const CV_PLACES: usize = 8;
 /// Attente maximale d'une place, avant `429 RATE_LIMITED`.
 pub const MAX_WAIT: Duration = Duration::from_secs(10);
 
