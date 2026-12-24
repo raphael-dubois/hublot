@@ -197,7 +197,12 @@ export function ApplicationForm({ application, onCancel, onSaved }: ApplicationF
           {(c) => <TextInput {...c} {...register('job_title')} />}
         </Field>
         {!application && (
-          <SimilarApplications company={company} jobTitle={jobTitle} offerUrl={offerUrl} />
+          <SimilarApplications
+            company={company}
+            jobTitle={jobTitle}
+            offerUrl={offerUrl}
+            saved={create.isPending || create.isSuccess}
+          />
         )}
         <Field label="Statut" error={errors.status?.message}>
           {(c) => (

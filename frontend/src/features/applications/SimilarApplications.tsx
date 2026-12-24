@@ -13,14 +13,22 @@ interface SimilarApplicationsProps {
   company: string;
   jobTitle: string;
   offerUrl: string;
+  /** Enregistrement parti ou fini : il n'y a plus rien à chercher. */
+  saved: boolean;
 }
 
-export function SimilarApplications({ company, jobTitle, offerUrl }: SimilarApplicationsProps) {
-  const similar = useSimilarApplications({
+export function SimilarApplications({
+  company,
+  jobTitle,
+  offerUrl,
+  saved,
+}: SimilarApplicationsProps) {
+  const offer = {
     company: useDebouncedValue(company.trim()),
     job_title: useDebouncedValue(jobTitle.trim()),
     offer_url: useDebouncedValue(offerUrl.trim()),
-  });
+  };
+  const similar = useSimilarApplications(offer, { paused: saved });
   return (
     <div role="status" className={styles.region}>
       {similar.length > 0 && (

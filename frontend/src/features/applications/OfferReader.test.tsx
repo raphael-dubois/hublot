@@ -25,14 +25,15 @@ const offerField = () => screen.getByLabelText<HTMLTextAreaElement>("Texte de l'
 const company = () => screen.getByLabelText<HTMLInputElement>(/^Entreprise/);
 const jobTitle = () => screen.getByLabelText<HTMLInputElement>(/^Intitulé du poste/);
 
-/** Compte les lectures demandées à l'IA, sans changer la réponse. */
-function countReadings() {
-  const readings = vi.fn();
+/** Compte les appels à une route, sans changer sa réponse. */
+function countCalls(path: string) {
+  const calls = vi.fn();
   server.events.on('request:start', ({ request }) => {
-    if (request.url.endsWith('/api/applications/extract')) readings();
+    if (new URL(request.url).pathname === path) calls();
   });
-  return readings;
+  return calls;
 }
+const countReadings = () => countCalls('/api/applications/extract');
 
 async function openForm(onSaved = vi.fn()) {
   const { user } = renderWithProviders(<ApplicationForm onCancel={vi.fn()} onSaved={onSaved} />);
@@ -252,5 +253,37 @@ describe('Candidature déjà suivie', () => {
 
     await user.click(screen.getByRole('button', { name: 'Ajouter la candidature' }));
     await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
+  });
+
+  it('does not take the application being saved for a duplicate', async () => {
+    // Partie avant l'enregistrement, cette recherche répond après : elle trouve
+    // la candidature qui vient d'être créée.
+    let answer = () => {};
+    server.use(
+      http.get(
+        '/api/applications/similar',
+        async () => {
+          await new Promise<void>((resolve) => {
+            answer = resolve;
+          });
+          return HttpResponse.json({ items: [db().applications.at(-1)], total: 1 });
+        },
+        { once: true },
+      ),
+    );
+    const searches = countCalls('/api/applications/similar');
+    const { user, onSaved } = await openForm();
+    await user.type(company(), 'Studio Neuf');
+    await user.click(jobTitle());
+    await user.paste('Chargée de communication');
+    await waitFor(() => expect(searches).toHaveBeenCalledOnce());
+
+    await user.click(screen.getByRole('button', { name: 'Ajouter la candidature' }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
+    answer();
+    // Le panneau met un instant à se fermer : rien ne doit changer d'ici là.
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(screen.queryByText('Vous suivez peut-être déjà cette offre.')).toBeNull();
+    expect(searches).toHaveBeenCalledOnce();
   });
 });
