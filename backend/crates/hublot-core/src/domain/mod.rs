@@ -8,6 +8,7 @@
 pub mod ai;
 pub mod application;
 pub mod application_filter;
+pub mod application_message;
 pub mod assistant;
 pub mod dashboard;
 pub mod enums;

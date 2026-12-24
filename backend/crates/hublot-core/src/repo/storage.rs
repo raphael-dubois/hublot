@@ -40,6 +40,8 @@ SELECT \
    FROM tracked_skills WHERE user_id = $1) \
 + (SELECT coalesce(sum(512 + octet_length(name) + octet_length(query)), 0) \
    FROM saved_filters WHERE user_id = $1) \
++ (SELECT coalesce(sum(512 + coalesce(octet_length(subject), 0) + octet_length(body)), 0) \
+   FROM application_messages WHERE user_id = $1) \
 + (SELECT coalesce(sum(512 + octet_length(company) + coalesce(octet_length(questions_asked), 0) \
      + coalesce(octet_length(went_well), 0) + coalesce(octet_length(went_badly), 0)), 0) \
    FROM real_interviews WHERE user_id = $1) \

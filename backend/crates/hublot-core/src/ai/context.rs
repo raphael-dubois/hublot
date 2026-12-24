@@ -26,6 +26,7 @@ use sqlx::PgPool;
 use uuid::Uuid;
 
 use crate::domain::application::Application;
+use crate::domain::interview::RealInterview;
 use crate::domain::note::Note;
 use crate::domain::profile::Profile;
 use crate::domain::story::CareerStory;
@@ -58,6 +59,21 @@ pub struct PastInterview {
     pub went_badly: Option<String>,
     pub feeling: Option<i16>,
     pub outcome: String,
+}
+
+impl From<RealInterview> for PastInterview {
+    fn from(interview: RealInterview) -> Self {
+        Self {
+            date: interview.date,
+            round_number: interview.round_number,
+            kind: interview.kind.as_str().to_owned(),
+            questions_asked: interview.questions_asked,
+            went_well: interview.went_well,
+            went_badly: interview.went_badly,
+            feeling: interview.feeling,
+            outcome: interview.outcome.as_str().to_owned(),
+        }
+    }
 }
 
 /// Toutes les sources possibles du contexte ; chaque action IA remplit ce
@@ -123,16 +139,7 @@ pub async fn load_interview_sources(
             repo::real_interviews::list_for_application(pool, user_id, application_id)
                 .await?
                 .into_iter()
-                .map(|interview| PastInterview {
-                    date: interview.date,
-                    round_number: interview.round_number,
-                    kind: interview.kind.as_str().to_owned(),
-                    questions_asked: interview.questions_asked,
-                    went_well: interview.went_well,
-                    went_badly: interview.went_badly,
-                    feeling: interview.feeling,
-                    outcome: interview.outcome.as_str().to_owned(),
-                })
+                .map(PastInterview::from)
                 .collect();
     }
     sources.improvement_areas =
@@ -593,7 +600,8 @@ fn render_profile(out: &mut String, profile: &Profile, language: Language) {
     }
 }
 
-fn excerpt(text: &str, max_chars: usize) -> String {
+/// Début d'un texte, avec « […] » s'il est coupé.
+pub(crate) fn excerpt(text: &str, max_chars: usize) -> String {
     let mut out: String = text.chars().take(max_chars).collect();
     if text.chars().count() > max_chars {
         out.push_str(" […]");
