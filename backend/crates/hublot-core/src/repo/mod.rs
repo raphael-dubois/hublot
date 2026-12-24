@@ -23,6 +23,7 @@ pub mod profiles;
 pub mod real_interviews;
 pub mod saved_filters;
 pub mod sessions;
+pub mod similar;
 pub mod skills;
 pub mod storage;
 pub mod stories;

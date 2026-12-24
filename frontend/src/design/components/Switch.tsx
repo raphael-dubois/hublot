@@ -9,12 +9,22 @@ interface SwitchProps {
   checked: boolean;
   onChange: (checked: boolean) => void;
   label: ReactNode;
+  /** Infobulle « ? » à côté du libellé (`InfoTip`). */
+  info?: ReactNode;
   description?: ReactNode;
   icon?: ReactNode;
   disabled?: boolean;
 }
 
-export function Switch({ checked, onChange, label, description, icon, disabled }: SwitchProps) {
+export function Switch({
+  checked,
+  onChange,
+  label,
+  info,
+  description,
+  icon,
+  disabled,
+}: SwitchProps) {
   const id = useId();
   return (
     <div className={styles.row} data-checked={checked || undefined}>
@@ -31,10 +41,13 @@ export function Switch({ checked, onChange, label, description, icon, disabled }
         <span className={styles.thumb} />
       </button>
       <div className={styles.text}>
-        <label htmlFor={id} className={styles.label}>
-          {icon}
-          {label}
-        </label>
+        <div className={styles.labelRow}>
+          <label htmlFor={id} className={styles.label}>
+            {icon}
+            {label}
+          </label>
+          {info}
+        </div>
         {description && (
           <p id={`${id}-description`} className={styles.description}>
             {description}

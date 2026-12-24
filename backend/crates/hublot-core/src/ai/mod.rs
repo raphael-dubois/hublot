@@ -19,10 +19,12 @@
 //! - [`context`] : construction du contexte de personnalisation ;
 //! - [`cv_reading`] : lecture d'un CV en PDF, pour remplir le profil ;
 //! - [`message_writing`] : lettre de motivation, relance et remerciement ;
+//! - [`offer_reading`] : lecture d'une annonce collée ;
 //! - [`prompts`] : prompts système (fichiers `prompts/fr` et `prompts/en`) ;
 //! - [`reply_guard`] : filet de sécurité sur les réponses de l'assistant ;
 //! - [`schema`] : schémas JSON des sorties structurées ;
 //! - [`service`] : choix du fournisseur (clé Hublot, clé perso, démo) et quota ;
+//! - [`skill_plan`] : plan d'apprentissage d'une compétence ;
 //! - [`structured`] : demande générique « consigne, données, schéma », pour les
 //!   fonctions qui n'ont pas de méthode à elles dans le trait ;
 //! - [`tasks`] : orchestration complète d'une action IA (quota → contexte →
@@ -35,11 +37,13 @@ pub mod gemini;
 pub mod http;
 pub mod message_writing;
 pub mod mock;
+pub mod offer_reading;
 pub mod prompts;
 pub mod reply_guard;
 pub mod routing;
 pub mod schema;
 pub mod service;
+pub mod skill_plan;
 pub mod structured;
 pub mod tasks;
 

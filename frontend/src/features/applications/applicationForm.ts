@@ -9,6 +9,7 @@ import type {
   ApplicationSource,
   ApplicationStatus,
   ContractType,
+  ExtractedOffer,
   RemotePolicy,
 } from '../../api/types';
 import {
@@ -41,12 +42,12 @@ export const applicationSchema = z.object({
     z.enum(APPLICATION_SOURCES as [ApplicationSource, ...ApplicationSource[]]),
     z.literal(''),
   ]),
-  location: z.string().trim().max(120, '120 caractères au maximum.'),
+  location: z.string().trim().max(200, '200 caractères au maximum.'),
   remote_policy: z.union([
     z.enum(REMOTE_POLICIES as [RemotePolicy, ...RemotePolicy[]]),
     z.literal(''),
   ]),
-  salary: z.string().trim().max(60, '60 caractères au maximum.'),
+  salary: z.string().trim().max(200, '200 caractères au maximum.'),
   applied_at: optionalDate,
   follow_up_at: optionalDate,
   offer_url: z
@@ -56,7 +57,7 @@ export const applicationSchema = z.object({
       (v) => v === '' || /^https?:\/\/\S+\.\S+/.test(v),
       'Adresse web invalide (elle doit commencer par https://).',
     ),
-  offer_text: z.string().max(20000, '20 000 caractères au maximum.'),
+  offer_text: z.string().max(50000, '50 000 caractères au maximum.'),
   notes: z.string().max(5000, '5 000 caractères au maximum.'),
 });
 
@@ -119,4 +120,62 @@ export function statusSideEffects(
     ...(application.applied_at ? {} : { applied_at: today }),
     ...(application.follow_up_at ? {} : { follow_up_at: addDaysValue(today, 7) }),
   };
+}
+
+// ---------------------------------------------------------------------------
+// Ce que Hublot remplit à la place de la personne
+// ---------------------------------------------------------------------------
+
+/** Champs que Hublot peut remplir : ceux de l'annonce, et la source d'après son lien. */
+export type AutoValues = Partial<Pick<ApplicationFormValues, keyof ExtractedOffer | 'source'>>;
+
+/** Annonce lue par l'IA, telle que le formulaire l'écrit : `''` pour ce qu'elle ne dit pas. */
+export function toAutoValues(offer: ExtractedOffer): AutoValues {
+  return {
+    company: offer.company ?? '',
+    job_title: offer.job_title ?? '',
+    contract_type: offer.contract_type ?? '',
+    location: offer.location ?? '',
+    remote_policy: offer.remote_policy ?? '',
+    salary: offer.salary ?? '',
+  };
+}
+
+const SOURCE_SITES: Record<string, ApplicationSource> = {
+  'linkedin.com': 'linkedin',
+  'lnkd.in': 'linkedin',
+  'indeed.com': 'indeed',
+  'indeed.fr': 'indeed',
+  'welcometothejungle.com': 'welcome_to_the_jungle',
+};
+
+/** Source déduite du site de l'annonce, ou `''` s'il n'est pas connu. */
+export function sourceFromUrl(url: string): ApplicationSource | '' {
+  const host = /^https?:\/\/([^/?#]+)/i.exec(url.trim())?.[1]?.toLowerCase() ?? '';
+  const site = Object.keys(SOURCE_SITES).find((s) => host === s || host.endsWith(`.${s}`));
+  return (site && SOURCE_SITES[site]) || '';
+}
+
+/** Erreur du texte de l'annonce, connue sans attendre l'envoi : il est trop long. */
+export function offerTextError(text: string): string | undefined {
+  return applicationSchema.shape.offer_text.safeParse(text).error?.issues[0]?.message;
+}
+
+/** Vrai pour un lien seul, sans autre texte autour. */
+export function isLink(text: string): boolean {
+  return /^https?:\/\/\S+\.\S+$/i.test(text.trim());
+}
+
+/**
+ * Nombre de caractères arrivés d'un coup entre deux états d'un champ : 1 quand
+ * on écrit, beaucoup quand on colle. Plus sûr que l'événement `paste`, absent
+ * quand le clavier d'un téléphone insère lui-même le presse-papiers.
+ */
+export function arrivedAtOnce(before: string, after: string): number {
+  const shortest = Math.min(before.length, after.length);
+  let start = 0;
+  while (start < shortest && before[start] === after[start]) start += 1;
+  let end = 0;
+  while (end < shortest - start && before.at(-1 - end) === after.at(-1 - end)) end += 1;
+  return after.length - start - end;
 }

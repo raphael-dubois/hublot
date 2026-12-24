@@ -460,6 +460,72 @@ async fn the_ai_sees_the_open_page_but_never_a_private_note(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "hublot_core::repo::MIGRATOR")]
+async fn the_ai_knows_the_skills_to_develop_and_their_plan(pool: PgPool) {
+    let provider = Arc::new(CapturingProvider::default());
+    let app = TestApp::with_key_provider(pool, test_config(&[]), provider.clone());
+    let client = app.client();
+    client.register("alex@example.com").await;
+    // Le mode démo répond tant qu'aucune clé n'est enregistrée : il écrit le plan.
+    client
+        .post("/api/skills", json!({ "name": "Anglais" }))
+        .await
+        .assert_status(StatusCode::CREATED);
+    client
+        .post_empty("/api/skills/anglais/plan")
+        .await
+        .assert_status(StatusCode::OK);
+    client
+        .patch(
+            "/api/skills/anglais",
+            json!({ "steps_done": [true, false, false, false, false] }),
+        )
+        .await
+        .assert_status(StatusCode::OK);
+    for (name, status) in [("Rust", "acquired"), ("COBOL", "ignored")] {
+        client
+            .post("/api/skills", json!({ "name": name, "status": status }))
+            .await
+            .assert_status(StatusCode::CREATED);
+    }
+    let offer = client
+        .post(
+            "/api/applications",
+            json!({ "company": "Nordlys", "job_title": "Dev", "offer_text": "Kubernetes et Rust." }),
+        )
+        .await
+        .json();
+    client
+        .post_empty(&format!(
+            "/api/applications/{}/analyze",
+            offer["id"].as_str().unwrap()
+        ))
+        .await
+        .assert_status(StatusCode::OK);
+    client.add_gemini_key().await;
+
+    ask(
+        &client,
+        json!({ "text": "Que travailler d'abord ?", "page": { "kind": "skills" } }),
+    )
+    .await;
+
+    let seen = provider.seen.lock().unwrap();
+    let data = seen[0].0.rsplit("<<<USER_DATA>>>").next().unwrap();
+    let section = data
+        .split("## Compétences à développer")
+        .nth(1)
+        .expect("the skills section");
+    let english = section.find("- Anglais : en cours").unwrap();
+    let kubernetes = section
+        .find("- Kubernetes : à développer, annonces qui la demandent : 1, dont 1 qui l'exigent")
+        .unwrap();
+    assert!(english < kubernetes, "what is in progress comes first");
+    assert!(section.contains("Étape faite : Faire le point sur Anglais"));
+    assert!(section.contains("Étape à faire : Apprendre les bases"));
+    assert!(!section.contains("COBOL") && !section.contains("- Rust"));
+}
+
+#[sqlx::test(migrator = "hublot_core::repo::MIGRATOR")]
 async fn a_trapped_answer_never_shows_a_link_or_asks_for_a_secret(pool: PgPool) {
     // Une offre piégée a fait écrire à l'IA un faux lien, coupé entre deux
     // morceaux, et une demande de clé.

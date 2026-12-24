@@ -258,7 +258,20 @@ L'écran dit l'essentiel en une phrase ; l'explication attend derrière un « ? 
 - **À la souris**, elle s'ouvre au survol ; un clic la fixe. **Au clavier et au toucher**, le bouton l'ouvre et la referme. Échap la referme sans fermer le panneau latéral qui la contient.
 - **Placée** sous le bouton, au-dessus s'il n'y a pas la place, toujours entière à l'écran, jamais coupée par un panneau ou un tableau.
 - **Annoncée** à l'ouverture. Son nom dit ce qu'elle explique : « Aide : Le suivi des compétences ».
-- **Emplacements prévus** : `info` de `PageHeader`, de `Field` et de `Drawer`, ou juste après un titre de section.
+- **Emplacements prévus** : `info` de `PageHeader`, de `Field`, de `Switch` et de `Drawer`, ou juste après un titre de section.
+
+### Le suivi des compétences
+
+La page reprend l'horizon du tableau de bord : ce qui vient au-dessus, ce qui est acquis en dessous.
+
+- **Une seule réponse en tête**, dans la voix de Hublot : « À travailler d'abord : Kubernetes », sa raison en une phrase, trois gestes. Dans le hublot, **le soleil se lève** à mesure que les étapes du plan sont cochées. C'est le seul Ciré de la page.
+- **Le plan est une route** : des repères ronds, qui sont les cases à cocher, reliés par un filet. Seule l'étape en cours montre son détail.
+- **Une étiquette pleine est acquise, une étiquette cerclée reste à remplir**, sur cette page comme dans l'analyse d'une annonce. La précision (« un plus », « en cours ») est toujours écrite.
+- **Cinq lignes, le reste à la demande.** La barre donne la part des annonces qui demandent la compétence, en Large celles qui l'exigent ; le texte voisin dit la même chose.
+
+### Hublot au travail (`<AtWork>`)
+
+Quand Hublot travaille sans qu'on le lui demande, il le dit une fois, là où la personne regarde : le trait qui s'écrit, puis « Hublot lit cette annonce… ». Dans la coque, une ligne au bas du rail (sur téléphone, le trait seul, avec son « ? ») mène au réglage. Rien ne s'affiche quand il n'a rien à faire, et l'arrivée du résultat ne déplace jamais le focus.
 
 ### Les filtres des candidatures (`<FilterPanel>`)
 
@@ -273,6 +286,28 @@ Un critère par ligne, son nom à gauche et ses choix à la suite, comme un regi
 ### Le niveau (`<ScoreLevel>`)
 
 La compatibilité, dans une liste : un hublot de 20 px où la mer monte avec le score, suivi du nombre. Une colonne se lit d'un coup d'œil, sans couleur de jugement (ni rouge ni vert).
+
+### L'horizon d'une nouvelle candidature (`<OfferReader>`)
+
+Au-dessus de l'horizon, l'annonce telle qu'elle est (Ciel) ; en dessous, la candidature (Papier). L'orbe est posée sur la ligne, comme un hublot. Elle réfléchit pendant la lecture, puis pose sa coche, et les champs s'éclairent (voir « Le surligneur »). À côté, Hublot dit une seule phrase, en Spectral :
+
+| Moment | Orbe | Phrase |
+|---|---|---|
+| Rien n'est collé | `idle` | « Collez l'annonce, Hublot remplit la suite. » |
+| Lecture | `thinking` | « Hublot lit l'annonce… » |
+| Champs remplis | `done` | « 5 champs remplis. Relisez-les avant d'enregistrer. » |
+| Texte pas encore lu | `idle` | « Hublot peut la lire. », avec « Remplir le formulaire » |
+| Échec | `error` | l'erreur et « Réessayer », puis « Vous pouvez aussi remplir à la main. » |
+
+- **Le champ prend le focus** à l'ouverture : il n'y a plus qu'à coller. La phrase garde sa hauteur d'un moment à l'autre, pour que les champs ne bougent pas.
+- **Sans clé Gemini**, la bande n'existe pas : le formulaire commence par l'entreprise et le poste.
+
+### Le surligneur (`filled` de `<Field>`)
+
+Quand Hublot remplit un champ à la place de la personne, il le surligne en Ciré doux, comme on surligne une annonce sur papier. C'est la mise en avant de l'écran : tout ce qui est surligné est à relire.
+
+- **Le trait** se pose de gauche à droite, une seule fois (`--dur-panel`). Le pictogramme de l'IA, à côté du libellé, dit la même chose sans la couleur ; un lecteur d'écran entend « Rempli par Hublot ».
+- **Il s'efface** dès que la personne modifie la valeur : elle est à elle, et Hublot n'y touche plus. Un champ déjà rempli à la main n'est jamais remplacé.
 
 ### Le logo, « La bulle »
 

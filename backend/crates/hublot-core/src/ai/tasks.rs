@@ -62,10 +62,13 @@ pub async fn analyze_application(
         .as_ref()
         .map(|p| p.skills.clone())
         .unwrap_or_default();
+    // Sans celles que seule une réalisation cite : sa note est peut-être privée.
+    // Les réalisations que l'IA peut lire sont déjà dans le contexte.
     let known_skills: Vec<String> = repo::skills::overview(pool, user.id)
         .await?
         .items
         .into_iter()
+        .filter(|skill| skill.in_profile || skill.tracked || skill.offers.total > 0)
         .take(MAX_KNOWN_SKILLS)
         .map(|skill| skill.name)
         .collect();

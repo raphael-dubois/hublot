@@ -216,6 +216,7 @@ Les énumérations du contrat sont stockées en `text` avec une contrainte `CHEC
 | `tests/applications.rs` | CRUD complet, PATCH partiel avec `null`, filtres, recherche, tris, pagination, notes détachées à la suppression |
 | `tests/application_filters.rs` | chaque filtre et leurs combinaisons, recherche sans accents, tris, forme légère, total de chaque page, facettes, `422` sur le paramètre fautif, isolation |
 | `tests/saved_filters.rs` | enregistrer, renommer, supprimer ; critères relus comme ceux de la liste ; 20 au plus, un par nom ; compte plein, export, suppression du compte, isolation |
+| `tests/offer_reading.rs` | annonce collée lue sans rien enregistrer, texte refusé avant tout appel à l'IA, `409` sans clé ; candidatures semblables (forme exacte du contrat, isolation, cinq au plus) |
 | `tests/notes.rs` | CRUD, valeurs par défaut, filtres, tri, lien interdit vers la candidature d'un autre utilisateur |
 | `tests/storage_limit.rs` | compte plein : `409` à la création et à l'ajout de texte, même avec des requêtes simultanées ; raccourcir, supprimer et exporter reste possible ; aucun appel à l'IA |
 | `tests/dashboard.rs` | compteurs par statut, relances dues, notes de la semaine |
@@ -224,6 +225,8 @@ Les énumérations du contrat sont stockées en `text` avec une contrainte `CHEC
 | `tests/ai_settings.rs` | `own_key` par défaut, `hublot` refusé, clé personnelle testée, chiffrée, jamais renvoyée ; clé refusée, IA locale refusée |
 | `tests/ai_features.rs` | analyse d'offre, extraction STAR, `403 NOTE_PRIVATE`, CRUD de la mémoire de carrière (mode démo) |
 | `tests/ai_access.rs` | `409 AI_NOT_CONFIGURED` sans clé, mode démo seulement sans clé, panne de Google sans rien enregistrer, table du quota supprimée |
+| `tests/skills.rs` | suivi des compétences : statut déduit ou choisi, compétence acquise ajoutée au profil, annonce à relire après un changement, isolation, export et suppression |
+| `tests/skills_ai.rs` | plan d'apprentissage : écrit, coché, refait ; ce que l'IA reçoit (jamais une note privée ni le nom), rien d'enregistré sans clé ou en cas d'échec |
 | `tests/real_interviews.rs` | CRUD, entreprise recopiée depuis la candidature, validation, isolation, entretiens à venir |
 | `tests/mock_interviews.rs` | parcours complet (réponse texte, réponse audio WAV générée dans le test, fin, score 0–100), `415`, `413` (y compris sur un vrai port TCP : l'envoi trop lourd est lu jusqu'au bout avant la réponse), `409`, index faux, abandon, tour visé, isolation, relance, voix WAV en base64 ou `null` |
 | `tests/progress.rs` | progression vide, puis scores, moyennes par critère et tendance |

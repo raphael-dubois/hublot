@@ -97,6 +97,9 @@ test('logging out ends the session, and an expired session sends back to login',
   await registerAndOnboard(page);
   await page.goto('/app/journal');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Journal de bord');
+  // Plus aucun appel en route (notes, réglages, annonces à lire) : le prochain
+  // viendra du clic.
+  await page.waitForLoadState('networkidle');
   expect((await page.request.post('/api/auth/logout')).status()).toBe(204);
   await page.getByRole('button', { name: 'Écrire ma première note' }).click();
   await expect(page).toHaveURL(/\/login/);

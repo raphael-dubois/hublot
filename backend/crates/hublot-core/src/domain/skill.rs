@@ -223,7 +223,9 @@ pub fn build_skills(sources: SkillSources) -> Vec<Skill> {
         .map(|(key, evidence)| evidence.into_skill(key))
         .collect();
     skills.sort_by(|a, b| {
-        (b.offers.weight().cmp(&a.offers.weight())).then_with(|| a.key.cmp(&b.key))
+        (b.offers.weight().cmp(&a.offers.weight()))
+            .then_with(|| b.offers.total.cmp(&a.offers.total))
+            .then_with(|| a.key.cmp(&b.key))
     });
     skills
 }
@@ -344,7 +346,7 @@ pub fn skill_key(name: &str) -> String {
 }
 
 /// Lettre accentuée du français (et de ses voisins) sans son accent.
-fn unaccented(c: char) -> Option<&'static str> {
+pub(crate) fn unaccented(c: char) -> Option<&'static str> {
     Some(match c {
         'à' | 'á' | 'â' | 'ã' | 'ä' | 'å' => "a",
         'ç' => "c",
@@ -486,6 +488,29 @@ mod tests {
             find(&skills, "conception-d-api").status,
             SkillStatus::Acquired
         );
+    }
+
+    #[test]
+    fn the_most_requested_come_first() {
+        use SkillImportance::{NiceToHave, Required};
+        let skills = build_skills(SkillSources {
+            offers: vec![
+                vec![
+                    asked("Agile", Required, false),
+                    asked("Anglais", NiceToHave, false),
+                ],
+                vec![
+                    asked("Anglais", NiceToHave, false),
+                    asked("Kubernetes", Required, false),
+                    asked("Azure", NiceToHave, false),
+                ],
+                vec![asked("Kubernetes", NiceToHave, false)],
+            ],
+            ..SkillSources::default()
+        });
+        let order: Vec<&str> = skills.iter().map(|skill| skill.key.as_str()).collect();
+        // Une exigence vaut deux « plus » ; à égalité, le nombre d'annonces décide.
+        assert_eq!(order, ["kubernetes", "anglais", "agile", "azure"]);
     }
 
     #[test]
