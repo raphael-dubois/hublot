@@ -2,7 +2,13 @@
  * Candidatures : liste filtrée, détail, création, modification (avec mise à
  * jour optimiste du statut pour le kanban), suppression et analyse IA.
  */
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  type QueryClient,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { api } from './client';
 import { type ApplicationFilters, queryKeys } from './keys';
 import type { Application, ApplicationCreate, ApplicationPatch, Paginated } from './types';
@@ -33,7 +39,16 @@ function useInvalidateApplications() {
   return () => {
     void queryClient.invalidateQueries({ queryKey: queryKeys.applications.all });
     void queryClient.invalidateQueries({ queryKey: queryKeys.dashboard });
+    invalidateInsights(queryClient);
   };
+}
+
+/** Ce que Hublot déduit des candidatures : compétences, priorités et bilan. */
+export function invalidateInsights(queryClient: QueryClient) {
+  void queryClient.invalidateQueries({ queryKey: queryKeys.skills });
+  void queryClient.invalidateQueries({ queryKey: queryKeys.certifications });
+  void queryClient.invalidateQueries({ queryKey: queryKeys.priorities });
+  void queryClient.invalidateQueries({ queryKey: queryKeys.searchReview });
 }
 
 export function useCreateApplication() {
@@ -109,6 +124,7 @@ export function useAnalyzeApplication() {
       queryClient.setQueryData(queryKeys.applications.detail(application.id), application);
       void queryClient.invalidateQueries({ queryKey: queryKeys.applications.all });
       void queryClient.invalidateQueries({ queryKey: queryKeys.aiSettings });
+      invalidateInsights(queryClient);
     },
   });
 }

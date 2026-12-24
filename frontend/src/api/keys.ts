@@ -7,6 +7,7 @@ export interface ApplicationFilters {
   contract_type?: string;
   q?: string;
   sort?: string;
+  analysis_todo?: boolean;
 }
 
 export interface NoteFilters {
@@ -26,7 +27,16 @@ export const queryKeys = {
     all: ['applications'] as const,
     list: (filters: ApplicationFilters) => ['applications', 'list', filters] as const,
     detail: (id: string) => ['applications', 'detail', id] as const,
+    facets: (query: string) => ['applications', 'facets', query] as const,
+    comparison: (first: string, second: string) =>
+      ['applications', 'comparison', ...[first, second].sort()] as const,
   },
+  savedFilters: ['saved-filters'] as const,
+  messages: (applicationId: string) => ['messages', applicationId] as const,
+  skills: ['skills'] as const,
+  certifications: ['certifications'] as const,
+  priorities: ['priorities'] as const,
+  searchReview: ['stats', 'search'] as const,
   notes: {
     all: ['notes'] as const,
     list: (filters: NoteFilters) => ['notes', 'list', filters] as const,

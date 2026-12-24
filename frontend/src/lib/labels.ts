@@ -6,10 +6,12 @@
 import type {
   ApplicationSource,
   ApplicationStatus,
+  CertificationStatus,
   ContractType,
   CriterionKey,
   ExperienceLevel,
   Language,
+  MessageKind,
   MockDifficulty,
   MockKind,
   MockStatus,
@@ -18,6 +20,8 @@ import type {
   RealInterviewOutcome,
   RemotePolicy,
   Situation,
+  SkillImportance,
+  SkillStatus,
 } from '../api/types';
 import type { OrbState } from '../motion/orb/types';
 
@@ -145,6 +149,31 @@ export const mockStatusLabels: Record<MockStatus, string> = {
 export const languageLabels: Record<Language, string> = {
   fr: 'Français',
   en: 'Anglais',
+};
+
+export const skillStatusLabels: Record<SkillStatus, string> = {
+  to_learn: 'À développer',
+  learning: 'En cours',
+  acquired: 'Acquise',
+  ignored: 'Écartée',
+};
+
+export const skillImportanceLabels: Record<SkillImportance, string> = {
+  required: 'Exigée',
+  nice_to_have: 'Un plus',
+};
+
+export const certificationStatusLabels: Record<CertificationStatus, string> = {
+  suggested: 'Conseillée',
+  planned: 'Prévue',
+  passed: 'Obtenue',
+  dismissed: 'Écartée',
+};
+
+export const messageKindLabels: Record<MessageKind, string> = {
+  cover_letter: 'Lettre de motivation',
+  follow_up: 'Relance',
+  thank_you: 'Remerciement',
 };
 
 /** Libellés de secours des critères (le backend fournit normalement `label`). */

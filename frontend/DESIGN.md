@@ -166,12 +166,13 @@ Alignement à gauche partout (texte en drapeau). Seule la salle d'entretien et l
 │ Évoluer       │  Votre parcours                                  │
 │  Journal      │   Candidatures par statut   Dernier score  (◐72) │
 │  Mémoire      │                                                  │
+│  Compétences  │                                                  │
 │               │                                                  │
 │ Paramètres    │                                                  │
 └───────────────┴──────────────────────────────────────────────────┘
 ```
 
-- La navigation est **groupée par les trois temps du produit** : Chercher (Candidatures), Décrocher (Entretiens), Évoluer (Journal de bord, Mémoire de carrière). Les groupes portent une information réelle : ils ne servent pas de décor.
+- La navigation est **groupée par les trois temps du produit** : Chercher (Candidatures), Décrocher (Entretiens), Évoluer (Journal de bord, Mémoire de carrière, Compétences). Les groupes portent une information réelle : ils ne servent pas de décor.
 - L'élément actif est marqué par un trait Ciré à gauche, comme un feu de position.
 - Sous 1024 px, le menu devient une barre supérieure avec un panneau de navigation ; à 360 px, tout tient sur une colonne.
 - Contenu : largeur maximale de 1120 px, marges de `--space-7`, ramenées à `--space-4` sur mobile.
@@ -240,6 +241,15 @@ Le cadre du hublot se remplit en arc (de 0 à 100), le score s'affiche au centre
 ### Le guide de la clé Gemini (`<GeminiKeyGuide>`)
 
 Hublot n'héberge pas d'IA : chacun crée sa clé Gemini. Le guide est un vrai parcours, donc des étapes numérotées (ouvrir Google AI Studio, créer la clé, la coller), reliées par un filet vertical comme une route sur une carte marine. L'étape en cours porte la lumière Ciré cerclée d'Encre, comme le repère actif de la navigation ; une étape faite passe au Large avec une coche. Le parcours avance avec ce que fait la personne (ouvrir le lien, coller une clé), sans bouton « Suivant ». Une fois la clé enregistrée, le guide laisse place à un panneau Ciel sobre : la fin de la clé, « Remplacer ma clé », « Supprimer ma clé ». Partout ailleurs, une action IA sans clé mène à « Ajouter ma clé Gemini ».
+
+### L'infobulle « ? » (`<InfoTip>`)
+
+L'écran dit l'essentiel en une phrase ; l'explication attend derrière un « ? ». Le bouton est un instrument, donc un cercle, cerclé de `--control`. Il ouvre une bulle pleine (`--solid`), celle du logo : c'est Hublot qui explique. Sa pointe arrondie désigne le bouton.
+
+- **À la souris**, elle s'ouvre au survol ; un clic la fixe. **Au clavier et au toucher**, le bouton l'ouvre et la referme. Échap la referme sans fermer le panneau latéral qui la contient.
+- **Placée** sous le bouton, au-dessus s'il n'y a pas la place, toujours entière à l'écran, jamais coupée par un panneau ou un tableau.
+- **Annoncée** à l'ouverture. Son nom dit ce qu'elle explique : « Aide : Le suivi des compétences ».
+- **Emplacements prévus** : `info` de `PageHeader` et de `Field`, ou juste après un titre de section.
 
 ### Le logo, « La bulle »
 
@@ -363,6 +373,7 @@ Les variantes sont listées dans `features/assistant/motionOptions.ts` et compar
 - Un bouton dit exactement ce qu'il fait, et le message de confirmation reprend son verbe : « Enregistrer » produit « Enregistré ».
 - Les erreurs expliquent ce qui s'est passé et comment s'en sortir. Elles ne s'excusent pas et ne restent jamais vagues.
 - Un écran vide invite à agir : « Ajoutez votre première candidature ».
+- **Des textes courts, le détail dans l'infobulle.** Une introduction de page ou de section tient en une phrase, une aide de champ en une dizaine de mots. Ce qui demande plus (comment c'est calculé, ce qui part chez Google, d'où vient une donnée) va dans une infobulle de deux ou trois phrases. Une information nécessaire pour agir, ou une erreur, ne s'y cache jamais.
 - Le vocabulaire marin reste rare et utile : « Journal de bord », « Cap ». Rien d'autre.
 - Personnalisation sobre : le prénom, le cap, la progression (`trend`), écrits en phrases (« Votre cap : développeur backend, à Lyon. ») plutôt qu'en étiquettes.
 
@@ -371,6 +382,9 @@ Les variantes sont listées dans `features/assistant/motionOptions.ts` et compar
 - `application_status` : `wishlist` « À postuler », `applied` « Envoyée », `interview` « Entretien », `offer` « Offre », `rejected` « Sans suite », `accepted` « Acceptée ».
 - `situation` : `student` « En études », `job_seeking` « En recherche d'emploi », `employed` « En poste », `career_change` « En reconversion ». Ces formulations évitent l'accord en genre.
 - `experience_level` : `none` « Sans expérience », `junior` « Junior », `intermediate` « Intermédiaire », `senior` « Senior ».
+- `skill_status` : `to_learn` « À développer », `learning` « En cours », `acquired` « Acquise », `ignored` « Écartée ». `skill_importance` : `required` « Exigée », `nice_to_have` « Un plus ».
+- `certification_status` : `suggested` « Conseillée », `planned` « Prévue », `passed` « Obtenue », `dismissed` « Écartée ».
+- `message_kind` : `cover_letter` « Lettre de motivation », `follow_up` « Relance », `thank_you` « Remerciement ».
 - `mock_difficulty` : `easy` « Accessible », `standard` « Standard », `hard` « Exigeant ».
 
 Tous les libellés vivent dans `src/lib/labels.ts`, séparés de la logique.

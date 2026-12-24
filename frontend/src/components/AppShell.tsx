@@ -37,6 +37,7 @@ const NAVIGATION: NavGroup[] = [
     items: [
       { to: '/app/journal', label: 'Journal de bord' },
       { to: '/app/memory', label: 'Mémoire de carrière' },
+      { to: '/app/skills', label: 'Compétences' },
     ],
   },
 ];

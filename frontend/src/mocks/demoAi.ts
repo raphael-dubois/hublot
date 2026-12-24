@@ -15,11 +15,13 @@ import type {
   MockDifficulty,
   MockKind,
   Note,
+  OfferSkill,
   Profile,
   Turn,
 } from '../api/types';
 import { CRITERIA_BY_KIND } from '../lib/enums';
 import { criterionLabels } from '../lib/labels';
+import { skillKey } from './skillKey';
 import { nowIso } from './time';
 
 // ---------------------------------------------------------------------------
@@ -92,6 +94,22 @@ function keywordsIn(text: string): string[] {
 // Analyse d'offre
 // ---------------------------------------------------------------------------
 
+/** Compétences demandées par l'annonce ; « un plus » ou « apprécié » en adoucit une. */
+function offerSkills(names: string[], text: string, owned: Set<string>): OfferSkill[] {
+  const sentences = normalize(text).split(/[.!?\n]+/);
+  return names.map((name) => {
+    const cited = sentences.filter((sentence) => sentence.includes(normalize(name)));
+    const optional =
+      cited.length > 0 && cited.every((sentence) => /un plus|appreci|idealement/.test(sentence));
+    return {
+      key: skillKey(name),
+      name,
+      importance: optional ? 'nice_to_have' : 'required',
+      covered: owned.has(normalize(name)),
+    };
+  });
+}
+
 /** Analyse de compatibilité déterministe entre une offre et un profil. */
 export function analyzeOffer(profile: Profile, application: Application): MatchAnalysis {
   const offer = `${application.job_title} ${application.offer_text ?? ''}`;
@@ -153,6 +171,7 @@ export function analyzeOffer(profile: Profile, application: Application): MatchA
         : []),
       `Renseignez-vous sur les produits de ${application.company} et citez-en un.`,
     ],
+    skills: offerSkills(required, offer, owned),
     analyzed_at: nowIso(),
   };
 }
@@ -564,5 +583,6 @@ export function evaluate(kind: MockKind, turns: Turn[]): Evaluation {
         ? "Refaites un entretien du même type d'ici deux jours pour mesurer votre progression."
         : 'Essayez la difficulté supérieure lors de votre prochain entraînement.',
     ],
+    skills: [],
   };
 }

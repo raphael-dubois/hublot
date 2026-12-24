@@ -21,6 +21,8 @@ describe('pageContextFor', () => {
 
   it('drops an id that is not one', () => {
     expect(pageContextFor('/app/applications/nouvelle').ref).toEqual({ kind: 'application' });
+    // La comparaison n'est pas une candidature.
+    expect(pageContextFor('/app/applications/compare').ref).toEqual({ kind: 'comparison' });
   });
 
   it('falls back to "other" outside the known pages', () => {
