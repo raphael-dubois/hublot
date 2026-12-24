@@ -6,9 +6,11 @@ import {
   keepPreviousData,
   type QueryClient,
   useMutation,
+  useMutationState,
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
+import { isOneOf, OPEN_STATUSES } from '../lib/enums';
 import { api } from './client';
 import { type ApplicationFilters, queryKeys } from './keys';
 import type { Application, ApplicationCreate, ApplicationPatch, Paginated } from './types';
@@ -116,15 +118,55 @@ export function useDeleteApplication() {
   });
 }
 
+/** Ce qu'il faut savoir d'une candidature pour en faire lire l'annonce. */
+export type OfferToRead = Pick<Application, 'id' | 'company' | 'status' | 'updated_at'>;
+
+/** Annonces à lire : ajoutées ou modifiées, sur une candidature en cours. */
+export async function fetchOffersToRead(): Promise<OfferToRead[]> {
+  const { items } = await api.get<Paginated<OfferToRead>>('/applications', {
+    query: { analysis_todo: true, view: 'summary', limit: 200 },
+  });
+  return items.filter((offer) => isOneOf(OPEN_STATUSES, offer.status));
+}
+
+export function useOffersToRead(enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.applications.toRead,
+    queryFn: fetchOffersToRead,
+    enabled,
+  });
+}
+
+const ANALYZE = ['applications', 'analyze'] as const;
+
 export function useAnalyzeApplication() {
   const queryClient = useQueryClient();
   return useMutation({
+    mutationKey: ANALYZE,
     mutationFn: (id: string) => api.post<Application>(`/applications/${id}/analyze`),
     onSuccess: (application) => {
       queryClient.setQueryData(queryKeys.applications.detail(application.id), application);
       void queryClient.invalidateQueries({ queryKey: queryKeys.applications.all });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.aiSettings });
       invalidateInsights(queryClient);
     },
   });
+}
+
+/** Vrai si une analyse de cette candidature est en cours. */
+export function isAnalyzing(queryClient: QueryClient, id: string): boolean {
+  const pending = queryClient
+    .getMutationCache()
+    .findAll({ mutationKey: ANALYZE, status: 'pending' });
+  return pending.some(({ state }) => state.variables === id);
+}
+
+/**
+ * Dernière analyse de cette candidature, lancée par la personne ou par Hublot :
+ * en cours, réussie ou en échec. `undefined` si aucune n'a été lancée récemment.
+ */
+export function useLastAnalysis(id: string) {
+  return useMutationState({
+    filters: { mutationKey: ANALYZE, predicate: ({ state }) => state.variables === id },
+    select: ({ state }) => ({ status: state.status, error: state.error }),
+  }).at(-1);
 }

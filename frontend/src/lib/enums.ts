@@ -49,6 +49,13 @@ export const APPLICATION_STATUSES: readonly ApplicationStatus[] = [
   'rejected',
   'accepted',
 ];
+/** Candidatures en cours : seules leurs annonces sont lues et comptées dans le suivi. */
+export const OPEN_STATUSES: readonly ApplicationStatus[] = [
+  'wishlist',
+  'applied',
+  'interview',
+  'offer',
+];
 export const APPLICATION_SOURCES: readonly ApplicationSource[] = [
   'linkedin',
   'indeed',

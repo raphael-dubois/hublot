@@ -27,6 +27,8 @@ export const queryKeys = {
     all: ['applications'] as const,
     list: (filters: ApplicationFilters) => ['applications', 'list', filters] as const,
     detail: (id: string) => ['applications', 'detail', id] as const,
+    toRead: ['applications', 'to-read'] as const,
+    asking: (skill: string) => ['applications', 'asking', skill] as const,
     facets: (query: string) => ['applications', 'facets', query] as const,
     comparison: (first: string, second: string) =>
       ['applications', 'comparison', ...[first, second].sort()] as const,

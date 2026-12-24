@@ -12,6 +12,7 @@ import { PageHeader } from '../../design/components/PageHeader';
 import { ErrorState, LoadingState } from '../../design/components/States';
 import { errorMessage } from '../../lib/errors';
 import { useDocumentTitle } from '../../lib/useDocumentTitle';
+import { AutoAnalysisSetting } from '../ai/AutoAnalysisSetting';
 import { GeminiKeyGuide } from '../ai/GeminiKeyGuide';
 import { AccountSection } from './AccountSection';
 import { AppearanceSection } from './AppearanceSection';
@@ -86,6 +87,7 @@ export function SettingsPage() {
               Hublot utilise Gemini, l'IA de Google, avec votre propre clé.
             </p>
             <GeminiKeyGuide />
+            <AutoAnalysisSetting />
           </section>
 
           <section className={styles.section} aria-labelledby="settings-appearance">
