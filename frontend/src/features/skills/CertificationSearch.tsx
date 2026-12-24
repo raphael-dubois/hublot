@@ -59,7 +59,9 @@ function SearchForm({ known }: Pick<CertificationSearchProps, 'known'>) {
   const found = isReady ? search.data : undefined;
 
   let summary = '';
-  if (found?.total === 0) summary = `Aucune certification ne correspond à « ${q} ».`;
+  // Les résultats précédents restent affichés, mais ne répondent pas à ce texte.
+  if (isReady && !search.isError && (!found || search.isPlaceholderData)) summary = 'Recherche…';
+  else if (found?.total === 0) summary = `Aucune certification ne correspond à « ${q} ».`;
   else if (found && found.total > found.items.length)
     summary = `${found.total} certifications : précisez votre recherche.`;
   else if (found) summary = `${found.total} certification${found.total > 1 ? 's' : ''}`;
@@ -85,15 +87,17 @@ function SearchForm({ known }: Pick<CertificationSearchProps, 'known'>) {
       {isReady && search.isError && (
         <ErrorState message={errorMessage(search.error)} onRetry={() => void search.refetch()} />
       )}
-      <ul className={styles.results} aria-label="Résultats">
-        {found?.items.map((certification) => (
-          <Result
-            key={certification.id}
-            certification={certification}
-            status={known.find((item) => item.certification.id === certification.id)?.status}
-          />
-        ))}
-      </ul>
+      {found && found.total > 0 && (
+        <ul className={styles.results} aria-label="Résultats">
+          {found.items.map((certification) => (
+            <Result
+              key={certification.id}
+              certification={certification}
+              status={known.find((item) => item.certification.id === certification.id)?.status}
+            />
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

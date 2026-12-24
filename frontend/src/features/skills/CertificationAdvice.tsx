@@ -45,6 +45,8 @@ export function CertificationAdvice({ overview }: { overview: CertificationsOver
     advise();
   }, [isDue, advise]);
   const isSearching = recommend.isPending || (isDue && recommend.isIdle);
+  // Sans poste ni compétence, le serveur n'a rien à étudier.
+  const isUnknown = recommend.data?.outdated && skills?.total === 0;
 
   const having = (status: UserCertification['status']) =>
     overview.items.filter((item) => item.status === status);
@@ -98,13 +100,13 @@ export function CertificationAdvice({ overview }: { overview: CertificationsOver
               développer peut tout changer.
             </p>
           )}
-          {overview.outdated && recommend.isSuccess && (
+          {overview.outdated && isUnknown && (
             <p>
               Hublot ne connaît pas encore votre cap. Indiquez le poste visé dans{' '}
               <Link to="/app/settings?section=profile">votre profil</Link>.
             </p>
           )}
-          {overview.outdated && !recommend.isSuccess && (
+          {overview.outdated && !isUnknown && (
             <p>Cinq au plus, choisies pour vos compétences à développer et le poste visé.</p>
           )}
           <Button variant="secondary" icon={<SparkIcon />} onClick={() => advise()}>

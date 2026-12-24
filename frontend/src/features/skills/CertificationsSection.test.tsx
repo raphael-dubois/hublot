@@ -93,6 +93,21 @@ describe('CertificationsSection', () => {
     await waitFor(() => expect(calls).toBe(2));
   });
 
+  it('asks for a target job when nothing is known about the person', async () => {
+    const s = db();
+    s.applications = [];
+    s.stories = [];
+    for (const profile of Object.values(s.profiles))
+      Object.assign(profile, { target_role: null, skills: [] });
+    renderWithProviders(<CertificationsSection />);
+
+    expect(await screen.findByText(/Hublot ne connaît pas encore votre cap/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'votre profil' })).toHaveAttribute(
+      'href',
+      '/app/settings?section=profile',
+    );
+  });
+
   it('follows a certification from planned to passed, then lets it go', async () => {
     await readOffers();
     const { user } = renderWithProviders(<CertificationsSection />);
