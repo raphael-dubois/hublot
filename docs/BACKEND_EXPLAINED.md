@@ -56,7 +56,7 @@ Le backend est un **workspace Cargo** avec deux « crates » (paquets Rust) :
 | `Cargo.toml` | Déclare le workspace et centralise les versions des dépendances. |
 | `Cargo.lock` | Versions exactes installées (builds reproductibles, `--locked` en CI). |
 | `.env.example` | Toutes les variables d'environnement, commentées en français. À copier en `.env`. |
-| `Dockerfile` | Image de l'API en deux étapes : compilation avec Rust, puis image Debian minimale avec le binaire seul. |
+| `Dockerfile` | Image de l'API en deux étapes : compilation avec Rust, puis image Debian minimale avec le binaire seul. Un réglage (`MALLOC_MMAP_THRESHOLD_`) rend la mémoire des gros envois au système dès qu'ils sont traités (piège 15). |
 | `.dockerignore` | N'envoie ni `target/` ni `.env` à Docker. |
 | `README.md` | Lancement, variables, tests, architecture, schéma de la base. |
 | `migrations/0001_init.sql` | Tables `users`, `sessions`, `profiles`. |
@@ -252,7 +252,8 @@ donc introuvable : `404 NOT_FOUND` (et pas `403`, pour ne même pas révéler qu
    voix Gemini du personnage : Gemini renvoie du son brut (PCM), le backend ajoute un en-tête WAV et l'encode en
    base64.
 2. **Réponse** (`POST /api/mock-interviews/{id}/answer`, multipart) : le candidat répond à l'oral (fichier WAV
-   mono 16 kHz) ou au clavier. Le backend vérifie l'en-tête du WAV (sinon `415`) et sa taille : au-delà de 10 Mio,
+   mono 16 kHz) ou au clavier. En production, nginx vérifie d'abord la session, puis transmet l'envoi au fur et à
+   mesure, sans en garder de copie. Le backend vérifie l'en-tête du WAV (sinon `415`) et sa taille : au-delà de 10 Mio,
    il lit la fin de l'envoi sans la garder, puis répond `413`, pour qu'un proxy transmette bien la réponse. Ensuite, il
    fait **un seul appel** à Gemini avec l'audio : Gemini renvoie la transcription et la question suivante (il peut
    relancer si la réponse est vague). **L'audio n'est jamais enregistré**, seulement la transcription. Si la voix
@@ -343,3 +344,10 @@ Claude, et la façon dont ils ont été corrigés.
     l'envoi, dans la limite de 12 Mio de la route, avant de répondre. Le test sur un vrai port TCP, avec de petits
     tampons, échouait sur l'ancien code (« Broken pipe ») ; les tests en mémoire (`oneshot`) ne pouvaient pas le
     voir.
+15. **Une mémoire plafonnée sans avoir été mesurée.** Pour protéger le Raspberry Pi, un plafond de 512 Mo avait été
+    proposé sur le conteneur de l'API. Mesure faite, 30 réponses orales de 3 minutes envoyées ensemble en demandent
+    plus de 600 : Linux aurait tué l'API en pleine séance, et toutes les réponses avec elle. Le plafond a été
+    abandonné, et la consommation réduite à la source. nginx ne garde plus les envois dans son `/tmp`, qui est en
+    mémoire. L'API rend au système la place des gros blocs dès qu'ils ne servent plus : par défaut, la bibliothèque
+    C (glibc) la garde pour elle, et l'API restait à plusieurs centaines de Mo après une séance. Règle retenue :
+    mesurer l'usage principal avant de fixer une limite.

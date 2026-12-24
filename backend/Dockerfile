@@ -30,8 +30,12 @@ COPY --from=builder /app/target/release/hublot-api /usr/local/bin/hublot-api
 
 # UID numérique explicite (hadolint DL3066) : vérifiable par l'hôte sans lire /etc/passwd.
 USER 10001
+# MALLOC_MMAP_THRESHOLD_ (octets) : au-delà de cette taille, un bloc de mémoire
+# est rendu au système dès qu'il ne sert plus. Sans ce réglage, la bibliothèque C
+# garde pour elle la place des réponses orales, longtemps après une séance.
 ENV API_HOST=0.0.0.0 \
-    API_PORT=8080
+    API_PORT=8080 \
+    MALLOC_MMAP_THRESHOLD_=131072
 EXPOSE 8080
 
 CMD ["hublot-api"]
