@@ -199,6 +199,10 @@ backend/
 | `ai_settings` | fournisseur IA, clé personnelle chiffrée (nonce + texte chiffré), 4 derniers caractères | `user_id` → `users` (cascade) |
 | `career_stories` | mémoire de carrière au format STAR | `user_id` → `users` (cascade), `source_note_id` → `notes` (mis à NULL) |
 | `tracked_skills` | compétences dont la personne a choisi le statut, plan d'apprentissage en JSONB | `user_id` → `users` (cascade) |
+| `certifications` | catalogue commun à tous : registre national et liste mondiale (`active` à faux quand une certification sort du registre) | – |
+| `certification_sources` | date des données de chaque liste, prochaine visite au registre | – |
+| `user_certifications` | certifications conseillées, prévues, obtenues ou écartées | `user_id` → `users` (cascade), `certification_id` → `certifications` |
+| `certification_advice` | empreinte de ce qui a servi aux derniers conseils (1-1) | `user_id` → `users` (cascade) |
 | `real_interviews` | entretiens réels déclarés (tour, questions posées, ressenti, issue) | `user_id` → `users` (cascade), `application_id` → `applications` (mis à NULL) |
 | `mock_interviews` | simulations (type, difficulté, personnage, statut, évaluation en JSONB) | `user_id` → `users` (cascade), `application_id` → `applications` (mis à NULL) |
 | `mock_interview_turns` | questions et transcriptions des réponses (jamais d'audio) | `interview_id` → `mock_interviews` (cascade) |
@@ -218,6 +222,7 @@ Les énumérations du contrat sont stockées en `text` avec une contrainte `CHEC
 | `tests/saved_filters.rs` | enregistrer, renommer, supprimer ; critères relus comme ceux de la liste ; 20 au plus, un par nom ; compte plein, export, suppression du compte, isolation |
 | `tests/offer_reading.rs` | annonce collée lue sans rien enregistrer, texte refusé avant tout appel à l'IA, `409` sans clé ; candidatures semblables (forme exacte du contrat, isolation, cinq au plus) |
 | `tests/notes.rs` | CRUD, valeurs par défaut, filtres, tri, lien interdit vers la candidature d'un autre utilisateur |
+| `tests/certifications.rs` | recherche, conseils tirés du seul catalogue, choix définitifs, isolation, export et suppression, compte plein, `409` sans clé, mise à jour du registre tout ou rien |
 | `tests/storage_limit.rs` | compte plein : `409` à la création et à l'ajout de texte, même avec des requêtes simultanées ; raccourcir, supprimer et exporter reste possible ; aucun appel à l'IA |
 | `tests/dashboard.rs` | compteurs par statut, relances dues, notes de la semaine |
 | `tests/isolation.rs` | l'utilisateur B reçoit `404` sur toutes les données de A |

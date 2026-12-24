@@ -188,6 +188,14 @@ export const certificationStatusLabels: Record<CertificationStatus, string> = {
   dismissed: 'Écartée',
 };
 
+/** Titres des groupes de certifications. */
+export const certificationGroupLabels: Record<CertificationStatus, string> = {
+  suggested: 'Conseillées',
+  planned: 'Prévues',
+  passed: 'Obtenues',
+  dismissed: 'Écartées',
+};
+
 export const messageKindLabels: Record<MessageKind, string> = {
   cover_letter: 'Lettre de motivation',
   follow_up: 'Relance',

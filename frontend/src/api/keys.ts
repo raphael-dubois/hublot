@@ -42,6 +42,7 @@ export const queryKeys = {
   messages: (applicationId: string) => ['messages', applicationId] as const,
   skills: ['skills'] as const,
   certifications: ['certifications'] as const,
+  certificationSearch: (q: string) => ['certification-search', q] as const,
   priorities: ['priorities'] as const,
   searchReview: ['stats', 'search'] as const,
   notes: {
