@@ -93,9 +93,8 @@ export interface User {
 
 /**
  * Sous-objets du profil. Seuls `title` (expérience, emploi actuel) et
- * `degree` (formation) sont obligatoires côté API : les autres champs
- * peuvent valoir `null` (contrat, objet `Profile`), même si les formulaires
- * de Hublot les demandent.
+ * `degree` (formation) sont obligatoires : les autres champs peuvent valoir
+ * `null` (contrat, objet `Profile`).
  */
 export interface Experience {
   title: string;

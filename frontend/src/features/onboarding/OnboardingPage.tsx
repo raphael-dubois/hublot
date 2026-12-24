@@ -1,6 +1,7 @@
 /**
- * Assistant d'onboarding en 5 étapes (Bienvenue, Cap, Parcours, Votre IA,
- * Récapitulatif), avec progression visible et retour possible.
+ * Assistant d'onboarding en 5 étapes (Bienvenue, Votre IA, Parcours, Cap,
+ * Récapitulatif), avec progression visible et retour possible. La clé Gemini
+ * vient avant le parcours : un CV importé remplit alors les deux étapes suivantes.
  *
  * Un seul formulaire react-hook-form couvre les cinq étapes ; chaque étape
  * valide ses propres champs avant d'avancer. Le brouillon est gardé dans
@@ -9,11 +10,13 @@
  * `POST /api/onboarding/complete`, et direction le tableau de bord.
  */
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useIsMutating } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { FormProvider, type Path, useForm } from 'react-hook-form';
 import { Navigate, useNavigate } from 'react-router';
 import { useMe } from '../../api/auth';
 import { isApiError } from '../../api/client';
+import { queryKeys } from '../../api/keys';
 import {
   useCompleteOnboarding,
   useProfile,
@@ -31,6 +34,7 @@ import { ErrorState } from '../../design/components/States';
 import { errorMessage } from '../../lib/errors';
 import { firstNameOf } from '../../lib/dates';
 import { useDocumentTitle } from '../../lib/useDocumentTitle';
+import { CvImport } from './CvImport';
 import styles from './Onboarding.module.css';
 import {
   onboardingSchema,
@@ -81,7 +85,7 @@ const HEADINGS: Record<StepId, { title: (name: string) => string; intro: string 
   ai: {
     title: () => 'Ajoutez votre clé Gemini.',
     intro:
-      "Hublot utilise Gemini, l'IA de Google, avec votre propre clé. Elle se crée gratuitement en quelques minutes ; vous pourrez aussi l'ajouter plus tard dans les paramètres.",
+      "Gemini, l'IA de Google, lira votre CV et mènera vos entraînements. La clé est gratuite, et peut attendre.",
   },
   summary: {
     title: (name) => `Tout est prêt, ${name}.`,
@@ -131,6 +135,8 @@ function OnboardingWizard({ user, profile }: { user: User; profile: Profile }) {
   const updateAccount = useUpdateAccount();
   const complete = useCompleteOnboarding();
   const saving = saveProfile.isPending || updateAccount.isPending || complete.isPending;
+  // Changer d'étape annulerait la lecture du CV : « Continuer » l'attend.
+  const readingCv = useIsMutating({ mutationKey: queryKeys.cvImport }) > 0;
 
   const step = STEPS[stepIndex] ?? STEPS[0]!;
   const heading = HEADINGS[step.id];
@@ -162,6 +168,7 @@ function OnboardingWizard({ user, profile }: { user: User; profile: Profile }) {
     setFormError(null);
     setStepIndex(index);
   };
+  const goToStep = (id: StepId) => goTo(STEPS.findIndex((s) => s.id === id));
 
   const next = async () => {
     const valid = await methods.trigger(STEP_FIELDS[step.id] as Path<OnboardingValues>[], {
@@ -183,8 +190,7 @@ function OnboardingWizard({ user, profile }: { user: User; profile: Profile }) {
     } catch (error) {
       if (isApiError(error, 'VALIDATION_ERROR') && error.details) {
         const { leftovers, firstKey } = placeProfileErrors(error.details, methods.setError);
-        const target = STEPS.findIndex((s) => s.id === stepOfField(firstKey ?? ''));
-        goTo(Math.max(0, target));
+        goToStep(stepOfField(firstKey ?? ''));
         setFormError(
           profileErrorSummary(
             'Certaines informations sont à corriger avant de terminer.',
@@ -274,12 +280,15 @@ function OnboardingWizard({ user, profile }: { user: User; profile: Profile }) {
 
               <div className={styles.stepBody}>
                 {step.id === 'welcome' && <WelcomeStep />}
-                {step.id === 'cap' && <CapStep />}
-                {step.id === 'background' && <BackgroundStep />}
                 {step.id === 'ai' && <AiStep />}
-                {step.id === 'summary' && (
-                  <SummaryStep onEdit={(id) => goTo(STEPS.findIndex((s) => s.id === id))} />
+                {step.id === 'background' && (
+                  <div className={styles.stack}>
+                    <CvImport onOpenKey={() => goToStep('ai')} />
+                    <BackgroundStep />
+                  </div>
                 )}
+                {step.id === 'cap' && <CapStep />}
+                {step.id === 'summary' && <SummaryStep onEdit={goToStep} />}
               </div>
 
               <div className={styles.actions}>
@@ -290,7 +299,7 @@ function OnboardingWizard({ user, profile }: { user: User; profile: Profile }) {
                 ) : (
                   <span />
                 )}
-                <Button type="submit" size="lg" loading={saving}>
+                <Button type="submit" size="lg" loading={saving} disabled={readingCv}>
                   {step.id === 'summary' ? 'Ouvrir mon tableau de bord' : 'Continuer'}
                 </Button>
               </div>

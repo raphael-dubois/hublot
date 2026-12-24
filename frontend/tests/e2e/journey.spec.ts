@@ -18,10 +18,7 @@ async function registerAndOnboard(page: Page, name = 'Camille Durand') {
   await page.getByLabel(/En recherche d'emploi/).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
 
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Quel est votre cap ?');
-  await page.getByLabel('CDI', { exact: true }).check();
-  await page.getByLabel(/Poste visé/).fill('Chargée de communication');
-  await page.getByLabel(/Localisation/).fill('Nantes');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ajoutez votre clé Gemini.');
   await page.getByRole('button', { name: 'Continuer' }).click();
 
   await expect(page.getByRole('heading', { level: 1 })).toHaveText("D'où partez-vous ?");
@@ -30,7 +27,10 @@ async function registerAndOnboard(page: Page, name = 'Camille Durand') {
   await skills.press('Enter');
   await page.getByRole('button', { name: 'Continuer' }).click();
 
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ajoutez votre clé Gemini.');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Quel est votre cap ?');
+  await page.getByLabel('CDI', { exact: true }).check();
+  await page.getByLabel(/Poste visé/).fill('Chargée de communication');
+  await page.getByLabel(/Localisation/).fill('Nantes');
   await page.getByRole('button', { name: 'Continuer' }).click();
 
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(

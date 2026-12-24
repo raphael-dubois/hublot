@@ -20,6 +20,7 @@ export const queryKeys = {
   config: ['config'] as const,
   me: ['auth', 'me'] as const,
   profile: ['profile'] as const,
+  cvImport: ['profile', 'import'] as const,
   aiSettings: ['ai', 'settings'] as const,
   dashboard: ['dashboard'] as const,
   progress: ['stats', 'progress'] as const,

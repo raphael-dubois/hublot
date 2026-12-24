@@ -12,6 +12,7 @@ pub mod mock_interviews;
 pub mod notes;
 pub mod offer_reading;
 pub mod profile;
+pub mod profile_import;
 pub mod real_interviews;
 pub mod skills;
 pub mod stats;
@@ -35,8 +36,10 @@ use crate::state::AppState;
 
 /// Limite de taille du corps de requête pour toutes les routes (1 Mo)…
 pub const DEFAULT_BODY_LIMIT: usize = 1024 * 1024;
-/// …sauf l'envoi d'une réponse audio (`POST /answer`), limité à 12 Mo.
+/// …sauf l'envoi d'une réponse audio (`POST /answer`), limité à 12 Mo…
 pub const UPLOAD_BODY_LIMIT: usize = 12 * 1024 * 1024;
+/// …et celui d'un CV, limité à 6 Mo : 5 Mo de PDF et l'enveloppe du formulaire.
+pub const CV_BODY_LIMIT: usize = 6 * 1024 * 1024;
 
 /// Construit le routeur complet de l'API, prêt à être servi.
 pub fn router(state: AppState) -> Router {
@@ -158,11 +161,17 @@ pub fn router(state: AppState) -> Router {
         .layer(DefaultBodyLimit::max(UPLOAD_BODY_LIMIT))
         .layer(RequestBodyLimitLayer::new(UPLOAD_BODY_LIMIT));
 
+    // L'import d'un CV aussi (6 Mo).
+    let cv_import = profile_import::routes()
+        .layer(DefaultBodyLimit::max(CV_BODY_LIMIT))
+        .layer(RequestBodyLimitLayer::new(CV_BODY_LIMIT));
+
     let cors = cors_layer(&state.config.frontend_url);
 
     Router::new()
         .merge(routes)
         .merge(uploads)
+        .merge(cv_import)
         .fallback(fallback)
         .layer(middleware::map_response(normalize_payload_too_large))
         .layer(
