@@ -175,6 +175,7 @@ backend/
         │   ├── main.rs       démarrage (config → base → migrations → serveur)
         │   ├── config.rs     lecture et validation des variables d'environnement
         │   ├── error.rs      CoreError → statut HTTP + JSON du contrat
+        │   ├── gate.rs       file d'attente devant Argon2 et l'export du compte
         │   ├── state.rs      état partagé (pool, configuration, service IA)
         │   ├── extract.rs    extracteurs : session, JSON validé, paramètres, identifiant
         │   ├── session.rs    cookie de session hublot_session
@@ -206,10 +207,11 @@ Les énumérations du contrat sont stockées en `text` avec une contrainte `CHEC
 | Fichier | Vérifie |
 |---|---|
 | `tests/system.rs` | health (base disponible ou non), config, format d'erreur sur route inconnue |
-| `tests/auth.rs` | inscription (cookie conforme), doublon d'e-mail, validation, connexion, même erreur pour e-mail inconnu et mot de passe faux, déconnexion (jeton révoqué), `401` sans session, `413` sur corps trop gros |
+| `tests/auth.rs` | inscription (cookie conforme), doublon d'e-mail, validation, connexion, même erreur pour e-mail inconnu et mot de passe faux, déconnexion (jeton révoqué), `401` sans session, `413` sur corps trop gros, `429` quand la file des mots de passe est pleine |
 | `tests/profile.rs` | profil vide à l'inscription, remplacement complet, validation, nom affiché, onboarding |
 | `tests/applications.rs` | CRUD complet, PATCH partiel avec `null`, filtres, recherche, tris, pagination, notes détachées à la suppression |
 | `tests/notes.rs` | CRUD, valeurs par défaut, filtres, tri, lien interdit vers la candidature d'un autre utilisateur |
+| `tests/storage_limit.rs` | compte plein : `409` à la création et à l'ajout de texte, même avec des requêtes simultanées ; raccourcir, supprimer et exporter reste possible ; aucun appel à l'IA |
 | `tests/dashboard.rs` | compteurs par statut, relances dues, notes de la semaine |
 | `tests/isolation.rs` | l'utilisateur B reçoit `404` sur toutes les données de A |
 | `tests/persistence.rs` | données et session toujours là après fermeture du pool et reconstruction complète de l'application |
@@ -220,7 +222,7 @@ Les énumérations du contrat sont stockées en `text` avec une contrainte `CHEC
 | `tests/mock_interviews.rs` | parcours complet (réponse texte, réponse audio WAV générée dans le test, fin, score 0–100), `415`, `413` (y compris sur un vrai port TCP : l'envoi trop lourd est lu jusqu'au bout avant la réponse), `409`, index faux, abandon, tour visé, isolation, relance, voix WAV en base64 ou `null` |
 | `tests/progress.rs` | progression vide, puis scores, moyennes par critère et tendance |
 | `tests/account.rs` | changement de mot de passe (ancien exigé, autres sessions fermées), export complet sans secret, suppression confirmée de toutes les données |
-| `tests/linkedin.rs` | routes désactivées sans configuration, redirection avec `state` et `nonce`, création puis reconnexion, `state`/`nonce` invalides, annulation, liaison par e-mail vérifié, refus d'un e-mail non vérifié, mode `link`, déliaison |
+| `tests/linkedin.rs` | routes désactivées sans configuration, redirection avec `state` et `nonce`, création puis reconnexion, `state`/`nonce` invalides, annulation, adresse déjà utilisée jamais rattachée à la connexion, mode `link`, déliaison |
 
 Tests unitaires de `hublot-core` : calcul du score et du verdict, en-tête WAV, chiffrement aller-retour,
 constructeur de contexte (notes privées exclues, classement des histoires), délimiteurs anti-injection, évaluation

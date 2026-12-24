@@ -61,6 +61,7 @@ pub fn status_for(err: &CoreError) -> StatusCode {
         // propre page HTML, et le message JSON n'arrivait plus au navigateur.
         CoreError::AiProvider(_) => StatusCode::SERVICE_UNAVAILABLE,
         CoreError::PayloadTooLarge => StatusCode::PAYLOAD_TOO_LARGE,
+        CoreError::RateLimited => StatusCode::TOO_MANY_REQUESTS,
         CoreError::UnsupportedMedia => StatusCode::UNSUPPORTED_MEDIA_TYPE,
         CoreError::Database(_) | CoreError::Internal(_) => StatusCode::INTERNAL_SERVER_ERROR,
     }

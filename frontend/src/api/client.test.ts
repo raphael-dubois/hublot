@@ -60,6 +60,15 @@ describe('parseApiError', () => {
     expect(error.code).toBe('AI_PROVIDER_ERROR');
   });
 
+  it('explains a 429 even when a proxy answers with its own HTML page', async () => {
+    const response = new Response('<html>You are being rate limited</html>', { status: 429 });
+
+    const error = await parseApiError(response);
+
+    expect(error.code).toBe('RATE_LIMITED');
+    expect(error.message).toMatch(/Trop de tentatives/);
+  });
+
   it('ignores malformed details', async () => {
     const response = Response.json(
       { error: { code: 'NOT_FOUND', message: 'Introuvable.', details: ['oops'] } },

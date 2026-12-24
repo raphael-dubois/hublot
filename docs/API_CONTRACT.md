@@ -47,6 +47,7 @@ cd frontend && cp .env.example .env && npm install && npm run dev
 - **Listes :** `{ "items": [...], "total": <int> }`, paramètres `?limit=` (défaut 50, max 200) et `?offset=` (défaut 0).
 - **Création :** `201` + l'objet créé. **Mise à jour :** `PATCH` partiel → `200` + l'objet complet. **Suppression :** `204` sans corps.
 - **Isolation :** un utilisateur ne voit **que** ses données. Accéder à la ressource d'un autre utilisateur renvoie `404 NOT_FOUND` (jamais `403`, pour ne pas révéler son existence).
+- **Place par compte :** 10 Mo de texte au plus, tous contenus confondus. Au-delà, créer un élément ou en allonger un renvoie `409 CONFLICT`. Lire, raccourcir, supprimer et exporter reste possible, et une simulation déjà commencée peut se terminer.
 
 ### 1.1 Authentification
 - Cookie de session `hublot_session` : `HttpOnly`, `SameSite=Lax`, `Path=/`, `Secure` en production, durée 30 jours.
@@ -72,7 +73,7 @@ Ce nom est celui du champ **de premier niveau** du corps. Une erreur dans un él
 | `VALIDATION_ERROR` | 422 | Corps ou paramètres invalides |
 | `UNAUTHENTICATED` | 401 | Pas de session, session expirée, identifiants faux |
 | `NOT_FOUND` | 404 | Ressource inexistante ou appartenant à un autre utilisateur |
-| `CONFLICT` | 409 | E-mail déjà utilisé, etc. |
+| `CONFLICT` | 409 | E-mail déjà utilisé, compte plein (« Place par compte » ci-dessus), etc. |
 | `NOTE_PRIVATE` | 403 | Action IA demandée sur une note privée |
 | `INTERVIEW_FINISHED` | 409 | Réponse envoyée à un entretien terminé ou abandonné |
 | `LINKEDIN_DISABLED` | 404 | LinkedIn n'est pas configuré côté serveur |
@@ -84,6 +85,7 @@ Ce nom est celui du champ **de premier niveau** du corps. Une erreur dans un él
 | `AI_PROVIDER_ERROR` | 503 | Erreur ou réponse inexploitable de Gemini, sur tous les modèles essayés (503 et pas 502 : Cloudflare remplace les 502 par sa propre page) |
 | `PAYLOAD_TOO_LARGE` | 413 | Audio trop lourd |
 | `UNSUPPORTED_MEDIA` | 415 | Audio dans un autre format que WAV |
+| `RATE_LIMITED` | 429 | Trop de tentatives de connexion, d'inscription ou de changement de mot de passe en peu de temps, ou trop d'exports demandés en même temps. Rien n'est enregistré : réessayer un peu plus tard |
 | `INTERNAL` | 500 | Erreur inattendue (aucun détail technique exposé) |
 
 ---
@@ -392,7 +394,7 @@ Critères évalués selon `kind` :
 | DELETE | `/api/auth/linkedin` | – | `204`. `409 CANNOT_UNLINK_ONLY_LOGIN` si aucun mot de passe n'est défini |
 
 **Connexion LinkedIn** (OpenID Connect, scopes `openid profile email` : nom, photo et e-mail **uniquement**) :
-- `mode=login` : on cherche l'utilisateur par son identifiant LinkedIn (`sub`). Sinon, par e-mail si LinkedIn le déclare vérifié, et on lie les comptes. Sinon, on crée un compte sans mot de passe. `display_name` et `avatar_url` sont remplis depuis LinkedIn s'ils sont vides.
+- `mode=login` : on cherche l'utilisateur par son identifiant LinkedIn (`sub`). Sinon, on crée un compte sans mot de passe. Si un compte Hublot utilise déjà cette adresse e-mail, rien n'est lié ni créé (`CONFLICT`) : Hublot ne vérifie pas les adresses à l'inscription, elles ne suffisent donc pas à prouver que les deux comptes sont à la même personne. `display_name` et `avatar_url` sont remplis depuis LinkedIn s'ils sont vides.
 - `mode=link` (depuis les paramètres) : on lie le compte LinkedIn à l'utilisateur connecté.
 
 **Codes de la redirection d'erreur** (`/auth/linkedin/done?status=error&code=<CODE>`) :
@@ -403,7 +405,7 @@ Critères évalués selon `kind` :
 | `LINKEDIN_STATE_INVALID` | demande expirée (cookie d'état de 10 minutes absent ou invalide, par exemple dans un autre navigateur), `state` ou `nonce` différent |
 | `LINKEDIN_ERROR` | autre refus de LinkedIn, `code` absent, échange du code ou lecture de l'identité impossible |
 | `LINKEDIN_EMAIL_MISSING` | `mode=login` : nouveau compte impossible, LinkedIn ne transmet aucun e-mail |
-| `CONFLICT` | `mode=login` : l'e-mail LinkedIn est déjà celui d'un compte Hublot, mais LinkedIn ne le déclare pas vérifié (se connecter avec l'e-mail, puis lier LinkedIn) |
+| `CONFLICT` | `mode=login` : l'e-mail LinkedIn est déjà celui d'un compte Hublot (se connecter avec l'e-mail, puis lier LinkedIn depuis les paramètres) |
 | `LINKEDIN_ALREADY_LINKED` | `mode=link` : ce compte LinkedIn est déjà lié à un autre utilisateur |
 | `UNAUTHENTICATED` | `mode=link` sans la session qui a lancé la liaison |
 | `LINKEDIN_DISABLED` | LinkedIn n'est pas configuré côté serveur |

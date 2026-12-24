@@ -2,8 +2,12 @@
 
 mod common;
 
+use std::time::Duration;
+
 use axum::http::{StatusCode, header};
-use common::{FormPart, TestApp};
+use common::{FormPart, TestApp, test_config};
+use hublot_api::AppState;
+use hublot_api::gate::Gate;
 use serde_json::json;
 use sqlx::PgPool;
 
@@ -178,6 +182,18 @@ async fn export_contains_every_dataset_but_no_secret(pool: PgPool) {
     assert_eq!(mock["status"], "completed");
     assert_eq!(mock["turns"].as_array().unwrap().len(), 1);
     assert!(mock["evaluation"]["overall_score"].is_i64());
+}
+
+#[sqlx::test(migrator = "hublot_core::repo::MIGRATOR")]
+async fn export_answers_429_when_too_many_are_already_running(pool: PgPool) {
+    let mut state = AppState::new(pool.clone(), test_config(&[]));
+    state.export_gate = Gate::new(0, Duration::from_millis(10));
+    let client = TestApp::from_state(state, pool).client();
+    client.register("alex@example.com").await;
+
+    let response = client.get("/api/account/export").await;
+    response.assert_status(StatusCode::TOO_MANY_REQUESTS);
+    assert_eq!(response.error_code(), "RATE_LIMITED");
 }
 
 #[sqlx::test(migrator = "hublot_core::repo::MIGRATOR")]

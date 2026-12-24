@@ -10,7 +10,6 @@ use hublot_core::{CoreError, account, auth, repo};
 
 use crate::error::{ApiError, ApiResult};
 use crate::extract::{AuthUser, JsonBody};
-use crate::routes::auth::run_blocking;
 use crate::session;
 use crate::state::AppState;
 
@@ -26,13 +25,19 @@ pub async fn change_password(
         let stored = repo::users::find_password_hash(&state.pool, auth_user.id())
             .await?
             .ok_or_else(|| CoreError::Internal("password hash disappeared".to_owned()))?;
-        let valid = run_blocking(move || Ok(auth::verify_password(&current, &stored))).await?;
+        let valid = state
+            .password_gate
+            .run_blocking(move || Ok(auth::verify_password(&current, &stored)))
+            .await?;
         if !valid {
             return Err(CoreError::field("current_password", msg::CURRENT_PASSWORD_WRONG).into());
         }
     }
     let new_password = change.new_password;
-    let hash = run_blocking(move || auth::hash_password(&new_password)).await?;
+    let hash = state
+        .password_gate
+        .run_blocking(move || auth::hash_password(&new_password))
+        .await?;
     repo::users::update_password_hash(&state.pool, auth_user.id(), &hash).await?;
     repo::sessions::delete_others(&state.pool, auth_user.id(), &auth_user.token_hash).await?;
     tracing::info!(user_id = %auth_user.id(), "password changed, other sessions closed");
@@ -40,8 +45,10 @@ pub async fn change_password(
 }
 
 /// `GET /api/account/export` : fichier JSON avec toutes les données de
-/// l'utilisateur (sans hash de mot de passe ni clé IA).
+/// l'utilisateur (sans hash de mot de passe ni clé IA). Tout le compte passe en
+/// mémoire : quelques exports à la fois, les autres attendent leur tour.
 pub async fn export(State(state): State<AppState>, auth_user: AuthUser) -> ApiResult<Response> {
+    let _place = state.export_gate.enter().await?;
     let export = account::export(&state.pool, &auth_user.user).await?;
     let body = serde_json::to_vec_pretty(&export)
         .map_err(|err| ApiError(CoreError::Internal(format!("export serialization: {err}"))))?;

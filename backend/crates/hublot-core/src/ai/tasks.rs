@@ -95,6 +95,7 @@ pub async fn extract_note_stories(
     if note.is_private {
         return Err(CoreError::NotePrivate);
     }
+    repo::storage::ensure_room(pool, user.id).await?;
 
     let sources = ContextSources {
         display_name: user.display_name.clone(),

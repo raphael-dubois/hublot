@@ -63,7 +63,7 @@ frontend/
 ├── tests/integration/     tests Playwright contre la vraie API (playwright.integration.config.ts)
 ├── tests/smoke/           vérification après déploiement (playwright.smoke.config.ts)
 ├── Dockerfile             image de production : build Vite, puis nginx
-├── nginx/                 configuration nginx : SPA, relais /api, en-têtes de sécurité
+├── nginx/                 configuration nginx : SPA, relais /api, en-têtes de sécurité, limites de débit
 └── .env.example           variables d'environnement documentées
 ```
 

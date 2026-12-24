@@ -149,16 +149,6 @@ pub async fn find_by_linkedin_sub(pool: &PgPool, sub: &str) -> CoreResult<Option
     .await?)
 }
 
-/// Identifiant du compte qui utilise cet e-mail (casse ignorée).
-pub async fn find_id_by_email(pool: &PgPool, email: &str) -> CoreResult<Option<Uuid>> {
-    Ok(
-        sqlx::query_scalar::<_, Uuid>("SELECT id FROM users WHERE lower(email) = lower($1)")
-            .bind(email)
-            .fetch_optional(pool)
-            .await?,
-    )
-}
-
 /// Lie un compte LinkedIn ; la photo n'est reprise que si le compte n'en a
 /// pas. `409 LINKEDIN_ALREADY_LINKED` si ce `sub` appartient à un autre compte.
 pub async fn link_linkedin(

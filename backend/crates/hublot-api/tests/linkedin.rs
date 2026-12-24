@@ -17,45 +17,30 @@ use sqlx::PgPool;
 
 const FRONTEND_DONE: &str = "http://localhost:5173/auth/linkedin/done";
 
-/// Faux LinkedIn : identité fixe, nonce = code reçu.
-struct FakeLinkedIn {
-    sub: &'static str,
-    email: &'static str,
-    email_verified: bool,
-}
+/// Faux LinkedIn : l'identité de Camille, nonce = code reçu.
+struct FakeLinkedIn;
 
 #[async_trait]
 impl OidcClient for FakeLinkedIn {
     async fn authenticate(&self, code: &str) -> Result<LinkedInIdentity, LinkedInError> {
         Ok(LinkedInIdentity {
-            sub: self.sub.to_owned(),
+            sub: "linkedin-sub-123".to_owned(),
             name: Some("Camille Dupont".to_owned()),
             picture: Some("https://media.licdn.com/camille.jpg".to_owned()),
-            email: Some(self.email.to_owned()),
-            email_verified: self.email_verified,
+            email: Some("camille@example.com".to_owned()),
             nonce: Some(code.to_owned()),
         })
     }
 }
 
-fn app_with(pool: PgPool, fake: FakeLinkedIn) -> TestApp {
+/// Application où LinkedIn répond toujours avec l'identité de Camille.
+fn camille(pool: PgPool) -> TestApp {
     let config = test_config(&[
         ("LINKEDIN_CLIENT_ID", "client-123"),
         ("LINKEDIN_CLIENT_SECRET", "secret-456"),
     ]);
-    let state = AppState::new(pool.clone(), config).with_linkedin_client(Arc::new(fake));
+    let state = AppState::new(pool.clone(), config).with_linkedin_client(Arc::new(FakeLinkedIn));
     TestApp::from_state(state, pool)
-}
-
-fn camille(pool: PgPool) -> TestApp {
-    app_with(
-        pool,
-        FakeLinkedIn {
-            sub: "linkedin-sub-123",
-            email: "camille@example.com",
-            email_verified: true,
-        },
-    )
 }
 
 /// Paramètre d'une URL de redirection.
@@ -276,42 +261,34 @@ async fn invalid_state_nonce_or_cancellation_are_reported(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "hublot_core::repo::MIGRATOR")]
-async fn verified_email_links_an_existing_account(pool: PgPool) {
+async fn an_address_already_in_use_is_never_merged_at_sign_in(pool: PgPool) {
     let app = camille(pool);
     let existing = app.client();
-    let user = existing.register("camille@example.com").await;
+    let account = existing.register("Camille@Example.com").await;
 
-    let client = app.client();
-    let done = sign_in(&client, "login", None).await;
-    assert_eq!(param(&location(&done), "new_user"), "false");
-    let me = client.get("/api/auth/me").await.json();
-    assert_eq!(me["id"], user["id"]);
-    assert_eq!(me["linkedin_connected"], true);
-    assert_eq!(me["has_password"], true);
-    // Le nom déjà choisi est conservé, la photo manquante est reprise.
-    assert_eq!(me["display_name"], "Alex Martin");
-    assert_eq!(me["avatar_url"], "https://media.licdn.com/camille.jpg");
-}
-
-#[sqlx::test(migrator = "hublot_core::repo::MIGRATOR")]
-async fn unverified_email_never_takes_over_an_account(pool: PgPool) {
-    let app = app_with(
-        pool,
-        FakeLinkedIn {
-            sub: "linkedin-sub-999",
-            email: "camille@example.com",
-            email_verified: false,
-        },
-    );
-    app.client().register("camille@example.com").await;
-    let client = app.client();
-    let done = sign_in(&client, "login", None).await;
+    let visitor = app.client();
+    let done = sign_in(&visitor, "login", None).await;
     assert_eq!(param(&location(&done), "status"), "error");
     assert_eq!(param(&location(&done), "code"), "CONFLICT");
-    client
+    visitor
         .get("/api/auth/me")
         .await
         .assert_status(StatusCode::UNAUTHORIZED);
+    // Le compte existant n'a rien reçu : ni liaison, ni photo.
+    let me = existing.get("/api/auth/me").await.json();
+    assert_eq!(me["linkedin_connected"], false);
+    assert_eq!(me["avatar_url"], Value::Null);
+
+    // Son propriétaire, connecté avec son mot de passe, lie LinkedIn lui-même.
+    let done = sign_in(&existing, "link", None).await;
+    assert_eq!(param(&location(&done), "status"), "success");
+    let done = sign_in(&visitor, "login", None).await;
+    assert_eq!(param(&location(&done), "new_user"), "false");
+    let me = visitor.get("/api/auth/me").await.json();
+    assert_eq!(me["id"], account["id"]);
+    // Le nom déjà choisi est conservé, la photo manquante est reprise.
+    assert_eq!(me["display_name"], "Alex Martin");
+    assert_eq!(me["avatar_url"], "https://media.licdn.com/camille.jpg");
 }
 
 #[sqlx::test(migrator = "hublot_core::repo::MIGRATOR")]
