@@ -2,8 +2,9 @@
 
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
-use axum::routing::{get, patch};
+use axum::routing::{get, patch, post};
 use axum::{Json, Router};
+use hublot_core::ai::skill_plan;
 use hublot_core::domain::skill::{NewSkill, Skill, SkillPatch, SkillsOverview, skill_key};
 use hublot_core::repo;
 
@@ -16,6 +17,7 @@ pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/api/skills", get(list).post(create))
         .route("/api/skills/{key}", patch(update).delete(remove))
+        .route("/api/skills/{key}/plan", post(plan))
 }
 
 /// `GET /api/skills`.
@@ -76,4 +78,16 @@ async fn remove(
 ) -> ApiResult<StatusCode> {
     repo::skills::delete(&state.pool, auth_user.id(), &key).await?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// `POST /api/skills/{key}/plan` 🤖 : écrit le plan d'apprentissage, à la place
+/// du précédent.
+async fn plan(
+    State(state): State<AppState>,
+    auth_user: AuthUser,
+    Path(key): Path<String>,
+) -> ApiResult<Json<Skill>> {
+    Ok(Json(
+        skill_plan::write_plan(&state.pool, &state.ai, &auth_user.user, &key).await?,
+    ))
 }

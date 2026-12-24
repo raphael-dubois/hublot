@@ -593,7 +593,8 @@ fn render_profile(out: &mut String, profile: &Profile, language: Language) {
     }
 }
 
-fn excerpt(text: &str, max_chars: usize) -> String {
+/// Début d'un texte, avec « […] » s'il est coupé.
+pub(crate) fn excerpt(text: &str, max_chars: usize) -> String {
     let mut out: String = text.chars().take(max_chars).collect();
     if text.chars().count() > max_chars {
         out.push_str(" […]");
