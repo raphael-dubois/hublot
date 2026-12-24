@@ -17,6 +17,7 @@
 //!
 //! Sous-modules :
 //! - [`context`] : construction du contexte de personnalisation ;
+//! - [`offer_reading`] : lecture d'une annonce collée ;
 //! - [`prompts`] : prompts système (fichiers `prompts/fr` et `prompts/en`) ;
 //! - [`reply_guard`] : filet de sécurité sur les réponses de l'assistant ;
 //! - [`schema`] : schémas JSON des sorties structurées ;
@@ -31,6 +32,7 @@ pub mod context;
 pub mod gemini;
 pub mod http;
 pub mod mock;
+pub mod offer_reading;
 pub mod prompts;
 pub mod reply_guard;
 pub mod routing;

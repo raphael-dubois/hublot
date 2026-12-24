@@ -10,6 +10,7 @@ pub mod dashboard;
 pub mod linkedin;
 pub mod mock_interviews;
 pub mod notes;
+pub mod offer_reading;
 pub mod profile;
 pub mod real_interviews;
 pub mod skills;
@@ -143,6 +144,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/dashboard", get(dashboard::dashboard))
         .route("/api/stats/progress", get(stats::progress))
         // Fonctions du sprint P9 : chacune déclare ses routes dans son module.
+        .merge(offer_reading::routes())
         .merge(skills::routes())
         .layer(DefaultBodyLimit::max(DEFAULT_BODY_LIMIT))
         .layer(RequestBodyLimitLayer::new(DEFAULT_BODY_LIMIT));
