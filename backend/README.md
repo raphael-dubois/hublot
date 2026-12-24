@@ -175,7 +175,8 @@ backend/
         │   ├── main.rs       démarrage (config → base → migrations → serveur)
         │   ├── config.rs     lecture et validation des variables d'environnement
         │   ├── error.rs      CoreError → statut HTTP + JSON du contrat
-        │   ├── gate.rs       file d'attente devant Argon2 et l'export du compte
+        │   ├── gate.rs       file d'attente devant Argon2, l'export du compte et la lecture d'un CV
+        │   ├── upload.rs     lecture d'un fichier envoyé (réponse orale, CV)
         │   ├── state.rs      état partagé (pool, configuration, service IA)
         │   ├── extract.rs    extracteurs : session, JSON validé, paramètres, identifiant
         │   ├── session.rs    cookie de session hublot_session
@@ -214,6 +215,7 @@ Les énumérations du contrat sont stockées en `text` avec une contrainte `CHEC
 | `tests/system.rs` | health (base disponible ou non), config, format d'erreur sur route inconnue |
 | `tests/auth.rs` | inscription (cookie conforme), doublon d'e-mail, validation, connexion, même erreur pour e-mail inconnu et mot de passe faux, déconnexion (jeton révoqué), `401` sans session, `413` sur corps trop gros, `429` quand la file des mots de passe est pleine |
 | `tests/profile.rs` | profil vide à l'inscription, remplacement complet, validation, nom affiché, onboarding |
+| `tests/profile_import.rs` | CV lu puis proposé sans rien enregistrer, réponse de l'IA nettoyée et acceptée par `PUT /api/profile`, `422` sur `file`, `413` après lecture complète (vrai port TCP), `409` sans clé, `429` quand la file est pleine, isolation |
 | `tests/applications.rs` | CRUD complet, PATCH partiel avec `null`, filtres, recherche, tris, pagination, notes détachées à la suppression |
 | `tests/notes.rs` | CRUD, valeurs par défaut, filtres, tri, lien interdit vers la candidature d'un autre utilisateur |
 | `tests/certifications.rs` | recherche, conseils tirés du seul catalogue, choix définitifs, isolation, export et suppression, compte plein, `409` sans clé, mise à jour du registre tout ou rien |

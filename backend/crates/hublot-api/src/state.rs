@@ -17,7 +17,7 @@ use sha2::{Digest, Sha512};
 use sqlx::PgPool;
 
 use crate::config::Config;
-use crate::gate::{EXPORT_PLACES, Gate, MAX_WAIT, PASSWORD_PLACES};
+use crate::gate::{CV_PLACES, EXPORT_PLACES, Gate, MAX_WAIT, PASSWORD_PLACES};
 use crate::linkedin::{LinkedInClient, OidcClient};
 
 /// État de l'application injecté dans les handlers via `State<AppState>`.
@@ -36,6 +36,8 @@ pub struct AppState {
     pub password_gate: Gate,
     /// Exports de compte en préparation.
     pub export_gate: Gate,
+    /// CV en cours de lecture par Gemini.
+    pub cv_gate: Gate,
 }
 
 impl AppState {
@@ -79,6 +81,7 @@ impl AppState {
             cookie_key,
             password_gate: Gate::new(PASSWORD_PLACES, MAX_WAIT),
             export_gate: Gate::new(EXPORT_PLACES, MAX_WAIT),
+            cv_gate: Gate::new(CV_PLACES, MAX_WAIT),
         }
     }
 

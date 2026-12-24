@@ -63,7 +63,7 @@ frontend/
 ├── tests/integration/     tests Playwright contre la vraie API (playwright.integration.config.ts)
 ├── tests/smoke/           vérification après déploiement (playwright.smoke.config.ts)
 ├── Dockerfile             image de production : build Vite, puis nginx
-├── nginx/                 configuration nginx : SPA, relais /api (réponses orales jamais gardées), en-têtes de sécurité, limites de débit
+├── nginx/                 configuration nginx : SPA, relais /api (fichiers envoyés jamais gardés), en-têtes de sécurité, limites de débit
 └── .env.example           variables d'environnement documentées
 ```
 
@@ -105,7 +105,7 @@ frontend/
 |---|---|
 | `landing/` | page d'accueil, avec un hublot qui lit une question à voix haute |
 | `auth/` | connexion, inscription, bouton LinkedIn, page de retour LinkedIn, gardes de navigation |
-| `onboarding/` | assistant en 5 étapes (`schema.ts` : schéma zod et conversion vers `PUT /api/profile`) |
+| `onboarding/` | assistant en 5 étapes (`schema.ts` : schéma zod et conversion vers `PUT /api/profile`), import du CV (`CvImport.tsx`, `cvMerge.ts`), aussi utilisé par les paramètres ([guide des conseils](ADVICE_EXPLAINED.md)) |
 | `dashboard/` | tableau de bord selon la situation, phrases personnalisées (`personalization.ts`) |
 | `applications/` | kanban, liste, formulaire en panneau latéral, détail, analyse IA |
 | `journal/` | journal de bord, éditeur, note privée, extraction STAR |
@@ -225,7 +225,7 @@ Points clés :
 - **Vitest** (`npm test`) : client API (analyse des erreurs, 401, réseau), encodeur WAV, envoi d'un WAV accepté et d'un WAV à 44,1 kHz refusé, taille maximale d'une réponse orale, machine à états de la salle, formulaire de candidature, note privée, guide de la clé Gemini (trois étapes, clé refusée, clé enregistrée puis supprimée), règles du profil et placement des erreurs du serveur, validation du profil par le backend simulé, page de retour LinkedIn (un message par code), analyse d'offre (clé manquante), dates, typographie et personnalisation (y compris un emploi actuel sans entreprise).
 - **Vitest, le mouvement** : bornes, courbes d'accélération (`--ease-tide`), rééchantillonnage et rognage du trait, séparation avant et arrière, dédoublement de la forme et pont métaballe, suivi du niveau sonore, voix simulée, puis le moteur de l'orbe (chaque variante dans chaque état, continuité des transitions, poses de passage, poses fixes du mouvement réduit) et le composant (une boucle par orbe, rien sans mouvement). Le test du logo vérifie que `LogoMark` et les trois fichiers SVG ont la même géométrie et respectent la palette.
 - **Playwright** (`npm run e2e`, contre l'API simulée) :
-  - inscription et onboarding ;
+  - inscription et onboarding, à la main ou à partir d'un CV (`cv-import.spec.ts`) ;
   - candidature déplacée au clavier puis par glisser-déposer ;
   - note privée puis note normale, et extraction STAR ;
   - simulation écrite jusqu'aux résultats ;
@@ -236,8 +236,9 @@ Points clés :
   - la salle d'entretien suit l'orbe du recruteur (`data-state` : repos, écoute, réflexion, terminé ; immobile en mouvement réduit), et l'entretien simulé du Studio enchaîne ses étapes, se met en pause et change de recruteur.
 
   Le même lancement produit les captures de `assets/`.
-- **Playwright contre la vraie API** (`npm run e2e:integration`, `tests/integration/`). La configuration `playwright.integration.config.ts` démarre l'API (`cargo run`, port 8090, mode démo IA, LinkedIn avec des identifiants factices) et Vite (port 5175, mocks coupés, proxy `/api`). Il suffit que PostgreSQL tourne. Les 21 scénarios passent tous par l'interface ; l'API ne sert qu'à semer des données ou à vérifier ce que le backend a enregistré :
+- **Playwright contre la vraie API** (`npm run e2e:integration`, `tests/integration/`). La configuration `playwright.integration.config.ts` démarre l'API (`cargo run`, port 8090, mode démo IA, LinkedIn avec des identifiants factices) et Vite (port 5175, mocks coupés, proxy `/api`). Il suffit que PostgreSQL tourne. Les 23 scénarios passent presque tous par l'interface ; l'API ne sert qu'à semer des données ou à vérifier ce que le backend a enregistré :
   - inscription, onboarding, messages `409` et `401`, déconnexion et session expirée ;
+  - CV importé puis relu, fichier trop lourd ou d'un autre format refusé à travers le proxy ;
   - candidatures : filtres et tri appliqués par l'API, analyse d'offre, statut, entretien réel déclaré depuis la fiche, suppression, page introuvable ;
   - journal : note privée jamais envoyée à l'IA, extraction STAR, modification, filtres, suppression ; mémoire de carrière ;
   - entretien écrit jusqu'au bilan, réponse orale acceptée en WAV, reprise et suppression, entretien réel modifié ;
