@@ -41,6 +41,15 @@ export function CertificationSearch({ open, onClose, known }: CertificationSearc
   );
 }
 
+/**
+ * Un panneau natif donne le focus à l'élément qui porte l'attribut `autofocus`
+ * au moment de s'ouvrir. React ne l'écrit pas : sa propriété `autoFocus` agit
+ * trop tôt, quand le panneau est encore fermé.
+ */
+function focusOnOpen(input: HTMLInputElement | null) {
+  input?.setAttribute('autofocus', '');
+}
+
 function SearchForm({ known }: Pick<CertificationSearchProps, 'known'>) {
   const [text, setText] = useState('');
   const typed = text.trim();
@@ -62,7 +71,7 @@ function SearchForm({ known }: Pick<CertificationSearchProps, 'known'>) {
           <TextInput
             {...control}
             type="search"
-            autoFocus
+            ref={focusOnOpen}
             maxLength={200}
             placeholder="TOEIC, Excel, sécurité…"
             value={text}
