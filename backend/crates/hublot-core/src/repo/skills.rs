@@ -2,7 +2,7 @@
 //! profil, les réalisations et les annonces en disent.
 
 use sqlx::types::Json;
-use sqlx::{PgConnection, PgPool};
+use sqlx::{PgConnection, PgExecutor, PgPool};
 use uuid::Uuid;
 
 use crate::domain::SkillStatus;
@@ -79,6 +79,39 @@ async fn sources(pool: &PgPool, user_id: Uuid) -> CoreResult<SkillSources> {
     })
 }
 
+/// Annonce qui demande une compétence, telle que l'IA la lit pour écrire un plan.
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct AskingOffer {
+    pub job_title: String,
+    pub offer_text: Option<String>,
+    /// Vrai si l'annonce l'exige, faux si elle la présente comme un plus.
+    pub required: bool,
+}
+
+/// Annonces des candidatures en cours qui demandent la compétence : d'abord
+/// celles qui l'exigent, puis les plus récentes.
+pub async fn offers_asking(
+    pool: &PgPool,
+    user_id: Uuid,
+    key: &str,
+    limit: i64,
+) -> CoreResult<Vec<AskingOffer>> {
+    Ok(sqlx::query_as(concat!(
+        "SELECT job_title, offer_text, match_analysis -> 'skills' @> \
+         jsonb_build_array(jsonb_build_object('key', $2::text, 'importance', 'required')) \
+         AS required FROM applications WHERE ",
+        open_applications!(),
+        " AND match_analysis -> 'skills' @> \
+         jsonb_build_array(jsonb_build_object('key', $2::text)) \
+         ORDER BY required DESC, updated_at DESC, id LIMIT $3"
+    ))
+    .bind(user_id)
+    .bind(key)
+    .bind(limit)
+    .fetch_all(pool)
+    .await?)
+}
+
 /// Compétences dont la personne a choisi le statut (aussi pour l'export RGPD).
 pub async fn list_tracked(pool: &PgPool, user_id: Uuid) -> CoreResult<Vec<TrackedSkill>> {
     Ok(sqlx::query_as(
@@ -88,6 +121,25 @@ pub async fn list_tracked(pool: &PgPool, user_id: Uuid) -> CoreResult<Vec<Tracke
     .bind(user_id)
     .fetch_all(pool)
     .await?)
+}
+
+/// Refuse une compétence de plus si la personne en suit déjà trop. À appeler
+/// aussi avant d'écrire un plan, pour ne pas dépenser un appel à l'IA pour rien.
+pub async fn ensure_can_track(
+    executor: impl PgExecutor<'_>,
+    user_id: Uuid,
+    key: &str,
+) -> CoreResult<()> {
+    let others: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM tracked_skills WHERE user_id = $1 AND key <> $2")
+            .bind(user_id)
+            .bind(key)
+            .fetch_one(executor)
+            .await?;
+    if others >= MAX_TRACKED_SKILLS {
+        return Err(CoreError::field("name", msg::TOO_MANY_ITEMS));
+    }
+    Ok(())
 }
 
 /// Enregistre le statut choisi par la personne, et le plan. Une compétence
@@ -101,15 +153,7 @@ pub async fn save(
 ) -> CoreResult<()> {
     let key = skill_key(name);
     let mut write = AccountWrite::begin(pool, user_id).await?;
-    let others: i64 =
-        sqlx::query_scalar("SELECT count(*) FROM tracked_skills WHERE user_id = $1 AND key <> $2")
-            .bind(user_id)
-            .bind(&key)
-            .fetch_one(&mut *write.tx)
-            .await?;
-    if others >= MAX_TRACKED_SKILLS {
-        return Err(CoreError::field("name", msg::TOO_MANY_ITEMS));
-    }
+    ensure_can_track(&mut *write.tx, user_id, &key).await?;
     sqlx::query(
         "INSERT INTO tracked_skills (user_id, key, name, status, plan) \
          VALUES ($1, $2, $3, $4, $5) \

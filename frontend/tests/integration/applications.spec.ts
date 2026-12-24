@@ -98,11 +98,15 @@ test('applications are filtered by the API, analysed, updated, linked and delete
   expect((await sorted).status()).toBe(200);
   await expect(page.getByRole('link', { name: 'Acme' })).toBeVisible();
 
-  // Analyse d'offre (POST /analyze, mode démo IA).
+  // Analyse d'offre (POST /analyze, mode démo IA), faite sans un clic…
   await page.goto(`/app/applications/${acme.id}`);
-  await page.getByRole('button', { name: "Analyser l'offre" }).click();
   await expect(page.getByRole('img', { name: /Compatibilité : \d+ sur 100/ })).toBeVisible();
   await expect(page.getByText('Questions probables', { exact: true }).first()).toBeVisible();
+  // …et que l'on peut toujours relancer.
+  const again = page.waitForResponse((r) => r.url().endsWith('/analyze'));
+  await page.getByRole('button', { name: "Relancer l'analyse" }).click();
+  expect((await again).status()).toBe(200);
+  await expect(page.getByRole('button', { name: "Relancer l'analyse" })).toBeVisible();
 
   // Statut depuis la fiche (PATCH), relu après rechargement.
   await page.getByRole('combobox', { name: 'Statut' }).selectOption('applied');

@@ -10,8 +10,12 @@ async function loginAsDemo(page: Page) {
   await page.goto('/login');
   await page.getByLabel('Adresse e-mail').fill('alex@example.com');
   await page.getByLabel('Mot de passe', { exact: true }).fill('hublot-demo');
+  // Hublot lit tout seul l'annonce de démonstration : la capture attend la fin.
+  const read = page.waitForResponse((response) => response.url().endsWith('/analyze'));
   await page.getByRole('button', { name: 'Se connecter' }).click();
   await expect(page).toHaveURL(/\/app$/);
+  await read;
+  await expect(page.getByText('Hublot lit une annonce')).toHaveCount(0);
 }
 
 test('captures the dashboard', async ({ page }) => {
