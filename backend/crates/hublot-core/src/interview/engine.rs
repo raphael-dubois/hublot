@@ -21,7 +21,6 @@
 //! trop lente cède la place à la voix du navigateur ; une question ou une
 //! évaluation trop lente devient `AI_PROVIDER_ERROR`.
 
-use std::future::Future;
 use std::time::{Duration, Instant};
 
 use sqlx::PgPool;
@@ -30,8 +29,8 @@ use uuid::Uuid;
 use crate::ai::context::{self, ContextSources};
 use crate::ai::service::AiService;
 use crate::ai::{
-    AiError, AiProvider, CandidateAnswer, EvaluationDraft, EvaluationRequest, Exchange,
-    InterviewSetup, InterviewTurnRequest, mock,
+    AiProvider, CandidateAnswer, EvaluationDraft, EvaluationRequest, Exchange, InterviewSetup,
+    InterviewTurnRequest, mock, within,
 };
 use crate::domain::interview::{
     AnswerOutcome, CriterionAverage, CriterionScore, Evaluation, FinishedInterview, Interviewer,
@@ -535,32 +534,6 @@ async fn speak(
     }
 }
 
-/// Exécute un appel à l'IA dans un délai donné et journalise sa durée.
-/// Au-delà du délai, l'appel est abandonné (la requête HTTP sortante est
-/// annulée) et devient une erreur du fournisseur.
-async fn within<T>(
-    deadline: Duration,
-    step: &'static str,
-    call: impl Future<Output = Result<T, AiError>>,
-) -> Result<T, AiError> {
-    let started = Instant::now();
-    let result = tokio::time::timeout(deadline, call)
-        .await
-        .unwrap_or_else(|_| {
-            Err(AiError::Provider(format!(
-                "{step} timed out after {}s",
-                deadline.as_secs()
-            )))
-        });
-    tracing::info!(
-        step,
-        elapsed_ms = started.elapsed().as_millis(),
-        ok = result.is_ok(),
-        "ai call finished"
-    );
-    result
-}
-
 fn non_empty(value: String) -> Option<String> {
     let value = value.trim();
     (!value.is_empty()).then(|| value.to_owned())
@@ -697,28 +670,6 @@ mod tests {
             evaluation.per_question[0].score,
             scoring::NOT_EVALUATED_SCORE
         );
-    }
-
-    #[tokio::test]
-    async fn within_returns_the_answer_of_a_fast_call() {
-        let result = within(Duration::from_secs(5), "test", async {
-            Ok::<_, AiError>(42)
-        })
-        .await;
-        assert_eq!(result.unwrap(), 42);
-    }
-
-    #[tokio::test]
-    async fn within_turns_a_slow_call_into_a_provider_error() {
-        let slow = async {
-            tokio::time::sleep(Duration::from_secs(30)).await;
-            Ok::<_, AiError>(())
-        };
-        let result = within(Duration::from_millis(20), "test", slow).await;
-        match result {
-            Err(AiError::Provider(detail)) => assert!(detail.contains("timed out"), "{detail}"),
-            other => panic!("expected a timeout, got {other:?}"),
-        }
     }
 
     #[test]

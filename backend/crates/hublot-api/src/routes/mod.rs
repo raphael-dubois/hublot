@@ -12,6 +12,7 @@ pub mod mock_interviews;
 pub mod notes;
 pub mod profile;
 pub mod real_interviews;
+pub mod skills;
 pub mod stats;
 pub mod stories;
 pub mod system;
@@ -69,7 +70,9 @@ pub fn router(state: AppState) -> Router {
         // Réglages IA
         .route(
             "/api/ai/settings",
-            get(ai_settings::get_settings).put(ai_settings::put_settings),
+            get(ai_settings::get_settings)
+                .put(ai_settings::put_settings)
+                .patch(ai_settings::patch_settings),
         )
         .route("/api/ai/settings/key", delete(ai_settings::delete_key))
         // Candidatures
@@ -139,6 +142,8 @@ pub fn router(state: AppState) -> Router {
         // Tableau de bord et progression
         .route("/api/dashboard", get(dashboard::dashboard))
         .route("/api/stats/progress", get(stats::progress))
+        // Fonctions du sprint P9 : chacune déclare ses routes dans son module.
+        .merge(skills::routes())
         .layer(DefaultBodyLimit::max(DEFAULT_BODY_LIMIT))
         .layer(RequestBodyLimitLayer::new(DEFAULT_BODY_LIMIT));
 

@@ -18,7 +18,7 @@ fn safety(language: Language) -> &'static str {
 }
 
 /// Assemble la consigne métier et le bloc de sécurité.
-fn compose(task: &str, language: Language) -> String {
+pub(crate) fn compose(task: &str, language: Language) -> String {
     format!("{}\n\n{}", task.trim_end(), safety(language).trim_end())
 }
 
@@ -55,6 +55,16 @@ pub fn analyze_offer_request(language: Language) -> &'static str {
             "Analyse the fit between the profile and the offer described in the data above."
         }
     }
+}
+
+/// Compétences déjà nommées dans Hublot, à glisser dans les données : l'IA les
+/// reprend au lieu d'inventer une autre écriture.
+pub fn known_skills(language: Language, names: &[String]) -> String {
+    let title = match language {
+        Language::Fr => "Compétences déjà nommées",
+        Language::En => "Skills already named",
+    };
+    format!("## {title}\n{}", names.join(", "))
 }
 
 /// Consigne finale pour l'extraction STAR.

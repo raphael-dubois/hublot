@@ -7,6 +7,11 @@ Compare the candidate profile, their career memory (STAR achievements) and the o
 - gaps: 1 to 5 gaps compared with the offer, phrased constructively.
 - likely_questions: 4 to 6 questions likely to be asked in an interview for this position and profile.
 - advice: 3 to 5 actionable tips to prepare the application and the interview.
+- skills: up to 15 skills the offer asks for, most important first.
+  - name: a short, common name of one to four words, without level or version ("Kubernetes", "English", "Project management"). If the skill is in the "Skills already named" list, reuse that exact name.
+  - importance: required if the offer demands it, nice_to_have if it is presented as a plus.
+  - covered: true only if the profile or an achievement shows that the candidate has it.
+  - Keep what can be learned or proven: no degree, no years of experience, no personal quality such as rigour or motivation.
 
 If the job description is missing, rely on the job title and mention it in the summary.
 Write in English.

@@ -2,7 +2,7 @@
 
 use axum::Json;
 use axum::extract::State;
-use hublot_core::domain::ai::{AiSettings, AiSettingsInput};
+use hublot_core::domain::ai::{AiSettings, AiSettingsInput, AiSettingsPatch};
 
 use crate::error::ApiResult;
 use crate::extract::{AuthUser, JsonBody};
@@ -28,6 +28,21 @@ pub async fn put_settings(
         state
             .ai
             .update_settings(&state.pool, auth_user.id(), input)
+            .await?,
+    ))
+}
+
+/// `PATCH /api/ai/settings` : `{ "auto_analysis": bool }`, coupe ou rétablit
+/// l'IA que l'interface lance sans clic.
+pub async fn patch_settings(
+    State(state): State<AppState>,
+    auth_user: AuthUser,
+    JsonBody(patch): JsonBody<AiSettingsPatch>,
+) -> ApiResult<Json<AiSettings>> {
+    Ok(Json(
+        state
+            .ai
+            .patch_settings(&state.pool, auth_user.id(), patch)
             .await?,
     ))
 }

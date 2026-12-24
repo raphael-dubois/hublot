@@ -15,6 +15,7 @@ use crate::domain::interview::{MockInterviewDetail, RealInterview};
 use crate::domain::note::Note;
 use crate::domain::profile::Profile;
 use crate::domain::serde_ext::utc_seconds;
+use crate::domain::skill::TrackedSkill;
 use crate::domain::story::CareerStory;
 use crate::domain::user::User;
 use crate::error::CoreResult;
@@ -37,6 +38,8 @@ pub struct AccountExport {
     pub mock_interviews: Vec<MockInterviewDetail>,
     /// Conversations avec Hublot, l'assistant, avec tous leurs messages.
     pub assistant_conversations: Vec<AssistantConversationDetail>,
+    /// Compétences dont la personne a choisi le statut, avec leur plan.
+    pub tracked_skills: Vec<TrackedSkill>,
 }
 
 /// Réglages IA exportés : jamais la clé, même chiffrée.
@@ -44,6 +47,7 @@ pub struct AccountExport {
 pub struct ExportedAiSettings {
     pub provider: AiProviderKind,
     pub has_own_key: bool,
+    pub auto_analysis: bool,
 }
 
 /// Rassemble toutes les données d'un utilisateur.
@@ -61,6 +65,7 @@ pub async fn export(pool: &PgPool, user: &User) -> CoreResult<AccountExport> {
         ai_settings: ExportedAiSettings {
             provider: ai.provider,
             has_own_key: ai.sealed_key().is_some(),
+            auto_analysis: ai.auto_analysis,
         },
         applications: repo::applications::list_all(pool, user.id).await?,
         notes: repo::notes::list_all(pool, user.id).await?,
@@ -68,5 +73,6 @@ pub async fn export(pool: &PgPool, user: &User) -> CoreResult<AccountExport> {
         real_interviews: repo::real_interviews::list_all(pool, user.id).await?,
         mock_interviews,
         assistant_conversations: repo::assistant::list_all(pool, user.id).await?,
+        tracked_skills: repo::skills::list_tracked(pool, user.id).await?,
     })
 }

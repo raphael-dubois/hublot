@@ -21,6 +21,8 @@
 //! - [`reply_guard`] : filet de sécurité sur les réponses de l'assistant ;
 //! - [`schema`] : schémas JSON des sorties structurées ;
 //! - [`service`] : choix du fournisseur (clé Hublot, clé perso, démo) et quota ;
+//! - [`structured`] : demande générique « consigne, données, schéma », pour les
+//!   fonctions qui n'ont pas de méthode à elles dans le trait ;
 //! - [`tasks`] : orchestration complète d'une action IA (quota → contexte →
 //!   appel → enregistrement).
 
@@ -34,14 +36,21 @@ pub mod reply_guard;
 pub mod routing;
 pub mod schema;
 pub mod service;
+pub mod structured;
 pub mod tasks;
+
+use std::future::Future;
+use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+use self::structured::StructuredRequest;
 
 use crate::domain::interview::Interviewer;
 use crate::domain::{
-    AssistantPage, AssistantRole, CriterionKey, Language, MockDifficulty, MockKind,
+    AssistantPage, AssistantRole, CriterionKey, Language, MockDifficulty, MockKind, SkillImportance,
 };
 use crate::error::CoreError;
 
@@ -65,6 +74,32 @@ impl From<AiError> for CoreError {
     }
 }
 
+/// Exécute un appel à l'IA dans un délai donné et journalise sa durée.
+/// Au-delà du délai, l'appel est abandonné (la requête HTTP sortante est
+/// annulée) et devient une erreur du fournisseur.
+pub(crate) async fn within<T>(
+    deadline: Duration,
+    step: &'static str,
+    call: impl Future<Output = Result<T, AiError>>,
+) -> Result<T, AiError> {
+    let started = Instant::now();
+    let result = tokio::time::timeout(deadline, call)
+        .await
+        .unwrap_or_else(|_| {
+            Err(AiError::Provider(format!(
+                "{step} timed out after {}s",
+                deadline.as_secs()
+            )))
+        });
+    tracing::info!(
+        step,
+        elapsed_ms = started.elapsed().as_millis(),
+        ok = result.is_ok(),
+        "ai call finished"
+    );
+    result
+}
+
 /// Demande d'analyse d'une offre par rapport au profil.
 #[derive(Debug, Clone)]
 pub struct OfferAnalysisRequest<'a> {
@@ -75,6 +110,9 @@ pub struct OfferAnalysisRequest<'a> {
     pub job_title: &'a str,
     pub offer_text: Option<&'a str>,
     pub profile_skills: &'a [String],
+    /// Noms des compétences déjà suivies, à reprendre tels quels : la même
+    /// compétence garde ainsi un seul nom d'une annonce à l'autre.
+    pub known_skills: &'a [String],
 }
 
 /// Analyse renvoyée par l'IA (le backend ajoute la date et borne le score).
@@ -86,6 +124,16 @@ pub struct OfferAnalysisDraft {
     pub gaps: Vec<String>,
     pub likely_questions: Vec<String>,
     pub advice: Vec<String>,
+    #[serde(default)]
+    pub skills: Vec<OfferSkillDraft>,
+}
+
+/// Compétence demandée par l'offre, telle que l'IA la nomme.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct OfferSkillDraft {
+    pub name: String,
+    pub importance: SkillImportance,
+    pub covered: bool,
 }
 
 /// Demande d'extraction d'histoires STAR depuis une note (jamais privée).
@@ -297,5 +345,40 @@ pub trait AiProvider: Send + Sync {
         Err(AiError::Provider(
             "this provider cannot answer in the assistant column".to_owned(),
         ))
+    }
+
+    /// Répond en JSON à une demande générique (voir [`structured`]).
+    async fn structured(&self, request: &StructuredRequest) -> Result<Value, AiError> {
+        let _ = request;
+        Err(AiError::Provider(
+            "this provider cannot answer structured requests".to_owned(),
+        ))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn within_returns_the_answer_of_a_fast_call() {
+        let result = within(Duration::from_secs(5), "test", async {
+            Ok::<_, AiError>(42)
+        })
+        .await;
+        assert_eq!(result.unwrap(), 42);
+    }
+
+    #[tokio::test]
+    async fn within_turns_a_slow_call_into_a_provider_error() {
+        let slow = async {
+            tokio::time::sleep(Duration::from_secs(30)).await;
+            Ok::<_, AiError>(())
+        };
+        let result = within(Duration::from_millis(20), "test", slow).await;
+        match result {
+            Err(AiError::Provider(detail)) => assert!(detail.contains("timed out"), "{detail}"),
+            other => panic!("expected a timeout, got {other:?}"),
+        }
     }
 }

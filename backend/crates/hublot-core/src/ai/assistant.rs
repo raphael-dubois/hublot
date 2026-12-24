@@ -245,8 +245,10 @@ fn page_label(page: AssistantPage, has_application: bool) -> &'static str {
             "la fiche d'une candidature (la « Candidature visée » des données)"
         }
         AssistantPage::Application => "la fiche d'une candidature",
+        AssistantPage::Comparison => "la comparaison de deux annonces",
         AssistantPage::Journal => "le journal de bord",
         AssistantPage::Memory => "la mémoire de carrière",
+        AssistantPage::Skills => "le suivi des compétences",
         AssistantPage::Interviews => "les simulations d'entretien",
         AssistantPage::InterviewResults => "les résultats d'une simulation d'entretien",
         AssistantPage::Settings => "les paramètres",
