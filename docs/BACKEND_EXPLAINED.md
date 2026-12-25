@@ -169,6 +169,16 @@ qui peuvent agrandir un compte passent en plus par `storage.rs`, qui les annule 
 | `export.rs` | La lecture du zip, ligne par ligne. |
 | `shortlist.rs` | La présélection donnée à l'IA. |
 
+**`excel/`** : le fichier à montrer à un conseiller ([guide des conseils](ADVICE_EXPLAINED.md), section 13).
+
+| Fichier | Rôle |
+|---|---|
+| `mod.rs` | Rassemble les données, puis écrit le fichier en mémoire. |
+| `sheets.rs` | Le contenu des cinq feuilles. |
+| `table.rs` | Leur présentation commune, et ce qu'Excel accepte dans une case. |
+| `links.rs` | Les liens : seulement en `http(s)`, et sans double encodage. |
+| `labels.rs` | Les libellés français, les mêmes que dans l'interface. |
+
 **`interview/`** : les simulations d'entretien.
 
 | Fichier | Rôle |
@@ -189,7 +199,7 @@ qui peuvent agrandir un compte passent en plus par `storage.rs`, qui les annule 
 | `state.rs` | `AppState` : pool PostgreSQL, configuration, service IA, client LinkedIn, clé de signature des cookies. |
 | `startup.rs` | Connexion à la base avec nouvelles tentatives, migrations, puis certifications embarquées. |
 | `error.rs` | Le **seul** endroit qui associe un code d'erreur à un statut HTTP, et produit `{ "error": { code, message, details } }`. |
-| `gate.rs` | La file d'attente devant les opérations coûteuses : deux calculs Argon2, deux exports et huit lectures de CV à la fois, les autres attendent leur tour (10 s au plus, puis `429 RATE_LIMITED`). |
+| `gate.rs` | La file d'attente devant les opérations coûteuses : deux calculs Argon2, deux exports (JSON ou Excel) et huit lectures de CV à la fois, les autres attendent leur tour (10 s au plus, puis `429 RATE_LIMITED`). |
 | `upload.rs` | Lit un fichier envoyé (réponse orale, CV) sans jamais l'écrire, et jusqu'au bout même s'il est trop lourd (piège 14). |
 | `extract.rs` | Extracteurs : `AuthUser` (session obligatoire), `JsonBody` (erreurs 422 qui nomment le champ), `QueryParams`, `ResourceId` (UUID invalide → 404). |
 | `session.rs` | Le cookie `hublot_session` (`HttpOnly`, `SameSite=Lax`, `Path=/`, `Secure` en production, 30 jours). |

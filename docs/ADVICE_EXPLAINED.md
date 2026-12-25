@@ -252,7 +252,36 @@ Pour partir d'un registre plus récent dans une installation neuve : `cargo run 
 
 ## 13. Export Excel
 
-Livré par l'issue #87.
+Un fichier à montrer tel quel à un conseiller, ou à garder pour justifier sa recherche. `GET /api/skills/export` l'écrit avec les données du moment ; il se télécharge depuis les pages Compétences et Paramètres.
+
+| Feuille | Ce qu'elle montre |
+|---|---|
+| Compétences | ce que la personne sait faire, et ce qui le prouve |
+| À développer | ce que les annonces demandent encore, chez qui, et où en est le plan |
+| Réalisations | ce qu'elle a fait, au format STAR |
+| Certifications | obtenues, prévues, puis conseillées |
+| Candidatures | toutes ses démarches, les dernières envoyées d'abord |
+
+**Il est fait pour être donné**, alors que l'export complet, en JSON, contient tout. Une réalisation tirée d'une note devenue privée n'y est pas, et ne compte pas dans ses chiffres (`repo::skills::list_to_share`). Une compétence ou une certification écartée non plus.
+
+**Le code** (`hublot-core`, `excel/`) sépare le contenu, dans `sheets.rs`, de la présentation, dans `table.rs` : un titre, un bilan en une phrase, des en-têtes figés, des filtres, une page prête à imprimer. Une colonne de plus, c'est un titre et une valeur ; le compilateur vérifie qu'il y en a autant. Les libellés sont ceux de l'interface : un test compare `labels.rs` à `frontend/src/lib/labels.ts`.
+
+**Pas de graphique à part** : dans « À développer », le nombre d'annonces est posé sur une barre à sa mesure. C'est une fonction d'Excel que LibreOffice affiche aussi, et elle suit le tri et les filtres.
+
+**Mémoire et durée.** Le fichier se construit en mémoire, dans les deux places de l'export complet (`gate.rs`). Mesures en version optimisée, sur un PC (un Raspberry Pi est plus lent) :
+
+| Compte | Mémoire | Durée | Fichier |
+|---|---|---|---|
+| 2 000 candidatures et 500 réalisations | 20 Mo | 0,25 s | 200 Ko |
+| 19 000 candidatures presque vides, le pire cas permis | 95 Mo | 0,7 s | 950 Ko |
+
+`rust_xlsxwriter`, sans aucune fonction facultative, ajoute 2,3 Mo au programme (de 19,1 à 21,3 Mo).
+
+Pièges rencontrés :
+
+- `rust_xlsxwriter` encode une deuxième fois une adresse déjà encodée, et les liens de LinkedIn avec un accent ne menaient plus nulle part : `links.rs` les protège.
+- Un texte qui commence par `=` est déjà écrit comme un texte, mais le retaper dans Excel en ferait une formule. Une mise en forme (`quote_prefix`) l'empêche.
+- « Export » peut aussi être une compétence : le fichier partage la route `/api/skills/{key}`, sinon la modifier répondait `405`.
 
 ## 14. Priorités du jour
 

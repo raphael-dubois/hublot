@@ -13,7 +13,7 @@ use sqlx::{FromRow, PgPool, Postgres, QueryBuilder};
 use uuid::Uuid;
 
 use crate::domain::application::{
-    Application, ApplicationFields, ApplicationSummary, MatchAnalysis,
+    Application, ApplicationFields, ApplicationRow, ApplicationSummary, MatchAnalysis,
 };
 use crate::domain::application_filter::{
     ApplicationFacets, ApplicationFilter, ApplicationSort, FacetCount, FollowUpFilter,
@@ -424,6 +424,20 @@ pub async fn list_all(pool: &PgPool, user_id: Uuid) -> CoreResult<Vec<Applicatio
         "SELECT ",
         application_columns!(),
         " FROM applications WHERE user_id = $1 ORDER BY created_at, id"
+    ))
+    .bind(user_id)
+    .fetch_all(pool)
+    .await?)
+}
+
+/// Toutes les candidatures, sans leurs textes longs (export Excel) : les
+/// dernières envoyées d'abord, celles qui ne le sont pas encore à la fin.
+pub async fn list_rows(pool: &PgPool, user_id: Uuid) -> CoreResult<Vec<ApplicationRow>> {
+    Ok(sqlx::query_as::<_, ApplicationRow>(concat!(
+        "SELECT ",
+        summary_columns!(),
+        ", offer_url FROM applications WHERE user_id = $1 \
+         ORDER BY applied_at DESC NULLS LAST, created_at DESC, id"
     ))
     .bind(user_id)
     .fetch_all(pool)
