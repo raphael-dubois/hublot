@@ -1,7 +1,7 @@
 /**
  * Détail d'une candidature (`/app/applications/:id`) : l'analyse IA de
- * l'offre, l'offre elle-même, le suivi, les notes et les entretiens réels
- * liés, et le raccourci « M'entraîner pour cette offre ».
+ * l'offre, les messages à envoyer, l'offre elle-même, le suivi, les notes et les
+ * entretiens réels liés, et le raccourci « M'entraîner pour cette offre ».
  */
 import { useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
@@ -42,6 +42,7 @@ import { NoteEditorDrawer } from '../journal/NoteEditorDrawer';
 import { ApplicationFormDrawer } from './ApplicationFormDrawer';
 import { statusSideEffects } from './applicationForm';
 import styles from './Applications.module.css';
+import { Messages } from './messages/Messages';
 import { OfferAnalysis } from './OfferAnalysis';
 
 export function ApplicationDetailPage() {
@@ -136,6 +137,7 @@ export function ApplicationDetailPage() {
       <div className={styles.detail}>
         <div className={styles.detailMain}>
           <OfferAnalysis application={app} />
+          <Messages application={app} />
 
           <section className={styles.section} aria-labelledby="offer-title">
             <h2 id="offer-title" className={styles.sectionTitle}>
