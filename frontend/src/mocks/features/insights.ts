@@ -1,6 +1,7 @@
 /**
- * Priorités du jour du backend simulé (contrat, section 4.10). Les règles sont
- * celles du backend (`hublot-core`, `domain/priority.rs`).
+ * Priorités du jour et bilan de la recherche du backend simulé (contrat, section
+ * 4.10). Les règles des priorités sont celles du backend (`hublot-core`,
+ * `domain/priority.rs`) ; celles du bilan sont dans `mocks/searchReview.ts`.
  */
 import { http, type HttpHandler } from 'msw';
 import type {
@@ -12,6 +13,7 @@ import type {
   Skill,
 } from '../../api/types';
 import { db, defaultProfile } from '../db';
+import { reviewOf } from '../searchReview';
 import { addDays, todayIso } from '../time';
 import { authed, json } from '../toolkit';
 import { skillsOf } from './skills';
@@ -163,5 +165,9 @@ export const insightHandlers: HttpHandler[] = [
   http.get(
     '/api/priorities',
     authed(({ user }) => json({ items: prioritiesOf(user.id, todayIso()) })),
+  ),
+  http.get(
+    '/api/stats/search',
+    authed(({ user }) => json(reviewOf(user.id))),
   ),
 ];

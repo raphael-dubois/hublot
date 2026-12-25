@@ -105,6 +105,7 @@ Les migrations sont **embarquées dans le binaire** et appliquées **automatique
 | `application_filter.rs` | Filtres et tris de la liste, et nombre de candidatures derrière chaque choix ([guide des conseils](ADVICE_EXPLAINED.md)). |
 | `application_message.rs` | Message prêt à envoyer : lettre de motivation, relance ou remerciement ([guide des conseils](ADVICE_EXPLAINED.md)). |
 | `saved_filter.rs` | Filtre enregistré sous un nom. |
+| `search_review.rs` | Bilan de la recherche : taux d'entretien par groupe, et la règle qui en met un en avant ([guide des conseils](ADVICE_EXPLAINED.md)). |
 | `offer_comparison.rs` | Avis sur deux candidatures, et la paire toujours rangée dans le même ordre ([guide des conseils](ADVICE_EXPLAINED.md)). |
 | `note.rs` | Note du journal de bord (dont `is_private`). |
 | `story.rs` | Histoire STAR de la mémoire de carrière. |

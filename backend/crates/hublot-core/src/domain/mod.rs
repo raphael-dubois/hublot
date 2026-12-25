@@ -19,6 +19,7 @@ pub mod offer_comparison;
 pub mod priority;
 pub mod profile;
 pub mod saved_filter;
+pub mod search_review;
 pub mod serde_ext;
 pub mod similar;
 pub mod skill;

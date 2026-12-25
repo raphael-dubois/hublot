@@ -18,6 +18,7 @@ use crate::domain::application::{
 use crate::domain::application_filter::{
     ApplicationFacets, ApplicationFilter, ApplicationSort, FacetCount, FollowUpFilter,
 };
+use crate::domain::search_review::SentApplication;
 use crate::domain::{ApplicationStatus, Page, Pagination};
 use crate::error::{CoreError, CoreResult};
 use crate::repo::like_pattern;
@@ -414,6 +415,19 @@ pub async fn follow_ups_due(
     ))
     .bind(user_id)
     .bind(today)
+    .fetch_all(pool)
+    .await?)
+}
+
+/// Candidatures envoyées, réduites à ce que lit le bilan de la recherche.
+pub async fn list_sent(pool: &PgPool, user_id: Uuid) -> CoreResult<Vec<SentApplication>> {
+    Ok(sqlx::query_as(
+        "SELECT status, source, contract_type, score, \
+         EXISTS (SELECT 1 FROM real_interviews r \
+             WHERE r.user_id = $1 AND r.application_id = applications.id) AS real_interview \
+         FROM applications WHERE user_id = $1 AND status <> 'wishlist'",
+    )
+    .bind(user_id)
     .fetch_all(pool)
     .await?)
 }

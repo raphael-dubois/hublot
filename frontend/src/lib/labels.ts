@@ -86,6 +86,13 @@ export const applicationSourceLabels: Record<ApplicationSource, string> = {
   other: 'Autre',
 };
 
+/** Niveaux de compatibilité du bilan de la recherche. */
+export const scoreLevelLabels: Record<'high' | 'medium' | 'low', string> = {
+  high: '70 et plus',
+  medium: '40 à 69',
+  low: 'Moins de 40',
+};
+
 export const remotePolicyLabels: Record<RemotePolicy, string> = {
   onsite: 'Sur site',
   hybrid: 'Hybride',
@@ -211,6 +218,31 @@ export const criterionLabels: Record<CriterionKey, string> = {
   technical_depth: 'Profondeur technique',
   motivation_fit: 'Motivation et adéquation',
   negotiation: 'Négociation',
+};
+
+/** Ce qui marche le mieux, d'après le bilan de la recherche (« … : la recommandation »). */
+export const applicationSourceInSentence: Record<ApplicationSource, string> = {
+  linkedin: 'LinkedIn',
+  indeed: 'Indeed',
+  welcome_to_the_jungle: 'Welcome to the Jungle',
+  company_site: "le site de l'entreprise",
+  referral: 'la recommandation',
+  other: 'vos autres sources',
+};
+
+export const contractTypeInSentence: Record<ContractType, string> = {
+  cdi: 'les CDI',
+  cdd: 'les CDD',
+  internship: 'les stages',
+  apprenticeship: "l'alternance",
+  freelance: 'le freelance',
+  other: 'les autres contrats',
+};
+
+export const scoreLevelInSentence: Record<'high' | 'medium' | 'low', string> = {
+  high: 'les annonces très compatibles',
+  medium: 'les annonces moyennement compatibles',
+  low: 'les annonces peu compatibles',
 };
 
 /** Types d'entretien réel tels qu'on les écrit en milieu de phrase (« 1er tour RH »). */

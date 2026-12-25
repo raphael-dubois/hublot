@@ -111,7 +111,7 @@ frontend/
 | `auth/` | connexion, inscription, bouton LinkedIn, page de retour LinkedIn, gardes de navigation |
 | `onboarding/` | assistant en 5 étapes (`schema.ts` : schéma zod et conversion vers `PUT /api/profile`), import du CV (`CvImport.tsx`, `cvMerge.ts`), aussi utilisé par les paramètres ([guide des conseils](ADVICE_EXPLAINED.md)) |
 | `dashboard/` | tableau de bord selon la situation : priorités du jour (`Priorities.tsx`, `priorityText.ts`, [guide des conseils](ADVICE_EXPLAINED.md)), phrases personnalisées (`personalization.ts`) |
-| `applications/` | kanban, liste, filtres dans l'adresse (`filters.ts`, `FilterPanel.tsx`) et filtres enregistrés, formulaire en panneau latéral, annonce collée (`OfferReader`, `useAutoFill`), doublons (`SimilarApplications`), détail, analyse IA, comparaison de deux annonces (`comparison/`), messages à envoyer (`messages/`, [guide des conseils](ADVICE_EXPLAINED.md)) |
+| `applications/` | kanban, liste, filtres dans l'adresse (`filters.ts`, `FilterPanel.tsx`) et filtres enregistrés, formulaire en panneau latéral, annonce collée (`OfferReader`, `useAutoFill`), doublons (`SimilarApplications`), détail, analyse IA, comparaison de deux annonces (`comparison/`), bilan de la recherche (`review/`), messages à envoyer (`messages/`, [guide des conseils](ADVICE_EXPLAINED.md)) |
 | `journal/` | journal de bord, éditeur, note privée, extraction STAR |
 | `memory/` | mémoire de carrière (cartes STAR) |
 | `skills/` | suivi des compétences, certifications et export Excel ([guide des conseils](ADVICE_EXPLAINED.md)) |
@@ -232,6 +232,7 @@ Points clés :
   - inscription et onboarding, à la main ou à partir d'un CV (`cv-import.spec.ts`) ;
   - candidature déplacée au clavier puis par glisser-déposer ;
   - annonce collée : champs remplis, doublon signalé ; sans clé Gemini, saisie à la main ;
+  - bilan de la recherche : une source qui se détache, et les candidatures à compléter ;
   - deux annonces comparées depuis la liste, puis depuis une candidature, et face à face au téléphone ;
   - note privée puis note normale, et extraction STAR ;
   - simulation écrite jusqu'aux résultats ;
@@ -249,6 +250,7 @@ Points clés :
   - CV importé puis relu, fichier trop lourd ou d'un autre format refusé à travers le proxy ;
   - candidatures : filtres et tri appliqués par l'API, analyse d'offre, statut, entretien réel déclaré depuis la fiche, suppression, page introuvable ;
   - annonce collée, lue par l'API, enregistrée, puis reconnue sous une autre écriture ;
+  - bilan de la recherche, des premières candidatures à la conclusion, et un entretien déclaré qui change un taux ;
   - deux annonces comparées : l'avis arrive sans clic, est gardé, puis refait quand une annonce change ;
   - journal : note privée jamais envoyée à l'IA, extraction STAR, modification, filtres, suppression ; mémoire de carrière ;
   - entretien écrit jusqu'au bilan, réponse orale acceptée en WAV, reprise et suppression, entretien réel modifié ;

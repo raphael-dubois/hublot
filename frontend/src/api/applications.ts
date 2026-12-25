@@ -22,6 +22,7 @@ import type {
   ApplicationPatch,
   ApplicationSummary,
   Paginated,
+  SearchReview,
 } from './types';
 
 /** Les 200 premières candidatures qui respectent quelques filtres simples. */
@@ -56,7 +57,7 @@ type Pages = InfiniteData<Paginated<ApplicationSummary>, number>;
  * Candidatures filtrées, page par page. `query` : filtres et tri écrits comme
  * dans une adresse (`features/applications/filters.ts`).
  */
-export function useApplicationPages(query: string, pageSize: number) {
+export function useApplicationPages(query: string, pageSize: number, enabled = true) {
   return useInfiniteQuery({
     queryKey: queryKeys.applications.pages(query, pageSize),
     queryFn: ({ pageParam, signal }) =>
@@ -76,6 +77,7 @@ export function useApplicationPages(query: string, pageSize: number) {
     },
     // Garde la liste affichée pendant qu'un nouveau filtre se charge.
     placeholderData: keepPreviousData,
+    enabled,
   });
 }
 
@@ -183,6 +185,14 @@ export function useDeleteApplication() {
       void queryClient.invalidateQueries({ queryKey: queryKeys.notes.all });
       void queryClient.invalidateQueries({ queryKey: queryKeys.realInterviews.all });
     },
+  });
+}
+
+/** Bilan de la recherche : quelles candidatures obtiennent un entretien. */
+export function useSearchReview() {
+  return useQuery({
+    queryKey: queryKeys.searchReview,
+    queryFn: ({ signal }) => api.get<SearchReview>('/stats/search', { signal }),
   });
 }
 
