@@ -14,6 +14,7 @@ pub mod dashboard;
 pub mod enums;
 pub mod interview;
 pub mod note;
+pub mod priority;
 pub mod profile;
 pub mod saved_filter;
 pub mod serde_ext;

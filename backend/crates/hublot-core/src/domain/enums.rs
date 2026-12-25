@@ -288,6 +288,18 @@ text_enum! {
     }
 }
 
+text_enum! {
+    /// Action utile proposée en ouvrant Hublot.
+    pub enum PriorityKind {
+        FollowUp => "follow_up",
+        InterviewPrep => "interview_prep",
+        ThankYou => "thank_you",
+        Skill => "skill",
+        Apply => "apply",
+        Profile => "profile",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
