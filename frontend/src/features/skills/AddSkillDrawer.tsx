@@ -10,6 +10,7 @@ import { Drawer } from '../../design/components/Drawer';
 import { Field, TextInput } from '../../design/components/Field';
 import { Segmented } from '../../design/components/Segmented';
 import { useToast } from '../../design/components/toastContext';
+import { focusOnOpen } from '../../design/components/useModalDialog';
 import { errorMessage } from '../../lib/errors';
 import { skillStatusLabels } from '../../lib/labels';
 import styles from './Skills.module.css';
@@ -61,7 +62,7 @@ function AddSkillForm({ onDone }: { onDone: () => void }) {
             {...c}
             value={name}
             maxLength={80}
-            autoFocus
+            ref={focusOnOpen}
             onChange={(event) => setName(event.target.value)}
           />
         )}

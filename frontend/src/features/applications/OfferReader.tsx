@@ -19,6 +19,7 @@ import { Button } from '../../design/components/Button';
 import { Field, TextArea } from '../../design/components/Field';
 import { SparkIcon } from '../../design/components/icons';
 import { InfoTip } from '../../design/components/InfoTip';
+import { focusOnOpen } from '../../design/components/useModalDialog';
 import {
   type ApplicationFormValues,
   arrivedAtOnce,
@@ -65,10 +66,11 @@ export function OfferReader({
 
   // Il n'y a plus qu'à coller : le champ prend le focus, tout de suite si le
   // panneau est déjà ouvert. Sinon, `showModal()` le donne à l'élément
-  // `autofocus`, un attribut que React n'écrit pas dans la page.
+  // `autofocus`, un attribut que React n'écrit pas dans la page. Quelqu'un qui
+  // écrit déjà dans un autre champ du formulaire garde son curseur.
   useEffect(() => {
-    field.current?.setAttribute('autofocus', '');
-    field.current?.focus();
+    focusOnOpen(field.current);
+    if (!field.current?.form?.contains(document.activeElement)) field.current?.focus();
   }, []);
 
   const read = (offer: string) =>

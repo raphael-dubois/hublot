@@ -667,8 +667,10 @@ export interface AssistantConversationDetail extends AssistantConversation {
 
 export interface AssistantPageRef {
   kind: AssistantPage;
-  /** Seulement pour une candidature ou les résultats d'un entretien. */
+  /** Une candidature, les résultats d'un entretien, ou la première annonce comparée. */
   id?: string;
+  /** Seconde annonce comparée. */
+  second_id?: string;
 }
 
 export interface AssistantMessageInput {
