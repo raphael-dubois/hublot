@@ -368,7 +368,7 @@ Une certification vient du catalogue de Hublot, jamais de l'IA : le Répertoire 
 |---|---|---|
 | `follow_up` | `application` | relance prévue |
 | `interview_prep` | `real_interview` `{ "id", "company", "kind", "round_number" }`, et `application` si elle est liée | jour de l'entretien |
-| `thank_you` | `real_interview`, et `application` si elle est liée | jour de l'entretien |
+| `thank_you` | `real_interview` et `application` : sans candidature liée, rien n'est proposé | jour de l'entretien |
 | `skill` | `skill` `{ "key", "name", "status", "offers" }` (`offers` : nombre d'annonces) | `null` |
 | `apply` | `application` | `null` |
 | `profile` | rien : le profil n'a pas encore de compétence | `null` |
@@ -390,10 +390,10 @@ Un objet non concerné vaut `null`.
   "best": { "dimension": "source", "key": "referral" }
 }
 ```
-- `sent` : candidatures envoyées (tous les statuts sauf `wishlist`). `interviews` : celles qui ont obtenu un entretien (statut `interview`, `offer` ou `accepted`, ou un entretien réel déclaré).
+- `sent` : candidatures envoyées (tous les statuts sauf `wishlist`). `interviews` : celles qui ont obtenu un entretien (statut `interview`, `offer` ou `accepted`, ou un entretien réel déclaré). `waiting` : statut `applied`, sans entretien. `offers` : statut `offer` ou `accepted`. `rejected` : toutes celles restées sans suite, même après un entretien.
 - Les taux sont des pourcentages entiers, `null` sous 3 candidatures envoyées. `key` vaut `none` quand l'information manque.
 - `by_score` range les candidatures par compatibilité : `high` (70 et plus), `medium` (40 à 69), `low` (moins de 40).
-- `best` : le groupe qui obtient nettement plus d'entretiens que l'ensemble, ou `null`.
+- `best` : le groupe qui obtient nettement plus d'entretiens que l'ensemble, ou `null`. Il compte au moins 4 envois et 3 entretiens, et dépasse le taux de l'ensemble de 25 points, même avec un entretien de moins.
 
 ### Note (Journal de bord)
 ```json
