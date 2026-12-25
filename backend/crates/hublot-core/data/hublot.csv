@@ -1,4 +1,4 @@
-# 2026-12-24 Certifications professionnelles mondiales, vérifiées à cette date sur le site officiel de chacune.
+# 2026-12-24 Certifications professionnelles mondiales, vérifiées à cette date (détail : docs/ADVICE_EXPLAINED.md, section 12).
 id;title;issuer;topics;partners;url
 aws-cloud-practitioner;AWS Certified Cloud Practitioner;Amazon Web Services;Cloud Computing|AWS;300;https://aws.amazon.com/certification/certified-cloud-practitioner/
 aws-solutions-architect-associate;AWS Certified Solutions Architect - Associate;Amazon Web Services;Cloud Computing|AWS|Architecture cloud|Infrastructure;300;https://aws.amazon.com/certification/certified-solutions-architect-associate/

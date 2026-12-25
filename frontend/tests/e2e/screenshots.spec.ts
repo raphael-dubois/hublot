@@ -45,3 +45,25 @@ test('captures the applications board', async ({ page }) => {
 
   await captureForReadme(page, 'screenshot-applications.png');
 });
+
+test('captures the skills to work on', async ({ page }) => {
+  await loginAsDemo(page);
+  await page.goto('/app/skills');
+  await expect(page.getByRole('heading', { name: /À travailler d'abord/ })).toBeVisible();
+
+  await captureForReadme(page, 'screenshot-skills.png');
+});
+
+test('captures the comparison of two offers', async ({ page }) => {
+  await loginAsDemo(page);
+  await page.goto('/app/applications?view=list');
+  for (const company of ['Océane Logistique', 'Phare Énergie'])
+    await page.getByRole('checkbox', { name: `Comparer ${company}` }).check({ force: true });
+  await page
+    .getByRole('group', { name: 'Comparaison' })
+    .getByRole('link', { name: 'Comparer' })
+    .click();
+  await expect(page.getByText(/^Océane Logistique se détache/)).toBeVisible();
+
+  await captureForReadme(page, 'screenshot-comparison.png');
+});

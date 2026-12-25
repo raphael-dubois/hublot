@@ -6,9 +6,9 @@
 //!
 //! - `france_competences.csv` est écrit par
 //!   `cargo run -p hublot-core --example refresh_certifications` ;
-//! - `hublot.csv` est tenu à la main : chaque certification y a été vérifiée
-//!   sur son site officiel, à la date indiquée. Une certification mondiale se
-//!   prépare partout : elle y compte pour 300 organismes.
+//! - `hublot.csv` est tenu à la main, et relu à la date indiquée. Une
+//!   certification mondiale se prépare partout : elle y compte pour 300
+//!   organismes.
 
 use serde::{Deserialize, Deserializer};
 
