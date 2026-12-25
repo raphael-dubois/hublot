@@ -110,6 +110,9 @@ describe('ComparisonPage', () => {
     expect(screen.queryByText('Conseil de Hublot')).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Avantage à' })).not.toBeInTheDocument();
     expect(await cells('Salaire')).toEqual([['Non renseigné']]);
+    // Rien à lire : Hublot dit ce qui manque au lieu de promettre une analyse.
+    const missing = "Ajouter le texte de l'annonce";
+    expect(await cells('Compatibilité')).toEqual([[missing, missing]]);
   });
 
   it('reads the offers first, so that the opinion is not outdated at once', async () => {

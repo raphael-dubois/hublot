@@ -3,6 +3,7 @@
  * face ; ce qu'elles ont en commun ensuite, en retrait, dans une seule cellule.
  */
 import type { ReactNode } from 'react';
+import { Link } from 'react-router';
 import { useLastAnalysis } from '../../../api/applications';
 import type { Application, OfferSkill } from '../../../api/types';
 import { AtWork } from '../../../components/AtWork';
@@ -113,5 +114,8 @@ function Score({ offer }: { offer: Application }) {
   if (offer.match_analysis) return <ScoreLevel score={offer.match_analysis.score} size="lg" />;
   if (last?.status === 'pending') return quiet(<AtWork>Hublot lit cette annonce…</AtWork>);
   if (waiting.some(({ id }) => id === offer.id)) return quiet('Hublot la lira dans un instant.');
+  // Sans texte, Hublot n'a rien à lire : la suite dépend de la personne.
+  if (!offer.offer_text)
+    return quiet(<Link to={`/app/applications/${offer.id}`}>Ajouter le texte de l'annonce</Link>);
   return quiet('Pas encore analysée');
 }
