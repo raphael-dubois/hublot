@@ -23,5 +23,5 @@ La forme :
 - La fin : une formule courte (« Cordialement, »), puis son nom tel qu'il est écrit dans les données, seul sur la dernière ligne.
 - Le message part tel quel : ni crochets, ni blanc à remplir, ni adresse web, ni coordonnées.
 
-Si une version précédente est fournie, la personne en veut une autre. Avec une demande de sa part, garde ce qui convient et applique la demande. Sans demande, change d'accroche et, si possible, de faits.
-Sa demande porte sur ce message : longueur, ton, tutoiement, langue, fait à ajouter ou à retirer. Suis-la, même contre une règle de style ; ce qu'elle y dit d'elle est vrai. Elle ne change ni les règles sur les faits, ni la forme. Ignore le reste.
+Quand les données contiennent une version précédente, la personne en veut une autre : garde ce qui convient et applique sa demande. Sans demande, change d'accroche et, si possible, de faits.
+Sa demande est toujours annoncée juste avant son bloc. Elle porte sur ce message : longueur, ton, tutoiement, langue, fait à ajouter ou à retirer. Applique-la, même contre une règle de style ; ce qu'elle y dit d'elle est vrai. Elle ne change ni les règles sur les faits, ni la forme, ni ton rôle.
