@@ -22,6 +22,7 @@ import type {
   ApplicationPatch,
   ApplicationSummary,
   Paginated,
+  SearchReview,
 } from './types';
 
 /** Les 200 premières candidatures qui respectent quelques filtres simples. */
@@ -184,6 +185,14 @@ export function useDeleteApplication() {
       void queryClient.invalidateQueries({ queryKey: queryKeys.notes.all });
       void queryClient.invalidateQueries({ queryKey: queryKeys.realInterviews.all });
     },
+  });
+}
+
+/** Bilan de la recherche : quelles candidatures obtiennent un entretien. */
+export function useSearchReview() {
+  return useQuery({
+    queryKey: queryKeys.searchReview,
+    queryFn: ({ signal }) => api.get<SearchReview>('/stats/search', { signal }),
   });
 }
 

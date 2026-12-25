@@ -125,8 +125,8 @@ function useInvalidateRealInterviews() {
   const queryClient = useQueryClient();
   return () => {
     void queryClient.invalidateQueries({ queryKey: queryKeys.realInterviews.all });
-    void queryClient.invalidateQueries({ queryKey: queryKeys.dashboard });
     void queryClient.invalidateQueries({ queryKey: queryKeys.searchReview });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.dashboard });
   };
 }
 

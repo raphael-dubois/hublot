@@ -243,6 +243,7 @@ Les énumérations du contrat sont stockées en `text` avec une contrainte `CHEC
 | `tests/targeted_practice.rs` | simulation ciblée : questions qui nomment la compétence, note de chacune, résumé dans le suivi, validations, isolation, `409` sans clé, compétence oubliée par l'IA, export, et reprise d'une base remplie avant la migration |
 | `tests/excel.rs` | fichier Excel relu avec un autre outil : contenu des cinq feuilles, vraies dates et liens intacts, rien d'une note privée ni de ce qui est écarté, compte vide, isolation, `401`, `429` |
 | `tests/progress.rs` | progression vide, puis scores, moyennes par critère et tendance |
+| `tests/search_review.rs` | bilan vide, puis taux d'entretien par source, contrat et compatibilité, groupe mis en avant, isolation |
 | `tests/account.rs` | changement de mot de passe (ancien exigé, autres sessions fermées), export complet sans secret, suppression confirmée de toutes les données |
 | `tests/linkedin.rs` | routes désactivées sans configuration, redirection avec `state` et `nonce`, création puis reconnexion, `state`/`nonce` invalides, annulation, adresse déjà utilisée jamais rattachée à la connexion, mode `link`, déliaison |
 

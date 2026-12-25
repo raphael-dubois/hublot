@@ -4,7 +4,7 @@
  */
 import { type CSSProperties, type ReactNode, useId } from 'react';
 import { Link } from 'react-router';
-import { useSearchReview } from '../../../api/dashboard';
+import { useSearchReview } from '../../../api/applications';
 import type { SearchReview } from '../../../api/types';
 import { InfoTip } from '../../../design/components/InfoTip';
 import { EmptyState, ErrorState, LoadingState } from '../../../design/components/States';

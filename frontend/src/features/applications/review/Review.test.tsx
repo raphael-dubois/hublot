@@ -30,16 +30,18 @@ function applications(...rows: [count: number, fields: Partial<Application>][]) 
 }
 
 const open = () => renderWithProviders(<Review addButton={<button>Ajouter</button>} />);
-const block = async (name: string | RegExp) => within(await screen.findByRole('region', { name }));
+const block = (name: string | RegExp) => screen.findByRole('region', { name });
 /** Chaque ligne telle qu'elle se lit : nom, taux, nombres. */
-const rows = (list: ReturnType<typeof within>) =>
-  list.getAllByRole('listitem').map((row) =>
-    [...row.children]
-      .filter((cell) => !cell.hasAttribute('aria-hidden'))
-      .map((cell) => cell.textContent)
-      .join(' ')
-      .replace(/\s/g, ' '),
-  );
+const rows = (region: HTMLElement) =>
+  within(region)
+    .getAllByRole('listitem')
+    .map((row) =>
+      [...row.children]
+        .filter((cell) => !cell.hasAttribute('aria-hidden'))
+        .map((cell) => cell.textContent)
+        .join(' ')
+        .replace(/\s/g, ' '),
+    );
 
 beforeEach(async () => {
   await loginAsDemo();
@@ -55,14 +57,15 @@ describe('the search review', () => {
       [4, { contract_type: 'cdi' }],
     );
     open();
-    const answer = await block(/^Ce qui marche le mieux.: la recommandation\.$/);
+    const answer = within(await block(/^Ce qui marche le mieux.: la recommandation\.$/));
     expect(answer.getByText(/^3 entretiens pour 4 candidatures/)).toHaveTextContent(
       "3 entretiens pour 4 candidatures : 75 %, contre 17 % pour l'ensemble.",
     );
     expect(answer.getByText('En attente').nextSibling).toHaveTextContent('14');
 
-    const sources = await block('Par source');
-    expect(rows(sources)).toEqual(['Recommandation 75 % 3 sur 4', 'LinkedIn 0 % 0 sur 8']);
+    const list = await block('Par source');
+    const sources = within(list);
+    expect(rows(list)).toEqual(['Recommandation 75 % 3 sur 4', 'LinkedIn 0 % 0 sur 8']);
     expect(sources.getByText(/^Trop peu pour un taux/)).toHaveTextContent('Indeed (2).');
     expect(sources.getByText(/^4 sans source renseignée/)).toBeInTheDocument();
     expect(sources.getByRole('link', { name: 'Compléter' })).toHaveAttribute(
@@ -83,7 +86,7 @@ describe('the search review', () => {
       [4, { source: 'indeed' }],
     );
     open();
-    const answer = await block('Rien ne se détache nettement.');
+    const answer = within(await block('Rien ne se détache nettement.'));
     expect(answer.getByText('3 entretiens pour 11 candidatures envoyées.')).toBeInTheDocument();
     expect(rows(await block('Par source'))).toEqual([
       'LinkedIn 33 % 2 sur 6',
@@ -94,7 +97,7 @@ describe('the search review', () => {
   it('says what is missing before anything can be compared', async () => {
     applications([4, { source: 'linkedin' }]);
     open();
-    const answer = await block("Pas encore d'entretien.");
+    const answer = within(await block("Pas encore d'entretien."));
     expect(answer.getByText('4 candidatures attendent encore une réponse.')).toBeInTheDocument();
     expect(screen.getByText(/^Pour comparer, il faut 3 envois/)).toBeInTheDocument();
     expect(screen.queryByText("Taux d'entretien")).not.toBeInTheDocument();

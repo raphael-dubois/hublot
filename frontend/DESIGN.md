@@ -305,6 +305,15 @@ Une seule grille pour toute la page : l'intitulé, une annonce, l'autre. **Là o
 - **Le nom de l'entreprise est la liste déroulante** qui en choisit une autre. Il peut tenir sur deux lignes au lieu d'être coupé.
 - **Au téléphone**, l'intitulé passe au-dessus et les deux valeurs restent face à face.
 
+### Le bilan de la recherche (`<Review>`)
+
+La réponse d'abord, dans la voix de Hublot, sur le Ciel : « Ce qui marche le mieux : la recommandation. » Sa raison et cinq nombres en dessous, sans carte ni flèche de tendance.
+
+- **Une barre par groupe, toutes sur la même échelle, de 0 à 100 %.** Un trait d'Encre marque le taux de l'ensemble : on lit d'un coup d'œil ce qui passe devant.
+- **Seul le groupe de la conclusion est en Large**, les autres en `--control`. Si rien ne se détache, aucune barre ne se détache non plus. Le taux et les nombres sont toujours écrits à côté.
+- **Ce qui ne se compare pas ne s'affiche pas.** Les groupes trop petits tiennent en une ligne, sans taux.
+- **Trop peu de candidatures** : une phrase dit combien il en manque, au lieu d'une page de zéros.
+
 ### L'horizon d'une nouvelle candidature (`<OfferReader>`)
 
 Au-dessus de l'horizon, l'annonce telle qu'elle est (Ciel) ; en dessous, la candidature (Papier). L'orbe est posée sur la ligne, comme un hublot. Elle réfléchit pendant la lecture, puis pose sa coche, et les champs s'éclairent (voir « Le surligneur »). À côté, Hublot dit une seule phrase, en Spectral :

@@ -289,4 +289,14 @@ Livré par l'issue #91.
 
 ## 15. Bilan de la recherche
 
-Livré par l'issue #92.
+« Qu'est-ce qui marche ? » mérite une réponse honnête, et une recherche d'emploi donne peu de données. `SearchReview::new` (`hublot-core`, `domain/search_review.rs`) lit une fois les candidatures envoyées, compte, et ne conclut que si l'écart est net. Rien ne part chez l'IA.
+
+- **Un entretien compte** si le statut le dit ou si un entretien réel est déclaré, même quand la réponse a fini par être « non ».
+- **Pas de taux sous trois envois** : ni dans l'API, ni à l'écran, qui dit alors combien il en manque.
+- **Un groupe est mis en avant** (`best`) s'il compte au moins 4 envois et 3 entretiens, et si son taux dépasse celui de l'ensemble de 25 points, même avec un entretien de moins. « Non renseigné » n'est jamais une conclusion.
+
+**Pourquoi cette règle.** Sur une poignée de candidatures, le hasard fabrique facilement une « bonne » source. Plusieurs règles ont été essayées sur des recherches simulées où aucune n'est meilleure (12 à 100 envois, un entretien pour 3 à 10 envois). « Le double de l'ensemble » se trompait près de 4 fois sur 10 ; celle-ci, moins d'une fois sur 10, et le test `chance_alone_rarely_singles_out_a_group` y veille. Le prix à payer : un avantage réel mais modeste se voit sur les barres sans devenir une conclusion.
+
+**À l'écran** (`features/applications/review/`), c'est la troisième vue des candidatures : `?view=review`. Elle porte sur toute la recherche : les filtres n'y jouent pas, mais restent dans l'adresse pour le retour à la liste. Une source, un contrat ou un niveau de compatibilité ne s'affiche que s'il y en a au moins deux à comparer. Les candidatures incomplètes sont comptées à part, avec un lien pour les compléter.
+
+Une candidature en attente compte encore comme « sans entretien » : un taux part donc de bas et peut monter. L'infobulle le dit.
