@@ -9,7 +9,7 @@ use std::time::Duration;
 use axum::http::{StatusCode, header};
 use calamine::{Data, DataType, Reader, Xlsx};
 use chrono::Utc;
-use common::{Client, TestApp, test_config};
+use common::{Client, FormPart, TestApp, test_config};
 use hublot_api::AppState;
 use hublot_api::gate::Gate;
 use hublot_core::registry;
@@ -116,6 +116,33 @@ async fn setup(app: &TestApp) -> Client {
     client
 }
 
+/// Mène une simulation de trois questions sur Kubernetes, et renvoie sa note.
+async fn practise_kubernetes(client: &Client) -> String {
+    let started = post(
+        client,
+        "/api/mock-interviews",
+        json!({ "kind": "mixed", "question_count": 3, "focus_skills": ["Kubernetes"] }),
+    )
+    .await;
+    let interview = format!(
+        "/api/mock-interviews/{}",
+        started["interview"]["id"].as_str().unwrap()
+    );
+    for index in ["0", "1", "2"] {
+        let parts = [
+            FormPart::Text("index", index),
+            FormPart::Text("text", "J'ai déployé trois services sur un cluster."),
+        ];
+        client
+            .post_multipart(&format!("{interview}/answer"), &parts)
+            .await
+            .assert_status(StatusCode::OK);
+    }
+    let finished = client.post_empty(&format!("{interview}/finish")).await;
+    finished.assert_status(StatusCode::OK);
+    finished.json()["evaluation"]["skills"][0]["score"].to_string()
+}
+
 #[sqlx::test(migrator = "hublot_core::repo::MIGRATOR")]
 async fn the_file_answers_what_can_i_do_and_where_am_i(pool: PgPool) {
     registry::install_embedded(&pool).await.unwrap();
@@ -131,6 +158,7 @@ async fn the_file_answers_what_can_i_do_and_where_am_i(pool: PgPool) {
         .post_empty("/api/skills/kubernetes/plan")
         .await
         .assert_status(StatusCode::OK);
+    let score = practise_kubernetes(&client).await;
     for (id, status) in [("RS7229", "planned"), ("RS6894", "dismissed")] {
         client
             .put(
@@ -179,7 +207,10 @@ async fn the_file_answers_what_can_i_do_and_where_am_i(pool: PgPool) {
         ["PostgreSQL", "Acquise", "Non", "1", "1", "1", ""]
     );
     assert_eq!(skills[5], ["Figma", "Acquise", "Oui", "0", "0", "0", ""]);
-    assert_eq!(skills[6][..2], ["Kubernetes", "En cours"]);
+    assert_eq!(
+        skills[6],
+        ["Kubernetes", "En cours", "Non", "2", "2", "0", &score]
+    );
     assert_eq!(skills[7][..2], ["Terraform", "À développer"]);
 
     let to_learn = file.table("À développer");
