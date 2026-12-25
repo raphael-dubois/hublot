@@ -1,6 +1,6 @@
 /**
  * Fiche d'une compétence (`/app/skills?skill=<clé>`) : son statut et d'où il
- * vient, le plan en entier, et les annonces qui la demandent.
+ * vient, le plan en entier, l'entraînement, et les annonces qui la demandent.
  */
 import { useId, useRef, useState } from 'react';
 import { useResetSkill } from '../../api/skills';
@@ -15,6 +15,7 @@ import { errorMessage } from '../../lib/errors';
 import { skillStatusLabels } from '../../lib/labels';
 import { AskingOffersList } from './AskingOffers';
 import { LearningPlan } from './LearningPlan';
+import { Practice } from './Practice';
 import styles from './Skills.module.css';
 import { demandSentence, isOnlyMine, statusOrigin } from './skillText';
 import type { SetSkillStatus } from './useSkillStatus';
@@ -112,6 +113,15 @@ function Sheet({
               return onStatus(target, next);
             }}
           />
+        </section>
+      )}
+
+      {(skill.status !== 'ignored' || skill.practice) && (
+        <section aria-labelledby={`${id}-practice`}>
+          <h3 id={`${id}-practice`} className={styles.sheetTitle}>
+            En entretien
+          </h3>
+          <Practice skill={skill} />
         </section>
       )}
 

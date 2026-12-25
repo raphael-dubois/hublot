@@ -172,8 +172,9 @@ fn clean_steps(drafts: Vec<StepDraft>, skill_name: &str) -> CoreResult<Vec<PlanS
     Ok(steps)
 }
 
-/// Texte d'une étape : sur une seule ligne, sans adresse web, borné.
-fn clean_text(text: &str, skill_name: &str, max_chars: usize) -> String {
+/// Texte écrit par l'IA sur une compétence (étape d'un plan, commentaire d'un
+/// bilan) : sur une seule ligne, sans adresse web, borné.
+pub(crate) fn clean_text(text: &str, skill_name: &str, max_chars: usize) -> String {
     let line = text.split_whitespace().collect::<Vec<_>>().join(" ");
     // « Monday.com » ou « Socket.io » ressemblent à une adresse : le nom de la
     // compétence, lui, reste.

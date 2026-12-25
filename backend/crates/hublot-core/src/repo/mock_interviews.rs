@@ -18,7 +18,7 @@ use crate::error::{CoreError, CoreResult};
 macro_rules! mock_columns {
     () => {
         "id, application_id, kind, difficulty, question_count, language, target_round, \
-         interviewer, status, current_index, overall_score, started_at, ended_at"
+         interviewer, status, current_index, overall_score, focus_skills, started_at, ended_at"
     };
 }
 
@@ -38,6 +38,7 @@ pub struct NewMock<'a> {
     pub language: Language,
     pub target_round: i32,
     pub interviewer: &'a Interviewer,
+    pub focus_skills: &'a [String],
 }
 
 /// Crée une simulation (statut `in_progress`, question courante 0).
@@ -48,8 +49,8 @@ pub async fn create(
 ) -> CoreResult<MockInterview> {
     Ok(sqlx::query_as::<_, MockInterview>(concat!(
         "INSERT INTO mock_interviews (id, user_id, application_id, kind, difficulty, \
-         question_count, language, target_round, interviewer) \
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING ",
+         question_count, language, target_round, interviewer, focus_skills) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING ",
         mock_columns!()
     ))
     .bind(Uuid::new_v4())
@@ -61,6 +62,7 @@ pub async fn create(
     .bind(mock.language)
     .bind(mock.target_round)
     .bind(Json(mock.interviewer))
+    .bind(mock.focus_skills)
     .fetch_one(executor)
     .await?)
 }

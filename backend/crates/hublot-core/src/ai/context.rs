@@ -84,6 +84,9 @@ pub struct ContextSources {
     pub display_name: String,
     pub profile: Option<Profile>,
     pub application: Option<Application>,
+    /// Compétences visées par la simulation : une consigne les désigne par leur
+    /// numéro dans cette liste.
+    pub focus_skills: Vec<String>,
     pub stories: Vec<CareerStory>,
     pub past_interviews: Vec<PastInterview>,
     pub improvement_areas: Vec<String>,
@@ -118,6 +121,7 @@ pub async fn load_sources(
         display_name: display_name.to_owned(),
         profile,
         application,
+        focus_skills: Vec::new(),
         stories,
         past_interviews: Vec::new(),
         improvement_areas: Vec::new(),
@@ -175,9 +179,11 @@ pub fn render_exchanges(exchanges: &[crate::ai::Exchange<'_>], language: Languag
 }
 
 impl ContextSources {
-    /// Mots-clés de la cible : poste et offre, poste visé et compétences du profil.
+    /// Mots-clés de la cible : compétences visées, poste et offre, poste visé et
+    /// compétences du profil.
     pub fn target_keywords(&self) -> HashSet<String> {
-        let mut text = String::new();
+        let mut text = self.focus_skills.join(" ");
+        text.push(' ');
         if let Some(application) = &self.application {
             text.push_str(&application.job_title);
             text.push(' ');
@@ -284,6 +290,17 @@ impl ContextSources {
                     t("Texte de l'offre", "Job description"),
                     excerpt(offer, OFFER_EXCERPT_CHARS)
                 );
+            }
+        }
+
+        if !self.focus_skills.is_empty() {
+            let _ = writeln!(
+                out,
+                "\n## {}",
+                t("Compétences à travailler", "Skills to practise")
+            );
+            for (index, skill) in self.focus_skills.iter().enumerate() {
+                let _ = writeln!(out, "{}. {skill}", index + 1);
             }
         }
 

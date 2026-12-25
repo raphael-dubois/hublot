@@ -105,7 +105,8 @@ seules les limites de l'offre gratuite de Google s'appliquent, par clé.
    (sinon `415` ; au-delà de 10 Mio, l'envoi est lu jusqu'au bout puis refusé en `413`) ou texte. **Un seul
    appel** multimodal transcrit la réponse et produit la question suivante ; le recruteur peut relancer, mais le
    nombre de questions est respecté. Seule la transcription est stockée, **jamais l'audio**. Si la synthèse vocale
-   échoue, `question_audio` vaut `null` et le navigateur lit la question.
+   échoue, `question_audio` vaut `null` et le navigateur lit la question. Avec des compétences visées
+   (`focus_skills`), la majorité des questions portent sur elles, et chacune reçoit sa note à la fin.
 3. **Fin** (`POST /api/mock-interviews/{id}/finish`) : évaluation selon la grille fixe du type ; le backend calcule
    lui-même le score global (moyenne des critères) et le verdict. Sans aucune réponse, la simulation est `abandoned`.
 
@@ -205,7 +206,7 @@ backend/
 | `user_certifications` | certifications conseillées, prévues, obtenues ou écartées | `user_id` → `users` (cascade), `certification_id` → `certifications` |
 | `certification_advice` | empreinte de ce qui a servi aux derniers conseils (1-1) | `user_id` → `users` (cascade) |
 | `real_interviews` | entretiens réels déclarés (tour, questions posées, ressenti, issue) | `user_id` → `users` (cascade), `application_id` → `applications` (mis à NULL) |
-| `mock_interviews` | simulations (type, difficulté, personnage, statut, évaluation en JSONB) | `user_id` → `users` (cascade), `application_id` → `applications` (mis à NULL) |
+| `mock_interviews` | simulations (type, difficulté, personnage, compétences visées, statut, évaluation en JSONB) | `user_id` → `users` (cascade), `application_id` → `applications` (mis à NULL) |
 | `mock_interview_turns` | questions et transcriptions des réponses (jamais d'audio) | `interview_id` → `mock_interviews` (cascade) |
 
 Les énumérations du contrat sont stockées en `text` avec une contrainte `CHECK` ; `updated_at` est mis à jour par l'application.
@@ -236,6 +237,7 @@ Les énumérations du contrat sont stockées en `text` avec une contrainte `CHEC
 | `tests/skills_ai.rs` | plan d'apprentissage : écrit, coché, refait ; ce que l'IA reçoit (jamais une note privée ni le nom), rien d'enregistré sans clé ou en cas d'échec |
 | `tests/real_interviews.rs` | CRUD, entreprise recopiée depuis la candidature, validation, isolation, entretiens à venir |
 | `tests/mock_interviews.rs` | parcours complet (réponse texte, réponse audio WAV générée dans le test, fin, score 0–100), `415`, `413` (y compris sur un vrai port TCP : l'envoi trop lourd est lu jusqu'au bout avant la réponse), `409`, index faux, abandon, tour visé, isolation, relance, voix WAV en base64 ou `null` |
+| `tests/targeted_practice.rs` | simulation ciblée : questions qui nomment la compétence, note de chacune, résumé dans le suivi, validations, isolation, `409` sans clé, compétence oubliée par l'IA, export, et reprise d'une base remplie avant la migration |
 | `tests/progress.rs` | progression vide, puis scores, moyennes par critère et tendance |
 | `tests/account.rs` | changement de mot de passe (ancien exigé, autres sessions fermées), export complet sans secret, suppression confirmée de toutes les données |
 | `tests/linkedin.rs` | routes désactivées sans configuration, redirection avec `state` et `nonce`, création puis reconnexion, `state`/`nonce` invalides, annulation, adresse déjà utilisée jamais rattachée à la connexion, mode `link`, déliaison |

@@ -6,6 +6,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { Skill, SkillStatus } from '../../api/types';
 import { Button } from '../../design/components/Button';
 import { InfoTip } from '../../design/components/InfoTip';
+import { PracticeLevel } from './Practice';
 import { ShowMore } from './ShowMore';
 import { SkillLink } from './SkillLink';
 import styles from './Skills.module.css';
@@ -54,15 +55,19 @@ export function SkillList({ title, skills, offersAnalyzed, onStatus }: SkillList
         </h2>
         <InfoTip label="Le classement">
           La barre montre la part de vos annonces qui demandent la compétence ; en foncé, celles qui
-          l'exigent. Une exigence compte double d'un « plus ».
+          l'exigent. Une exigence compte double d'un « plus ». Le hublot à côté d'un nom donne votre
+          dernière note en simulation.
         </InfoTip>
       </div>
       <ul ref={list} className={styles.list}>
         {(open ? skills : skills.slice(0, SHOWN)).map((skill, row) => (
           <li key={skill.key} className={styles.row}>
-            <SkillLink skill={skill.key} className={styles.name}>
-              {skill.name}
-            </SkillLink>
+            <span className={styles.nameCell}>
+              <SkillLink skill={skill.key} className={styles.name}>
+                {skill.name}
+              </SkillLink>
+              <PracticeLevel practice={skill.practice} />
+            </span>
             <Demand skill={skill} offersAnalyzed={offersAnalyzed} />
             <span className={styles.quiet}>{shortDemand(skill)}</span>
             <span className={styles.rowActions}>

@@ -67,6 +67,7 @@ Le backend est un **workspace Cargo** avec deux « crates » (paquets Rust) :
 | `migrations/0008_application_filters.sql` | Colonnes calculées pour filtrer les candidatures (`search_text`, `score`, `offer_skills`) et table `saved_filters`. |
 | `migrations/0009_certifications.sql` | Tables `certifications`, `certification_sources` (le catalogue), `user_certifications`, `certification_advice`. |
 | `migrations/0011_application_messages.sql` | Table `application_messages` : les messages prêts à envoyer. |
+| `migrations/0012_targeted_practice.sql` | Compétences visées par une simulation (`mock_interviews.focus_skills`), vides pour celles d'avant. |
 
 Les migrations sont **embarquées dans le binaire** et appliquées **automatiquement au démarrage** : rien à lancer
 à la main.
@@ -123,7 +124,7 @@ qui peuvent agrandir un compte passent en plus par `storage.rs`, qui les annule 
 | `users.rs`, `sessions.rs`, `profiles.rs` | Comptes, sessions, profils. |
 | `applications.rs`, `notes.rs`, `stories.rs` | Candidatures, notes, mémoire de carrière. |
 | `similar.rs` | Candidatures qui semblent viser la même annonce, au plus cinq. |
-| `skills.rs` | Suivi des compétences : rassemble le profil, les réalisations, les annonces et les choix de la personne. |
+| `skills.rs` | Suivi des compétences : rassemble le profil, les réalisations, les annonces, les notes des simulations et les choix de la personne. |
 | `catalogue.rs`, `certifications.rs` | Le catalogue des certifications (commun à tous), et celles d'une personne. |
 | `saved_filters.rs` | Filtres enregistrés : 20 par compte, un seul par nom. |
 | `application_messages.rs` | Messages prêts à envoyer d'une candidature, versions précédentes comprises. |
@@ -170,7 +171,7 @@ qui peuvent agrandir un compte passent en plus par `storage.rs`, qui les annule 
 | `personas.rs` | Les recruteurs fictifs (Claire, Thomas, Nadia, Marc, Isabelle) et leurs voix. |
 | `scoring.rs` | La grille fixe du contrat, le score global (moyenne) et le verdict. |
 | `wav.rs` | Vérification des fichiers WAV reçus et emballage en WAV de la voix produite par Gemini. |
-| `mod.rs` | Les limites du contrat (180 s, 10 Mio, 3 à 12 questions). |
+| `mod.rs` | Les limites du contrat (180 s, 10 Mio, 3 à 12 questions), et la compétence visée par chaque question ([guide des conseils](ADVICE_EXPLAINED.md)). |
 
 ### `crates/hublot-api/src/` — le serveur web
 
