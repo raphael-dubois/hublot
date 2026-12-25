@@ -77,6 +77,7 @@ import { messageHandlers } from './features/messages';
 import { offerReadingHandlers } from './features/offerReading';
 import { savedFilterHandlers } from './features/savedFilters';
 import { skillHandlers } from './features/skills';
+import { MAX_FOCUS_SKILLS, uniqueSkills } from './targetedPractice';
 import { nowIso, todayIso } from './time';
 import {
   aiOf,
@@ -1219,6 +1220,7 @@ export const handlers = [
       const appId = validateApplicationId(v, user.id) ?? null;
       const language: Language =
         v.enumValue('language', LANGUAGES) ?? db().profiles[user.id]?.interview_language ?? 'fr';
+      const focus = v.optionalStringList('focus_skills', MAX_FOCUS_SKILLS, 80) ?? [];
       if (!v.ok || !kind) return errors.validation(v.details);
 
       const blocked = consumeAi(user.id);
@@ -1242,7 +1244,7 @@ export const handlers = [
         status: 'in_progress',
         current_index: 0,
         overall_score: null,
-        focus_skills: [],
+        focus_skills: uniqueSkills(focus),
         started_at: nowIso(),
         ended_at: null,
       };
@@ -1358,9 +1360,7 @@ export const handlers = [
         next = {
           index: interview.current_index,
           question_text: nextQuestion(
-            interview.kind,
-            interview.language,
-            interview.difficulty,
+            interview,
             interview.current_index,
             transcript,
             isFollowUp(current.question_text),
@@ -1396,7 +1396,7 @@ export const handlers = [
       const blocked = consumeAi(user.id);
       if (blocked) return blocked;
       await latency(2500); // Délibération.
-      const evaluation = evaluate(interview.kind, stored.turns);
+      const evaluation = evaluate(interview, stored.turns);
       stored.turns = stored.turns.filter((t) => t.answer_transcript !== null);
       stored.evaluation = evaluation;
       interview.status = 'completed';

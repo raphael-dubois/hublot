@@ -25,7 +25,7 @@ import { useToast } from '../../../design/components/toastContext';
 import { errorMessage } from '../../../lib/errors';
 import { mockKindLabels } from '../../../lib/labels';
 import { canSpeak } from '../../../lib/speech';
-import { quoteFr } from '../../../lib/typography';
+import { listFr, quoteFr } from '../../../lib/typography';
 import { useDocumentTitle } from '../../../lib/useDocumentTitle';
 import { usePrefersReducedMotion } from '../../../motion/usePrefersReducedMotion';
 import { platform } from '../../../platform';
@@ -418,6 +418,8 @@ function Room({ interview, initialTurn, initialMode, maxAnswerSeconds, maxAudioB
                 ? 'Répondez à voix haute ; un casque évite que la voix du recruteur soit captée par le micro.'
                 : 'Vous répondrez par écrit.'}
               {interview.target_round > 1 && ` Vous préparez le ${interview.target_round}ᵉ tour.`}
+              {interview.focus_skills.length > 0 &&
+                ` Au programme : ${listFr(interview.focus_skills)}.`}
             </p>
             {!canSpeak() && !initialTurn.question_audio && (
               <p className={styles.muted}>

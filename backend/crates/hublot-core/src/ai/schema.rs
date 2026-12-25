@@ -78,10 +78,11 @@ pub fn interview_turn() -> Value {
     })
 }
 
-/// Réponse de `evaluate_interview` : seuls les critères demandés sont permis.
-pub fn evaluation(criteria: &[crate::domain::CriterionKey]) -> Value {
+/// Réponse de `evaluate_interview` : seuls les critères demandés sont permis, et
+/// `skills` n'apparaît que si la simulation vise des compétences.
+pub fn evaluation(criteria: &[crate::domain::CriterionKey], focus_count: usize) -> Value {
     let keys: Vec<&str> = criteria.iter().map(|key| key.as_str()).collect();
-    json!({
+    let mut schema = json!({
         "type": "object",
         "properties": {
             "criteria": {
@@ -117,5 +118,24 @@ pub fn evaluation(criteria: &[crate::domain::CriterionKey]) -> Value {
             "next_steps": string_list(1, 5)
         },
         "required": ["criteria", "per_question", "strengths", "improvements", "next_steps"]
-    })
+    });
+    if focus_count > 0 {
+        schema["properties"]["skills"] = json!({
+            "type": "array",
+            "maxItems": focus_count,
+            "items": {
+                "type": "object",
+                "properties": {
+                    "number": { "type": "integer", "minimum": 1, "maximum": focus_count },
+                    "score": { "type": "integer", "minimum": 0, "maximum": 100 },
+                    "comment": { "type": "string" }
+                },
+                "required": ["number", "score", "comment"]
+            }
+        });
+        if let Some(required) = schema["required"].as_array_mut() {
+            required.push("skills".into());
+        }
+    }
+    schema
 }

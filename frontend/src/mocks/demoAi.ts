@@ -12,7 +12,7 @@ import type {
   Interviewer,
   Language,
   MatchAnalysis,
-  MockDifficulty,
+  MockInterview,
   MockKind,
   Note,
   OfferSkill,
@@ -22,6 +22,7 @@ import type {
 import { CRITERIA_BY_KIND } from '../lib/enums';
 import { criterionLabels } from '../lib/labels';
 import { skillKey } from './skillKey';
+import { focusQuestion, scoreSkills } from './targetedPractice';
 import { nowIso } from './time';
 
 // ---------------------------------------------------------------------------
@@ -437,12 +438,11 @@ export function questionFor(
 
 /**
  * Question suivante : une relance si la réponse précédente est trop courte
- * (hors difficulté accessible), sinon la question suivante de la banque.
+ * (hors difficulté accessible), sinon une question sur une compétence visée, ou
+ * la question suivante de la banque.
  */
 export function nextQuestion(
-  kind: MockKind,
-  language: Language,
-  difficulty: MockDifficulty,
+  { kind, language, difficulty, focus_skills }: MockInterview,
   nextIndex: number,
   previousAnswer: string,
   alreadyFollowedUp: boolean,
@@ -450,7 +450,10 @@ export function nextQuestion(
 ): string {
   const tooShort = previousAnswer.trim().length < 60;
   if (tooShort && difficulty !== 'easy' && !alreadyFollowedUp) return FOLLOW_UP[language];
-  return questionFor(kind, language, nextIndex, context);
+  return (
+    focusQuestion(focus_skills, language, nextIndex) ??
+    questionFor(kind, language, nextIndex, context)
+  );
 }
 
 /** Vrai si le texte est la relance générique (utile pour ne pas relancer deux fois). */
@@ -539,7 +542,10 @@ function betterAnswerFor(question: string): string {
  * Évaluation déterministe d'un entretien. `overall_score` est la moyenne des
  * critères, comme le contrat l'exige du backend.
  */
-export function evaluate(kind: MockKind, turns: Turn[]): Evaluation {
+export function evaluate(
+  { kind, language, focus_skills }: MockInterview,
+  turns: Turn[],
+): Evaluation {
   const answered = turns.filter((t) => t.answer_transcript !== null);
   const qualities = answered.map((t) => answerQuality(t.answer_transcript ?? ''));
   const base = qualities.length > 0 ? qualities.reduce((a, b) => a + b, 0) / qualities.length : 30;
@@ -583,6 +589,10 @@ export function evaluate(kind: MockKind, turns: Turn[]): Evaluation {
         ? "Refaites un entretien du même type d'ici deux jours pour mesurer votre progression."
         : 'Essayez la difficulté supérieure lors de votre prochain entraînement.',
     ],
-    skills: [],
+    skills: scoreSkills(
+      focus_skills,
+      language,
+      answered.map(({ index }, i) => ({ index, score: qualities[i] ?? 30 })),
+    ),
   };
 }
