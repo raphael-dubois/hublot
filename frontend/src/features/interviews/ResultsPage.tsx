@@ -1,8 +1,9 @@
 /**
  * Résultats d'un entretien simulé (`/app/interviews/:id/results`) : score
- * global animé et verdict, critères commentés, forces, axes d'amélioration,
- * prochaines étapes, et le détail question par question avec la réponse
- * suggérée. Actions : refaire, enregistrer le bilan au journal, progression.
+ * global animé et verdict, note des compétences travaillées, critères commentés,
+ * forces, axes d'amélioration, prochaines étapes, et le détail question par
+ * question avec la réponse suggérée. Actions : refaire, enregistrer le bilan au
+ * journal, progression.
  */
 import { type ReactNode, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
@@ -25,6 +26,7 @@ import { useDocumentTitle } from '../../lib/useDocumentTitle';
 import { platform } from '../../platform';
 import styles from './Interviews.module.css';
 import { CriteriaBars } from './ProgressChart';
+import { SkillScores } from './SkillScores';
 
 export function ResultsPage() {
   const { id } = useParams();
@@ -93,6 +95,7 @@ function Results({
         question_count: interview.question_count,
         application_id: interview.application_id,
         language: interview.language,
+        focus_skills: interview.focus_skills,
       },
       {
         onSuccess: ({ interview: next, turn }) =>
@@ -142,6 +145,8 @@ function Results({
           <p className={styles.quiet}>Score global, moyenne des critères ci-dessous.</p>
         </div>
       </section>
+
+      {evaluation.skills.length > 0 && <SkillScores scores={evaluation.skills} />}
 
       <section className={styles.section} aria-labelledby="criteria-title">
         <h2 id="criteria-title" className={styles.sectionTitle}>
@@ -248,6 +253,8 @@ function summaryText(interview: MockInterviewDetail, evaluation: Evaluation): st
   const lines = [
     `Score global : ${evaluation.overall_score}/100 (${evaluation.verdict}).`,
     `Entretien avec ${interview.interviewer.name}, ${interview.question_count} questions, difficulté ${mockDifficultyLabels[interview.difficulty].toLowerCase()}.`,
+    ...(evaluation.skills.length > 0 ? ['', 'Compétences travaillées :'] : []),
+    ...evaluation.skills.map((s) => `- ${s.name} : ${s.score}/100. ${s.comment}`),
     '',
     'Critères :',
     ...evaluation.criteria.map((c) => `- ${c.label} : ${c.score}/100. ${c.comment}`),
