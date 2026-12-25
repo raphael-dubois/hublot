@@ -10,8 +10,13 @@ use crate::ai::context::contract_label;
 use crate::domain::application::Application;
 use crate::domain::{ContractType, Language, RemotePolicy};
 
-/// Écart de compatibilité en dessous duquel deux annonces se valent.
-const SCORE_GAP: i32 = 5;
+/// Les critères, et l'écart à partir duquel une annonce l'emporte.
+const CRITERIA: [(&str, i32); 4] = [
+    ("Compatibilité", 5),
+    ("Rémunération", 1),
+    ("Télétravail", 1),
+    ("Contrat", 1),
+];
 
 /// Réponse simulée, au même format que celle de l'IA. `sought` : les contrats
 /// que la personne recherche.
@@ -23,72 +28,18 @@ pub fn compare(first: &Application, second: &Application, sought: &[ContractType
         (&first.company, &second.company)
     };
 
-    let score = |offer: &Application| offer.match_analysis.as_ref().map(|read| read.score);
-    let (first_score, second_score) = (score(first), score(second));
-    let fit = match (first_score, second_score) {
-        (Some(x), Some(y)) if (x - y).abs() < SCORE_GAP => Ordering::Equal,
-        _ => better(first_score, second_score, |score| score),
-    };
-    let pay = better(
-        first.salary.as_deref().and_then(yearly_pay),
-        second.salary.as_deref().and_then(yearly_pay),
-        |amount| amount,
-    );
-    // Plus de télétravail laisse plus de choix.
-    let remote = better(
-        first.remote_policy,
-        second.remote_policy,
-        |policy| match policy {
-            RemotePolicy::Onsite => 0,
-            RemotePolicy::Hybrid => 1,
-            RemotePolicy::Remote => 2,
-        },
-    );
-    let contract = better(first.contract_type, second.contract_type, |contract| {
-        sought.contains(&contract)
-    });
-
-    // Ce que dit chaque annonce, puis celle qui l'emporte.
-    let say = |x: Option<String>, y: Option<String>| {
-        let said = |value: Option<String>| value.unwrap_or_else(|| "non précisé".to_owned());
-        format!("{a} : {}. {b} : {}.", said(x), said(y))
-    };
-    let out_of_100 = |score: Option<i32>| score.map(|score| format!("{score} sur 100"));
-    let remote_of = |offer: &Application| {
-        offer
-            .remote_policy
-            .map(|policy| remote_label(policy).to_owned())
-    };
-    let contract_of = |offer: &Application| {
-        offer
-            .contract_type
-            .map(|contract| contract_label(contract, Language::Fr).to_owned())
-    };
-    let criteria = [
-        (
-            "Compatibilité",
-            say(out_of_100(first_score), out_of_100(second_score)),
-            fit,
-        ),
-        (
-            "Rémunération",
-            say(first.salary.clone(), second.salary.clone()),
-            pay,
-        ),
-        (
-            "Télétravail",
-            say(remote_of(first), remote_of(second)),
-            remote,
-        ),
-        (
-            "Contrat",
-            say(contract_of(first), contract_of(second)),
-            contract,
-        ),
-    ];
+    let points: Vec<(&str, String, Ordering)> = CRITERIA
+        .into_iter()
+        .zip(read(first, sought).into_iter().zip(read(second, sought)))
+        .map(|((topic, gap), ((x, x_rank), (y, y_rank)))| {
+            let said = |text: Option<String>| text.unwrap_or_else(|| "non précisé".to_owned());
+            let comment = format!("{a} : {}. {b} : {}.", said(x), said(y));
+            (topic, comment, better(x_rank, y_rank, gap))
+        })
+        .collect();
 
     let won = |side: Ordering| -> Vec<String> {
-        let kept = criteria.iter().filter(|(_, _, winner)| *winner == side);
+        let kept = points.iter().filter(|(_, _, winner)| *winner == side);
         kept.map(|(topic, _, _)| topic.to_lowercase()).collect()
     };
     let (first_won, second_won) = (won(Ordering::Greater), won(Ordering::Less));
@@ -111,7 +62,7 @@ pub fn compare(first: &Application, second: &Application, sought: &[ContractType
     questions.push(format!("{a} et {b} : quelles seraient mes missions ?"));
 
     json!({
-        "points": criteria.iter().map(|(topic, comment, winner)| json!({
+        "points": points.iter().map(|(topic, comment, winner)| json!({
             "topic": topic, "comment": comment, "preferred": choice(*winner)
         })).collect::<Vec<_>>(),
         "preferred": choice(winner),
@@ -120,11 +71,36 @@ pub fn compare(first: &Application, second: &Application, sought: &[ContractType
     })
 }
 
-/// Compare deux valeurs, la plus haute l'emporte. Si une annonce n'en dit rien,
-/// rien ne permet de préférer l'autre.
-fn better<T, R: Ord>(first: Option<T>, second: Option<T>, rank: impl Fn(T) -> R) -> Ordering {
+/// Ce qu'une annonce dit de chaque critère, et le rang que cela lui donne : le
+/// plus haut l'emporte. `None` quand elle n'en dit rien.
+fn read(offer: &Application, sought: &[ContractType]) -> [(Option<String>, Option<i32>); 4] {
+    let score = offer.match_analysis.as_ref().map(|read| read.score);
+    let salary = offer.salary.as_deref();
+    let (remote, contract) = (offer.remote_policy, offer.contract_type);
+    [
+        (score.map(|score| format!("{score} sur 100")), score),
+        (salary.map(str::to_owned), salary.and_then(yearly_pay)),
+        (
+            remote.map(|policy| remote_label(policy).to_owned()),
+            // Plus de télétravail laisse plus de choix.
+            remote.map(|policy| match policy {
+                RemotePolicy::Onsite => 0,
+                RemotePolicy::Hybrid => 1,
+                RemotePolicy::Remote => 2,
+            }),
+        ),
+        (
+            contract.map(|contract| contract_label(contract, Language::Fr).to_owned()),
+            contract.map(|contract| i32::from(sought.contains(&contract))),
+        ),
+    ]
+}
+
+/// L'annonce du plus haut rang, si l'écart en vaut la peine. Si l'une n'en dit
+/// rien, rien ne permet de préférer l'autre.
+fn better(first: Option<i32>, second: Option<i32>, gap: i32) -> Ordering {
     match (first, second) {
-        (Some(first), Some(second)) => rank(first).cmp(&rank(second)),
+        (Some(first), Some(second)) if (first - second).abs() >= gap => first.cmp(&second),
         _ => Ordering::Equal,
     }
 }
@@ -139,7 +115,7 @@ fn choice(winner: Ordering) -> &'static str {
 
 /// Plus haut montant annuel d'un salaire écrit librement : « 38-42 k€ »,
 /// « 38 000 € à 42 000 € ». Rien pour un salaire au mois ou à la journée.
-fn yearly_pay(salary: &str) -> Option<u32> {
+fn yearly_pay(salary: &str) -> Option<i32> {
     let text: String = salary
         .to_lowercase()
         .split_whitespace()
@@ -147,7 +123,7 @@ fn yearly_pay(salary: &str) -> Option<u32> {
         .concat();
     let unit = if text.contains('k') { 1_000 } else { 1 };
     text.split(|c: char| !c.is_ascii_digit())
-        .filter_map(|digits| digits.parse::<u32>().ok())
+        .filter_map(|digits| digits.parse::<i32>().ok())
         .map(|amount| amount.saturating_mul(unit))
         .filter(|amount| (10_000..1_000_000).contains(amount))
         .max()
