@@ -23,7 +23,7 @@ use uuid::Uuid;
 use crate::ai::{AiError, AiProvider, mock::MockProvider};
 use crate::crypto::SecretBox;
 use crate::domain::AiProviderKind;
-use crate::domain::ai::{self, AiSettings, AiSettingsInput};
+use crate::domain::ai::{self, AiSettings, AiSettingsInput, AiSettingsPatch};
 use crate::error::{CoreError, CoreResult, Validator};
 use crate::messages::field as msg;
 use crate::repo::ai_settings as repo;
@@ -78,7 +78,21 @@ impl AiService {
             key_last4: stored.key_last4.clone(),
             local_available: false,
             mock_mode: self.demo_mode && !has_own_key,
+            auto_analysis: stored.auto_analysis,
         })
+    }
+
+    /// `PATCH /api/ai/settings` : coupe ou rétablit l'IA automatique.
+    pub async fn patch_settings(
+        &self,
+        pool: &PgPool,
+        user_id: Uuid,
+        patch: AiSettingsPatch,
+    ) -> CoreResult<AiSettings> {
+        if let Some(enabled) = patch.auto_analysis {
+            repo::set_auto_analysis(pool, user_id, enabled).await?;
+        }
+        self.settings(pool, user_id).await
     }
 
     /// `PUT /api/ai/settings` : change de fournisseur et, si fournie, teste puis

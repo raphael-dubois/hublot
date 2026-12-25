@@ -1,250 +1,275 @@
 /**
- * Candidatures (`/app/applications`) : vue kanban par statut (glisser-déposer
- * ou sélecteur de statut au clavier) et vue liste filtrable (statut, contrat,
- * recherche, tri). Création et modification dans un panneau latéral.
- * Les filtres vivent dans l'URL : une vue filtrée se partage et se recharge.
+ * Candidatures (`/app/applications`) : un tableau par statut ou une liste, avec
+ * les mêmes filtres, et le bilan de toute la recherche. L'affichage, les filtres
+ * et le tri vivent dans l'adresse : la page se recharge, se partage, et se
+ * retrouve en revenant d'une candidature.
  */
-import { useState } from 'react';
-import { useSearchParams } from 'react-router';
-import { useApplications, useUpdateApplication } from '../../api/applications';
-import type { Application, ApplicationStatus } from '../../api/types';
-import { Button } from '../../design/components/Button';
-import { Select, TextInput } from '../../design/components/Field';
-import { BoardIcon, ListIcon, PlusIcon, SearchIcon } from '../../design/components/icons';
-import { PageHeader } from '../../design/components/PageHeader';
-import { Segmented } from '../../design/components/Segmented';
-import { EmptyState, ErrorState, LoadingState } from '../../design/components/States';
-import { errorMessage } from '../../lib/errors';
-import { useToast } from '../../design/components/toastContext';
-import { APPLICATION_STATUSES, CONTRACT_TYPES, isOneOf } from '../../lib/enums';
+import { useId, useRef, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router';
 import {
-  applicationColumnLabels,
-  applicationStatusLabels,
-  contractTypeLabels,
-} from '../../lib/labels';
-import { useDebouncedValue } from '../../lib/useDebouncedValue';
+  useApplicationFacets,
+  useApplicationPages,
+  useUpdateApplication,
+} from '../../api/applications';
+import { useSavedFilters } from '../../api/savedFilters';
+import type { ApplicationStatus, ApplicationSummary } from '../../api/types';
+import { Button } from '../../design/components/Button';
+import { Drawer } from '../../design/components/Drawer';
+import { PlusIcon } from '../../design/components/icons';
+import { InfoTip } from '../../design/components/InfoTip';
+import { PageHeader } from '../../design/components/PageHeader';
+import { EmptyState, ErrorState, LoadingState } from '../../design/components/States';
+import { useToast } from '../../design/components/toastContext';
+import { isOneOf } from '../../lib/enums';
+import { errorMessage } from '../../lib/errors';
+import { applicationColumnLabels } from '../../lib/labels';
 import { useDocumentTitle } from '../../lib/useDocumentTitle';
+import { useMediaQuery } from '../../lib/useMediaQuery';
 import { ApplicationFormDrawer } from './ApplicationFormDrawer';
 import { statusSideEffects } from './applicationForm';
 import { ApplicationList } from './ApplicationList';
-import styles from './Applications.module.css';
+import { FilterBar, type View, ViewSwitch } from './FilterBar';
+import { FilterPanel } from './FilterPanel';
+import styles from './Filters.module.css';
+import {
+  activeFilters,
+  type ApplicationFilter,
+  canonicalQuery,
+  countLabel,
+  facetQuery,
+  filterQuery,
+  NO_FILTER,
+  readableQuery,
+  readFilter,
+} from './filters';
 import { KanbanBoard } from './KanbanBoard';
+import { ResultsBar } from './ResultsBar';
+import { Review } from './review/Review';
+import { SavedFilters } from './SavedFilters';
 
-type View = 'board' | 'list';
-const SORTS = ['updated_desc', 'created_desc', 'follow_up_asc'] as const;
-type Sort = (typeof SORTS)[number];
-const SORT_LABELS: Record<Sort, string> = {
-  updated_desc: 'Dernière mise à jour',
-  created_desc: "Date d'ajout",
-  follow_up_asc: 'Prochaine relance',
-};
+/** La liste se charge en descendant ; le tableau, d'un coup, dans la limite de l'API. */
+const LIST_PAGE = 50;
+const BOARD_PAGE = 200;
+/** Affichages qui s'écrivent dans l'adresse ; le tableau est celui par défaut. */
+const OTHER_VIEWS: readonly View[] = ['list', 'review'];
 
 export function ApplicationsPage() {
   useDocumentTitle('Candidatures');
-  const [params, setParams] = useSearchParams();
-  const view: View = params.get('view') === 'list' ? 'list' : 'board';
-  const contract = isOneOf(CONTRACT_TYPES, params.get('contract')) ? params.get('contract') : null;
-  const status = isOneOf(APPLICATION_STATUSES, params.get('status')) ? params.get('status') : null;
-  const sortParam = params.get('sort');
-  const sort: Sort = isOneOf(SORTS, sortParam) ? sortParam : 'updated_desc';
-  const [search, setSearch] = useState(params.get('q') ?? '');
-  const q = useDebouncedValue(search.trim());
-  const creating = params.get('new') === '1';
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const toast = useToast();
+  const phone = useMediaQuery('(max-width: 48rem)');
+  const panelId = useId();
+  const filtersButton = useRef<HTMLButtonElement>(null);
+  const [panelOpen, setPanelOpen] = useState(false);
   const [announcement, setAnnouncement] = useState('');
 
-  const applications = useApplications({
-    q: q || undefined,
-    contract_type: contract ?? undefined,
-    ...(view === 'list' ? { status: status ?? undefined, sort } : {}),
-  });
+  const viewParam = params.get('view');
+  const view = isOneOf(OTHER_VIEWS, viewParam) ? viewParam : 'board';
+  const creating = params.get('new') === '1';
+  const filter = readFilter(params);
+  const query = filterQuery(filter);
+
+  /** Change une partie de l'adresse. Sans attendre : une case se coche aussitôt. */
+  const go = (next: { view?: View; creating?: boolean; filter?: ApplicationFilter }) => {
+    const search = new URLSearchParams(filterQuery(next.filter ?? filter));
+    const shown = next.view ?? view;
+    if (shown !== 'board') search.set('view', shown);
+    if (next.creating ?? creating) search.set('new', '1');
+    void navigate({ search: readableQuery(search) }, { replace: true, flushSync: true });
+  };
+  const show = (next: ApplicationFilter) => go({ filter: next });
+  const clear = () => show({ ...NO_FILTER, sort: filter.sort });
+
+  const pages = useApplicationPages(
+    query,
+    view === 'list' ? LIST_PAGE : BOARD_PAGE,
+    view !== 'review',
+  );
+  const items = pages.data?.pages.flatMap((page) => page.items) ?? [];
+  const total = pages.data?.pages.at(-1)?.total ?? null;
+  /** Le tableau ne montre pas tout : on le dit, avec le vrai nombre par colonne. */
+  const cut = view === 'board' && total !== null && items.length < total;
+
+  const facets = useApplicationFacets(facetQuery(filter), cut || filter.skill.length > 0);
+  const skillName = (key: string) =>
+    facets.data?.skills.find((skill) => skill.key === key)?.name ?? key;
+  const tags = activeFilters(filter, skillName);
+  const filtered = tags.length > 0 || filter.q !== '';
+
+  const saved = useSavedFilters().data?.items ?? [];
+  const applied = saved.find((item) => canonicalQuery(item.query) === query);
+
   const update = useUpdateApplication();
-  const toast = useToast();
-
-  const setParam = (key: string, value: string | null) =>
-    setParams(
-      (previous) => {
-        const next = new URLSearchParams(previous);
-        if (value) next.set(key, value);
-        else next.delete(key);
-        return next;
-      },
-      { replace: true },
-    );
-
-  const move = (application: Application, next: ApplicationStatus) => {
-    const patch = { status: next, ...statusSideEffects(application, next) };
+  const move = (application: ApplicationSummary, status: ApplicationStatus) =>
     update.mutate(
-      { id: application.id, patch },
+      { id: application.id, patch: { status, ...statusSideEffects(application, status) } },
       {
         onSuccess: () =>
           setAnnouncement(
-            `Candidature ${application.company} déplacée vers « ${applicationColumnLabels[next]} ».`,
+            `Candidature ${application.company} déplacée vers « ${applicationColumnLabels[status]} ».`,
           ),
         onError: (error) => toast.error(errorMessage(error)),
       },
     );
-  };
 
-  const items = applications.data?.items ?? [];
-  const filtered = Boolean(q || contract || (view === 'list' && status));
+  const filterHelp = (
+    <InfoTip label="Les filtres">
+      Sur une même ligne, les choix s'ajoutent. D'une ligne à l'autre, ils se combinent. Chaque
+      nombre dit combien de candidatures vous verriez.
+    </InfoTip>
+  );
+  const panel = <FilterPanel filter={filter} onChange={show} />;
+  const addButton = (
+    <Button icon={<PlusIcon />} onClick={() => go({ creating: true })}>
+      Ajouter une candidature
+    </Button>
+  );
+
+  const header = (
+    <PageHeader
+      title="Candidatures"
+      description="Suivez chaque offre, de l'envie de postuler jusqu'à la réponse."
+      info={
+        <InfoTip label="Les trois affichages">
+          Dans le tableau, glissez une carte d'une colonne à l'autre, ou changez son statut avec son
+          menu. Dans la liste, cochez deux candidatures pour les comparer. Le bilan dit lesquelles
+          obtiennent un entretien.
+        </InfoTip>
+      }
+      actions={addButton}
+    />
+  );
+  const form = <ApplicationFormDrawer open={creating} onClose={() => go({ creating: false })} />;
+
+  // Le bilan porte sur toute la recherche : les filtres attendent dans l'adresse.
+  if (view === 'review')
+    return (
+      <>
+        {header}
+        <div className={styles.toolbar}>
+          <ViewSwitch view={view} onView={(next) => go({ view: next })} />
+        </div>
+        <Review addButton={addButton} />
+        {form}
+      </>
+    );
 
   return (
     <>
-      <PageHeader
-        title="Candidatures"
-        description="Suivez chaque offre, de l'envie de postuler jusqu'à la réponse."
-        actions={
-          <Button icon={<PlusIcon />} onClick={() => setParam('new', '1')}>
-            Ajouter une candidature
-          </Button>
-        }
+      {header}
+
+      <FilterBar
+        view={view}
+        onView={(next) => go({ view: next })}
+        search={filter.q}
+        onSearch={(q) => show({ ...filter, q })}
+        sort={filter.sort}
+        onSort={(sort) => show({ ...filter, sort })}
+        active={tags.length}
+        panelId={phone ? undefined : panelId}
+        panelOpen={panelOpen}
+        onTogglePanel={() => setPanelOpen(!panelOpen)}
+        filtersButton={filtersButton}
       />
 
-      <div className={styles.toolbar}>
-        <Segmented<View>
-          label="Affichage"
-          name="applications-view"
-          value={view}
-          onChange={(value) => setParam('view', value === 'list' ? 'list' : null)}
-          options={[
-            {
-              value: 'board',
-              label: (
-                <>
-                  <BoardIcon size={16} /> Tableau
-                </>
-              ),
-            },
-            {
-              value: 'list',
-              label: (
-                <>
-                  <ListIcon size={16} /> Liste
-                </>
-              ),
-            },
-          ]}
-        />
-        <div className={styles.filters}>
-          <label className={styles.search}>
-            <SearchIcon />
-            <span className="visually-hidden">Rechercher une candidature</span>
-            <TextInput
-              type="search"
-              value={search}
-              placeholder="Entreprise, poste, lieu…"
-              onChange={(event) => {
-                setSearch(event.target.value);
-                setParam('q', event.target.value.trim() || null);
-              }}
-            />
-          </label>
-          <label className={styles.filter}>
-            <span className="visually-hidden">Type de contrat</span>
-            <Select
-              value={contract ?? ''}
-              onChange={(event) => setParam('contract', event.target.value || null)}
-            >
-              <option value="">Tous les contrats</option>
-              {CONTRACT_TYPES.map((c) => (
-                <option key={c} value={c}>
-                  {contractTypeLabels[c]}
-                </option>
-              ))}
-            </Select>
-          </label>
-          {view === 'list' && (
+      <SavedFilters
+        filters={saved}
+        applied={applied}
+        onApply={(item) => show(readFilter(new URLSearchParams(item?.query)))}
+      />
+
+      {phone ? (
+        <Drawer
+          open={panelOpen}
+          onClose={() => setPanelOpen(false)}
+          title="Filtres"
+          info={filterHelp}
+          footer={
             <>
-              <label className={styles.filter}>
-                <span className="visually-hidden">Statut</span>
-                <Select
-                  value={status ?? ''}
-                  onChange={(event) => setParam('status', event.target.value || null)}
-                >
-                  <option value="">Tous les statuts</option>
-                  {APPLICATION_STATUSES.map((s) => (
-                    <option key={s} value={s}>
-                      {applicationStatusLabels[s]}
-                    </option>
-                  ))}
-                </Select>
-              </label>
-              <label className={styles.filter}>
-                <span className="visually-hidden">Trier par</span>
-                <Select
-                  value={sort}
-                  onChange={(event) =>
-                    setParam(
-                      'sort',
-                      event.target.value === 'updated_desc' ? null : event.target.value,
-                    )
-                  }
-                >
-                  {SORTS.map((s) => (
-                    <option key={s} value={s}>
-                      Tri : {SORT_LABELS[s]}
-                    </option>
-                  ))}
-                </Select>
-              </label>
+              <Button onClick={() => setPanelOpen(false)}>
+                {total ? `Voir ${countLabel(total)}` : 'Aucune candidature'}
+              </Button>
+              {tags.length > 0 && (
+                <Button variant="ghost" className={styles.drawerClear} onClick={clear}>
+                  Tout effacer
+                </Button>
+              )}
             </>
-          )}
-        </div>
-      </div>
+          }
+        >
+          {panel}
+        </Drawer>
+      ) : (
+        panelOpen && (
+          <section id={panelId} className={styles.panel} aria-label="Filtres">
+            {panel}
+            <div className={styles.panelHelp}>{filterHelp}</div>
+          </section>
+        )
+      )}
+
+      <ResultsBar
+        active={filtered}
+        total={total}
+        tags={tags}
+        onChange={show}
+        onClear={() => {
+          clear();
+          filtersButton.current?.focus();
+        }}
+        query={query}
+        saved={saved}
+        applied={applied}
+      />
 
       <p className="visually-hidden" aria-live="polite">
         {announcement}
       </p>
 
-      {applications.isPending && <LoadingState label="Chargement des candidatures…" />}
-      {applications.isError && (
-        <ErrorState
-          message={errorMessage(applications.error)}
-          onRetry={() => void applications.refetch()}
-        />
+      {pages.isPending && <LoadingState label="Chargement des candidatures…" />}
+      {pages.isError && !pages.isFetchNextPageError && (
+        <ErrorState message={errorMessage(pages.error)} onRetry={() => void pages.refetch()} />
       )}
-      {applications.isSuccess && items.length === 0 && !filtered && (
-        <EmptyState
-          title="Ajoutez votre première candidature."
-          action={
-            <Button icon={<PlusIcon />} onClick={() => setParam('new', '1')}>
-              Ajouter une candidature
-            </Button>
-          }
-        >
+      {pages.isSuccess && items.length === 0 && !filtered && (
+        <EmptyState title="Ajoutez votre première candidature." action={addButton}>
           Notez chaque offre qui vous intéresse : Hublot vous rappellera quand relancer et préparera
           l'entretien avec vous.
         </EmptyState>
       )}
-      {applications.isSuccess && items.length === 0 && filtered && (
-        <p className={styles.noResult}>
-          Aucune candidature ne correspond à ces filtres.{' '}
-          <button
-            type="button"
-            className={styles.linkButton}
-            onClick={() => {
-              setSearch('');
-              setParams(view === 'list' ? { view: 'list' } : {}, { replace: true });
-            }}
-          >
-            Effacer les filtres
-          </button>
-        </p>
+      {items.length > 0 && (
+        <div className={styles.content} data-stale={pages.isPlaceholderData || undefined}>
+          {view === 'board' ? (
+            <>
+              {cut && (
+                <p className={styles.cut}>
+                  {items.length} candidatures sur {total?.toLocaleString('fr-FR')} sont affichées.
+                  Filtrez pour voir les autres.
+                </p>
+              )}
+              <KanbanBoard
+                applications={items}
+                shownStatuses={filter.status}
+                counts={cut ? facets.data?.status : undefined}
+                onMove={move}
+              />
+            </>
+          ) : (
+            <ApplicationList
+              applications={items}
+              total={total ?? items.length}
+              hasMore={pages.hasNextPage}
+              onMore={() => {
+                if (!pages.isFetching) void pages.fetchNextPage();
+              }}
+              loadingMore={pages.isFetchingNextPage}
+              moreFailed={pages.isFetchNextPageError}
+            />
+          )}
+        </div>
       )}
-      {items.length > 0 &&
-        (view === 'board' ? (
-          <>
-            <p className={styles.boardHint}>
-              Glissez une carte d'une colonne à l'autre, ou changez son statut avec le sélecteur de
-              la carte.
-            </p>
-            <KanbanBoard applications={items} onMove={move} />
-          </>
-        ) : (
-          <ApplicationList applications={items} />
-        ))}
 
-      <ApplicationFormDrawer open={creating} onClose={() => setParam('new', null)} />
+      {form}
     </>
   );
 }

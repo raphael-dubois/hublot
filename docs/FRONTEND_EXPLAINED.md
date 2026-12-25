@@ -63,7 +63,7 @@ frontend/
 ├── tests/integration/     tests Playwright contre la vraie API (playwright.integration.config.ts)
 ├── tests/smoke/           vérification après déploiement (playwright.smoke.config.ts)
 ├── Dockerfile             image de production : build Vite, puis nginx
-├── nginx/                 configuration nginx : SPA, relais /api (réponses orales jamais gardées), en-têtes de sécurité, limites de débit
+├── nginx/                 configuration nginx : SPA, relais /api (fichiers envoyés jamais gardés), en-têtes de sécurité, limites de débit
 └── .env.example           variables d'environnement documentées
 ```
 
@@ -75,15 +75,19 @@ frontend/
 | `client.ts` | `request()` et ses raccourcis `api.get/post/put/patch/delete/postForm`. Ajoute `credentials: 'include'` (cookie de session), sérialise le JSON, et transforme toute réponse non 2xx en `ApiError { status, code, message, details }`. Un 401 hors connexion appelle le gestionnaire de session expirée. `download()` sert à l'export RGPD. |
 | `keys.ts` | clés de cache de TanStack Query, toutes au même endroit. |
 | `queryClient.ts` | réglages du cache : nouvelle tentative seulement pour les erreurs passagères (réseau, 5xx). |
-| `auth.ts`, `profile.ts`, `ai.ts`, `applications.ts`, `notes.ts`, `stories.ts`, `interviews.ts`, `dashboard.ts`, `account.ts`, `system.ts` | un fichier par ressource du contrat, avec ses hooks `useQuery` (lecture) et `useMutation` (écriture). |
+| `auth.ts`, `profile.ts`, `ai.ts`, `applications.ts`, `offerReading.ts`, `notes.ts`, `stories.ts`, `interviews.ts`, `dashboard.ts`, `skills.ts`, `certifications.ts`, `savedFilters.ts`, `comparison.ts`, `messages.ts`, `account.ts`, `system.ts` | un fichier par ressource du contrat, avec ses hooks `useQuery` (lecture) et `useMutation` (écriture). |
 
 ### `src/mocks/` : le backend simulé
 
 | Fichier | Rôle |
 |---|---|
 | `handlers.ts` | toutes les routes du contrat, avec leurs codes d'erreur, l'isolation des données (404 sur la ressource d'un autre), le cookie de session, l'IA sans clé (`409 AI_NOT_CONFIGURED` hors mode démo) et la validation des WAV. |
+| `toolkit.ts` | les outils partagés : réponses au format du contrat, session, IA disponible ou non. |
+| `features/*.ts` | les routes du sprint P9, un fichier par fonction. |
+| `applicationFilter.ts` | filtres, tris et facettes des candidatures, avec les règles et les erreurs de l'API. |
 | `db.ts` | base en mémoire, persistée dans `sessionStorage`, avec le compte de démonstration. |
 | `demoAi.ts` | l'« IA de démo » : analyses d'offre, histoires STAR, questions et évaluations **déterministes**. `question_audio` vaut toujours `null`. |
+| `targetedPractice.ts` | les questions et les notes des compétences visées, avec les règles du backend. |
 | `validation.ts`, `time.ts` | validation des corps de requête et dates aux formats du contrat. |
 | `browser.ts` / `node.ts` | démarrage de MSW dans le navigateur ou dans les tests. |
 
@@ -91,11 +95,13 @@ frontend/
 
 - `design/tokens.css` : toutes les couleurs, tailles, espacements et durées (les « jetons »), en clair puis en sombre (`:root[data-theme='dark']`, le thème « Quart de nuit »). `global.css` : remise à zéro, focus visible, réduction des animations.
 - `design/theme.ts` : le thème clair ou sombre. La préférence (`auto`, `light` ou `dark`) est gardée dans le navigateur ; le thème résolu est posé sur `<html>` (`data-theme`) et suit le réglage de l'appareil en mode automatique. `public/theme-init.js`, chargé par `index.html`, applique la même règle avant le premier rendu, sans quoi un écran clair clignoterait avant le sombre.
-- `design/components/` : boutons, champs de formulaire, interrupteur, cartes de choix, saisie de tags, panneau latéral (`<dialog>` natif), confirmation, toasts, états de chargement, d'erreur et vides.
+- `design/components/` : boutons, champs de formulaire, interrupteur, cartes de choix, saisie de tags, panneau latéral (`<dialog>` natif), infobulle « ? » (`InfoTip`, dans la couche supérieure du navigateur), confirmation, toasts, états de chargement, d'erreur et vides.
 - `components/Porthole.tsx` : **le hublot vivant**, composant signature. Un SVG dont l'horizon ondule quand le recruteur parle, entouré d'anneaux qui suivent le micro quand il écoute, avec un soleil qui glisse quand il réfléchit. L'animation modifie directement le SVG dans une boucle `requestAnimationFrame`, sans rendu React à chaque image.
 - `components/Orb.tsx` : **l'orbe**, le compagnon animé (section 13). `components/Logo.tsx` : le logo « La bulle », dont la géométrie (`logoArt.ts`) est partagée avec `assets/logo.svg`.
 - `components/AppShell.tsx` : la coque des pages connectées, avec la navigation groupée par les trois temps du produit (Chercher, Décrocher, Évoluer).
+- `components/ScoreLevel.tsx` : une note sur 100, en petit hublot dont la mer monte avec elle (compatibilité d'une candidature, note d'une compétence).
 - `components/ScoreRing.tsx`, `StatusBar.tsx`, `AiKeyStatus.tsx`, `AiErrorNotice.tsx` : jauge de score, répartition des candidatures, rappel « L'IA a besoin de votre clé Gemini », erreurs IA avec la bonne sortie (« Ajouter ma clé Gemini »…).
+- `components/AtWork.tsx` : « Hublot lit cette annonce… », ce que Hublot est en train de faire, avec le trait qui s'écrit.
 
 ### `src/features/` : une page par dossier
 
@@ -103,19 +109,20 @@ frontend/
 |---|---|
 | `landing/` | page d'accueil, avec un hublot qui lit une question à voix haute |
 | `auth/` | connexion, inscription, bouton LinkedIn, page de retour LinkedIn, gardes de navigation |
-| `onboarding/` | assistant en 5 étapes (`schema.ts` : schéma zod et conversion vers `PUT /api/profile`) |
-| `dashboard/` | tableau de bord selon la situation, phrases personnalisées (`personalization.ts`) |
-| `applications/` | kanban, liste, formulaire en panneau latéral, détail, analyse IA |
+| `onboarding/` | assistant en 5 étapes (`schema.ts` : schéma zod et conversion vers `PUT /api/profile`), import du CV (`CvImport.tsx`, `cvMerge.ts`), aussi utilisé par les paramètres ([guide des conseils](ADVICE_EXPLAINED.md)) |
+| `dashboard/` | tableau de bord selon la situation : priorités du jour (`Priorities.tsx`, `priorityText.ts`, [guide des conseils](ADVICE_EXPLAINED.md)), phrases personnalisées (`personalization.ts`) |
+| `applications/` | kanban, liste, filtres dans l'adresse (`filters.ts`, `FilterPanel.tsx`) et filtres enregistrés, formulaire en panneau latéral, annonce collée (`OfferReader`, `useAutoFill`), doublons (`SimilarApplications`), détail, analyse IA, comparaison de deux annonces (`comparison/`), bilan de la recherche (`review/`), messages à envoyer (`messages/`, [guide des conseils](ADVICE_EXPLAINED.md)) |
 | `journal/` | journal de bord, éditeur, note privée, extraction STAR |
 | `memory/` | mémoire de carrière (cartes STAR) |
-| `interviews/` | préparation, salle d'entretien (`room/`), audio (`audio/`), résultats, progression, entretiens réels |
-| `ai/` | choix de l'IA, partagé par l'onboarding et les paramètres |
+| `skills/` | suivi des compétences, certifications et export Excel ([guide des conseils](ADVICE_EXPLAINED.md)) |
+| `interviews/` | préparation, salle d'entretien (`room/`), audio (`audio/`), résultats, progression, entretiens réels, compétences à travailler (`FocusSkills`) et leur note (`SkillScores`) ([guide des conseils](ADVICE_EXPLAINED.md)) |
+| `ai/` | clé Gemini (partagée par l'onboarding et les paramètres), lecture automatique des annonces et son réglage |
 | `settings/` | paramètres : profil, IA, compte, données |
 | `studio/` | le Studio (`/studio`), atelier interne présent seulement en développement : logo, orbe, variantes, et les emplacements de l'entretien, du chatbot et des micro-interactions |
 
 ## 4. Le trajet d'un clic : ajouter une candidature
 
-1. **Le formulaire** (`features/applications/ApplicationFormDrawer.tsx`) est géré par **react-hook-form** et validé par un **schéma zod** (`applicationForm.ts`) : l'entreprise et le poste sont obligatoires. Une erreur s'affiche sous le champ, reliée par `aria-describedby`.
+1. **Le formulaire** (`features/applications/ApplicationFormDrawer.tsx`) est géré par **react-hook-form** et validé par un **schéma zod** (`applicationForm.ts`) : l'entreprise et le poste sont obligatoires. Une erreur s'affiche sous le champ, reliée par `aria-describedby`. Avec une clé Gemini, il commence par l'annonce à coller, qui remplit les champs ([guide des conseils](ADVICE_EXPLAINED.md), section 7).
 2. À l'envoi, les champs vides deviennent `null` (règle du contrat), puis le hook **`useCreateApplication`** (`api/applications.ts`) lance la mutation.
 3. La mutation appelle **`api.post('/applications', corps)`** (`api/client.ts`), qui fait `fetch('/api/applications')` avec le cookie de session.
 4. En développement, **le proxy de Vite** (`vite.config.ts`) transmet la requête à `http://localhost:8080`. Le navigateur ne voit qu'une seule origine, `localhost:5173`, donc le cookie `hublot_session` circule sans configuration CORS. En mode simulé, c'est **MSW** qui répond.
@@ -206,7 +213,7 @@ Points clés :
 - **Pas de double envoi** : les appels réseau partent d'un geste (clic, fin d'enregistrement) et jamais d'un effet React, qui s'exécute deux fois en mode strict.
 - **Accessibilité** : les états « Claire parle », « Claire vous écoute » et « Claire réfléchit… » sont annoncés par une région `aria-live`. Tout se fait au clavier, la barre d'espace commence et termine la réponse, et le mode écrit reste toujours disponible.
 - **Fin** : quand `next_turn` vaut `null`, l'écran « Claire délibère… » s'affiche pendant `POST /finish`, puis les résultats.
-- **L'orbe du recruteur** suit la machine : `roomOrbView` (`room/roomOrb.ts`, fonction pure et testée) traduit chaque étape en état de l'orbe et en étiquette en pastille (voir la section 13). Quand le bilan est prêt, l'orbe pose sa coche « Bilan prêt » pendant 1,3 s (0,5 s en mouvement réduit), puis les résultats s'ouvrent.
+- **L'orbe du recruteur** suit la machine : `roomOrbView` (`room/roomOrb.ts`, fonction pure et testée) traduit chaque étape en état de l'orbe et en une courte ligne sous elle (voir la section 13). Quand le bilan est prêt, l'orbe pose sa coche « Bilan prêt » pendant 1,3 s (0,5 s en mouvement réduit), puis les résultats s'ouvrent.
 
 ## 10. Accessibilité et adaptation aux écrans
 
@@ -220,25 +227,37 @@ Points clés :
 ## 11. Les tests
 
 - **Vitest** (`npm test`) : client API (analyse des erreurs, 401, réseau), encodeur WAV, envoi d'un WAV accepté et d'un WAV à 44,1 kHz refusé, taille maximale d'une réponse orale, machine à états de la salle, formulaire de candidature, note privée, guide de la clé Gemini (trois étapes, clé refusée, clé enregistrée puis supprimée), règles du profil et placement des erreurs du serveur, validation du profil par le backend simulé, page de retour LinkedIn (un message par code), analyse d'offre (clé manquante), dates, typographie et personnalisation (y compris un emploi actuel sans entreprise).
-- **Vitest, le mouvement** : bornes, courbes d'accélération (`--ease-tide`), rééchantillonnage et rognage du trait, séparation avant et arrière, dédoublement de la forme et pont métaballe, suivi du niveau sonore, voix simulée, puis le moteur de l'orbe (chaque variante dans chaque état, continuité des transitions, poses de passage, poses fixes du mouvement réduit) et le composant (une boucle par orbe, rien sans mouvement). Le test du logo vérifie que `LogoMark` et les trois fichiers SVG ont la même géométrie et respectent la palette.
+- **Vitest, le mouvement** : bornes, courbes d'accélération (`--ease-tide`), les petits traits (interpolation, rognage), suivi du niveau sonore, voix simulée, puis le moteur de l'orbe (chaque variante dans chaque état, continuité des transitions, voix qui descend le reflet, lumière qui revient par le chemin le plus court, poses fixes du mouvement réduit), son dessin (cadre, soleil coupé par l'horizon, coche) et le composant (une boucle par orbe, rien sans mouvement). Le test du logo vérifie que `LogoMark` et les trois fichiers SVG ont la même géométrie et respectent la palette.
 - **Playwright** (`npm run e2e`, contre l'API simulée) :
-  - inscription et onboarding ;
+  - inscription et onboarding, à la main ou à partir d'un CV (`cv-import.spec.ts`) ;
   - candidature déplacée au clavier puis par glisser-déposer ;
+  - annonce collée : champs remplis, doublon signalé ; sans clé Gemini, saisie à la main ;
+  - bilan de la recherche : une source qui se détache, et les candidatures à compléter ;
+  - deux annonces comparées depuis la liste, puis depuis une candidature, et face à face au téléphone ;
   - note privée puis note normale, et extraction STAR ;
   - simulation écrite jusqu'aux résultats ;
+  - priorités du jour : un entretien préparé et une relance écrite disparaissent, sur ordinateur et sur téléphone ;
   - réponse orale enregistrée avec le micro factice de Chromium ;
   - LinkedIn simulé, mot de passe, export et suppression du compte ;
+  - export Excel, depuis les compétences et depuis les paramètres ;
   - le Studio : une orbe animée bouge, s'arrête hors écran, et reste immobile avec le mouvement réduit ;
-  - le mouvement de Hublot (`assistant-motion.spec.ts`) : la fenêtre naît de l'orbe en découpe ronde, sans fondu, et y rentre avec le focus ; l'orbe ne cache jamais la fin du tableau de bord à 1280 et 390 px ; rien ne bouge avec le mouvement réduit ; le Studio mène un faux échange et montre chaque micro-interaction (`studio-motion.spec.ts`).
+  - le mouvement de Hublot (`assistant-motion.spec.ts`) : la fenêtre s'ouvre à la hauteur de l'orbe, sans fondu, et s'y referme en rendant le focus ; l'orbe ne cache jamais la fin du tableau de bord à 1280 et 390 px ; rien ne bouge avec le mouvement réduit ; le Studio mène un faux échange et montre chaque micro-interaction (`studio-motion.spec.ts`).
   - la salle d'entretien suit l'orbe du recruteur (`data-state` : repos, écoute, réflexion, terminé ; immobile en mouvement réduit), et l'entretien simulé du Studio enchaîne ses étapes, se met en pause et change de recruteur.
 
   Le même lancement produit les captures de `assets/`.
-- **Playwright contre la vraie API** (`npm run e2e:integration`, `tests/integration/`). La configuration `playwright.integration.config.ts` démarre l'API (`cargo run`, port 8090, mode démo IA, LinkedIn avec des identifiants factices) et Vite (port 5175, mocks coupés, proxy `/api`). Il suffit que PostgreSQL tourne. Les 21 scénarios passent tous par l'interface ; l'API ne sert qu'à semer des données ou à vérifier ce que le backend a enregistré :
+- **Playwright contre la vraie API** (`npm run e2e:integration`, `tests/integration/`). La configuration `playwright.integration.config.ts` démarre l'API (`cargo run`, port 8090, mode démo IA, LinkedIn avec des identifiants factices) et Vite (port 5175, mocks coupés, proxy `/api`). Il suffit que PostgreSQL tourne. Les 25 scénarios passent presque tous par l'interface ; l'API ne sert qu'à semer des données ou à vérifier ce que le backend a enregistré :
   - inscription, onboarding, messages `409` et `401`, déconnexion et session expirée ;
+  - CV importé puis relu, fichier trop lourd ou d'un autre format refusé à travers le proxy ;
   - candidatures : filtres et tri appliqués par l'API, analyse d'offre, statut, entretien réel déclaré depuis la fiche, suppression, page introuvable ;
+  - annonce collée, lue par l'API, enregistrée, puis reconnue sous une autre écriture ;
+  - bilan de la recherche, des premières candidatures à la conclusion, et un entretien déclaré qui change un taux ;
+  - deux annonces comparées : l'avis arrive sans clic, est gardé, puis refait quand une annonce change ;
   - journal : note privée jamais envoyée à l'IA, extraction STAR, modification, filtres, suppression ; mémoire de carrière ;
   - entretien écrit jusqu'au bilan, réponse orale acceptée en WAV, reprise et suppression, entretien réel modifié ;
   - profil (règles de l'API vérifiées avant l'envoi), nom, mot de passe, export, suppression du compte, tableau de bord ;
+  - compétences : une annonce lue sans clic, un plan coché jusqu'au profil, et rien d'envoyé une fois l'automatisme coupé ;
+  - priorités du jour : du profil vide à « Rien d'urgent », puis les actions qui suivent ce que la personne déclare ;
+  - export Excel : le fichier reçu est un vrai classeur de cinq feuilles ;
   - LinkedIn : départ vers LinkedIn, connexion annulée et demande expirée, avec les vrais codes du backend.
 
   Chaque test échoue si l'API a renvoyé une erreur 5xx, même masquée par l'interface. Avec `E2E_BASE_URL`, la suite vise une instance déjà lancée, par exemple la pile Docker derrière nginx, au lieu de démarrer l'API et Vite. La CI la lance à chaque PR (`.github/workflows/integration.yml`).
@@ -275,7 +294,7 @@ Pièges trouvés en faisant tourner le frontend contre la vraie API (phase P5) :
 22. **Des codes LinkedIn inconnus.** Le backend renvoie six codes d'erreur LinkedIn que le contrat ne listait pas (annulation, demande expirée, e-mail absent ou déjà utilisé…). La page de retour affichait pour tous le même message vague. Chaque code a maintenant son message, et le contrat les liste.
 23. **`check()` trop pressé.** Les boutons radio de la vue « Liste » et des filtres du journal suivent l'URL, que React Router met à jour dans une transition. Juste après le clic, le bouton n'est pas encore coché, et le `check()` de Playwright échoue. Les tests cliquent donc, puis attendent la requête envoyée à l'API.
 
-Pièges du sprint P7 (logo et orbe) :
+Pièges du sprint P7 (logo et première orbe). Les pièges 25, 26, 28 et 29 concernent l'ancien dessin, un rond bleu traversé d'un trait, remplacé depuis par L'Aube (section 13) :
 
 24. **Un trou blanc dans le logo.** La mer profonde était faite de deux sous-tracés (le demi-disque et l'intérieur de la queue) tournant en sens contraire : avec la règle de remplissage par défaut, leur recouvrement s'annulait. Elle est devenue un seul contour.
 25. **Des arches au lieu d'une écriture.** Les premières boucles de la réflexion reculaient en bas de la boucle, ce qui dessinait des « m ». Le trait recule désormais en haut de la boucle, comme un « ℓ » cursif ; les captures du Studio l'ont montré.
@@ -304,44 +323,47 @@ Pièges du thème sombre (« Quart de nuit ») :
 39. **Un logo et une orbe qui auraient pâli.** Le logo prenait son ciel et sa mer dans `--sky` et `--sea`, et l'orbe sa forme dans `--sea` : en sombre, le ciel serait devenu nuit et la forme bleu clair, jusque dans la salle d'entretien. Ils lisent maintenant les couleurs fixes de la marque (`--brand-*`) ; seul le cadre du logo suit l'Encre.
 40. **Un écran clair avant le sombre.** Le thème appliqué par React arrive après le premier affichage : l'écran de démarrage clignotait en clair. La CSP refuse les scripts en ligne, donc un petit script du site (`public/theme-init.js`) pose `data-theme` dans le `<head>` ; nginx le sert en `no-cache`, comme `index.html`, puisque son nom ne porte pas d'empreinte.
 
+Pièges de L'Aube (la nouvelle orbe) :
+
+41. **Un olive sorti de nulle part.** Entre le Large et le Ciré, un dégradé passe par un vert olive hors palette. Sur fond clair, le cadre s'efface donc sous la lumière avant qu'elle s'y pose (`--orb-under-light`).
+42. **Une lumière qui rembobinait.** Après une longue réflexion, la lumière avait fait plusieurs tours ; en revenant au repos, l'interpolation les refaisait tous à l'envers. Elle prend maintenant l'écart le plus court (`angleGap`).
+43. **Des traits invisibles en petit.** Un trait de 1 unité vaut 0,2 px sur une orbe de 24 px. L'épaisseur a un plancher en pixels, et le reflet perd des lignes quand la place manque (`orbDetail`).
+
 ## 13. L'orbe et le Studio
 
-L'orbe (`components/Orb.tsx`) est un SVG de quelques éléments : un disque de fond, deux ronds et un pont (la forme), le trait (une partie derrière la forme, une partie devant, et une copie découpée sur la forme pour sa couleur propre) et les étincelles. Elle ne passe par React qu'au changement d'une prop ; à chaque image, elle écrit directement les attributs `d` des chemins.
+L'orbe (`components/Orb.tsx`), « L'Aube », est un SVG de quelques éléments : le cadre et sa copie dorée, visible seulement sous la lumière ; le soleil, coupé par l'horizon ; les lignes d'eau, chacune faite de deux bras et d'un reflet ; la coche. Elle ne passe par React qu'au changement d'une prop ; à chaque image, elle écrit directement les attributs qui ont changé. Chaque élément porte un `data-part` (`frame`, `sun`, `check`…), pour les tests.
 
 Le calcul est réparti en couches, toutes pures et testées sauf la dernière :
 
 | Fichier | Rôle |
 |---|---|
 | `motion/math.ts` | bornes, interpolation, courbes d'accélération, aléatoire déterministe |
-| `motion/stroke.ts` | le trait : toujours 128 points (x, y, profondeur), interpolés point à point, rognés pour se dessiner ou s'effacer, séparés en avant et arrière |
-| `motion/blob.ts` | la forme : contour organique et pont « métaballe » entre deux ronds (calculé, sans filtre SVG) |
-| `motion/shapes.ts` | les formes du trait : onde, ondulation, boucles cursives, boucle qui parcourt la ligne, spirale, anneau, coche, arc, étincelles |
 | `motion/voice.ts` | suivi du niveau sonore et voix simulée |
-| `motion/orb/variants/` | une variante par fichier : la pose de chaque état en fonction du temps et du niveau ; `index.ts` les enregistre |
-| `motion/orb/engine.ts` | le moteur : état courant, transitions (pose figée puis interpolée, pose de passage éventuelle), pose fixe du mouvement réduit |
+| `motion/orb/variants.ts` | les tempéraments : Hublot, son accueil, et une variante par heure du jour (hauteur du soleil, place de la lumière, allure, houle) |
+| `motion/orb/poses.ts` | la pose de chaque état : le ciel (cadre, soleil, lumière) et chaque ligne d'eau, selon le temps et le niveau |
+| `motion/orb/engine.ts` | le moteur : état courant, fondu des états récents, mémoire d'une demi-seconde du niveau sonore, pose fixe du mouvement réduit |
 | `motion/orb/render.ts` | traduction d'une pose en chemins SVG |
+| `motion/orb/geometry.ts` | cadrage, épaisseur des traits et nombre de lignes d'eau selon la taille |
 | `motion/useFrameLoop.ts` | une boucle `requestAnimationFrame` par orbe, arrêtée hors écran et onglet caché |
 
 Le niveau sonore n'est pas une prop (elle changerait 60 fois par seconde) : l'orbe appelle `getLevel()` à chaque image, et le lisse.
 
-**Ajouter une variante** : créer `motion/orb/variants/<nom>.ts` sur le modèle de `orbit.ts` (seuls les états qui changent), puis l'importer et l'ajouter à `ORB_VARIANTS` dans `variants/index.ts`. Le Studio la montre aussitôt dans chaque état, et les tests du moteur la vérifient.
+**Ajouter une variante** : une entrée dans `ORB_VARIANTS` (`motion/orb/variants.ts`). Le Studio la montre aussitôt dans chaque état, et les tests du moteur la vérifient. **Ajouter un état** : son nom dans `motion/orb/types.ts`, puis sa pose dans `skyPose` et `waterPose` ; TypeScript signale tout oubli.
 
-**Le Studio** (`features/studio/`) n'existe qu'en développement (`import.meta.env.DEV`) ou avec `VITE_STUDIO=true` : Vite remplace ces valeurs à la compilation, et la page disparaît du build de production. Ses sections sont enregistrées dans `features/studio/sections/index.ts`, une par fichier. L'adresse porte les réglages (`/studio?state=thinking&variant=loops&tone=day&voice=1`) ; `solo=1` n'affiche que l'orbe et `tour=1` enchaîne les états, ce qui sert aux enregistrements vidéo.
+**Le Studio** (`features/studio/`) n'existe qu'en développement (`import.meta.env.DEV`) ou avec `VITE_STUDIO=true` : Vite remplace ces valeurs à la compilation, et la page disparaît du build de production. Ses sections sont enregistrées dans `features/studio/sections/index.ts`, une par fichier. L'adresse porte les réglages (`/studio?state=thinking&variant=dusk&tone=day&voice=1`) ; `solo=1` n'affiche que l'orbe et `tour=1` enchaîne les états, ce qui sert aux enregistrements vidéo.
 
 ### L'orbe dans la salle d'entretien
 
-La salle (`features/interviews/room/`) affiche le recruteur avec `RecruiterOrb` : l'orbe et son étiquette en pastille, tous deux décoratifs ; l'annonce reste dans la région `aria-live` de la salle.
+La salle (`features/interviews/room/`) affiche le recruteur avec `RecruiterOrb` : l'orbe et une courte ligne en italique, toutes deux décoratives ; l'annonce reste dans la région `aria-live` de la salle.
 
 | Fichier | Rôle |
 |---|---|
-| `roomOrb.ts` | `roomOrbView` : étape de la salle → état de l'orbe et étiquette (« À vous », « Micro ouvert », « Lecture de votre réponse », « Bilan en préparation », « Bilan prêt ») |
-| `recruiterOrb.ts` | type d'entretien → heure du jour → variante d'orbe du recruteur, couleur des étincelles (le soleil de son heure) et graine de sa voix simulée ; la forme garde le Large |
+| `roomOrb.ts` | `roomOrbView` : étape de la salle → état de l'orbe et ligne affichée sous elle (« À vous », « Micro ouvert », « Lecture de votre réponse », « Bilan en préparation », « Bilan prêt ») |
+| `recruiterOrb.ts` | type d'entretien → heure du jour → variante d'orbe du recruteur, couleur de son soleil et graine de sa voix simulée |
 | `useRecruiterLevel.ts` | le niveau lu à chaque image : audio mesuré du recruteur, ou voix simulée si le navigateur ne fournit pas de signal ; micro pendant la réponse |
-| `RecruiterOrb.tsx` | l'orbe et l'étiquette, qui garde son dernier texte le temps de s'effacer |
-| `motion/orb/variants/recruiters.ts` | une variante par heure : chaque état emprunté à une variante d'entretien, au tempo du recruteur ; chaque question commence par une spirale résorbée |
-| `motion/orb/variants/interviewShapes.ts` | les formes du trait propres à l'entretien : hélice, corde, anneau qui se ride (fonctions pures, testées) |
+| `RecruiterOrb.tsx` | l'orbe et sa ligne, qui garde son dernier texte le temps de s'effacer |
 
-Les variantes d'entretien (`helix`, `cord`, `echo`, `point`, `comet`, `balance`) sont enregistrées comme les autres dans `variants/index.ts` ; le Studio les montre dans la section « Entretien », avec un entretien simulé (`/studio?recruiter=dusk#interview`) qui utilise la même `roomOrbView` que la salle. L'aperçu de la salle sur la page d'accueil (`RoomPreview`) montre l'orbe de Thomas qui écoute.
+Le Studio montre les cinq recruteurs dans la section « Entretien », avec un entretien simulé (`/studio?recruiter=dusk#interview`) qui utilise la même `roomOrbView` que la salle. L'aperçu de la salle sur la page d'accueil (`RoomPreview`) montre l'orbe de Thomas qui écoute.
 
 Le composant `Porthole` reste utilisé par la page d'accueil, l'inscription, l'onboarding et les pages d'erreur ; il n'est plus dans la salle.
 
@@ -360,14 +382,14 @@ Hublot, l'assistant, est découpé en deux : `Assistant` lit les données (page 
 
 | Fichier | Rôle |
 |---|---|
-| `motion/assistant/panelTransitions.ts` | ouvrir et fermer un panneau depuis un bouton rond (API Web Animations) : Métamorphose, Tracé, Horizon, Marée ; rien avec le mouvement réduit |
+| `motion/assistant/panelTransitions.ts` | ouvrir et fermer un panneau depuis un bouton rond (API Web Animations) : Horizon (celle de l'application), Métamorphose, Tracé, Marée ; rien avec le mouvement réduit |
 | `features/assistant/AssistantView.tsx` | les trois dispositions, la transition (seulement si la personne a ouvert), le focus, le signal « réponse prête » |
-| `features/assistant/AssistantLauncher.tsx` | l'orbe repliée : respiration, réaction au survol et au focus, pastille et onde |
-| `features/assistant/LiveOrb.tsx` | l'orbe de 56 px dans la conversation, et sa pastille « Hublot réfléchit » |
+| `features/assistant/AssistantLauncher.tsx` | l'orbe repliée : repos, réaction au survol et au focus, signal « réponse prête » |
+| `features/assistant/LiveOrb.tsx` | l'orbe de 56 px dans la conversation, et « Hublot réfléchit… » à côté |
 | `features/assistant/AssistantWelcome.tsx` | l'accueil, animé une fois par ouverture |
-| `features/assistant/AnswerText.tsx` | les mots en fondu et le trait au bout pendant le flux |
+| `features/assistant/AnswerText.tsx` | les mots en fondu et la petite aube au bout pendant le flux |
 | `features/assistant/motionOptions.ts` | les variantes de chaque animation et le choix de l'application (`APP_MOTION`) |
-| `motion/glyphs.ts`, `components/StrokeGlyph.tsx` | les petits traits animés : réflexion, plume, erreur qui hésite |
+| `motion/glyphs.ts`, `components/StrokeGlyph.tsx` | de petits traits animés, comparés à l'orbe dans le Studio : réflexion, erreur qui hésite |
 | `motion/pulse.ts` | le niveau « à impulsions » de l'orbe (mots reçus), partagé par `useAssistantChat` et le Studio |
 | `components/LogoLoader.tsx`, `components/DrawnCheck.tsx` | le soleil qui se lève dans la bulle, la coche tracée |
 

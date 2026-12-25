@@ -241,12 +241,71 @@ text_enum! {
         Dashboard => "dashboard",
         Applications => "applications",
         Application => "application",
+        Comparison => "comparison",
         Journal => "journal",
         Memory => "memory",
+        Skills => "skills",
         Interviews => "interviews",
         InterviewResults => "interview_results",
         Settings => "settings",
         Other => "other",
+    }
+}
+
+text_enum! {
+    /// Avancement d'une compétence dans le suivi de la personne.
+    pub enum SkillStatus {
+        ToLearn => "to_learn",
+        Learning => "learning",
+        Acquired => "acquired",
+        Ignored => "ignored",
+    }
+}
+
+text_enum! {
+    /// Poids d'une compétence dans une annonce.
+    pub enum SkillImportance {
+        Required => "required",
+        NiceToHave => "nice_to_have",
+    }
+}
+
+text_enum! {
+    /// Origine d'une certification du catalogue.
+    pub enum CertificationSource {
+        FranceCompetences => "france_competences",
+        Hublot => "hublot",
+    }
+}
+
+text_enum! {
+    /// Place d'une certification dans le parcours de la personne.
+    pub enum CertificationStatus {
+        Suggested => "suggested",
+        Planned => "planned",
+        Passed => "passed",
+        Dismissed => "dismissed",
+    }
+}
+
+text_enum! {
+    /// Message prêt à envoyer pour une candidature.
+    pub enum MessageKind {
+        CoverLetter => "cover_letter",
+        FollowUp => "follow_up",
+        ThankYou => "thank_you",
+    }
+}
+
+text_enum! {
+    /// Action utile proposée en ouvrant Hublot.
+    pub enum PriorityKind {
+        FollowUp => "follow_up",
+        InterviewPrep => "interview_prep",
+        ThankYou => "thank_you",
+        Skill => "skill",
+        Apply => "apply",
+        Profile => "profile",
     }
 }
 

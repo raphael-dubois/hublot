@@ -19,3 +19,13 @@ export function useModalDialog(open: boolean) {
   }, [open]);
   return ref;
 }
+
+/**
+ * À poser en `ref` sur le champ à remplir en premier : il a le focus dès que le
+ * panneau s'ouvre. `showModal()` le donne à l'élément qui porte l'attribut
+ * `autofocus`, que React n'écrit pas ; sa propriété `autoFocus` agit trop tôt,
+ * quand le panneau est encore fermé.
+ */
+export function focusOnOpen(field: HTMLElement | null) {
+  field?.setAttribute('autofocus', '');
+}

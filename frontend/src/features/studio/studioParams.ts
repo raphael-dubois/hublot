@@ -1,12 +1,12 @@
 /**
  * Réglages du Studio lus dans l'adresse, pour partager une vue ou l'enregistrer :
- * `/studio?state=thinking&variant=loops&tone=day&size=240&voice=1`.
+ * `/studio?state=thinking&variant=dusk&tone=day&size=240&voice=1`.
  * `solo=1` n'affiche que l'orbe (enregistrements vidéo), `tour=1` enchaîne
  * les états tout seul.
  */
 import { clamp } from '../../motion/math';
 import { ORB_STATES, type OrbState } from '../../motion/orb/types';
-import { ORB_VARIANTS } from '../../motion/orb/variants';
+import { DEFAULT_ORB_VARIANT, ORB_VARIANTS } from '../../motion/orb/variants';
 
 export type StudioTone = 'night' | 'day';
 
@@ -34,7 +34,8 @@ export function readStudioParams(search: URLSearchParams): StudioParams {
   const level = Number(search.get('level'));
   return {
     state: isOrbState(state) ? state : 'idle',
-    variant: ORB_VARIANTS.some((v) => v.id === variant) && variant ? variant : 'wave',
+    variant:
+      ORB_VARIANTS.some((v) => v.id === variant) && variant ? variant : DEFAULT_ORB_VARIANT.id,
     tone: search.get('tone') === 'day' ? 'day' : 'night',
     size:
       Number.isFinite(size) && size > 0

@@ -1,0 +1,256 @@
+/* Registre des messages ------------------------------------------------------ */
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+/* Ouvert par l'adresse, le titre s'arrête sous la barre du haut. */
+.title {
+  scroll-margin-top: var(--space-5);
+}
+
+@media (max-width: 64rem) {
+  .title {
+    scroll-margin-top: 6rem;
+  }
+}
+
+.register {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+/* Le libellé d'un bouton sans cadre s'aligne sur le bord. */
+.row button[data-variant='ghost'] {
+  margin-right: calc(-1 * var(--space-4));
+}
+
+/* Ce qui vient : la teinte du dessus de l'horizon, et la voix de Hublot. */
+.row[data-now] {
+  padding: var(--space-4) var(--space-5);
+  border: 0;
+  border-radius: var(--radius-surface);
+  background: var(--sky);
+}
+
+.about {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.reason {
+  font-family: var(--font-voice);
+  font-size: var(--step-1);
+  line-height: 1.4;
+}
+
+.kind {
+  font-weight: 700;
+}
+
+/* La lettre -------------------------------------------------------------------- */
+
+.letter {
+  /* Retient les textes masqués, qui sinon allongeraient le panneau. */
+  position: relative;
+  scroll-margin-top: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.letter:focus {
+  outline: none;
+}
+
+/* Une hauteur fixe : la lettre ne bouge pas quand Hublot commence ou finit. */
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--space-4);
+  min-height: 3rem;
+  margin: calc(-1 * var(--space-3)) 0 calc(-1 * var(--space-2));
+}
+
+.sheet {
+  border: 1.5px solid var(--control);
+  border-radius: var(--radius-surface);
+  background: var(--paper);
+  font-family: var(--font-voice);
+  font-size: var(--step-1);
+  line-height: 1.6;
+}
+
+.sheet:hover {
+  border-color: var(--ink-muted);
+}
+
+.sheet:focus-within {
+  border-color: var(--sea);
+}
+
+.sheet input,
+.sheet textarea {
+  border: 0;
+  background: none;
+  font: inherit;
+}
+
+.sheet input:focus-visible,
+.sheet textarea:focus-visible {
+  outline-offset: -3px;
+  border-radius: calc(var(--radius-surface) - 1px);
+}
+
+.subject {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+}
+
+.subject label {
+  flex: none;
+  padding-left: var(--space-5);
+  color: var(--ink-muted);
+  font-family: var(--font-instrument);
+  font-size: var(--step--1);
+}
+
+.subject input {
+  flex: 1;
+  min-width: 0;
+  min-height: 3rem;
+  padding: 0 var(--space-5) 0 var(--space-3);
+  font-weight: 600;
+}
+
+.subject input::placeholder {
+  color: var(--placeholder);
+  font-weight: 400;
+}
+
+.body {
+  display: grid;
+}
+
+.body::after {
+  content: attr(data-text) ' ';
+  visibility: hidden;
+}
+
+.body::after,
+.body textarea {
+  grid-area: 1 / 1;
+  min-width: 0;
+  min-height: 14rem;
+  padding: var(--space-4) var(--space-5) var(--space-5);
+  overflow: hidden;
+  overflow-wrap: break-word;
+  white-space: pre-wrap;
+}
+
+.body textarea {
+  width: 100%;
+  resize: none;
+}
+
+.state {
+  margin-top: calc(-1 * var(--space-2));
+  color: var(--ink-muted);
+  font-size: var(--step--1);
+}
+
+.state[data-failed] {
+  color: var(--port);
+  font-weight: 700;
+}
+
+.retry {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--sea);
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.rewrite {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+
+/* Le libellé d'un bouton sans cadre s'aligne sur le texte. */
+.flush {
+  align-self: flex-start;
+  margin-left: calc(-1 * var(--space-4));
+}
+
+/* Faire partir le message ------------------------------------------------------- */
+
+.notice {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--space-3);
+}
+
+.notice:empty {
+  display: none;
+}
+
+.notice p:focus {
+  outline: none;
+}
+
+.notice button {
+  margin-right: calc(-1 * var(--space-4));
+}
+
+/* Sur téléphone, chaque bouton passe sous son texte et s'aligne à gauche. */
+@media (max-width: 48rem) {
+  .about {
+    flex-basis: 100%;
+  }
+
+  .row button[data-variant='ghost'],
+  .notice button {
+    margin: 0 0 0 calc(-1 * var(--space-4));
+  }
+
+  /* Les deux gestes tiennent sur une ligne : la lettre garde la place. */
+  .notice ~ .send {
+    padding: 0 var(--space-4);
+  }
+
+  .send svg {
+    display: none;
+  }
+}
+
+@media (max-width: 48rem), (pointer: coarse) {
+  .row button[data-size],
+  .notice button[data-size],
+  .flush[data-size][data-size] {
+    min-height: 2.75rem;
+  }
+}

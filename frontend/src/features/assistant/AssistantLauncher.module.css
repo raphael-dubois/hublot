@@ -1,7 +1,7 @@
 /*
- * L'orbe repliée : rond Papier de 64 px cerclé d'un filet, l'orbe sans
- * disque, la seule ombre permise. Elle se tient en bas à droite, au-dessus
- * de la zone sûre du téléphone.
+ * L'orbe repliée : rond Papier de 64 px cerclé d'un filet, dont le cadre de
+ * L'Aube dessine le bord, et la seule ombre permise. Elle se tient en bas à
+ * droite, au-dessus de la zone sûre du téléphone.
  */
 .launcher {
   position: relative;
@@ -21,10 +21,6 @@
     box-shadow var(--dur-quick) var(--ease-tide);
 }
 
-.launcher:is(:hover, :focus-visible, [data-preview]) {
-  border-color: var(--sea);
-}
-
 .launcher[data-preview='focus'] {
   outline: var(--focus-ring);
   outline-offset: var(--focus-offset);
@@ -40,27 +36,14 @@
   border-color: var(--sea);
 }
 
-/* Au repos, l'orbe respire à peine, une fois toutes les 4,4 s. */
+/* Le cadre de l'orbe se pose sur le bord du bouton. */
 .orb {
   display: grid;
   line-height: 0;
+  pointer-events: none;
 }
 
-.launcher[data-phase='idle'] .orb {
-  animation: breathe 4.4s ease-in-out infinite;
-}
-
-@keyframes breathe {
-  0%,
-  100% {
-    transform: scale(0.96);
-  }
-  50% {
-    transform: scale(1.02);
-  }
-}
-
-/* Réponse prête : une pastille Ciré (le nom du bouton le dit aussi)… */
+/* Studio : réponse prête, avec une pastille Ciré… */
 .dot {
   position: absolute;
   top: 2px;
@@ -104,7 +87,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .launcher[data-phase='idle'] .orb,
   .dot {
     animation: none;
   }

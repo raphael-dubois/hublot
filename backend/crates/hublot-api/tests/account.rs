@@ -172,7 +172,7 @@ async fn export_contains_every_dataset_but_no_secret(pool: PgPool) {
     assert_eq!(export["profile"]["situation"], "job_seeking");
     assert_eq!(
         export["ai_settings"],
-        json!({ "provider": "own_key", "has_own_key": true })
+        json!({ "provider": "own_key", "has_own_key": true, "auto_analysis": true })
     );
     assert_eq!(export["applications"].as_array().unwrap().len(), 1);
     assert_eq!(export["notes"][0]["is_private"], true);

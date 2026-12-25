@@ -1,10 +1,10 @@
 /**
  * L'orbe de la conversation (56 px), au-dessus de la dernière réponse de
- * Hublot, comme chez Duet : assez grande pour que ses états se lisent. Elle
- * réfléchit avec une étiquette en pastille (« Hublot réfléchit ») jusqu'au
- * premier mot, parle pendant que la réponse s'écrit, pose sa coche près du
- * message à la fin, fait « non » en cas d'échec. Celle de l'en-tête suit le
- * même état, en petit.
+ * Hublot : assez grande pour que ses états se lisent. Pendant la réflexion, la
+ * lumière fait le tour du cadre, « Hublot réfléchit… » en italique à côté,
+ * jusqu'au premier mot ; elle parle pendant que la réponse s'écrit, pose sa
+ * coche près du message à la fin, rougit en cas d'échec. Celle de l'en-tête
+ * suit le même état, en petit.
  *
  * Décorative : la région `role="status"` d'`AssistantView` annonce l'état.
  */
@@ -20,15 +20,13 @@ interface LiveOrbProps {
   getLevel?: () => number;
   /** Ce qui accompagne l'orbe pendant la réflexion. */
   label?: ThinkingLabel;
-  /** Variante de l'orbe : la base « Onde », dont le trait écrit des boucles en réfléchissant. */
-  variant?: string;
 }
 
-export function LiveOrb({ state, getLevel, label = 'pill', variant = 'wave' }: LiveOrbProps) {
+export function LiveOrb({ state, getLevel, label = 'text' }: LiveOrbProps) {
   const thinking = state === 'thinking';
   return (
     <div className={styles.liveOrb} data-state={state} aria-hidden="true">
-      <Orb state={state} variant={variant} tone="day" size={56} getLevel={getLevel} />
+      <Orb state={state} tone="day" size={56} fit="tight" getLevel={getLevel} />
       {thinking && label === 'pill' && <span className={styles.pill}>Hublot réfléchit</span>}
       {thinking && label === 'text' && <span className={styles.thinking}>Hublot réfléchit…</span>}
       {thinking && label !== 'pill' && label !== 'text' && (

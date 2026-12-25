@@ -5,7 +5,7 @@ describe('readStudioParams', () => {
   it('starts from sensible defaults', () => {
     expect(readStudioParams(new URLSearchParams())).toEqual({
       state: 'idle',
-      variant: 'wave',
+      variant: 'hublot',
       tone: 'night',
       size: 200,
       level: 0.5,
@@ -18,12 +18,12 @@ describe('readStudioParams', () => {
   it('reads a shared view', () => {
     const params = readStudioParams(
       new URLSearchParams(
-        'state=thinking&variant=loops&tone=day&size=240&level=0.8&voice=1&solo=1&tour=1',
+        'state=thinking&variant=dusk&tone=day&size=240&level=0.8&voice=1&solo=1&tour=1',
       ),
     );
     expect(params).toEqual({
       state: 'thinking',
-      variant: 'loops',
+      variant: 'dusk',
       tone: 'day',
       size: 240,
       level: 0.8,
@@ -39,7 +39,7 @@ describe('readStudioParams', () => {
     );
     expect(params).toMatchObject({
       state: 'idle',
-      variant: 'wave',
+      variant: 'hublot',
       tone: 'night',
       size: 320,
       level: 1,

@@ -1,10 +1,10 @@
 /**
  * Détail d'une candidature (`/app/applications/:id`) : l'analyse IA de
- * l'offre, l'offre elle-même, le suivi, les notes et les entretiens réels
- * liés, et le raccourci « M'entraîner pour cette offre ».
+ * l'offre, les messages à envoyer, l'offre elle-même, le suivi, les notes et les
+ * entretiens réels liés, et le raccourci « M'entraîner pour cette offre ».
  */
 import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { useApplication, useDeleteApplication, useUpdateApplication } from '../../api/applications';
 import { isApiError } from '../../api/client';
 import { useRealInterviews } from '../../api/interviews';
@@ -15,6 +15,7 @@ import { ConfirmDialog } from '../../design/components/ConfirmDialog';
 import { Field, Select } from '../../design/components/Field';
 import {
   ArrowLeftIcon,
+  CompareIcon,
   ExternalIcon,
   LockIcon,
   MicIcon,
@@ -42,11 +43,15 @@ import { NoteEditorDrawer } from '../journal/NoteEditorDrawer';
 import { ApplicationFormDrawer } from './ApplicationFormDrawer';
 import { statusSideEffects } from './applicationForm';
 import styles from './Applications.module.css';
+import { Messages } from './messages/Messages';
 import { OfferAnalysis } from './OfferAnalysis';
 
 export function ApplicationDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
+  // Retour à la liste avec les filtres qu'elle avait.
+  const { state } = useLocation() as { state: { search?: string } | null };
+  const list = `/app/applications${state?.search ?? ''}`;
   const application = useApplication(id);
   const notes = useNotes({ application_id: id });
   const realInterviews = useRealInterviews(id ?? null, { forApplication: true });
@@ -62,7 +67,7 @@ export function ApplicationDetailPage() {
   );
 
   const back = (
-    <Link to="/app/applications" className={styles.back}>
+    <Link to={list} className={styles.back}>
       <ArrowLeftIcon size={16} />
       Candidatures
     </Link>
@@ -123,6 +128,14 @@ export function ApplicationDetailPage() {
             <Button variant="secondary" icon={<PencilIcon />} onClick={() => setEditing(true)}>
               Modifier
             </Button>
+            <ButtonLink
+              variant="ghost"
+              icon={<CompareIcon />}
+              to={`/app/applications/compare?first=${app.id}`}
+              state={state}
+            >
+              Comparer
+            </ButtonLink>
             <Button variant="ghost" icon={<TrashIcon />} onClick={() => setConfirmDelete(true)}>
               Supprimer
             </Button>
@@ -133,6 +146,7 @@ export function ApplicationDetailPage() {
       <div className={styles.detail}>
         <div className={styles.detailMain}>
           <OfferAnalysis application={app} />
+          <Messages application={app} />
 
           <section className={styles.section} aria-labelledby="offer-title">
             <h2 id="offer-title" className={styles.sectionTitle}>
@@ -308,7 +322,7 @@ export function ApplicationDetailPage() {
           remove.mutate(app.id, {
             onSuccess: () => {
               toast.success(`Candidature ${app.company} supprimée.`);
-              void navigate('/app/applications', { replace: true });
+              void navigate(list, { replace: true });
             },
             onError: (error) => toast.error(errorMessage(error)),
           })

@@ -1,7 +1,7 @@
 /**
  * La section « Entretien » du Studio (présente seulement en développement) :
  * l'entretien simulé enchaîne les étapes de la salle, avec la même orbe et la
- * même étiquette en pastille ; chaque recruteur a son orbe.
+ * même ligne en italique ; chaque recruteur a son orbe.
  */
 import { expect, test } from '@playwright/test';
 

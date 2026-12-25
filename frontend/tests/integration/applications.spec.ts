@@ -72,7 +72,8 @@ test('applications are filtered by the API, analysed, updated, linked and delete
     contract_type: 'cdd',
   });
 
-  // Recherche et type de contrat : `?q=` et `?contract_type=` filtrés par l'API.
+  // Recherche et type de contrat : `?q=` et `?contract_type=` filtrés par l'API
+  // (tous les filtres : `application-filters.spec.ts`).
   await page.goto('/app/applications');
   await expect(page.getByRole('link', { name: 'Betacorp' })).toBeVisible();
   const search = page.waitForResponse(
@@ -82,25 +83,30 @@ test('applications are filtered by the API, analysed, updated, linked and delete
   await search;
   await expect(page.getByRole('link', { name: 'Betacorp' })).toHaveCount(0);
   await page.getByRole('searchbox', { name: 'Rechercher une candidature' }).fill('');
-  await page.getByRole('combobox', { name: 'Type de contrat' }).selectOption('cdd');
+  await page.getByRole('button', { name: 'Filtres', exact: true }).click();
+  await page.getByRole('checkbox', { name: 'CDD 1' }).check();
   await expect(page.getByRole('link', { name: 'Acme' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Betacorp' })).toBeVisible();
-  await page.getByRole('combobox', { name: 'Type de contrat' }).selectOption('');
+  await page.getByRole('button', { name: 'Retirer le filtre CDD' }).click();
 
-  // Vue liste : `?sort=` envoyé à l'API. La vue suit `?view=`, mise à jour
-  // en transition par React Router : on attend la requête plutôt que check().
-  const listLoad = page.waitForResponse(
-    (r) => r.url().includes('/api/applications?') && r.url().includes('sort=updated_desc'),
+  // Vue liste : `?sort=` envoyé à l'API.
+  await page.getByRole('radio', { name: 'Liste' }).check();
+  const sorted = page.waitForResponse(
+    (r) => r.url().includes('/api/applications?') && r.url().includes('sort=company_asc'),
   );
-  await page.getByRole('radio', { name: 'Liste' }).click();
-  expect((await listLoad).status()).toBe(200);
+  await page.getByRole('combobox', { name: 'Trier par' }).selectOption('company_asc');
+  expect((await sorted).status()).toBe(200);
   await expect(page.getByRole('link', { name: 'Acme' })).toBeVisible();
 
-  // Analyse d'offre (POST /analyze, mode démo IA).
+  // Analyse d'offre (POST /analyze, mode démo IA), faite sans un clic…
   await page.goto(`/app/applications/${acme.id}`);
-  await page.getByRole('button', { name: "Analyser l'offre" }).click();
   await expect(page.getByRole('img', { name: /Compatibilité : \d+ sur 100/ })).toBeVisible();
   await expect(page.getByText('Questions probables', { exact: true }).first()).toBeVisible();
+  // …et que l'on peut toujours relancer.
+  const again = page.waitForResponse((r) => r.url().endsWith('/analyze'));
+  await page.getByRole('button', { name: "Relancer l'analyse" }).click();
+  expect((await again).status()).toBe(200);
+  await expect(page.getByRole('button', { name: "Relancer l'analyse" })).toBeVisible();
 
   // Statut depuis la fiche (PATCH), relu après rechargement.
   await page.getByRole('combobox', { name: 'Statut' }).selectOption('applied');

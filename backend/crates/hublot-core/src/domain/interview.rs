@@ -1,6 +1,8 @@
 //! Entretiens : entretiens réels déclarés (`RealInterview`) et simulations
 //! orales (`MockInterview`, `Turn`, `Evaluation`), plus la progression.
 
+use std::collections::HashSet;
+
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as BASE64;
 use chrono::{DateTime, NaiveDate, Utc};
@@ -12,9 +14,12 @@ use crate::domain::enums::{
     RealInterviewOutcome,
 };
 use crate::domain::serde_ext::{double_option, empty_as_none, utc_seconds, utc_seconds_opt};
-use crate::domain::validate::{MEDIUM_TEXT_MAX, SHORT_TEXT_MAX, optional_text, required_text};
+use crate::domain::skill::{SKILL_NAME_MAX, skill_key};
+use crate::domain::validate::{
+    MEDIUM_TEXT_MAX, SHORT_TEXT_MAX, optional_text, required_text, text_list,
+};
 use crate::error::{CoreResult, Validator};
-use crate::interview::{MAX_QUESTIONS, MIN_QUESTIONS};
+use crate::interview::{MAX_FOCUS_SKILLS, MAX_QUESTIONS, MIN_QUESTIONS};
 use crate::messages::field as msg;
 
 // --- Entretiens réels ------------------------------------------------------
@@ -220,6 +225,8 @@ pub struct MockInterview {
     pub status: MockStatus,
     pub current_index: i32,
     pub overall_score: Option<i32>,
+    /// Compétences travaillées pendant la simulation (0 à 3).
+    pub focus_skills: Vec<String>,
     #[serde(serialize_with = "utc_seconds")]
     pub started_at: DateTime<Utc>,
     #[serde(serialize_with = "utc_seconds_opt")]
@@ -277,6 +284,15 @@ pub struct QuestionFeedback {
     pub better_answer: String,
 }
 
+/// Note d'une compétence travaillée pendant la simulation.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SkillScore {
+    /// Le nom de `focus_skills`, jamais celui qu'écrirait l'IA.
+    pub name: String,
+    pub score: i32,
+    pub comment: String,
+}
+
 /// Évaluation finale d'une simulation.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Evaluation {
@@ -288,6 +304,10 @@ pub struct Evaluation {
     pub strengths: Vec<String>,
     pub improvements: Vec<String>,
     pub next_steps: Vec<String>,
+    /// Une note par compétence visée que l'entretien a abordée. Absente des bilans
+    /// enregistrés avant l'entraînement ciblé : ils se lisent comme une liste vide.
+    #[serde(default)]
+    pub skills: Vec<SkillScore>,
 }
 
 /// Détail d'une simulation : `MockInterview & { turns, evaluation }`.
@@ -311,21 +331,25 @@ pub struct NewMockInterview {
     pub application_id: Option<Uuid>,
     #[serde(default)]
     pub language: Option<Language>,
+    #[serde(default)]
+    pub focus_skills: Option<Vec<String>>,
 }
 
 /// Paramètres validés d'une nouvelle simulation (`language` vaut `None` :
 /// la langue d'entretien du profil sera utilisée).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MockInterviewSettings {
     pub kind: MockKind,
     pub difficulty: MockDifficulty,
     pub question_count: i32,
     pub application_id: Option<Uuid>,
     pub language: Option<Language>,
+    pub focus_skills: Vec<String>,
 }
 
 impl NewMockInterview {
-    /// Valide : `kind` obligatoire, 3 à 12 questions (6 par défaut).
+    /// Valide : `kind` obligatoire, 3 à 12 questions (6 par défaut), 3
+    /// compétences visées au plus.
     pub fn validate(self) -> CoreResult<MockInterviewSettings> {
         let mut v = Validator::new();
         v.check(self.kind.is_some(), "kind", msg::REQUIRED);
@@ -335,6 +359,16 @@ impl NewMockInterview {
             "question_count",
             msg::QUESTION_COUNT_RANGE,
         );
+        let mut focus_skills = text_list(
+            &mut v,
+            "focus_skills",
+            self.focus_skills.unwrap_or_default(),
+            MAX_FOCUS_SKILLS,
+            SKILL_NAME_MAX,
+        );
+        // « K8s » et « Kubernetes » : une seule compétence, donc une seule note.
+        let mut known = HashSet::new();
+        focus_skills.retain(|name| known.insert(skill_key(name)));
         v.finish()?;
         Ok(MockInterviewSettings {
             kind: self.kind.unwrap_or(MockKind::Hr),
@@ -342,6 +376,7 @@ impl NewMockInterview {
             question_count,
             application_id: self.application_id,
             language: self.language,
+            focus_skills,
         })
     }
 }
@@ -457,5 +492,45 @@ mod tests {
         .validate()
         .unwrap_err();
         assert!(err.details().unwrap().contains_key("question_count"));
+    }
+
+    #[test]
+    fn focus_skills_are_cleaned_and_bounded() {
+        let validate = |names: &[&str]| {
+            NewMockInterview {
+                kind: Some(MockKind::Technical),
+                focus_skills: Some(names.iter().map(|name| (*name).to_owned()).collect()),
+                ..NewMockInterview::default()
+            }
+            .validate()
+        };
+        let focus = |names: &[&str]| validate(names).unwrap().focus_skills;
+        assert!(focus(&[]).is_empty());
+        // Une même compétence, écrite de deux façons, ne compte qu'une fois.
+        assert_eq!(
+            focus(&[" Kubernetes ", "", "K8s", "Rust"]),
+            ["Kubernetes", "Rust"]
+        );
+        assert_eq!(focus(&[&"é".repeat(80)]).len(), 1);
+        for refused in [&["A", "B", "C", "D"][..], &[&"é".repeat(81)]] {
+            let err = validate(refused).unwrap_err();
+            assert!(err.details().unwrap().contains_key("focus_skills"));
+        }
+    }
+
+    #[test]
+    fn an_evaluation_saved_before_targeted_practice_is_still_readable() {
+        let saved = serde_json::json!({
+            "overall_score": 72,
+            "verdict": "Prêt, avec quelques ajustements",
+            "criteria": [],
+            "per_question": [],
+            "strengths": ["a"],
+            "improvements": ["b"],
+            "next_steps": ["c"]
+        });
+        let evaluation: Evaluation = serde_json::from_value(saved).unwrap();
+        assert_eq!(evaluation.overall_score, 72);
+        assert!(evaluation.skills.is_empty());
     }
 }

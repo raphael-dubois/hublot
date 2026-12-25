@@ -5,7 +5,7 @@
  * pose sa coche quand le bilan est prêt (`data-state`).
  */
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { captureForReadme } from './helpers';
+import { answerInWriting, captureForReadme } from './helpers';
 
 /** L'orbe du recruteur, reconnue à sa variante (une par heure du jour). */
 function recruiterOrb(page: Page, variant: string): Locator {
@@ -21,20 +21,6 @@ async function loginAsDemo(page: Page) {
   await expect(page).toHaveURL(/\/app$/);
 }
 
-/** Passe la lecture de la question si elle est en cours, puis répond par écrit. */
-async function answerInWriting(page: Page, text: string) {
-  const answer = page.getByLabel('Votre réponse écrite');
-  const skip = page.getByRole('button', { name: 'Passer' });
-  // La lecture peut finir entre le moment où « Passer » est vu et le clic :
-  // on réessaie jusqu'à ce que le champ de réponse soit là.
-  await expect(async () => {
-    if (await skip.isVisible()) await skip.click({ timeout: 1_000 });
-    await expect(answer).toBeVisible({ timeout: 1_000 });
-  }).toPass({ timeout: 30_000 });
-  await answer.fill(text);
-  await page.getByRole('button', { name: 'Envoyer ma réponse' }).click();
-}
-
 test('a written mock interview goes from preparation to results', async ({ page }) => {
   await loginAsDemo(page);
   await page
@@ -48,13 +34,14 @@ test('a written mock interview goes from preparation to results', async ({ page 
   await prep
     .getByLabel('Candidature liée')
     .selectOption({ label: 'Océane Logistique, Développeur backend Rust' });
-  await expect(prep.getByText('Vous préparez le 3ᵉ tour.')).toBeVisible();
+  // Son 2ᵉ tour est prévu dans trois jours : c'est celui que l'on prépare.
+  await expect(prep.getByText('Vous préparez le 2ᵉ tour.')).toBeVisible();
   await prep.getByRole('radio', { name: /Par écrit/ }).check();
   await prep.getByRole('button', { name: 'Entrer dans la salle' }).click();
 
   await expect(page).toHaveURL(/\/app\/interviews\/[0-9a-f-]+$/);
   await expect(page.getByRole('heading', { name: 'Entretien RH avec Claire' })).toBeVisible();
-  await expect(page.getByText('Vous préparez le 3ᵉ tour.')).toBeVisible();
+  await expect(page.getByText('Vous préparez le 2ᵉ tour.')).toBeVisible();
   // Claire (entretien RH) a l'orbe du matin ; mouvement réduit : rien ne bouge.
   const orb = recruiterOrb(page, 'morning');
   await expect(orb).toHaveAttribute('data-state', 'idle');

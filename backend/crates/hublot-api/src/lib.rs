@@ -17,6 +17,7 @@ pub mod routes;
 pub mod session;
 pub mod startup;
 pub mod state;
+pub mod upload;
 
 pub use config::Config;
 pub use state::AppState;

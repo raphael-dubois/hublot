@@ -1,0 +1,64 @@
+/**
+ * Ce que seul un vrai navigateur peut dire : la largeur d'une page, ce qui tient
+ * à l'écran, et l'endroit où se place le focus quand un panneau s'ouvre.
+ */
+import { expect, type Page, test } from '@playwright/test';
+
+async function openPage(page: Page, path: string) {
+  await page.goto('/login');
+  await page.getByLabel('Adresse e-mail').fill('alex@example.com');
+  await page.getByLabel('Mot de passe', { exact: true }).fill('hublot-demo');
+  await page.getByRole('button', { name: 'Se connecter' }).click();
+  await expect(page).toHaveURL(/\/app$/);
+  await page.goto(path);
+}
+
+test('the board scrolls inside a phone screen, not the page', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openPage(page, '/app/applications');
+  await expect(page.getByRole('link', { name: 'Océane Logistique' })).toBeVisible();
+  const width = await page.evaluate(() => document.documentElement.scrollWidth);
+  expect(width).toBe(390);
+});
+
+test('the bar of the interview room fits a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await openPage(page, '/app/interviews?kind=hr');
+  const prep = page.getByRole('dialog', { name: 'Préparer une simulation' });
+  await prep.getByRole('radio', { name: /Par écrit/ }).check();
+  await prep.getByRole('button', { name: 'Entrer dans la salle' }).click();
+  // Les noms complets restent lus par un lecteur d'écran.
+  for (const name of ["Arrêter l'entretien", 'Masquer les sous-titres'])
+    await expect(page.getByRole('button', { name })).toBeInViewport({ ratio: 0.99 });
+});
+
+test('adding a skill starts in its field', async ({ page }) => {
+  await openPage(page, '/app/skills');
+  await page.getByRole('button', { name: 'Ajouter une compétence' }).click();
+  await expect(page.getByRole('textbox', { name: 'Compétence' })).toBeFocused();
+});
+
+test('the assistant opens on its whole greeting', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await openPage(page, '/app');
+  await page.getByRole('button', { name: "Ouvrir Hublot, l'assistant" }).click();
+  // Ni l'orbe, en haut, ni la dernière question, en bas, ne sont coupées.
+  await expect(page.locator('[data-welcome] [data-panel-orb]')).toBeInViewport({ ratio: 0.99 });
+  await expect(
+    page.getByRole('list', { name: 'Questions pour commencer' }).getByRole('button').last(),
+  ).toBeInViewport({ ratio: 0.99 });
+});
+
+test('the water of the orb extends the horizon of a new application', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openPage(page, '/app/applications?new=1');
+  const drawer = page.getByRole('dialog', { name: 'Nouvelle candidature' });
+  await expect(drawer.getByText("Collez l'annonce, Hublot remplit la suite.")).toBeVisible();
+  const gap = await drawer.locator('svg [data-part="water-0"]').evaluate((water) => {
+    const { top, height } = water.getBoundingClientRect();
+    // L'horizon est la bordure basse, de 2 px, de la bande où l'on colle l'annonce.
+    const band = water.closest('svg')?.parentElement?.parentElement;
+    return top + height / 2 - ((band?.getBoundingClientRect().bottom ?? 0) - 1);
+  });
+  expect(Math.abs(gap)).toBeLessThan(1);
+});

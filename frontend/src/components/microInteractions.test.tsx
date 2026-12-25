@@ -56,7 +56,7 @@ function Notify() {
 }
 
 describe('toasts', () => {
-  it('draw a check on a confirmation and a hesitant stroke on an error', async () => {
+  it('draw a check on a confirmation and a sinking sun on an error', async () => {
     const user = userEvent.setup();
     render(
       <ToastProvider>
@@ -68,7 +68,7 @@ describe('toasts', () => {
     const success = screen.getByText('Note enregistrée.').parentElement;
     const failure = screen.getByText('Impossible d’enregistrer.').parentElement;
     expect(success?.querySelector('svg[data-variant="sparks"]')).not.toBeNull();
-    expect(failure?.querySelector('svg[data-glyph="hesitate"]')).not.toBeNull();
+    expect(failure?.querySelector('svg[data-state="error"]')).not.toBeNull();
     // Les signes sont décoratifs : le message dit tout.
     expect(success?.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
   });

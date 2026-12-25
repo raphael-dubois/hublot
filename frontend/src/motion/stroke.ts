@@ -42,38 +42,6 @@ export function strokeFrom(
   return stroke;
 }
 
-/**
- * Rééchantillonne une ligne brisée en `points` points également espacés le
- * long du tracé (une coche, par exemple, dont les deux branches n'ont pas la
- * même longueur).
- */
-export function resamplePolyline(vertices: readonly StrokePoint[], points = STROKE_POINTS): Stroke {
-  const stroke = createStroke(points);
-  const first = vertices[0];
-  if (!first) return stroke;
-  const lengths = [0];
-  for (let i = 1; i < vertices.length; i += 1) {
-    const a = vertices[i - 1] ?? first;
-    const b = vertices[i] ?? a;
-    lengths.push((lengths[i - 1] ?? 0) + Math.hypot(b[0] - a[0], b[1] - a[1]));
-  }
-  const total = lengths.at(-1) ?? 0;
-  let segment = 1;
-  for (let i = 0; i < points; i += 1) {
-    const target = points === 1 ? 0 : (total * i) / (points - 1);
-    while (segment < vertices.length - 1 && (lengths[segment] ?? 0) < target) segment += 1;
-    const a = vertices[segment - 1] ?? first;
-    const b = vertices[segment] ?? a;
-    const start = lengths[segment - 1] ?? 0;
-    const span = (lengths[segment] ?? start) - start;
-    const t = span > 0 ? clamp((target - start) / span) : 0;
-    stroke[i * 3] = a[0] + (b[0] - a[0]) * t;
-    stroke[i * 3 + 1] = a[1] + (b[1] - a[1]) * t;
-    stroke[i * 3 + 2] = (a[2] ?? 1) + ((b[2] ?? 1) - (a[2] ?? 1)) * t;
-  }
-  return stroke;
-}
-
 /** Interpolation point à point entre deux traits de même taille. */
 export function lerpStroke(
   from: Stroke,

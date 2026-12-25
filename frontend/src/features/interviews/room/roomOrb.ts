@@ -1,7 +1,7 @@
 /**
  * Ce que montre l'orbe du recruteur à chaque étape de la salle d'entretien
- * (fonction pure, testée) : son état et la courte étiquette en pastille
- * affichée sous elle. L'étiquette est décorative : la phrase complète
+ * (fonction pure, testée) : son état et la courte ligne en italique affichée
+ * sous elle. Cette ligne est décorative : la phrase complète
  * (« Claire réfléchit… ») est annoncée dans la région `aria-live` de la salle.
  */
 import type { OrbState } from '../../../motion/orb/types';
@@ -17,7 +17,7 @@ export interface RoomOrbInput {
 
 export interface RoomOrbView {
   state: OrbState;
-  /** Étiquette en pastille sous l'orbe, ou `null` pour aucune. */
+  /** Ligne en italique sous l'orbe, ou `null` pour aucune. */
   caption: string | null;
 }
 

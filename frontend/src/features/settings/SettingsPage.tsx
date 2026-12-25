@@ -12,6 +12,7 @@ import { PageHeader } from '../../design/components/PageHeader';
 import { ErrorState, LoadingState } from '../../design/components/States';
 import { errorMessage } from '../../lib/errors';
 import { useDocumentTitle } from '../../lib/useDocumentTitle';
+import { AutoAnalysisSetting } from '../ai/AutoAnalysisSetting';
 import { GeminiKeyGuide } from '../ai/GeminiKeyGuide';
 import { AccountSection } from './AccountSection';
 import { AppearanceSection } from './AppearanceSection';
@@ -27,6 +28,13 @@ const SECTIONS = [
   { id: 'data', label: 'Données' },
 ] as const;
 
+/** Fait défiler jusqu'à une section et y place le focus. */
+function openSection(id: string) {
+  const heading = document.getElementById(`settings-${id}`);
+  heading?.scrollIntoView({ block: 'start' });
+  heading?.focus({ preventScroll: true });
+}
+
 export function SettingsPage() {
   useDocumentTitle('Paramètres');
   const [params] = useSearchParams();
@@ -34,14 +42,9 @@ export function SettingsPage() {
   const { data: user } = useMe();
   const profile = useProfile();
 
-  // Ouvre la section demandée dans l'URL et y place le focus.
+  // Ouvre la section demandée dans l'URL.
   useEffect(() => {
-    if (!requested) return;
-    const heading = document.getElementById(`settings-${requested}`);
-    if (heading) {
-      heading.scrollIntoView({ block: 'start' });
-      heading.focus({ preventScroll: true });
-    }
+    if (requested) openSection(requested);
   }, [requested, profile.isSuccess]);
 
   return (
@@ -75,7 +78,13 @@ export function SettingsPage() {
                 onRetry={() => void profile.refetch()}
               />
             )}
-            {profile.isSuccess && user && <ProfileSection profile={profile.data} user={user} />}
+            {profile.isSuccess && user && (
+              <ProfileSection
+                profile={profile.data}
+                user={user}
+                onOpenKey={() => openSection('ai')}
+              />
+            )}
           </section>
 
           <section className={styles.section} aria-labelledby="settings-ai">
@@ -86,6 +95,7 @@ export function SettingsPage() {
               Hublot utilise Gemini, l'IA de Google, avec votre propre clé.
             </p>
             <GeminiKeyGuide />
+            <AutoAnalysisSetting />
           </section>
 
           <section className={styles.section} aria-labelledby="settings-appearance">

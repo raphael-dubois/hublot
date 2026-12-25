@@ -4,7 +4,7 @@ Ce document fixe l'identité visuelle du frontend. Toute nouvelle page s'y confo
 
 ## 1. Intention
 
-Un hublot est une fenêtre ronde : on y voit le ciel, la mer et la ligne qui les sépare. Hublot montre à chacun **ce qui vient** (au-dessus de l'horizon) et **ce qu'il a déjà construit** (en dessous). L'interface est claire, calme et précise, presque silencieuse. Un seul élément porte toute l'audace visuelle : **le cercle traversé par une ligne d'horizon**. Il habite le logo (une bulle de dialogue ouverte sur l'horizon), il incarne le recruteur pendant l'entretien (le hublot vivant, puis l'orbe, dont le trait devient l'onde de la voix) et il sert de jauge sur l'écran des résultats.
+Un hublot est une fenêtre ronde : on y voit le ciel, la mer et la ligne qui les sépare. Hublot montre à chacun **ce qui vient** (au-dessus de l'horizon) et **ce qu'il a déjà construit** (en dessous). L'interface est claire, calme et précise, presque silencieuse. Un seul élément porte toute l'audace visuelle : **le cercle traversé par une ligne d'horizon**. Il habite le logo (une bulle de dialogue ouverte sur l'horizon), il incarne Hublot et le recruteur pendant l'entretien (l'orbe, « L'Aube » : un soleil à l'horizon qui monte avec la voix) et il sert de jauge sur l'écran des résultats.
 
 Le public : des étudiants, des personnes en recherche, en poste ou en reconversion, souvent sous tension avant un entretien. L'interface doit rassurer par sa clarté, jamais impressionner par sa décoration.
 
@@ -26,7 +26,7 @@ Le public : des étudiants, des personnes en recherche, en poste ou en reconvers
 | `--sky` (Ciel) | `#E4EEF1` | Zones teintées (« au-dessus de l'horizon »), panneaux | fond |
 | `--paper` (Papier) | `#FFFFFF` | Surfaces de contenu | fond |
 | `--foam` (Écume) | `#F4F7F7` | Fond de l'application derrière les surfaces | fond |
-| `--cire` (Ciré) | `#FFC933` | **La lumière** : soleil du hublot et du logo, repère de navigation actif, étincelles de la réussite de l'orbe, mise en avant | jamais en texte sur clair (1,5:1) ; texte Encre dessus 9,8:1 |
+| `--cire` (Ciré) | `#FFC933` | **La lumière** : soleil du hublot et du logo, soleil, reflet et lumière de l'orbe, repère de navigation actif, mise en avant | jamais en texte sur clair (1,5:1) ; texte Encre dessus 9,8:1 |
 | `--cire-ink` | `#8A5A00` | Texte d'avertissement (clé Gemini manquante, relance en retard) | 5,9:1 |
 | `--port` (Bâbord) | `#B13A2B` | Erreurs, statut « Sans suite » | 6:1 |
 | `--starboard` (Tribord) | `#1E7A55` | Succès, offre, acceptée | 5,3:1 |
@@ -45,6 +45,8 @@ Rouge Bâbord et vert Tribord reprennent les marques latérales du balisage mari
 | `--night-raised` | `#163246` | Panneaux et commandes |
 | `--night-text` | `#E8F0F2` | Texte (13,6:1) |
 | `--night-muted` | `#9DB4C0` | Texte secondaire (7,3:1) |
+| `--night-sea` | `#A9DCEF` | Traits de l'orbe : cadre, eau, coche (10,6:1) |
+| `--night-port` | `#FF8A7A` | Soleil de l'orbe en cas d'erreur (6,9:1) |
 | `--cire` | `#FFC933` | Focus, enregistrement en cours, minuteur (10,2:1) |
 
 La salle d'entretien garde ces couleurs dans les deux thèmes de l'interface.
@@ -92,7 +94,7 @@ Le sombre impose des **jetons de rôle** : ce qui se pose sur une couleur pleine
 
 Règles propres au sombre :
 
-- **La marque ne change pas de couleur.** Le logo et l'orbe lisent les couleurs fixes `--brand-sky`, `--brand-sun`, `--brand-sea`, `--brand-sea-deep` et `--brand-glint`. Seul le cadre du logo suit l'Encre, donc devient clair, comme `assets/logo-on-dark.svg`. L'orbe reste du bleu Large `#1B5E7B` partout, salle d'entretien comprise.
+- **La marque ne change pas de couleur.** Le logo et l'orbe lisent les couleurs fixes `--brand-sky`, `--brand-sun`, `--brand-sea`, `--brand-sea-deep` et `--brand-glint`. Seul le cadre du logo suit l'Encre, donc devient clair, comme `assets/logo-on-dark.svg`. L'orbe garde partout son soleil Ciré ; ses traits fins, qui disparaîtraient sur un fond sombre, passent du Large au bleu clair de la nuit (`--night-sea`), salle d'entretien comprise.
 - **L'accueil descend sur l'Écume** au lieu du Papier : la bande de la salle d'entretien, plus claire, s'en détache, comme dans l'application.
 - **Le hublot** garde ses heures du jour : la scène est une fenêtre sur dehors, pas une surface de l'interface. Son cadre suit l'Encre.
 - **Le Ciré n'est pas éclairci** : il est déjà la lumière. Il reste rare, un par écran au maximum.
@@ -158,20 +160,21 @@ Alignement à gauche partout (texte en drapeau). Seule la salle d'entretien et l
 │ ◐ Hublot      │  Bonjour Alex.                                   │
 │               │  Votre cap : développeur backend, à Lyon.        │
 │ Aujourd'hui   │                                                  │
-│               │  À venir                                         │
-│ Chercher      │   Relances à faire        Prochains entretiens   │
-│  Candidatures │                                                  │
+│               │  Priorités du jour (?)                           │
+│ Chercher      │   Préparez votre entretien…       ( M'entraîner )│
+│  Candidatures │  Ensuite                                         │
 │ Décrocher     │ ─────────────────── horizon ──────────────────── │
 │  Entretiens   │                                                  │
 │ Évoluer       │  Votre parcours                                  │
 │  Journal      │   Candidatures par statut   Dernier score  (◐72) │
 │  Mémoire      │                                                  │
+│  Compétences  │                                                  │
 │               │                                                  │
 │ Paramètres    │                                                  │
 └───────────────┴──────────────────────────────────────────────────┘
 ```
 
-- La navigation est **groupée par les trois temps du produit** : Chercher (Candidatures), Décrocher (Entretiens), Évoluer (Journal de bord, Mémoire de carrière). Les groupes portent une information réelle : ils ne servent pas de décor.
+- La navigation est **groupée par les trois temps du produit** : Chercher (Candidatures), Décrocher (Entretiens), Évoluer (Journal de bord, Mémoire de carrière, Compétences). Les groupes portent une information réelle : ils ne servent pas de décor.
 - L'élément actif est marqué par un trait Ciré à gauche, comme un feu de position.
 - Sous 1024 px, le menu devient une barre supérieure avec un panneau de navigation ; à 360 px, tout tient sur une colonne.
 - Contenu : largeur maximale de 1120 px, marges de `--space-7`, ramenées à `--space-4` sur mobile.
@@ -186,13 +189,13 @@ Hublot répond aux questions de la personne, à côté de la page qu'elle regard
 - **En-tête** : l'orbe (`tone="day"`, 40 px) suit l'échange : `thinking` jusqu'au premier mot, `speaking` pendant que la réponse s'écrit (le niveau suit le débit du texte), `done` à la fin, `error` en cas d'échec. Commandes en instruments ronds : mes conversations, nouvelle conversation, replier.
 - **Bande de contexte** sur Écume : « Hublot voit cette page : Candidatures. Vos notes privées restent hors de sa vue. » La personne sait toujours ce que Hublot lit.
 - **Conversation** : Hublot parle en Spectral, sans bulle ; la personne écrit en Atkinson sur un bloc Ciel aligné à droite. Pas de curseur clignotant : l'orbe porte le mouvement. L'état est annoncé en texte (`role="status"`), réponse complète comprise.
-- **Mouvement** : voir « Le mouvement de Hublot » (section 7) : la fenêtre et la colonne naissent de l'orbe, une orbe de 56 px suit l'échange dans la conversation, l'accueil s'anime une fois par ouverture.
+- **Mouvement** : voir « Le mouvement de Hublot » (section 7) : la fenêtre et la colonne s'ouvrent à l'horizon de l'orbe, une orbe de 56 px suit l'échange dans la conversation, l'accueil s'anime une fois par ouverture.
 - **Sans clé Gemini** : la zone d'écriture laisse place à « Ajouter ma clé Gemini ».
 - **Historique** : les conversations sont gardées sur le compte, listées de la plus récente à la plus ancienne, supprimables une à une ; elles partent avec l'export et disparaissent avec le compte.
 
 ### L'horizon comme structure
 
-Sur le tableau de bord, un seul filet horizontal (l'horizon) sépare **ce qui vient** (relances, entretiens à venir, invitation à noter sa semaine) de **ce qui est acquis** (candidatures par statut, scores, mémoire de carrière). Ce filet est le seul séparateur appuyé de l'écran.
+Sur le tableau de bord, un seul filet horizontal (l'horizon) sépare **ce qui vient** (priorités du jour, entretiens et relances, invitation à noter sa semaine) de **ce qui est acquis** (candidatures par statut, scores, mémoire de carrière). Ce filet est le seul séparateur appuyé de l'écran.
 
 ### Salle d'entretien
 
@@ -201,10 +204,11 @@ Sur le tableau de bord, un seul filet horizontal (l'horizon) sépare **ce qui vi
 │ Arrêter l'entretien               Question 3 sur 6     01:12 │
 │                                                               │
 │                         ╭───────╮                             │
-│                       ╭╯  ╭───╮  ╰╮  ← l'orbe du recruteur :  │
-│                       │ ~~│~~~│~~ │    le trait devient       │
-│                       ╰╮  ╰───╯  ╭╯    l'onde de la voix      │
-│                     ╰─(Micro ouvert)─╯  ← étiquette           │
+│                        ╱         ╲    ← l'orbe du recruteur : │
+│                       │     ●     │     le soleil monte avec  │
+│                       ╘═══════════╛     la voix, l'horizon    │
+│                         ─────────       suit le micro         │
+│                        Micro ouvert   ← étape, en italique    │
 │                   Claire, chargée de recrutement              │
 │                        Claire vous écoute                     │
 │                                                               │
@@ -241,6 +245,117 @@ Le cadre du hublot se remplit en arc (de 0 à 100), le score s'affiche au centre
 
 Hublot n'héberge pas d'IA : chacun crée sa clé Gemini. Le guide est un vrai parcours, donc des étapes numérotées (ouvrir Google AI Studio, créer la clé, la coller), reliées par un filet vertical comme une route sur une carte marine. L'étape en cours porte la lumière Ciré cerclée d'Encre, comme le repère actif de la navigation ; une étape faite passe au Large avec une coche. Le parcours avance avec ce que fait la personne (ouvrir le lien, coller une clé), sans bouton « Suivant ». Une fois la clé enregistrée, le guide laisse place à un panneau Ciel sobre : la fin de la clé, « Remplacer ma clé », « Supprimer ma clé ». Partout ailleurs, une action IA sans clé mène à « Ajouter ma clé Gemini ».
 
+### L'import du CV (`<CvImport>`)
+
+Une surface Ciel, une feuille, une phrase, un bouton. La disposition ne bouge pas d'un état à l'autre. La feuille est un CV traversé par la ligne d'horizon, la mer en dessous, comme le hublot. Pendant la lecture, **la mer monte et descend** ; une fois le CV lu, elle s'est retirée. C'est le seul mouvement, et il répond à un geste.
+
+- **Ni pointillés ni nuage** : la phrase dit qu'on peut déposer un fichier, et la surface se cerne de Large quand il la survole.
+- **Un seul bouton**, qui change de rôle et garde le focus : « Choisir mon CV », « Annuler », « Choisir un autre CV », ou « Ajouter ma clé Gemini » quand elle manque.
+- **Le résultat** est la seule phrase en Encre grasse : « 3 expériences, 2 formations et 8 compétences ajoutées. »
+- Mouvement réduit : l'horizon reste immobile, la phrase annonce l'état (`role="status"`).
+
+### L'infobulle « ? » (`<InfoTip>`)
+
+L'écran dit l'essentiel en une phrase ; l'explication attend derrière un « ? ». Le bouton est un instrument, donc un cercle, cerclé de `--control`. Il ouvre une bulle pleine (`--solid`), celle du logo : c'est Hublot qui explique. Sa pointe arrondie désigne le bouton.
+
+- **À la souris**, elle s'ouvre au survol ; un clic la fixe. **Au clavier et au toucher**, le bouton l'ouvre et la referme. Échap la referme sans fermer le panneau latéral qui la contient.
+- **Placée** sous le bouton, au-dessus s'il n'y a pas la place, toujours entière à l'écran, jamais coupée par un panneau ou un tableau.
+- **Annoncée** à l'ouverture. Son nom dit ce qu'elle explique : « Aide : Le suivi des compétences ».
+- **Emplacements prévus** : `info` de `PageHeader`, de `Field`, de `Switch` et de `Drawer`, ou juste après un titre de section.
+
+### Les priorités du jour (`<Priorities>`)
+
+Sur le Ciel, en tête du tableau de bord, Hublot dit quoi faire maintenant : trois phrases en Spectral au plus, sans numéro, icône ni carte.
+
+- **Une phrase, une raison, un bouton.** La raison tient en une ligne d'Atkinson (« 2ᵉ tour, technique, dans 3 jours »). Seule la première action a un bouton plein : c'est par là qu'on commence.
+- **Rien d'urgent** se dit en une phrase : « Rien d'urgent aujourd'hui. »
+- **« Ensuite »** reste plus discret, sans fond ni carte, et ne répète rien de ce qui est dit au-dessus. S'il n'y a rien, la partie n'existe pas.
+- **En poste**, la question du journal de bord suit les priorités, sur le même Ciel.
+
+### Le suivi des compétences
+
+La page reprend l'horizon du tableau de bord : ce qui vient au-dessus, ce qui est acquis en dessous.
+
+- **Une seule réponse en tête**, dans la voix de Hublot : « À travailler d'abord : Kubernetes », sa raison en une phrase, trois gestes. Dans le hublot, **le soleil se lève** à mesure que les étapes du plan sont cochées. C'est le seul Ciré de la page.
+- **Le plan est une route** : des repères ronds, qui sont les cases à cocher, reliés par un filet. Seule l'étape en cours montre son détail.
+- **Une étiquette pleine est acquise, une étiquette cerclée reste à remplir**, sur cette page comme dans l'analyse d'une annonce. La précision (« un plus », « en cours ») est toujours écrite.
+- **Cinq lignes, le reste à la demande.** La barre donne la part des annonces qui demandent la compétence, en Large celles qui l'exigent ; le texte voisin dit la même chose.
+
+### S'entraîner sur une compétence
+
+Le même petit hublot suit la compétence partout : dans le bilan qui la note, puis à côté de son nom dans le suivi.
+
+- **La compétence d'abord.** Qui vient de « M'entraîner » la trouve en tête de la préparation, déjà choisie. Pour les autres, le choix reste discret, après le type d'entretien, et n'existe pas sans compétence dans le suivi.
+- **Des puces, trois au plus** : celles à développer d'emblée, les acquises derrière « 7 de plus ».
+- **Un seul geste par ligne du bilan** : « Marquer acquise » à partir de 70, « M'entraîner encore » en dessous.
+- **La salle ne change pas.** L'accueil dit une fois ce qui est « au programme ».
+
+### Hublot au travail (`<AtWork>`)
+
+Quand Hublot travaille sans qu'on le lui demande, il le dit une fois, là où la personne regarde : le trait qui s'écrit, puis « Hublot lit cette annonce… ». Dans la coque, une ligne au bas du rail (sur téléphone, le trait seul, avec son « ? ») mène au réglage. Rien ne s'affiche quand il n'a rien à faire, et l'arrivée du résultat ne déplace jamais le focus.
+
+### Les filtres des candidatures (`<FilterPanel>`)
+
+Un critère par ligne, son nom à gauche et ses choix à la suite, comme un registre. **Seules les lignes qui départagent les candidatures de la personne s'affichent** : le panneau est court avec trois candidatures, complet avec trois cents.
+
+- **Des puces** (stade) pour les choix qui s'ajoutent, chacune avec son nombre ; **un contrôle segmenté** pour ceux qui s'excluent. La forme dit la règle. Un choix sans candidature s'efface mais garde sa place.
+- **Au repos, rien de plus** que la recherche et le bouton « Filtres ». Un filtre actif ajoute une seule ligne : le nombre de candidatures, une étiquette Ciel par filtre à retirer d'un clic, « Tout effacer » et « Enregistrer ces filtres ».
+- **Les filtres enregistrés** sont des vues nommées, à un clic. Celle qui est appliquée passe à l'Encre, comme une puce cochée.
+- **Dans le tableau**, une colonne écartée par le filtre de statut reste en place (« Hors de vos filtres ») : on peut toujours y déposer une carte.
+- **Sur téléphone**, le panneau devient un panneau latéral dont le bouton dit ce qu'il va montrer : « Voir 12 candidatures ».
+
+### Le niveau (`<ScoreLevel>`)
+
+Une note sur 100 : un hublot de 20 px où la mer monte avec elle, suivi du nombre. Une colonne se lit d'un coup d'œil, sans couleur de jugement (ni rouge ni vert). Il dit la compatibilité d'une candidature, et la dernière note d'une compétence. En grand (44 px), un trait marque **la plus haute mer** : la meilleure note, quand la dernière est plus basse.
+
+### La comparaison de deux annonces
+
+Une seule grille pour toute la page : l'intitulé, une annonce, l'autre. **Là où les deux annonces disent la même chose, les deux colonnes n'en font plus qu'une**, en retrait et en dessous. Ce qui les sépare reste en tête, en gras, face à face. Ni cartes, ni « VS », ni couleur de jugement.
+
+- **Le soleil se lève du côté que Hublot conseille.** Le trait sous les noms est l'horizon, le seul trait appuyé de la page. Un demi-soleil s'y lève une fois (`--dur-signature`), avec « Conseil de Hublot » écrit à côté. C'est le seul Ciré de la page. Si rien ne se détache, ou si l'avis est périmé, il ne se lève pas ; sa place est réservée, son lever ne déplace rien.
+- **L'avis suit les mêmes colonnes** : chaque critère se range sous l'annonce qu'il avantage, ceux qui ne tranchent pas occupent les deux.
+- **Le nom de l'entreprise est la liste déroulante** qui en choisit une autre. Il peut tenir sur deux lignes au lieu d'être coupé.
+- **Au téléphone**, l'intitulé passe au-dessus et les deux valeurs restent face à face.
+
+### Le bilan de la recherche (`<Review>`)
+
+La réponse d'abord, dans la voix de Hublot, sur le Ciel : « Ce qui marche le mieux : la recommandation. » Sa raison et cinq nombres en dessous, sans carte ni flèche de tendance.
+
+- **Une barre par groupe, toutes sur la même échelle, de 0 à 100 %.** Un trait d'Encre marque le taux de l'ensemble : on lit d'un coup d'œil ce qui passe devant.
+- **Seul le groupe de la conclusion est en Large**, les autres en `--control`. Si rien ne se détache, aucune barre ne se détache non plus. Le taux et les nombres sont toujours écrits à côté.
+- **Ce qui ne se compare pas ne s'affiche pas.** Les groupes trop petits tiennent en une ligne, sans taux.
+- **Trop peu de candidatures** : une phrase dit combien il en manque, au lieu d'une page de zéros.
+
+### L'horizon d'une nouvelle candidature (`<OfferReader>`)
+
+Au-dessus de l'horizon, l'annonce telle qu'elle est (Ciel) ; en dessous, la candidature (Papier). L'orbe est posée sur la ligne, et son eau la prolonge. Elle réfléchit pendant la lecture, puis pose sa coche, et les champs s'éclairent (voir « Le surligneur »). À côté, Hublot dit une seule phrase, en Spectral :
+
+| Moment | Orbe | Phrase |
+|---|---|---|
+| Rien n'est collé | `idle` | « Collez l'annonce, Hublot remplit la suite. » |
+| Lecture | `thinking` | « Hublot lit l'annonce… » |
+| Champs remplis | `done` | « 5 champs remplis. Relisez-les avant d'enregistrer. » |
+| Texte pas encore lu | `idle` | « Hublot peut la lire. », avec « Remplir le formulaire » |
+| Échec | `error` | l'erreur et « Réessayer », puis « Vous pouvez aussi remplir à la main. » |
+
+- **Le champ prend le focus** à l'ouverture : il n'y a plus qu'à coller. La phrase garde sa hauteur d'un moment à l'autre, pour que les champs ne bougent pas.
+- **Sans clé Gemini**, la bande n'existe pas : le formulaire commence par l'entreprise et le poste.
+
+### Le surligneur (`filled` de `<Field>`)
+
+Quand Hublot remplit un champ à la place de la personne, il le surligne en Ciré doux, comme on surligne une annonce sur papier. C'est la mise en avant de l'écran : tout ce qui est surligné est à relire.
+
+- **Le trait** se pose de gauche à droite, une seule fois (`--dur-panel`). Le pictogramme de l'IA, à côté du libellé, dit la même chose sans la couleur ; un lecteur d'écran entend « Rempli par Hublot ».
+- **Il s'efface** dès que la personne modifie la valeur : elle est à elle, et Hublot n'y touche plus. Un champ déjà rempli à la main n'est jamais remplacé.
+
+### Les messages (`<Messages>`)
+
+Un registre de trois lignes : la lettre, la relance, le remerciement. Celui qui a du sens maintenant passe en tête, sur le Ciel de ce qui vient, et Hublot dit pourquoi en Spectral : « Relance prévue hier : c'est le moment d'écrire. » Sans raison d'écrire, aucune ligne n'est mise en avant.
+
+- **On écrit sur la lettre.** Le message s'ouvre comme une feuille, en Spectral : c'est la voix de la personne. L'objet et le corps se corrigent sur place, et la feuille grandit avec le texte ; rien ne défile à l'intérieur. Elle est déjà là, vierge, pendant que Hublot écrit.
+- **Le bouton dit ce qui va se passer** : « Copier » devient « Copié », « Ouvrir dans ma messagerie » devient « Copier et ouvrir ma messagerie » quand le texte est trop long pour un lien.
+- **L'état se lit dans le panneau** (« Enregistré », « Copié »), jamais dans une notification, qui passerait derrière lui.
+
 ### Le logo, « La bulle »
 
 Une bulle de dialogue ronde, cerclée d'Encre, avec une petite queue arrondie en bas à gauche. Dans la bulle : un ciel Ciel, un soleil Ciré plus qu'à moitié levé sur un horizon droit, une mer en deux tons (Large, et un croissant Large profond à gauche qui donne la profondeur) et un reflet Papier allongé sous l'horizon, à droite. Le soleil levant dit « la suite de votre carrière », la bulle dit « on en parle » : Hublot est un lieu où l'on s'entraîne à parler.
@@ -252,22 +367,22 @@ Une bulle de dialogue ronde, cerclée d'Encre, avec une petite queue arrondie en
 
 ### L'orbe (`<Orb>`)
 
-Le compagnon animé de Hublot, inspiré de celui de Claude Duet sans le copier : un **rond bleu** (Large), organique et légèrement irrégulier, qui respire, posé sur un disque à peine visible et traversé d'un **trait clair** épais, aux bouts ronds, qui semble tracé au feutre. Ce trait est l'horizon de Hublot.
+Le compagnon animé de Hublot s'appelle **L'Aube** : la scène du hublot réduite à quelques traits. Un **cadre** rond fin comme un cheveu, posé sur l'eau ; un petit **soleil** Ciré à l'horizon ; son **reflet**, des lignes d'eau de plus en plus courtes ; et une **lumière** dorée qui court le long du cadre, comme sur une bague. Aucun aplat, aucun disque derrière : le fond de la page fait le ciel et la mer.
 
-| État | Le trait | La forme |
+| État | Le ciel (cadre, soleil, lumière) | L'eau |
 |---|---|---|
-| `idle` | une onde douce qui dérive | respire |
-| `speaking` | une onde plus serrée et plus ample, pilotée par le niveau de la voix | gonfle un peu avec la voix |
-| `listening` | un horizon calme, dont seul le centre ondule avec le micro | se fait plus petite |
-| `thinking` | des boucles cursives qui défilent (ou un anneau en orbite, selon la variante) | ondule, ou se dédouble en deux ronds qui se recollent |
-| `done` | une coche se dessine ; de petits traits Ciré rayonnent puis disparaissent | gonfle un instant |
-| `error` | retombe aux deux bouts, sans brutalité | fait « non » doucement, une fois, et rapetisse |
+| `idle` | le soleil flotte à moitié levé, la lumière repose en haut à droite | une houle lente, à peine visible |
+| `speaking` | le soleil monte et grandit avec la voix, la lumière s'étend | les lignes s'élargissent et se dorent, la voix les descend une à une |
+| `listening` | l'horizon entier monte avec le micro, la lumière passe tout en haut | le reflet s'élargit avec la voix |
+| `thinking` | le soleil est bas, la lumière fait le tour du cadre | chaque ligne s'éclaire quand la lumière passe à sa hauteur |
+| `done` | l'eau se retire, le cadre se ferme en or, une coche fine se dessine sous le soleil | absente |
+| `error` | le soleil rougit (Bâbord) et s'enfonce, la lumière s'éteint | un reflet court et brisé |
 
-- **Fonds** : `tone="night"` (salle d'entretien) : trait Texte de nuit partout ; `tone="day"` (la coque, Hublot l'assistant) : trait Encre hors de la forme et Papier sur la forme. En thème sombre, l'Encre est claire, et le trait posé sur la forme prend le Texte de nuit. La forme lit `--brand-sea` : elle ne change jamais de couleur. Les couleurs passent par des variables CSS (`--orb-blob`, `--orb-stroke`, `--orb-stroke-inside`, `--orb-disc`, `--orb-spark`).
-- **Le Ciré** n'apparaît que dans les étincelles de la réussite.
-- **Variantes** : `wave` (« Onde », la base), `loops` (« Boucles », la plus proche de Duet), `orbit` (« Orbite »), `horizon` (« Horizon », une proposition : un soleil posé sur un horizon large, qui glisse en réfléchissant et se lève à la réussite), `hello` (« Bonjour », l'accueil de Hublot : à son apparition, la forme gonfle, le trait se dessine puis salue). Une variante ne redéfinit que les états qui changent.
+- **Humeurs de l'orbe repliée** : `folded` (le soleil dort sur l'horizon), `awake` (survol et focus : il se lève), `ready` (une réponse attend : la lumière bat sur le cadre et le reflet s'allume). Elles ne servent qu'au bouton de Hublot.
+- **Fonds** : `tone="day"` (la coque) : traits Large, soleil Ciré ; entre les deux, le cadre passe par le blanc, car mélangés ils donneraient un olive hors palette. `tone="night"` (salle d'entretien) et la coque en thème sombre : traits `--night-sea`, soleil qui luit un peu. Les couleurs passent par des variables CSS : `--orb-line`, `--orb-sun`, `--orb-warn`.
+- **Variantes** (`motion/orb/variants.ts`) : `hublot` (l'assistant), `hello` (« Bonjour », son accueil : la lumière dessine le cadre, puis le soleil sort de l'eau), et une par heure du jour pour les recruteurs. Une variante ne redessine rien : elle règle la hauteur du soleil, la place de la lumière sur le cadre, l'allure et la houle.
 - **Accessibilité** : l'orbe est décorative (`aria-hidden`) ; l'appelant annonce l'état en texte dans une région `aria-live`, comme pour le hublot. Avec `prefers-reduced-motion`, chaque état a une pose fixe et lisible.
-- **Taille** : de 24 px à plusieurs centaines ; le trait garde au moins 1,75 px à l'écran.
+- **Taille** : de 16 px à plusieurs centaines. Plus l'orbe est grande, plus le trait est fin ; il garde au moins 1,15 px à l'écran, et le reflet perd des lignes quand la place manque (7, 5, 3 ou 2). `fit="tight"` : le cadre remplit la boîte (bouton, en-tête, conversation) ; `fit="stage"` : de l'air autour, pour la salle.
 
 Le Studio (`/studio`, en développement seulement) montre chaque variante dans chaque état, avec des commandes.
 
@@ -275,7 +390,7 @@ Le Studio (`/studio`, en développement seulement) montre chaque variante dans c
 
 L'orbe incarne le recruteur, sur fond Nuit, à la place du hublot. Son état suit le vrai déroulé de la salle (`roomOrbView`, dans `features/interviews/room/roomOrb.ts`) :
 
-| Étape de la salle | État de l'orbe | Étiquette en pastille | Annonce (`aria-live`) |
+| Étape de la salle | État de l'orbe | Ligne sous l'orbe | Annonce (`aria-live`) |
 |---|---|---|---|
 | Accueil, réécoute de sa réponse | `idle` | aucune | aucune à l'accueil ; « Réécoutez votre réponse… » |
 | La question est lue | `speaking`, niveau de la voix | aucune (les sous-titres parlent) | « Claire parle » |
@@ -284,27 +399,22 @@ L'orbe incarne le recruteur, sur fond Nuit, à la place du hublot. Son état sui
 | Envoi de la réponse | `thinking` | « Lecture de votre réponse » | « Claire réfléchit… » |
 | Envoi en échec | `error` | « Réponse non envoyée » | message d'erreur (`role="alert"`) |
 | Délibération | `thinking` | « Bilan en préparation » | « Claire délibère… » |
-| Bilan prêt | `done` (coche, étincelles), 1,3 s avant les résultats | « Bilan prêt » | « Votre bilan est prêt. » |
+| Bilan prêt | `done` (cadre fermé, coche), 1,3 s avant les résultats | « Bilan prêt » | « Votre bilan est prêt. » |
 
-- **L'étiquette en pastille** (comme le « Thinking it through » de Claude Duet) : deux ou trois mots, posés sur le bas du disque, fond `--night-line`, texte Texte de nuit. Elle complète l'annonce sans la répéter (« Micro ouvert » rappelle que le micro écoute). Elle est décorative (`aria-hidden`) : la phrase complète reste dans la région `aria-live`. Elle apparaît et s'efface en fondu (`--dur-panel`), et garde son texte le temps de disparaître.
+- **La ligne sous l'orbe** : deux ou trois mots en Spectral italique, Texte de nuit, sans fond ni contour. Elle complète l'annonce sans la répéter (« Micro ouvert » rappelle que le micro écoute). Elle est décorative (`aria-hidden`) : la phrase complète reste dans la région `aria-live`. Elle apparaît et s'efface en fondu (`--dur-panel`), et garde son texte le temps de disparaître.
 - **La voix du recruteur** : avec l'audio du backend, le niveau est mesuré (analyseur Web Audio). La synthèse vocale du navigateur ne donne aucun signal : l'orbe suit alors une voix simulée réaliste (`createSpeechEnvelope`), dont le débit est propre à chaque recruteur.
-- **Un recruteur, une heure, un tempérament.** Toutes les orbes restent du même bleu, le Large `#1B5E7B` (pas de nuance hors palette). Chaque recruteur garde son heure du jour par sa façon de parler, d'écouter et de réfléchir (une variante d'orbe par heure, qui compose les variantes ci-dessous, avec son tempo), par le débit de sa voix simulée, et par la couleur de ses étincelles, le soleil de son heure (tableau « Les heures du hublot ») :
+- **Un recruteur, une heure, un tempérament.** Le cadre et l'eau sont les mêmes pour tous. L'heure du jour se lit comme sur une horloge : la hauteur du soleil, sa couleur (tableau « Les heures du hublot ») et la place de la lumière sur le cadre, de gauche le matin à droite le soir. Le caractère se lit dans l'allure et dans la houle, et dans le débit de la voix simulée :
 
-| Recruteur | Heure, variante | Tempérament | Parle | Écoute | Réfléchit | Terminé | Étincelles |
+| Recruteur | Heure, variante | Tempérament | Soleil | Lumière sur le cadre | Allure | Houle | Couleur du soleil |
 |---|---|---|---|---|---|---|---|
-| Claire, entretien RH | Matin, `morning` | accueillante | Onde | Écho (anneau) | Onde (écriture) | Écho (anneau bouclé) | `#FFC933` |
-| Thomas, entretien technique | Midi, `noon`, tempo 1,12 | précis | Corde | Point | Orbite | Orbite puis coche | `#FFE68A` |
-| Nadia, entretien mixte | Après-midi, `afternoon` | vive | Hélice | Boucles | Boucles (dédoublement) | spirale puis coche | `#FFD45C` |
-| Marc, entretien annuel | Fin de journée, `evening`, tempo 0,9 | posé | Onde | Écho | Comète | anneau puis coche | `#FFB547` |
-| Isabelle, négociation de salaire | Crépuscule, `dusk`, tempo 0,85 | mesurée | Corde | Point | Balance | Orbite puis coche | `#FF9F5A` |
+| Claire, entretien RH | Matin, `morning` | accueillante | se lève | à gauche | 1 | 1,15 | `#FFC933` |
+| Thomas, entretien technique | Midi, `noon` | précis | au plus haut | tout en haut | 1,15 | 0,25 | `#FFE68A` |
+| Nadia, entretien mixte | Après-midi, `afternoon` | vive | encore haut | en haut à droite | 1,35 | 1,6 | `#FFD45C` |
+| Marc, entretien annuel | Fin de journée, `evening` | posé | descend | à droite | 0,8 | 0,75 | `#FFB547` |
+| Isabelle, négociation de salaire | Crépuscule, `dusk` | mesurée | touche l'eau | à droite, presque à l'horizon | 0,7 | 0,55 | `#FF9F5A` |
 
-- **Les variantes de l'entretien** (une par fichier dans `motion/orb/variants/`), à côté de celles de l'orbe :
-  - parle : `cord` « Corde » (le trait vibre sur place, bouts fixes) et `helix` « Hélice » (le trait s'enroule autour de la forme et passe derrière elle) ;
-  - écoute : `echo` « Écho » (la forme se fait petite et le trait se referme en anneau qui se ride avec la voix, comme les rides du hublot) et `point` « Point » (la forme se réduit à un point posé sur un horizon large, et une petite boucle s'enroule à côté de lui avec la voix, comme l'écoute de Duet) ;
-  - réfléchit : `comet` « Comète » (un arc court tourne autour de la forme) et `balance` « Balance » (deux plateaux pèsent le pour et le contre : la délibération) ; `helix` se resserre comme un ressort ;
-  - terminé : `echo` dessine un anneau autour de la forme : la boucle est bouclée.
 - **Tailles** : l'orbe occupe `min(19rem, 40vh, 72vw)` dans la salle, 11rem pendant la délibération. Sur la page d'accueil, l'aperçu de la salle montre l'orbe de Thomas qui écoute une voix simulée (inerte, `aria-hidden`).
-- **Mouvement réduit** : chaque état garde sa pose fixe et l'étiquette apparaît sans fondu ; la coche « Bilan prêt » ne reste que 0,5 s.
+- **Mouvement réduit** : chaque état garde sa pose fixe et la ligne apparaît sans fondu ; la coche « Bilan prêt » ne reste que 0,5 s.
 
 ## 7. Mouvement
 
@@ -318,11 +428,11 @@ L'orbe incarne le recruteur, sur fond Nuit, à la place du hublot. Son état sui
 
 L'orbe est un personnage : elle bouge en continu, mais calmement, et ne compte pas comme une « séquence orchestrée ».
 
-- **Jamais de coupure.** D'un état à l'autre, le trait se transforme : la pose courante est figée, puis interpolée point à point vers la nouvelle (128 points par trait, toujours). Certaines transitions passent par une pose intermédiaire : le trait s'enroule en spirale ou en anneau, puis se déroule. Le trait se dessine et s'efface (portion visible du tracé), il ne clignote pas.
-- **Durées** : 0,55 à 0,9 s pour une métamorphose directe, 1,1 à 1,2 s avec une pose de passage ; courbe `easeInOutCubic`. La respiration de la forme dure environ 4 s.
-- **Le son** : le niveau (0 à 1) est lu à chaque image et lissé (montée en 40 ms, retombée en 160 ms), comme un VU-mètre.
+- **Jamais de coupure.** D'un état à l'autre, rien n'est figé : l'ancien état continue de bouger pendant que le nouveau se fond dans lui, même si les états s'enchaînent vite. Le ciel change d'abord, puis l'eau, ligne après ligne (0,25 s de la première à la dernière). La lumière rejoint sa place par le chemin le plus court.
+- **Durées** : 0,6 à 1,05 s selon l'état d'arrivée ; courbe douce aux deux bouts. Un tour de cadre pendant la réflexion prend 3,3 s à l'allure de Hublot.
+- **Le son** : le niveau (0 à 1) est lu à chaque image et lissé (montée en 40 ms, retombée en 160 ms), comme un VU-mètre. Chaque ligne d'eau l'entend un peu après celle du dessus : la voix descend le reflet.
 - **Économie** : une seule boucle `requestAnimationFrame` par orbe, arrêtée hors écran et quand l'onglet est caché ; aucun rendu React par image.
-- **Mouvement réduit** : aucune boucle ; une pose fixe par état (onde moyenne pour la parole, boucles ou forme dédoublée pour la réflexion, coche entière pour la réussite).
+- **Mouvement réduit** : aucune boucle ; une pose fixe par état (soleil levé pour la parole, lumière en haut à gauche pour la réflexion, coche entière pour la réussite).
 
 ### Les micro-interactions
 
@@ -332,9 +442,9 @@ Plusieurs variantes de chacune sont comparées dans le Studio ; l'application n'
 |---|---|---|
 | Chargement plein écran (`FullPageLoader`) | « Lever » : dans la bulle du logo, le soleil se couche derrière l'horizon puis se lève, son reflet le suit (2,6 s, en boucle) | C'est la promesse du logo (« la suite de votre carrière ») ; « Course » est plus bavarde, « Reflet » et « Respiration » trop discrètes pour dire « j'attends » |
 | Écran de démarrage (`index.html`) | Le même logo, à la même place ; il n'apparaît qu'après 200 ms et le soleil se lève une fois | Un chargement rapide ne montre rien ; un lent montre la marque au lieu d'une page blanche, puis le chargement prend la suite sans saut |
-| Boutons occupés, sections (`Spinner`) | Inchangé : l'anneau | À 16 px, le logo et le trait sont illisibles ; l'anneau est la convention que tout le monde lit |
-| Confirmation (toasts « Enregistré ») | « Coche et étincelles » : la coche se trace d'un geste, puis huit petits traits Ciré rayonnent et se résorbent (1 s) | Le même vocabulaire que la réussite de l'orbe ; « Soleil » met trop de Ciré, « Hublot » double le cercle du toast |
-| Erreur (toasts, Hublot) | « Hésitation » : le trait commence une onde, perd son élan, puis retombe aux deux bouts (1,4 s) | Aucune secousse : le mouvement dit « ça n'a pas marché » sans brusquer |
+| Boutons occupés, sections (`Spinner`) | Inchangé : l'anneau | À 16 px, le logo est illisible et l'orbe trop discrète ; l'anneau est la convention que tout le monde lit |
+| Confirmation (toasts « Enregistré ») | « Coche et étincelles » : la coche se trace d'un geste, puis huit petits traits Ciré rayonnent et se résorbent (1 s) | La même coche que la réussite de l'orbe ; « Soleil » met trop de Ciré, « Hublot » double le cercle du toast |
+| Erreur (toasts, Hublot) | « Le soleil s'enfonce » : le soleil de l'orbe rougit et passe sous l'eau | Aucune secousse : le mouvement dit « ça n'a pas marché » sans brusquer, avec le même dessin partout |
 | Révélation du score | « Compteur et éclat » | Le nombre et l'arc racontent la même chose ; l'éclat ne vient que pour un bon score |
 
 Mouvement réduit : la coche est entière, sans étincelles ; le soleil reste levé ; la jauge est remplie et le score affiché d'emblée.
@@ -343,19 +453,19 @@ Mouvement réduit : la coche est entière, sans étincelles ; le soleil reste le
 
 Les variantes sont listées dans `features/assistant/motionOptions.ts` et comparées dans le Studio ; l'application emploie `APP_MOTION`.
 
-- **Ouverture et fermeture : « Métamorphose ».** La fenêtre, le plein écran du téléphone et la colonne naissent de l'orbe : une découpe ronde grandit depuis elle (520 ms, `--ease-tide`), et l'orbe glisse jusqu'à sa place dans le panneau. La surface est opaque dès la première image : jamais de fondu qui laisse voir la page à travers. La fermeture rejoue l'ouverture à l'envers, plus vive, et rend la main à l'orbe repliée. « Tracé » (le trait dessine le contour), « Horizon » (une ligne s'ouvre) et « Marée » (une montée en fondu) restent dans le Studio ; « Marée » est le défaut corrigé.
-- **L'orbe repliée** respire à peine au repos (4,4 s), s'éveille au survol et au focus (son onde se resserre), suit l'échange même fenêtre fermée, et quand une réponse arrive fenêtre fermée, une pastille Ciré et une onde (deux fois) le signalent jusqu'à l'ouverture ; son nom le dit aussi (« sa réponse est prête »). Le contenu des pages lui réserve sa place en bas, zone sûre du téléphone comprise, et les toasts passent au-dessus d'elle.
-- **L'orbe de la conversation (56 px)**, au-dessus de la dernière réponse, comme chez Duet : assez grande pour que ses états se lisent. Elle réfléchit avec une étiquette en pastille (« Hublot réfléchit ») jusqu'au premier mot, parle pendant le flux, pose sa coche près du message, fait « non » en cas d'échec. Celle de l'en-tête suit le même état, en petit.
-- **Accueil** : une fois par ouverture demandée par la personne, l'orbe (variante « Bonjour ») gonfle, trace son trait et salue, puis la salutation apparaît, puis les questions, une à une (1,8 s en tout). C'est la seule séquence orchestrée du panneau ; la colonne déjà ouverte au chargement n'en joue pas, pour ne pas doubler celle de la page.
-- **Texte de la réponse** : chaque nouveau mot apparaît en fondu (280 ms) et un petit trait ondule au bout du texte pendant le flux, comme la plume qui l'écrit ; il disparaît à la fin.
+- **Ouverture et fermeture : « Horizon ».** Une ligne d'horizon se trace à la hauteur de l'orbe repliée, avec un éclat de Ciré là où elle se tenait, puis s'ouvre en fenêtre, vers le haut et vers le bas ; la fenêtre, le plein écran du téléphone et la colonne s'ouvrent de la même façon. La surface est opaque dès la première image : jamais de fondu qui laisse voir la page à travers. La fermeture rejoue l'ouverture à l'envers, plus vive, et rend la main à l'orbe repliée. « Métamorphose » (une découpe ronde), « Tracé » (le trait dessine le contour) et « Marée » (une montée en fondu) restent dans le Studio ; « Marée » est le défaut corrigé.
+- **L'orbe repliée** : son cadre se pose exactement sur le bord du bouton. Au repos, le soleil dort sur l'horizon et l'eau bouge à peine ; au survol et au focus, il se lève ; fenêtre fermée, elle suit l'échange. Quand une réponse arrive fenêtre fermée, la lumière bat sur le cadre et le reflet s'allume jusqu'à l'ouverture ; son nom le dit aussi (« sa réponse est prête »). Le contenu des pages lui réserve sa place en bas, zone sûre du téléphone comprise, et les toasts passent au-dessus d'elle.
+- **L'orbe de la conversation (56 px)**, au-dessus de la dernière réponse : assez grande pour que ses états se lisent. Pendant la réflexion, la lumière fait le tour du cadre, « Hublot réfléchit… » en italique à côté, jusqu'au premier mot ; puis l'orbe parle pendant le flux, pose sa coche près du message, et son soleil rougit en cas d'échec. Celle de l'en-tête suit le même état, en petit.
+- **Accueil** : une fois par ouverture demandée par la personne, la lumière dessine le cadre et le soleil sort de l'eau (variante « Bonjour »), puis la salutation apparaît, puis les questions, une à une (1,8 s en tout). C'est la seule séquence orchestrée du panneau ; la colonne déjà ouverte au chargement n'en joue pas, pour ne pas doubler celle de la page.
+- **Texte de la réponse** : chaque nouveau mot apparaît en fondu (280 ms) et une petite aube (22 px) suit le bout du texte pendant le flux, son soleil porté par les mots ; elle disparaît à la fin.
 - **Mouvement réduit** : aucune transition (le panneau apparaît d'un coup), accueil et mots affichés d'emblée, orbes en pose fixe.
 
 ### Le mouvement de l'entretien
 
 - **Un seul acteur.** Dans la salle, seule l'orbe bouge (et le vumètre pendant la réponse) : ni fondu sur les sous-titres, ni décor animé.
-- **Le passage de témoin** se lit dans le trait : il parle (onde, corde ou hélice), se calme quand c'est à vous, écoute (anneau, point ou boucle), réfléchit (écriture, orbite, comète ou balance), puis reprend la parole pour la question suivante, toujours sans coupure.
-- **Chaque question commence par une respiration** : le trait s'enroule en spirale, la forme l'avale et reste vide un instant, puis il se déroule en parole (1,3 s).
-- **La fin** : la réflexion de la délibération se pose en coche, avec les étincelles de l'heure du recruteur, puis les résultats s'ouvrent. C'est la seule pause imposée (1,3 s).
+- **Le passage de témoin** se lit dans l'orbe : le soleil monte quand le recruteur parle, se pose quand c'est à vous, l'horizon suit votre micro, la lumière fait le tour du cadre pendant la réflexion, puis le recruteur reprend la parole, toujours sans coupure.
+- **Chaque question commence par une respiration** : le soleil passe un instant sous l'horizon, puis se lève avec la voix (1,4 s).
+- **La fin** : la réflexion de la délibération se pose en coche, dans un cadre fermé à la couleur de l'heure du recruteur, puis les résultats s'ouvrent. C'est la seule pause imposée (1,3 s).
 
 ## 8. Écriture
 
@@ -363,6 +473,7 @@ Les variantes sont listées dans `features/assistant/motionOptions.ts` et compar
 - Un bouton dit exactement ce qu'il fait, et le message de confirmation reprend son verbe : « Enregistrer » produit « Enregistré ».
 - Les erreurs expliquent ce qui s'est passé et comment s'en sortir. Elles ne s'excusent pas et ne restent jamais vagues.
 - Un écran vide invite à agir : « Ajoutez votre première candidature ».
+- **Des textes courts, le détail dans l'infobulle.** Une introduction de page ou de section tient en une phrase, une aide de champ en une dizaine de mots. Ce qui demande plus (comment c'est calculé, ce qui part chez Google, d'où vient une donnée) va dans une infobulle de deux ou trois phrases. Une information nécessaire pour agir, ou une erreur, ne s'y cache jamais.
 - Le vocabulaire marin reste rare et utile : « Journal de bord », « Cap ». Rien d'autre.
 - Personnalisation sobre : le prénom, le cap, la progression (`trend`), écrits en phrases (« Votre cap : développeur backend, à Lyon. ») plutôt qu'en étiquettes.
 
@@ -371,6 +482,9 @@ Les variantes sont listées dans `features/assistant/motionOptions.ts` et compar
 - `application_status` : `wishlist` « À postuler », `applied` « Envoyée », `interview` « Entretien », `offer` « Offre », `rejected` « Sans suite », `accepted` « Acceptée ».
 - `situation` : `student` « En études », `job_seeking` « En recherche d'emploi », `employed` « En poste », `career_change` « En reconversion ». Ces formulations évitent l'accord en genre.
 - `experience_level` : `none` « Sans expérience », `junior` « Junior », `intermediate` « Intermédiaire », `senior` « Senior ».
+- `skill_status` : `to_learn` « À développer », `learning` « En cours », `acquired` « Acquise », `ignored` « Écartée ». `skill_importance` : `required` « Exigée », `nice_to_have` « Un plus ».
+- `certification_status` : `suggested` « Conseillée », `planned` « Prévue », `passed` « Obtenue », `dismissed` « Écartée ».
+- `message_kind` : `cover_letter` « Lettre de motivation », `follow_up` « Relance », `thank_you` « Remerciement ».
 - `mock_difficulty` : `easy` « Accessible », `standard` « Standard », `hard` « Exigeant ».
 
 Tous les libellés vivent dans `src/lib/labels.ts`, séparés de la logique.

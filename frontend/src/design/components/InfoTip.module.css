@@ -1,0 +1,115 @@
+.root {
+  display: inline-flex;
+  vertical-align: middle;
+}
+
+/* Un instrument, donc un cercle. La cible tactile déborde jusqu'à 44 px. */
+.button {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 1.375rem;
+  height: 1.375rem;
+  padding: 0;
+  border: 1.5px solid var(--control);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink-muted);
+  font-family: var(--font-instrument);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.button::after {
+  content: '';
+  position: absolute;
+  inset: -0.75rem;
+}
+
+.button:hover {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.button[aria-expanded='true'] {
+  border-color: var(--solid);
+  background: var(--solid);
+  color: var(--on-solid);
+}
+
+/* La bulle de Hublot : pleine, pour se détacher de toutes les surfaces. */
+.bubble {
+  position: fixed;
+  inset: auto;
+  z-index: 10;
+  width: max-content;
+  max-width: min(20rem, 100vw - 1.5rem);
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 0;
+  border-radius: var(--radius-surface);
+  background: var(--solid);
+  color: var(--on-solid);
+  box-shadow: var(--shadow-float);
+  overflow: visible;
+  font-family: var(--font-instrument);
+  font-size: var(--step--1);
+  font-style: normal;
+  font-weight: 400;
+  letter-spacing: normal;
+  line-height: 1.45;
+  text-align: left;
+  white-space: normal;
+  animation: speak var(--dur-quick) var(--ease-tide);
+}
+
+/* Remplit l'écart avec le bouton : la souris passe de l'un à l'autre. */
+.bubble::before {
+  content: '';
+  position: absolute;
+  inset: -0.75rem 0;
+  z-index: -1;
+}
+
+/* La pointe arrondie de la bulle du logo, tournée vers le bouton. */
+.bubble::after {
+  content: '';
+  position: absolute;
+  left: calc(var(--tail) - 0.4375rem);
+  width: 0.875rem;
+  height: 0.875rem;
+  background: var(--solid);
+  transform: rotate(45deg);
+  z-index: -1;
+}
+
+.bubble[data-side='below'] {
+  transform-origin: var(--tail) 0;
+}
+
+.bubble[data-side='below']::after {
+  top: -0.3125rem;
+  border-top-left-radius: 0.25rem;
+}
+
+.bubble[data-side='above'] {
+  transform-origin: var(--tail) 100%;
+}
+
+.bubble[data-side='above']::after {
+  bottom: -0.3125rem;
+  border-bottom-right-radius: 0.25rem;
+}
+
+.bubble a {
+  color: inherit;
+}
+
+@keyframes speak {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}

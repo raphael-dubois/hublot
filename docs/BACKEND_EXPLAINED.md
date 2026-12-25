@@ -64,9 +64,21 @@ Le backend est un **workspace Cargo** avec deux « crates » (paquets Rust) :
 | `migrations/0003_ai.sql` | Tables `ai_settings`, `ai_usage` (quota), `career_stories` (STAR). |
 | `migrations/0004_interviews.sql` | Tables `real_interviews`, `mock_interviews`, `mock_interview_turns`. |
 | `migrations/0005_own_key_only.sql` | Retire l'IA Hublot : les réglages `hublot` passent à `own_key`, et la table `ai_usage` (quota) est supprimée. |
+| `migrations/0008_application_filters.sql` | Colonnes calculées pour filtrer les candidatures (`search_text`, `score`, `offer_skills`) et table `saved_filters`. |
+| `migrations/0009_certifications.sql` | Tables `certifications`, `certification_sources` (le catalogue), `user_certifications`, `certification_advice`. |
+| `migrations/0010_offer_comparisons.sql` | Table `offer_comparisons` : l'avis de Hublot, une ligne par paire de candidatures. |
+| `migrations/0011_application_messages.sql` | Table `application_messages` : les messages prêts à envoyer. |
+| `migrations/0012_targeted_practice.sql` | Compétences visées par une simulation (`mock_interviews.focus_skills`), vides pour celles d'avant. |
 
 Les migrations sont **embarquées dans le binaire** et appliquées **automatiquement au démarrage** : rien à lancer
 à la main.
+
+### `crates/hublot-core/`, à côté du code
+
+| Fichier | Rôle |
+|---|---|
+| `data/*.csv` | Les certifications embarquées dans le binaire : le registre national et la liste mondiale de Hublot. |
+| `examples/refresh_certifications.rs` | Le petit outil qui régénère l'extrait du registre. |
 
 ### `crates/hublot-core/src/` — le métier
 
@@ -89,12 +101,21 @@ Les migrations sont **embarquées dans le binaire** et appliquées **automatique
 | `validate.rs` | Fonctions de nettoyage : texte obligatoire, longueur maximale, liste sans doublon, e-mail, URL, mois `AAAA-MM`. |
 | `user.rs` | `User` (sans jamais le hash), inscription, connexion, changement de mot de passe, confirmation de suppression. |
 | `profile.rs` | Profil professionnel (expériences, formation, emploi actuel). |
-| `application.rs` | Candidature, analyse IA (`MatchAnalysis`), création, PATCH, filtres et tris. |
+| `application.rs` | Candidature, analyse IA (`MatchAnalysis`), création et PATCH. |
+| `application_filter.rs` | Filtres et tris de la liste, et nombre de candidatures derrière chaque choix ([guide des conseils](ADVICE_EXPLAINED.md)). |
+| `application_message.rs` | Message prêt à envoyer : lettre de motivation, relance ou remerciement ([guide des conseils](ADVICE_EXPLAINED.md)). |
+| `saved_filter.rs` | Filtre enregistré sous un nom. |
+| `search_review.rs` | Bilan de la recherche : taux d'entretien par groupe, et la règle qui en met un en avant ([guide des conseils](ADVICE_EXPLAINED.md)). |
+| `offer_comparison.rs` | Avis sur deux candidatures, et la paire toujours rangée dans le même ordre ([guide des conseils](ADVICE_EXPLAINED.md)). |
 | `note.rs` | Note du journal de bord (dont `is_private`). |
 | `story.rs` | Histoire STAR de la mémoire de carrière. |
+| `similar.rs` | Candidatures semblables : reconnaître une annonce déjà suivie, malgré une autre écriture ([guide des conseils](ADVICE_EXPLAINED.md)). |
+| `skill.rs` | Compétences : la clé commune (`skill_key`), le suivi et le plan d'apprentissage ([guide des conseils](ADVICE_EXPLAINED.md)). |
+| `certification.rs` | Certifications : le catalogue, les choix de la personne, et l'empreinte qui dit si les conseils sont à refaire. |
 | `ai.rs` | Réglages IA renvoyés au frontend (fournisseur, fin de la clé, mode démo). |
 | `interview.rs` | Entretiens réels, simulations, tours, évaluation, progression. |
 | `dashboard.rs` | Forme de la réponse du tableau de bord. |
+| `priority.rs` | Priorités du jour : les règles qui choisissent et classent trois actions au plus ([guide des conseils](ADVICE_EXPLAINED.md)). |
 | `mod.rs` | `Page<T>` (`{ items, total }`) et la pagination (50 par défaut, 200 au plus). |
 
 **`repo/`** : l'accès à PostgreSQL, **une fonction par requête SQL**, toutes filtrées par `user_id`. Les écritures
@@ -106,6 +127,13 @@ qui peuvent agrandir un compte passent en plus par `storage.rs`, qui les annule 
 | `pg_types.rs` | Explique à SQLx comment lire et écrire nos énumérations stockées en `text`. |
 | `users.rs`, `sessions.rs`, `profiles.rs` | Comptes, sessions, profils. |
 | `applications.rs`, `notes.rs`, `stories.rs` | Candidatures, notes, mémoire de carrière. |
+| `similar.rs` | Candidatures qui semblent viser la même annonce, au plus cinq. |
+| `skills.rs` | Suivi des compétences : rassemble le profil, les réalisations, les annonces, les notes des simulations et les choix de la personne. |
+| `catalogue.rs`, `certifications.rs` | Le catalogue des certifications (commun à tous), et celles d'une personne. |
+| `saved_filters.rs` | Filtres enregistrés : 20 par compte, un seul par nom. |
+| `offer_comparisons.rs` | Avis sur deux candidatures. Savoir s'il est périmé se calcule à la lecture. |
+| `application_messages.rs` | Messages prêts à envoyer d'une candidature, versions précédentes comprises. |
+| `priorities.rs` | Ce qu'il faut lire pour choisir les priorités du jour : entretiens en attente, relances, candidatures à envoyer. |
 | `ai_settings.rs` | Réglages IA et clé Gemini chiffrée. |
 | `real_interviews.rs`, `mock_interviews.rs` | Entretiens réels et simulations (avec leurs tours). |
 | `storage.rs` | La place occupée par un compte : 10 Mo de texte au plus. Au-delà, créer ou allonger répond `409 CONFLICT` ; lire, raccourcir, supprimer et exporter reste possible. |
@@ -120,9 +148,37 @@ qui peuvent agrandir un compte passent en plus par `storage.rs`, qui les annule 
 | `context.rs` | Le **constructeur de contexte** : profil, offre, 8 histoires STAR les plus pertinentes, entretiens réels, axes d'amélioration, notes (jamais privées). |
 | `prompts.rs` + `prompts/fr/*.md`, `prompts/en/*.md` | Les **prompts système**, rédigés en Markdown lisible, avec un bloc de sécurité contre l'injection de prompt. |
 | `schema.rs` | Les schémas JSON que Gemini doit respecter. |
+| `cv_reading.rs` | La lecture d'un CV en PDF : la demande à Gemini et le nettoyage du profil proposé ([guide des conseils](ADVICE_EXPLAINED.md)). |
+| `structured.rs` | La demande générique « consigne, données, schéma » : ajouter une fonction IA ne touche plus ni au trait, ni à Gemini, ni au mode démo. |
+| `message_writing.rs`, `message_writing/demo.rs` | Lettre de motivation, relance et remerciement : ce que l'IA lit, et ce qu'on vérifie avant de garder le texte ; messages simulés du mode démo. |
+| `offer_reading.rs`, `offer_reading/demo.rs` | Lecture d'une annonce collée et vérification de la réponse ; lecture simulée du mode démo. |
+| `offer_comparison.rs`, `offer_comparison/demo.rs` | L'avis sur deux annonces, critère par critère ; avis simulé du mode démo. |
 | `service.rs` | Choix du fournisseur pour un utilisateur : sa clé Gemini, le mode démo, ou `409 AI_NOT_CONFIGURED`. |
+| `skill_plan.rs` | Le plan d'apprentissage d'une compétence, en 3 à 6 étapes ([guide des conseils](ADVICE_EXPLAINED.md)). |
 | `tasks.rs` | Les actions IA complètes : analyser une offre, extraire des histoires STAR. |
+| `certifications.rs` | Conseils de certifications, choisies dans le catalogue. |
 | `http.rs` | Client HTTPS partagé (rustls). |
+
+**`registry/`** : le catalogue des certifications, que le serveur tient à jour lui-même
+([guide des conseils](ADVICE_EXPLAINED.md), section 12).
+
+| Fichier | Rôle |
+|---|---|
+| `mod.rs` | La visite hebdomadaire du registre, et ce qui la fait renoncer. |
+| `lists.rs` | Les listes embarquées dans le binaire. |
+| `download.rs` | Le dernier export de data.gouv.fr : seulement en HTTPS, seulement ce site, taille bornée. |
+| `export.rs` | La lecture du zip, ligne par ligne. |
+| `shortlist.rs` | La présélection donnée à l'IA. |
+
+**`excel/`** : le fichier à montrer à un conseiller ([guide des conseils](ADVICE_EXPLAINED.md), section 13).
+
+| Fichier | Rôle |
+|---|---|
+| `mod.rs` | Rassemble les données, puis écrit le fichier en mémoire. |
+| `sheets.rs` | Le contenu des cinq feuilles. |
+| `table.rs` | Leur présentation commune, et ce qu'Excel accepte dans une case. |
+| `links.rs` | Les liens : seulement en `http(s)`, et sans double encodage. |
+| `labels.rs` | Les libellés français, les mêmes que dans l'interface. |
 
 **`interview/`** : les simulations d'entretien.
 
@@ -132,24 +188,25 @@ qui peuvent agrandir un compte passent en plus par `storage.rs`, qui les annule 
 | `personas.rs` | Les recruteurs fictifs (Claire, Thomas, Nadia, Marc, Isabelle) et leurs voix. |
 | `scoring.rs` | La grille fixe du contrat, le score global (moyenne) et le verdict. |
 | `wav.rs` | Vérification des fichiers WAV reçus et emballage en WAV de la voix produite par Gemini. |
-| `mod.rs` | Les limites du contrat (180 s, 10 Mio, 3 à 12 questions). |
+| `mod.rs` | Les limites du contrat (180 s, 10 Mio, 3 à 12 questions), et la compétence visée par chaque question ([guide des conseils](ADVICE_EXPLAINED.md)). |
 
 ### `crates/hublot-api/src/` — le serveur web
 
 | Fichier | Rôle |
 |---|---|
-| `main.rs` | Démarrage : lit la configuration, se connecte à la base (avec plusieurs essais), applique les migrations, écoute sur le port 8080, s'arrête proprement sur Ctrl+C. |
+| `main.rs` | Démarrage : lit la configuration, se connecte à la base (avec plusieurs essais), applique les migrations, écoute sur le port 8080, s'arrête proprement sur Ctrl+C. En production, lance aussi la mise à jour hebdomadaire des certifications. |
 | `lib.rs` | Expose les modules pour que les tests construisent l'application exactement comme `main.rs`. |
 | `config.rs` | Lit et vérifie les variables d'environnement. Refuse de démarrer en production sans `ENCRYPTION_KEY`. N'affiche jamais un secret dans les logs. |
 | `state.rs` | `AppState` : pool PostgreSQL, configuration, service IA, client LinkedIn, clé de signature des cookies. |
-| `startup.rs` | Connexion à la base avec nouvelles tentatives, puis migrations. |
+| `startup.rs` | Connexion à la base avec nouvelles tentatives, migrations, puis certifications embarquées. |
 | `error.rs` | Le **seul** endroit qui associe un code d'erreur à un statut HTTP, et produit `{ "error": { code, message, details } }`. |
-| `gate.rs` | La file d'attente devant les opérations coûteuses : deux calculs Argon2 et deux exports à la fois, les autres attendent leur tour (10 s au plus, puis `429 RATE_LIMITED`). |
+| `gate.rs` | La file d'attente devant les opérations coûteuses : deux calculs Argon2, deux exports (JSON ou Excel) et huit lectures de CV à la fois, les autres attendent leur tour (10 s au plus, puis `429 RATE_LIMITED`). |
+| `upload.rs` | Lit un fichier envoyé (réponse orale, CV) sans jamais l'écrire, et jusqu'au bout même s'il est trop lourd (piège 14). |
 | `extract.rs` | Extracteurs : `AuthUser` (session obligatoire), `JsonBody` (erreurs 422 qui nomment le champ), `QueryParams`, `ResourceId` (UUID invalide → 404). |
 | `session.rs` | Le cookie `hublot_session` (`HttpOnly`, `SameSite=Lax`, `Path=/`, `Secure` en production, 30 jours). |
 | `linkedin.rs` | Client OpenID Connect de LinkedIn (URL d'autorisation, échange du code, `id_token`, `userinfo`). |
-| `routes/mod.rs` | **La table de routage** : chaque URL du contrat et son handler ; limites de taille (1 Mo, 12 Mo pour l'audio), CORS, traces. |
-| `routes/*.rs` | Un fichier par groupe de routes : `system`, `auth`, `profile`, `account`, `linkedin`, `ai_settings`, `applications`, `notes`, `stories`, `real_interviews`, `mock_interviews`, `dashboard`, `stats`. |
+| `routes/mod.rs` | **La table de routage** : chaque URL du contrat et son handler ; limites de taille (1 Mo, 12 Mo pour l'audio, 6 Mo pour un CV), CORS, traces. |
+| `routes/*.rs` | Un fichier par groupe de routes : `system`, `auth`, `profile`, `profile_import`, `account`, `linkedin`, `ai_settings`, `applications`, `notes`, `stories`, `real_interviews`, `mock_interviews`, `dashboard`, `stats`, `skills`, `certifications`, `saved_filters`, `offer_reading`, `offer_comparison`, `application_messages`. |
 
 ### `crates/hublot-api/tests/` — les tests d'intégration
 
@@ -247,8 +304,8 @@ donc introuvable : `404 NOT_FOUND` (et pas `403`, pour ne même pas révéler qu
 ## 6. Le déroulé d'une simulation orale
 
 1. **Création** (`POST /api/mock-interviews`) : le backend choisit le personnage selon le type (Claire pour un
-   entretien RH…), calcule le **tour visé** (s'il y a déjà eu 2 entretiens réels pour cette candidature, on
-   prépare le tour 3), puis l'IA génère la question d'accueil avec tout le contexte. La question est lue par la
+   entretien RH…), calcule le **tour visé** (le prochain entretien réel prévu pour cette candidature ; sinon,
+   après 2 entretiens, le tour 3), puis l'IA génère la question d'accueil avec tout le contexte. La question est lue par la
    voix Gemini du personnage : Gemini renvoie du son brut (PCM), le backend ajoute un en-tête WAV et l'encode en
    base64.
 2. **Réponse** (`POST /api/mock-interviews/{id}/answer`, multipart) : le candidat répond à l'oral (fichier WAV
@@ -340,7 +397,7 @@ Claude, et la façon dont ils ont été corrigés.
 14. **Un `413` transformé en `502` par les proxys.** Dès qu'un audio dépassait 10 Mio, la route répondait `413`
     sans lire la fin de l'envoi. hyper fermait alors la connexion pendant que le client écrivait encore. En appel
     direct, le navigateur recevait bien le `413`. À travers le proxy Vite, comme derrière nginx ou cloudflared, il
-    recevait un `502` vide (`write EPIPE` côté proxy). Correction : `read_submission` lit et jette la fin de
+    recevait un `502` vide (`write EPIPE` côté proxy). Correction : `upload::read_file` lit et jette la fin de
     l'envoi, dans la limite de 12 Mio de la route, avant de répondre. Le test sur un vrai port TCP, avec de petits
     tampons, échouait sur l'ancien code (« Broken pipe ») ; les tests en mémoire (`oneshot`) ne pouvaient pas le
     voir.

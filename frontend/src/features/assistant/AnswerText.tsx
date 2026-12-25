@@ -3,14 +3,13 @@
  * (lignes vides) et en listes courtes (lignes qui commencent par « - »).
  * Rien n'est interprété comme du HTML.
  *
- * Pendant le flux (`streaming`), chaque nouveau mot apparaît en fondu et un
- * petit trait ondule au bout du texte, comme la plume qui l'écrit (pas un
+ * Pendant le flux (`streaming`), chaque nouveau mot apparaît en fondu et une
+ * petite aube suit le bout du texte, son soleil porté par les mots (pas un
  * curseur qui clignote). Les mots déjà là gardent leur clé : seuls les
  * nouveaux s'animent. Le texte en cours n'est pas annoncé mot à mot.
  */
 import { Fragment, type ReactNode } from 'react';
-import { StrokeGlyph } from '../../components/StrokeGlyph';
-import { QUILL_GLYPH } from '../../motion/glyphs';
+import { Orb } from '../../components/Orb';
 import { frenchSpacing } from '../../lib/typography';
 import { splitBlocks } from './answerBlocks';
 import styles from './Assistant.module.css';
@@ -22,6 +21,9 @@ interface AnswerTextProps {
   /** Arrivée du texte pendant le flux (`APP_MOTION.stream` par défaut). */
   stream?: AnswerStream;
 }
+
+/** Les mots qui arrivent, comme une voix régulière. */
+const writingLevel = () => 0.35 + 0.4 * Math.abs(Math.sin(performance.now() / 110));
 
 /** Les mots d'une ligne, avec leurs espaces, chacun dans son élément. */
 function words(line: string, fade: boolean): ReactNode {
@@ -38,7 +40,14 @@ export function AnswerText({ text, streaming = false, stream = 'words-quill' }: 
   const fade = streaming && (stream === 'words' || stream === 'words-quill');
   const quill =
     streaming && (stream === 'quill' || stream === 'words-quill') ? (
-      <StrokeGlyph glyph={QUILL_GLYPH} height={10} className={styles.quill} />
+      <Orb
+        state="speaking"
+        tone="day"
+        size={22}
+        fit="tight"
+        getLevel={writingLevel}
+        className={styles.quill}
+      />
     ) : null;
 
   return (

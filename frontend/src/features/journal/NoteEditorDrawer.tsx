@@ -5,7 +5,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
-import { useApplications } from '../../api/applications';
+import { useApplicationOptions } from '../../api/applications';
 import { useCreateNote, useDeleteNote, useUpdateNote } from '../../api/notes';
 import type { Note } from '../../api/types';
 import { Button } from '../../design/components/Button';
@@ -62,7 +62,7 @@ export function NoteEditor({ note, defaults, onDone }: NoteEditorProps) {
   const create = useCreateNote();
   const update = useUpdateNote();
   const remove = useDeleteNote();
-  const applications = useApplications();
+  const applications = useApplicationOptions(note?.application_id ?? defaults?.application_id);
   const toast = useToast();
   const [formError, setFormError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -128,7 +128,7 @@ export function NoteEditor({ note, defaults, onDone }: NoteEditorProps) {
           {(c) => (
             <Select {...c} {...register('application_id')}>
               <option value="">Aucune</option>
-              {(applications.data?.items ?? []).map((a) => (
+              {applications.map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.company}, {a.job_title}
                 </option>

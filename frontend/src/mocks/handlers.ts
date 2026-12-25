@@ -6,9 +6,8 @@
  * Ils servent à la fois en développement (`VITE_USE_MOCKS=true`), dans les
  * tests Vitest (`src/mocks/node.ts`) et dans les tests Playwright.
  */
-import { delay, http, HttpResponse, type HttpResponseResolver, type PathParams } from 'msw';
+import { http, HttpResponse } from 'msw';
 import type {
-  AiSettings,
   Application,
   AssistantConversation,
   AssistantMessage,
@@ -25,7 +24,6 @@ import type {
   ProgressStats,
   RealInterview,
   Turn,
-  User,
 } from '../api/types';
 import {
   APPLICATION_SOURCES,
@@ -43,13 +41,20 @@ import {
   isOneOf,
 } from '../lib/enums';
 import { criterionLabels } from '../lib/labels';
+import { roundToPrepare } from '../lib/rounds';
+import {
+  facetsOf,
+  matchesFilter,
+  parseFilter,
+  sortApplications,
+  toSummary,
+} from './applicationFilter';
 import {
   commit,
   db,
   defaultAi,
   defaultProfile,
   type Owned,
-  type StoredAi,
   type StoredMockInterview,
   type StoredUser,
   uuid,
@@ -65,187 +70,49 @@ import {
   nextQuestion,
   questionFor,
 } from './demoAi';
+import { certificationHandlers } from './features/certifications';
+import { comparisonHandlers, comparisonsOf } from './features/comparison';
+import { cvImportHandlers } from './features/cvImport';
+import { insightHandlers } from './features/insights';
+import { messageHandlers } from './features/messages';
+import { offerReadingHandlers } from './features/offerReading';
+import { savedFilterHandlers } from './features/savedFilters';
+import { skillHandlers } from './features/skills';
+import { MAX_FOCUS_SKILLS, uniqueSkills } from './targetedPractice';
 import { nowIso, todayIso } from './time';
+import {
+  aiOf,
+  aiView,
+  apiError,
+  authed,
+  closeSession,
+  consumeAi,
+  currentUser,
+  type Details,
+  errors,
+  json,
+  latency,
+  noContent,
+  openSession,
+  ownedApplication,
+  paginate,
+  param,
+  publicUser,
+  readJson,
+  strip,
+} from './toolkit';
 import { isEmail, isMonth, searchable, Validator } from './validation';
 
-const SESSION_COOKIE = 'hublot_session';
-const SESSION_MAX_AGE = 60 * 60 * 24 * 30;
 const MAX_ANSWER_SECONDS = 180;
 const MAX_AUDIO_BYTES = 10 * 1024 * 1024;
 const MIN_QUESTIONS = 3;
 const MAX_QUESTIONS = 12;
-
-// ---------------------------------------------------------------------------
-// Réponses
-// ---------------------------------------------------------------------------
-
-type Details = Record<string, string>;
-
-function json(body: unknown, status = 200, headers?: HeadersInit) {
-  return HttpResponse.json(body as never, { status, headers });
-}
-
-function noContent(headers?: HeadersInit) {
-  return new HttpResponse(null, { status: 204, headers });
-}
-
-function apiError(status: number, code: string, message: string, details: Details | null = null) {
-  return HttpResponse.json({ error: { code, message, details } }, { status });
-}
-
-const errors = {
-  unauthenticated: () =>
-    apiError(401, 'UNAUTHENTICATED', 'Votre session a expiré. Reconnectez-vous pour continuer.'),
-  notFound: (subject: string) => apiError(404, 'NOT_FOUND', `${subject} est introuvable.`),
-  validation: (details: Details) =>
-    apiError(
-      422,
-      'VALIDATION_ERROR',
-      'Certains champs sont invalides. Corrigez-les puis réessayez.',
-      details,
-    ),
-  badBody: () =>
-    apiError(422, 'VALIDATION_ERROR', 'Le corps de la requête est illisible.', {
-      body: 'JSON attendu.',
-    }),
-};
-
-/** Latence simulée, désactivée dans les tests unitaires pour qu'ils restent rapides. */
-async function latency(ms: number): Promise<void> {
-  if (import.meta.env.MODE !== 'test') await delay(ms);
-}
-
-async function readJson(request: Request): Promise<Record<string, unknown> | null> {
-  try {
-    const body: unknown = await request.json();
-    return typeof body === 'object' && body !== null && !Array.isArray(body)
-      ? (body as Record<string, unknown>)
-      : null;
-  } catch {
-    return null;
-  }
-}
-
-function paginate<T>(items: T[], url: URL): { items: T[]; total: number } {
-  const limit = Math.min(200, Math.max(1, Number(url.searchParams.get('limit')) || 50));
-  const offset = Math.max(0, Number(url.searchParams.get('offset')) || 0);
-  return { items: items.slice(offset, offset + limit), total: items.length };
-}
-
-function strip<T extends { user_id: string }>(value: T): Omit<T, 'user_id'> {
-  const { user_id: _ignored, ...rest } = value;
-  return rest;
-}
-
-// ---------------------------------------------------------------------------
-// Session
-// ---------------------------------------------------------------------------
-
-function publicUser(user: StoredUser): User {
-  const { password: _ignored, ...rest } = user;
-  return rest;
-}
-
-function currentUser(cookies: Record<string, string>): StoredUser | null {
-  const s = db();
-  const candidates = [cookies[SESSION_COOKIE], s.cookieJar];
-  for (const token of candidates) {
-    if (!token) continue;
-    const userId = s.sessions[token];
-    const user = userId ? s.users.find((u) => u.id === userId) : undefined;
-    if (user) return user;
-  }
-  return null;
-}
-
-function openSession(userId: string): HeadersInit {
-  const token = uuid();
-  const s = db();
-  s.sessions[token] = userId;
-  s.cookieJar = token;
-  return {
-    'Set-Cookie': `${SESSION_COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_MAX_AGE}`,
-  };
-}
-
-function closeSession(cookies: Record<string, string>): HeadersInit {
-  const s = db();
-  for (const token of [cookies[SESSION_COOKIE], s.cookieJar]) if (token) delete s.sessions[token];
-  s.cookieJar = null;
-  return { 'Set-Cookie': `${SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0` };
-}
-
-interface AuthedInfo {
-  request: Request;
-  params: PathParams;
-  cookies: Record<string, string>;
-  user: StoredUser;
-}
-
-/** Enveloppe un handler pour exiger une session valide (sinon 401). */
-function authed(
-  resolver: (info: AuthedInfo) => Response | Promise<Response>,
-): HttpResponseResolver {
-  return async ({ request, params, cookies }) => {
-    const user = currentUser(cookies);
-    if (!user) return errors.unauthenticated();
-    const response = await resolver({ request, params, cookies, user });
-    commit();
-    return response;
-  };
-}
-
-function param(params: PathParams, key: string): string {
-  const value = params[key];
-  return Array.isArray(value) ? String(value[0]) : String(value ?? '');
-}
-
-// ---------------------------------------------------------------------------
-// IA : réglages (Hublot n'héberge pas d'IA : chacun utilise sa clé Gemini)
-// ---------------------------------------------------------------------------
-
-function aiOf(userId: string): StoredAi {
-  const s = db();
-  const ai = (s.ai[userId] ??= defaultAi());
-  // Données simulées enregistrées avant la suppression de l'IA Hublot.
-  if ((ai.provider as string) === 'hublot') ai.provider = 'own_key';
-  return ai;
-}
-
-function aiView(userId: string): AiSettings {
-  const s = db();
-  const ai = aiOf(userId);
-  return {
-    provider: ai.provider,
-    has_own_key: ai.api_key !== null,
-    key_last4: ai.api_key ? ai.api_key.slice(-4) : null,
-    local_available: false,
-    // Comme le backend : en mode démo, seule une personne sans clé est simulée.
-    mock_mode: s.settings.mockMode && ai.api_key === null,
-  };
-}
-
-/** Vérifie qu'une route 🤖 peut appeler l'IA ; renvoie l'erreur sinon. */
-function consumeAi(userId: string): Response | null {
-  const s = db();
-  const ai = aiOf(userId);
-  if (ai.api_key || s.settings.mockMode) return null;
-  return apiError(
-    409,
-    'AI_NOT_CONFIGURED',
-    "Ajoutez votre clé Gemini dans les paramètres pour utiliser l'IA. Elle se crée gratuitement dans Google AI Studio.",
-  );
-}
 
 const GEMINI_KEY = /^AIza[0-9A-Za-z_-]{35}$/;
 
 // ---------------------------------------------------------------------------
 // Validation métier
 // ---------------------------------------------------------------------------
-
-function ownedApplication(userId: string, id: string): Owned<Application> | undefined {
-  return db().applications.find((a) => a.id === id && a.user_id === userId);
-}
 
 function validateApplicationId(v: Validator, userId: string): string | null | undefined {
   if (!v.has('application_id')) return undefined;
@@ -270,13 +137,13 @@ function applicationFields(v: Validator, creating: boolean): Partial<Application
   if (source !== undefined) out.source = source;
   const url = v.optionalUrl('offer_url');
   if (url !== undefined) out.offer_url = url;
-  const text = v.optionalString('offer_text', 20000);
+  const text = v.optionalString('offer_text', 50000);
   if (text !== undefined) out.offer_text = text;
-  const location = v.optionalString('location', 120);
+  const location = v.optionalString('location', 200);
   if (location !== undefined) out.location = location;
   const remote = v.enumValue('remote_policy', REMOTE_POLICIES, { nullable: true });
   if (remote !== undefined) out.remote_policy = remote;
-  const salary = v.optionalString('salary', 60);
+  const salary = v.optionalString('salary', 200);
   if (salary !== undefined) out.salary = salary;
   const status = v.enumValue('status', APPLICATION_STATUSES);
   if (status) out.status = status;
@@ -543,8 +410,10 @@ const ASSISTANT_PAGES: readonly AssistantPage[] = [
   'dashboard',
   'applications',
   'application',
+  'comparison',
   'journal',
   'memory',
+  'skills',
   'interviews',
   'interview_results',
   'settings',
@@ -584,6 +453,10 @@ function demoAssistantAnswer(page: AssistantPage, displayName: string): string {
       "Pour cette candidature, relisez l'offre et choisissez deux réalisations de votre mémoire de carrière qui y répondent. Vous pourrez ensuite lancer une simulation d'entretien sur ce poste.",
     journal:
       'Une note utile raconte une situation, ce que vous avez fait et le résultat obtenu. Hublot peut ensuite en tirer une réalisation au format STAR, sauf si la note est privée.',
+    comparison:
+      "Regardez d'abord ce qui ne se négocie pas pour vous : le lieu, le contrat, le salaire. Ensuite, comparez les compétences que chaque poste vous ferait gagner.",
+    skills:
+      "Travaillez d'abord la compétence que le plus d'annonces demandent. Une heure par semaine et un petit projet à montrer valent mieux qu'un long cours.",
     memory:
       'Une bonne réalisation tient en quatre temps : la situation, votre mission, vos actions et un résultat chiffré si possible. Gardez celles qui reviennent souvent dans les offres.',
     interviews:
@@ -603,6 +476,17 @@ function sse(event: string, data: unknown): string {
 }
 
 export const handlers = [
+  // --- Fonctions du sprint P9 ----------------------------------------------
+  // En premier : `/api/applications/compare` passe avant `/api/applications/:id`.
+  ...savedFilterHandlers,
+  ...comparisonHandlers,
+  ...offerReadingHandlers,
+  ...messageHandlers,
+  ...cvImportHandlers,
+  ...skillHandlers,
+  ...certificationHandlers,
+  ...insightHandlers,
+
   // --- Système -------------------------------------------------------------
   http.get('/api/health', () => json({ status: 'ok', database: 'ok' })),
 
@@ -867,6 +751,19 @@ export const handlers = [
     }),
   ),
 
+  http.patch(
+    '/api/ai/settings',
+    authed(async ({ request, user }) => {
+      const body = await readJson(request);
+      if (!body) return errors.badBody();
+      const v = new Validator(body);
+      const enabled = v.optionalBoolean('auto_analysis');
+      if (!v.ok) return errors.validation(v.details);
+      if (enabled !== undefined) aiOf(user.id).auto_analysis = enabled;
+      return json(aiView(user.id));
+    }),
+  ),
+
   http.delete(
     '/api/ai/settings/key',
     authed(({ user }) => {
@@ -882,31 +779,29 @@ export const handlers = [
     '/api/applications',
     authed(({ request, user }) => {
       const url = new URL(request.url);
-      const status = url.searchParams.get('status');
-      const contract = url.searchParams.get('contract_type');
-      const q = searchable(url.searchParams.get('q'));
-      const sort = url.searchParams.get('sort') ?? 'updated_desc';
-      let items = db().applications.filter((a) => a.user_id === user.id);
-      if (status) items = items.filter((a) => a.status === status);
-      if (contract) items = items.filter((a) => a.contract_type === contract);
-      if (q) {
-        items = items.filter((a) =>
-          [a.company, a.job_title, a.location, a.notes, a.offer_text].some((f) =>
-            searchable(f).includes(q),
-          ),
-        );
-      }
-      items = [...items].sort((a, b) => {
-        if (sort === 'created_desc') return b.created_at.localeCompare(a.created_at);
-        if (sort === 'follow_up_asc') {
-          if (a.follow_up_at === b.follow_up_at) return 0;
-          if (a.follow_up_at === null) return 1;
-          if (b.follow_up_at === null) return -1;
-          return a.follow_up_at.localeCompare(b.follow_up_at);
-        }
-        return b.updated_at.localeCompare(a.updated_at);
-      });
-      return json(paginate(items.map(strip), url));
+      const { filter, error } = parseFilter(url.searchParams);
+      if (error) return errors.validation(error);
+      const view = url.searchParams.get('view');
+      if (view && view !== 'summary') return errors.validation({ view: 'Valeur invalide.' });
+      const found = db().applications.filter(
+        (a) => a.user_id === user.id && matchesFilter(a, filter),
+      );
+      const page = paginate(sortApplications(found, filter.sort).map(strip), url);
+      return json(view ? { ...page, items: page.items.map(toSummary) } : page);
+    }),
+  ),
+
+  http.get(
+    '/api/applications/facets',
+    authed(({ request, user }) => {
+      const { filter, error } = parseFilter(new URL(request.url).searchParams);
+      if (error) return errors.validation(error);
+      return json(
+        facetsOf(
+          db().applications.filter((a) => a.user_id === user.id),
+          filter,
+        ),
+      );
     }),
   ),
 
@@ -937,6 +832,7 @@ export const handlers = [
         follow_up_at: null,
         notes: null,
         match_analysis: null,
+        analysis_todo: Boolean(fields.offer_text),
         created_at: now,
         updated_at: now,
         ...fields,
@@ -964,6 +860,10 @@ export const handlers = [
       const v = new Validator(body);
       const fields = applicationFields(v, false);
       if (!v.ok) return errors.validation(v.details);
+      // Une annonce modifiée est à analyser de nouveau.
+      const offer = fields.offer_text === undefined ? application.offer_text : fields.offer_text;
+      application.analysis_todo =
+        offer !== null && (application.analysis_todo || offer !== application.offer_text);
       Object.assign(application, fields, { updated_at: nowIso() });
       return json(strip(application));
     }),
@@ -980,6 +880,8 @@ export const handlers = [
       for (const ri of s.realInterviews) if (ri.application_id === id) ri.application_id = null;
       for (const mock of s.mockInterviews)
         if (mock.interview.application_id === id) mock.interview.application_id = null;
+      s.comparisons = s.comparisons?.filter((c) => c.first_id !== id && c.second_id !== id);
+      s.messages = s.messages?.filter((message) => message.application_id !== id);
       return noContent();
     }),
   ),
@@ -1001,7 +903,7 @@ export const handlers = [
         db().profiles[user.id] ?? defaultProfile(),
         application,
       );
-      application.updated_at = nowIso();
+      application.analysis_todo = false;
       return json(strip(application));
     }),
   ),
@@ -1321,16 +1223,15 @@ export const handlers = [
       const appId = validateApplicationId(v, user.id) ?? null;
       const language: Language =
         v.enumValue('language', LANGUAGES) ?? db().profiles[user.id]?.interview_language ?? 'fr';
+      const focus = v.optionalStringList('focus_skills', MAX_FOCUS_SKILLS, 80) ?? [];
       if (!v.ok || !kind) return errors.validation(v.details);
 
       const blocked = consumeAi(user.id);
       if (blocked) return blocked;
       await latency(600);
 
-      const linkedRounds = appId
-        ? db()
-            .realInterviews.filter((r) => r.user_id === user.id && r.application_id === appId)
-            .map((r) => r.round_number)
+      const linked = appId
+        ? db().realInterviews.filter((r) => r.user_id === user.id && r.application_id === appId)
         : [];
       const interview: MockInterview = {
         id: uuid(),
@@ -1339,11 +1240,12 @@ export const handlers = [
         difficulty,
         question_count: count,
         language,
-        target_round: linkedRounds.length > 0 ? Math.max(...linkedRounds) + 1 : 1,
+        target_round: roundToPrepare(linked, todayIso()),
         interviewer: interviewerFor(kind, language),
         status: 'in_progress',
         current_index: 0,
         overall_score: null,
+        focus_skills: uniqueSkills(focus),
         started_at: nowIso(),
         ended_at: null,
       };
@@ -1459,9 +1361,7 @@ export const handlers = [
         next = {
           index: interview.current_index,
           question_text: nextQuestion(
-            interview.kind,
-            interview.language,
-            interview.difficulty,
+            interview,
             interview.current_index,
             transcript,
             isFollowUp(current.question_text),
@@ -1497,7 +1397,7 @@ export const handlers = [
       const blocked = consumeAi(user.id);
       if (blocked) return blocked;
       await latency(2500); // Délibération.
-      const evaluation = evaluate(interview.kind, stored.turns);
+      const evaluation = evaluate(interview, stored.turns);
       stored.turns = stored.turns.filter((t) => t.answer_transcript !== null);
       stored.evaluation = evaluation;
       interview.status = 'completed';
@@ -1747,7 +1647,11 @@ export const handlers = [
         exported_at: nowIso(),
         user: publicUser(user),
         profile: s.profiles[user.id] ?? null,
-        ai_settings: { provider: ai.provider, has_own_key: ai.api_key !== null },
+        ai_settings: {
+          provider: ai.provider,
+          has_own_key: ai.api_key !== null,
+          auto_analysis: ai.auto_analysis ?? true,
+        },
         applications: mine(s.applications),
         notes: mine(s.notes),
         stories: mine(s.stories),
@@ -1767,6 +1671,11 @@ export const handlers = [
               .messages.filter((m) => m.conversation_id === c.id)
               .map(strip),
           })),
+        tracked_skills: mine(s.trackedSkills ?? []),
+        certifications: mine(s.certifications ?? []),
+        saved_filters: mine(s.savedFilters ?? []),
+        application_messages: mine(s.messages ?? []),
+        offer_comparisons: comparisonsOf(user.id),
       };
       return new HttpResponse(JSON.stringify(payload, null, 2), {
         status: 200,
@@ -1793,12 +1702,18 @@ export const handlers = [
       s.applications = s.applications.filter((x) => x.user_id !== user.id);
       s.notes = s.notes.filter((x) => x.user_id !== user.id);
       s.stories = s.stories.filter((x) => x.user_id !== user.id);
+      delete s.certificationAdvice?.[user.id];
       s.realInterviews = s.realInterviews.filter((x) => x.user_id !== user.id);
       s.mockInterviews = s.mockInterviews.filter((x) => x.user_id !== user.id);
       s.assistantConversations = assistantStore().conversations.filter(
         (x) => x.user_id !== user.id,
       );
       s.assistantMessages = assistantStore().messages.filter((x) => x.user_id !== user.id);
+      s.trackedSkills = s.trackedSkills?.filter((x) => x.user_id !== user.id);
+      s.certifications = s.certifications?.filter((x) => x.user_id !== user.id);
+      s.savedFilters = s.savedFilters?.filter((x) => x.user_id !== user.id);
+      s.messages = s.messages?.filter((x) => x.user_id !== user.id);
+      s.comparisons = s.comparisons?.filter((x) => x.user_id !== user.id);
       for (const [token, userId] of Object.entries(s.sessions))
         if (userId === user.id) delete s.sessions[token];
       return noContent(headers);
