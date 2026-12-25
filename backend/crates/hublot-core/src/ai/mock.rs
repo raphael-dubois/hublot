@@ -291,22 +291,23 @@ fn criterion_comment(key: CriterionKey, score: i32, language: Language) -> Strin
 }
 
 /// Commentaire simulé d'une compétence visée : ce que les réponses montrent,
-/// puis le prochain progrès.
+/// puis le prochain progrès. À partir de 70, l'interface propose de la marquer
+/// acquise : le commentaire dit la même chose.
 fn skill_comment(skill: &str, score: i32, language: Language) -> String {
     let text = match (language, score) {
-        (Language::Fr, 75..) => {
+        (Language::Fr, 70..) => {
             "Vos exemples prouvent la compétence {skill}. Gardez le plus parlant pour l'entretien."
         }
-        (Language::Fr, 55..=74) => {
+        (Language::Fr, 55..=69) => {
             "Vos réponses montrent de bonnes bases sur la compétence {skill}. Ajoutez un résultat chiffré."
         }
         (Language::Fr, _) => {
             "Vos réponses restent générales sur la compétence {skill}. Préparez une situation vécue : le problème, vos actions, le résultat."
         }
-        (Language::En, 75..) => {
+        (Language::En, 70..) => {
             "Your examples prove your {skill} skills. Keep the most telling one for the interview."
         }
-        (Language::En, 55..=74) => {
+        (Language::En, 55..=69) => {
             "Your answers show a good grounding in {skill}. Add a measurable result."
         }
         (Language::En, _) => {
@@ -1049,7 +1050,7 @@ mod tests {
         // Arrêté avant la question sur l'anglais : pas de note pour elle.
         let numbers: Vec<i32> = draft.skills.iter().map(|s| s.number).collect();
         assert_eq!(numbers, [1, 2]);
-        assert!(draft.skills[0].score >= 75 && draft.skills[1].score < 55);
+        assert!(draft.skills[0].score >= 70 && draft.skills[1].score < 55);
         assert!(draft.skills[0].comment.contains("Kubernetes"));
     }
 
