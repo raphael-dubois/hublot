@@ -127,9 +127,11 @@ function prioritiesOf(userId: string, today: string): Priority[] {
 function skillToWorkOn(skills: Skill[], hasProfileSkills: boolean, today: string) {
   const learning = skills.filter((skill) => skill.status === 'learning');
   if (learning.length > 0)
-    return learning.find(
-      ({ updated_at }) => updated_at && daysBetween(updated_at, today) >= REMINDER_DAYS,
-    );
+    return learning.find(({ updated_at, practice }) => {
+      // Une étape cochée ou une simulation : la personne vient d'avancer.
+      const last = [updated_at ?? '', practice?.last_at ?? ''].sort().at(-1);
+      return last && daysBetween(last, today) >= REMINDER_DAYS;
+    });
   if (!hasProfileSkills) return undefined;
   return skills.find((skill) => skill.status === 'to_learn' && skill.offers.total >= MIN_OFFERS);
 }

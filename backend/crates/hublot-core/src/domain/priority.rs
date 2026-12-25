@@ -250,8 +250,9 @@ fn skill_to_work_on(sources: &PrioritySources, today: NaiveDate) -> Option<Prior
     };
     let skill = if having(SkillStatus::Learning).next().is_some() {
         having(SkillStatus::Learning).find(|skill| {
-            skill
-                .updated_at
+            // Une étape cochée ou une simulation : la personne vient d'avancer.
+            let practiced = skill.practice.as_ref().map(|practice| practice.last_at);
+            (skill.updated_at.max(practiced))
                 .is_some_and(|at| (today - at.date_naive()).num_days() >= REMINDER_DAYS)
         })?
     } else if sources.has_profile_skills {
@@ -276,7 +277,7 @@ mod tests {
     use chrono::{Duration, NaiveTime};
 
     use super::*;
-    use crate::domain::skill::SkillDemand;
+    use crate::domain::skill::{SkillDemand, SkillPractice};
 
     fn today() -> NaiveDate {
         NaiveDate::from_ymd_opt(2026, 12, 14).unwrap()
@@ -580,6 +581,14 @@ mod tests {
         };
         assert_eq!(learning(-3), ["skill Terraform"]);
         assert!(learning(-2).is_empty());
+        let mut practiced = skill("Terraform", Learning, 0, Some(-9));
+        practiced.practice = Some(SkillPractice {
+            count: 1,
+            last_score: 60,
+            best_score: 60,
+            last_at: moment(-1),
+        });
+        assert!(with(vec![practiced]).is_empty());
     }
 
     #[test]
