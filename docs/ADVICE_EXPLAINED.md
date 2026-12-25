@@ -236,7 +236,7 @@ Une certification inventée ferait perdre du temps et de l'argent. L'IA ne nomme
 **Le catalogue** (table `certifications`, commune à tous) réunit deux listes, embarquées dans le binaire (`hublot-core/data/`) pour être là dès le premier démarrage, même sans Internet :
 
 - `france_competences.csv` : les certifications actives du Répertoire spécifique, le registre officiel. En production, `registry::keep_fresh` relit ce registre chaque semaine sur data.gouv.fr ;
-- `hublot.csv` : 66 certifications mondiales, chacune vérifiée sur son site officiel. **Personne ne la met à jour toute seule** : la relire une fois par an, et changer la date de sa première ligne.
+- `hublot.csv` : 66 certifications mondiales. **Personne ne la met à jour toute seule** : la relire une fois par an, et changer la date de sa première ligne. Commencer par ces dix, dont le site refuse la lecture automatique : elles n'ont été vérifiées que par un moteur de recherche. PMP, CAPM, CEH, AutoCAD, Goethe-Zertifikat B2, ICF ACC, Java SE 21, CSCP, CPIM et CLTD.
 
 La mise à jour ne fait confiance à rien : adresse, taille, colonnes, nombre de fiches. Au moindre doute, le catalogue reste tel quel, le journal affiche `certification registry not updated`, et elle réessaie le lendemain. Une certification sortie du registre devient inactive : une personne peut l'avoir obtenue. Les fichiers sont lus ligne par ligne : 20 Mo de mémoire au plus fort, archive comprise.
 

@@ -8,11 +8,14 @@
 
 Hublot accompagne votre vie professionnelle, quel que soit votre contrat (CDI, CDD, stage, alternance, freelance), à chaque étape :
 
-1. **Chercher** : suivez vos candidatures sur un tableau, du premier repérage à l'offre. L'IA compare chaque offre à votre profil (score de compatibilité, forces, manques, questions probables, conseils).
-2. **Décrocher** : entraînez-vous à l'oral face à un recruteur IA (RH, technique, mixte). Il vous pose ses questions à voix haute, vous répondez au micro, puis il vous note critère par critère, avec une réponse suggérée pour chaque question. Vous déclarez aussi vos vrais entretiens pour que la simulation suivante vise le bon tour.
-3. **Évoluer** : en poste, notez vos réussites dans le journal de bord. Hublot en tire des réalisations au format STAR (la *mémoire de carrière*), réutilisées pour l'entretien annuel ou une négociation de salaire. Une note marquée privée n'est **jamais** envoyée à l'IA.
+1. **Chercher** : suivez vos candidatures sur un tableau, du premier repérage à l'offre. Collez une annonce : Hublot remplit la fiche et la compare à votre profil (score de compatibilité, forces, manques, questions probables, conseils). Filtrez vos candidatures, comparez deux offres côte à côte, faites écrire une lettre, une relance ou un remerciement, et voyez lesquelles obtiennent un entretien.
+2. **Décrocher** : entraînez-vous à l'oral face à un recruteur IA (RH, technique, mixte). Il vous pose ses questions à voix haute, vous répondez au micro, puis il vous note critère par critère, avec une réponse suggérée pour chaque question. Vous pouvez viser les compétences qui vous manquent, et déclarer vos vrais entretiens pour que la simulation suivante vise le bon tour.
+3. **Progresser** : la page *Compétences* relève ce que vos annonces demandent et ce que vous avez déjà. Hublot propose un plan pour chaque compétence à développer, et des certifications réelles, tirées du répertoire officiel de France compétences. Un fichier Excel réunit le tout, à montrer à un conseiller.
+4. **Évoluer** : en poste, notez vos réussites dans le journal de bord. Hublot en tire des réalisations au format STAR (la *mémoire de carrière*), réutilisées pour l'entretien annuel ou une négociation de salaire. Une note marquée privée n'est **jamais** envoyée à l'IA.
 
-L'expérience est personnalisée : le tableau de bord change selon votre situation (en recherche, en études, en poste, en reconversion), le recruteur connaît votre cap et vos expériences, et votre progression est suivie d'un entretien à l'autre.
+L'expérience est personnalisée : votre CV remplit votre profil, le tableau de bord s'ouvre sur trois priorités au plus et change selon votre situation (en recherche, en études, en poste, en reconversion), le recruteur connaît votre cap et vos expériences, et votre progression est suivie d'un entretien à l'autre.
+
+L'IA travaille sans qu'on le lui demande : une annonce ajoutée est lue et comparée à votre profil aussitôt. *Paramètres → IA* permet de couper cet automatisme.
 
 Hublot suit le thème clair ou sombre de votre appareil ; *Paramètres → Apparence* permet de choisir l'un ou l'autre. Le thème sombre, « Quart de nuit », est décrit dans [`frontend/DESIGN.md`](frontend/DESIGN.md).
 
@@ -21,6 +24,8 @@ Hublot suit le thème clair ou sombre de votre appareil ; *Paramètres → Appar
 | ![Tableau de bord personnalisé](assets/screenshot-dashboard.png) | ![Salle d'entretien orale, en mode nuit](assets/screenshot-interview-room.png) |
 | **Bilan d'un entretien** | **Candidatures en kanban** |
 | ![Résultats d'un entretien simulé](assets/screenshot-interview-results.png) | ![Kanban des candidatures](assets/screenshot-applications.png) |
+| **Compétences à développer** | **Comparaison de deux annonces** |
+| ![Compétences demandées par les annonces, la plus utile à travailler en tête](assets/screenshot-skills.png) | ![Deux annonces côte à côte, avec l'avis de Hublot](assets/screenshot-comparison.png) |
 | **Thème sombre « Quart de nuit »** | **Paramètres** |
 | ![Tableau de bord en thème sombre](assets/screenshot-dashboard-dark.png) | ![Paramètres du compte, avec la section Apparence dans la navigation](assets/screenshot-settings.png) |
 
@@ -90,7 +95,7 @@ cd frontend && npx playwright install --only-shell chromium && npm run e2e
 cd frontend && npm run e2e:integration
 ```
 
-- `npm run e2e` teste l'interface contre l'API simulée (MSW) ; `npm run e2e:integration` vérifie que le frontend et l'API Rust se comprennent vraiment (21 scénarios, voir [`docs/FRONTEND_EXPLAINED.md`](docs/FRONTEND_EXPLAINED.md#11-les-tests)).
+- `npm run e2e` teste l'interface contre l'API simulée (MSW) ; `npm run e2e:integration` vérifie que le frontend et l'API Rust se comprennent vraiment (35 scénarios, voir [`docs/FRONTEND_EXPLAINED.md`](docs/FRONTEND_EXPLAINED.md#11-les-tests)).
 - La CI GitHub Actions exécute ces commandes à chaque push sur `main` ou pull request : `backend.yml`, `frontend.yml`, `integration.yml`, `infra.yml` (validation Compose, Dockerfiles, scripts et workflows, démarrage réel de nginx avec contrôle de ses limites de débit et de l'envoi des réponses orales, puis de `db` et `db-backup` avec contrôle de la sauvegarde) et `docker.yml` qui construit les images multi-architecture (`linux/amd64` et `linux/arm64`).
 
 ### Mise en production
@@ -130,6 +135,7 @@ flowchart LR
   Proxy --> API["API Rust / Axum<br/>(localhost:8080)"]
   API --> DB[("PostgreSQL<br/>volume hublot_pgdata")]
   API -. "clé Gemini de chaque utilisateur" .-> Gemini[("Google Gemini<br/>texte, voix, évaluation")]
+  API -. "une visite par semaine" .-> Registre[("data.gouv.fr<br/>certifications officielles")]
   SPA -. "mode simulé" .-> MSW
 ```
 
@@ -146,13 +152,18 @@ flowchart LR
 | `users`, `sessions` | comptes (mot de passe haché avec Argon2id, identifiant LinkedIn) et sessions (jeton haché) |
 | `profiles` | profil professionnel : situation, cap, expériences, formations, compétences |
 | `applications` | candidatures, avec l'analyse IA de l'offre |
+| `offer_comparisons`, `application_messages`, `saved_filters` | avis sur deux offres, messages prêts à envoyer, filtres enregistrés |
 | `notes` | journal de bord (`is_private` : jamais envoyée à l'IA) |
 | `career_stories` | mémoire de carrière au format STAR, liée à la note d'origine |
 | `real_interviews` | entretiens réels déclarés (tour, questions posées, ressenti, issue) |
 | `mock_interviews`, `mock_interview_turns` | simulations, questions et transcriptions (jamais d'audio) |
-| `ai_settings` | fournisseur IA, clé Gemini personnelle chiffrée (AES-256-GCM) |
+| `tracked_skills` | compétences dont la personne a choisi le statut, et leur plan |
+| `certifications`, `certification_sources` | catalogue des certifications, remis à jour chaque semaine |
+| `user_certifications`, `certification_advice` | certifications conseillées, prévues ou obtenues |
+| `assistant_conversations`, `assistant_messages` | conversations avec l'assistant |
+| `ai_settings` | clé Gemini personnelle chiffrée (AES-256-GCM), IA automatique ou non |
 
-Chaque table est rattachée à `users` (suppression en cascade). Le détail des colonnes et des relations est dans [`backend/README.md`](backend/README.md).
+Chaque table est rattachée à `users` (suppression en cascade), sauf le catalogue des certifications, commun à tous. Le détail des colonnes et des relations est dans [`backend/README.md`](backend/README.md).
 
 ## Organisation GitHub
 
@@ -171,6 +182,7 @@ Chaque table est rattachée à `users` (suppression en cascade). Le détail des 
   4. Les PR sont relues et fusionnées par un humain, jamais par l'agent qui les a écrites.
   5. La phase **P5** (intégration front/back, premiers Dockerfiles et refonte du logo) a suivi la même méthode : une Issue par problème, réglées par PR relues par un humain.
   6. La phase **P6+** (industrialisation DevOps sur Raspberry Pi ARM64 avec Portainer en GitOps Polling) applique un fonctionnement par **sprints courts** : jalon GitHub, User Stories avec critères d'acceptation ([`.github/ISSUE_TEMPLATE/`](.github/ISSUE_TEMPLATE/)), commits atomiques et PR avec *Definition of Done*, procédure de rollback et rétrospective.
+  7. Pour le sprint **P9**, plusieurs agents ont travaillé en même temps, chacun dans son dossier et sa branche : une Issue et une PR par fonctionnalité, vers la branche `sprint/p9`. Un autre agent les a relues avant de les y réunir ; une seule PR mène à `main`, relue et fusionnée par un humain.
 - **Commits** : Conventional Commits en anglais (`feat(interview): …`), chaque commit avec un corps *What / Why / How to test*.
 
 | Phase | Backend / Ops | Frontend / CI & Doc |
@@ -182,6 +194,9 @@ Chaque table est rattachée à `users` (suppression en cascade). Le détail des 
 | P4 Compte et LinkedIn | [#20](https://github.com/raphael-dubois/hublot/pull/20), fusionnée | [#19](https://github.com/raphael-dubois/hublot/pull/19), fusionnée |
 | P5 Intégration et identité | Issues [#21](https://github.com/raphael-dubois/hublot/issues/21) à [#28](https://github.com/raphael-dubois/hublot/issues/28) réglées par [#29](https://github.com/raphael-dubois/hublot/pull/29), fusionnée | Nouveau logo [#32](https://github.com/raphael-dubois/hublot/pull/32), plan DevOps [#31](https://github.com/raphael-dubois/hublot/pull/31) et [#33](https://github.com/raphael-dubois/hublot/pull/33), fusionnées |
 | P6 Pile Portainer & ARM64 | Pile Portainer, `/var/backups/hublot`, logs `1m` ([#34](https://github.com/raphael-dubois/hublot/issues/34)) | Images `amd64`/`arm64`, `/version.json`, `Infra lint`, guides ([#35](https://github.com/raphael-dubois/hublot/issues/35), [#36](https://github.com/raphael-dubois/hublot/issues/36)) |
+| P7 Identité animée et assistant | Routes et garde-fous de l'assistant ([#60](https://github.com/raphael-dubois/hublot/pull/60), [#63](https://github.com/raphael-dubois/hublot/pull/63)) | Orbe, salle d'entretien, assistant et thème sombre ([#54](https://github.com/raphael-dubois/hublot/pull/54), [#57](https://github.com/raphael-dubois/hublot/pull/57), [#58](https://github.com/raphael-dubois/hublot/pull/58), [#61](https://github.com/raphael-dubois/hublot/pull/61), [#64](https://github.com/raphael-dubois/hublot/pull/64)) |
+| P8 Sécurité | Limites de débit et de place, connexion LinkedIn, dépendances ([#67](https://github.com/raphael-dubois/hublot/pull/67) à [#77](https://github.com/raphael-dubois/hublot/pull/77)) | – |
+| P9 Compétences et recherche | Jalon [Sprint P9](https://github.com/raphael-dubois/hublot/milestone/4?closed=1), une Issue et une PR par sujet vers `sprint/p9` | |
 
 > **À relire et personnaliser par le binôme** : précisez ici qui a relu et fusionné chaque PR, et ajoutez les éventuels échanges ou ajustements faits à la main.
 
@@ -216,6 +231,8 @@ Le frontend n'a jamais attendu le backend : ses mocks MSW reproduisent tout le c
 - **Un entretien qui chargeait sans fin** : le backend enchaînait la question et la synthèse vocale sans limite de temps globale. Derrière Cloudflare, qui coupe une requête après 100 s, l'écran tournait puis affichait « réponse inattendue ». Chaque appel à l'IA a désormais un délai (60 s pour la question, 20 s pour la voix, 85 s pour l'évaluation) et sa durée est journalisée (#43).
 - **Un modèle trop lourd pour l'offre gratuite de Gemini** : le modèle par défaut était `gemini-3.8-flash`, le plus lourd des Flash, dont le quota gratuit ne tient même pas un entretien. Gemini répondait « quota épuisé », l'API renvoyait `502`, et Cloudflare remplaçait cette réponse par sa propre page : l'écran affichait « réponse inattendue ». Hublot essaie maintenant une liste de modèles, Flash-Lite d'abord, bascule seul sur le suivant quand l'un est saturé, et répond `503` pour que le message arrive jusqu'au navigateur (#45).
 - **Un risque de double envoi** : une première version de la salle d'entretien aurait déclenché l'envoi d'une réponse depuis un effet React, exécuté deux fois en mode strict. Les envois partent désormais des gestes de l'utilisateur.
+- **Une note inventée** : une compétence que l'entretien n'avait pas abordée recevait 50 sur 100. Hublot écrit maintenant qu'elle n'a pas été abordée, et ne compte rien (#89).
+- **Un test « instable » qui avait raison** : le champ où l'on colle une annonce prenait le curseur au milieu d'un mot, quand les réglages de l'IA arrivaient en retard. Deux tests échouaient par moments ; un nouveau test reproduit le retard à chaque fois (#108).
 - **Une politique de sécurité qui ignorait Cloudflare** : la CSP n'autorisait que les scripts du site, alors que Cloudflare ajoute en production le script de Web Analytics et celui de sa détection des robots. Le site marchait, mais la console se remplissait d'erreurs et le contrôle après déploiement échouait. La CSP autorise maintenant ces deux scripts précis, avec un `nonce` par requête plutôt que `'unsafe-inline'` (#47).
 
 La liste complète des pièges rencontrés est dans [`docs/FRONTEND_EXPLAINED.md`](docs/FRONTEND_EXPLAINED.md#12-pièges-rencontrés-et-corrections) ; le backend a la sienne dans `docs/BACKEND_EXPLAINED.md`.
