@@ -150,6 +150,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/assistant/messages", post(assistant::send))
         // Tableau de bord et progression
         .route("/api/dashboard", get(dashboard::dashboard))
+        .route("/api/priorities", get(dashboard::priorities))
         .route("/api/stats/progress", get(stats::progress))
         .route("/api/stats/search", get(stats::search))
         // Fonctions du sprint P9 : chacune déclare ses routes dans son module.

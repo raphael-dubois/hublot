@@ -158,9 +158,9 @@ Alignement à gauche partout (texte en drapeau). Seule la salle d'entretien et l
 │ ◐ Hublot      │  Bonjour Alex.                                   │
 │               │  Votre cap : développeur backend, à Lyon.        │
 │ Aujourd'hui   │                                                  │
-│               │  À venir                                         │
-│ Chercher      │   Relances à faire        Prochains entretiens   │
-│  Candidatures │                                                  │
+│               │  Priorités du jour (?)                           │
+│ Chercher      │   Préparez votre entretien…       ( M'entraîner )│
+│  Candidatures │  Ensuite                                         │
 │ Décrocher     │ ─────────────────── horizon ──────────────────── │
 │  Entretiens   │                                                  │
 │ Évoluer       │  Votre parcours                                  │
@@ -193,7 +193,7 @@ Hublot répond aux questions de la personne, à côté de la page qu'elle regard
 
 ### L'horizon comme structure
 
-Sur le tableau de bord, un seul filet horizontal (l'horizon) sépare **ce qui vient** (relances, entretiens à venir, invitation à noter sa semaine) de **ce qui est acquis** (candidatures par statut, scores, mémoire de carrière). Ce filet est le seul séparateur appuyé de l'écran.
+Sur le tableau de bord, un seul filet horizontal (l'horizon) sépare **ce qui vient** (priorités du jour, entretiens et relances, invitation à noter sa semaine) de **ce qui est acquis** (candidatures par statut, scores, mémoire de carrière). Ce filet est le seul séparateur appuyé de l'écran.
 
 ### Salle d'entretien
 
@@ -259,6 +259,15 @@ L'écran dit l'essentiel en une phrase ; l'explication attend derrière un « ? 
 - **Placée** sous le bouton, au-dessus s'il n'y a pas la place, toujours entière à l'écran, jamais coupée par un panneau ou un tableau.
 - **Annoncée** à l'ouverture. Son nom dit ce qu'elle explique : « Aide : Le suivi des compétences ».
 - **Emplacements prévus** : `info` de `PageHeader`, de `Field`, de `Switch` et de `Drawer`, ou juste après un titre de section.
+
+### Les priorités du jour (`<Priorities>`)
+
+Sur le Ciel, en tête du tableau de bord, Hublot dit quoi faire maintenant : trois phrases en Spectral au plus, sans numéro, icône ni carte.
+
+- **Une phrase, une raison, un bouton.** La raison tient en une ligne d'Atkinson (« 2ᵉ tour, technique, dans 3 jours »). Seule la première action a un bouton plein : c'est par là qu'on commence.
+- **Rien d'urgent** se dit en une phrase : « Rien d'urgent aujourd'hui. »
+- **« Ensuite »** reste plus discret, sans fond ni carte, et ne répète rien de ce qui est dit au-dessus. S'il n'y a rien, la partie n'existe pas.
+- **En poste**, la question du journal de bord suit les priorités, sur le même Ciel.
 
 ### Le suivi des compétences
 

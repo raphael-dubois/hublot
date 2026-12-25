@@ -231,6 +231,7 @@ Les énumérations du contrat sont stockées en `text` avec une contrainte `CHEC
 | `tests/certifications.rs` | recherche, conseils tirés du seul catalogue, choix définitifs, isolation, export et suppression, compte plein, `409` sans clé, mise à jour du registre tout ou rien |
 | `tests/storage_limit.rs` | compte plein : `409` à la création et à l'ajout de texte, même avec des requêtes simultanées ; raccourcir, supprimer et exporter reste possible ; aucun appel à l'IA |
 | `tests/dashboard.rs` | compteurs par statut, relances dues, notes de la semaine |
+| `tests/priorities.rs` | forme exacte de chaque action, ce qui la fait disparaître (réponse reçue, message écrit, relance reportée, simulation terminée), profil vide, isolation |
 | `tests/isolation.rs` | l'utilisateur B reçoit `404` sur toutes les données de A |
 | `tests/persistence.rs` | données et session toujours là après fermeture du pool et reconstruction complète de l'application |
 | `tests/ai_settings.rs` | `own_key` par défaut, `hublot` refusé, clé personnelle testée, chiffrée, jamais renvoyée ; clé refusée, IA locale refusée |
