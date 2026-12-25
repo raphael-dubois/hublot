@@ -65,12 +65,14 @@ test('a pasted offer fills the application, and a duplicate is pointed out', asy
 
 test('without a Gemini key, the application is filled by hand', async ({ page }) => {
   await loginAsDemo(page);
-  // Un serveur sans mode démo : cette personne n'a pas encore de clé.
-  await page.evaluate(() => {
+  // Un serveur sans mode démo : cette personne n'a pas encore de clé. Le réglage
+  // change entre deux pages : une lecture automatique en cours sur la première
+  // réécrirait sinon l'ancien état.
+  await page.addInitScript(() => {
     const key = 'hublot.mock-db.v1';
-    const state = JSON.parse(sessionStorage.getItem(key) ?? '{}') as {
-      settings: { mockMode: boolean };
-    };
+    const saved = sessionStorage.getItem(key);
+    if (!saved) return;
+    const state = JSON.parse(saved) as { settings: { mockMode: boolean } };
     state.settings.mockMode = false;
     sessionStorage.setItem(key, JSON.stringify(state));
   });

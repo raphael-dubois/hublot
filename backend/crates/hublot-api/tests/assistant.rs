@@ -367,6 +367,53 @@ impl AiProvider for CapturingProvider {
 }
 
 #[sqlx::test(migrator = "hublot_core::repo::MIGRATOR")]
+async fn the_ai_sees_both_offers_of_a_comparison(pool: PgPool) {
+    let provider = Arc::new(CapturingProvider::default());
+    let app = TestApp::with_key_provider(pool, test_config(&[]), provider.clone());
+    let add = async |client: &common::Client, company: &str| -> String {
+        let offer = json!({
+            "company": company, "job_title": "Développeuse Rust", "offer_text": "Télétravail.",
+            "notes": "Le salaire se négocie."
+        });
+        let created = client.post("/api/applications", offer).await.json();
+        created["id"].as_str().unwrap().to_owned()
+    };
+    let other = app.client();
+    other.register("sam@example.com").await;
+    let foreign = add(&other, "Autre compte").await;
+    let client = app.client();
+    client.register("alex@example.com").await;
+    client.add_gemini_key().await;
+    let (first, second) = (add(&client, "Nordlys").await, add(&client, "Boréal").await);
+
+    for page in [
+        json!({ "kind": "comparison", "id": first, "second_id": second }),
+        json!({ "kind": "comparison", "id": first, "second_id": foreign }),
+        json!({ "kind": "comparison", "id": first }),
+    ] {
+        ask(
+            &client,
+            json!({ "text": "Laquelle choisir ?", "page": page }),
+        )
+        .await;
+    }
+    let seen = provider.seen.lock().unwrap();
+    let compared = |index: usize| -> Vec<bool> {
+        let system: &String = &seen[index].0;
+        assert!(system.contains("la comparaison de deux annonces"));
+        assert!(!system.contains("négocie"), "a personal note never leaves");
+        ["Nordlys", "Boréal", "Autre compte"]
+            .iter()
+            .map(|company| system.contains(&format!("- Entreprise : {company}")))
+            .collect()
+    };
+    assert_eq!(compared(0), [true, true, false]);
+    // L'annonce d'un autre compte est ignorée, une paire incomplète aussi.
+    assert_eq!(compared(1), [true, false, false]);
+    assert_eq!(compared(2), [false, false, false]);
+}
+
+#[sqlx::test(migrator = "hublot_core::repo::MIGRATOR")]
 async fn the_ai_sees_the_open_page_but_never_a_private_note(pool: PgPool) {
     let provider = Arc::new(CapturingProvider::default());
     let app = TestApp::with_key_provider(pool, test_config(&[]), provider.clone());

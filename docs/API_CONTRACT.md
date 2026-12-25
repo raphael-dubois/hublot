@@ -214,6 +214,8 @@ Règles de `PUT /api/profile` (au-delà : `422 VALIDATION_ERROR`, sur le champ d
 ```
 `analysis_todo` vaut `true` quand `offer_text` a été ajouté ou modifié depuis la dernière analyse, ou quand cette analyse date d'avant `MatchAnalysis.skills`. Sans `offer_text`, il vaut `false`. Une analyse ne change pas `updated_at` : seule la personne modifie sa candidature.
 
+Longueurs maximales : 200 caractères pour `company`, `job_title`, `location` et `salary`, 2 048 pour `offer_url`, 5 000 pour `notes`, 50 000 pour `offer_text`.
+
 ### ApplicationSummary (candidature dans une liste)
 ```json
 {
@@ -282,7 +284,7 @@ Un champ que l'annonce ne donne pas vaut `null`.
   "compared_at": "..."
 }
 ```
-`preferred_id` vaut `first_id`, `second_id` ou `null` (aucune ne se détache). `points` : de 3 à 7 critères. `questions` : ce qu'il faut demander aux entreprises pour trancher. `outdated` vaut `true` si l'une des candidatures a été modifiée ou analysée depuis.
+`first_id` et `second_id` reviennent toujours dans le même ordre pour une même paire, quel que soit celui de la demande. `preferred_id` vaut l'un des deux, ou `null` (aucune ne se détache). `points` : de 3 à 7 critères. `questions` : ce qu'il faut demander aux entreprises pour trancher. `outdated` vaut `true` si l'une des candidatures a été modifiée ou analysée depuis.
 
 ### SavedFilter (filtre enregistré)
 ```json
@@ -308,6 +310,7 @@ Un champ que l'annonce ne donne pas vaut `null`.
   "updated_at": "..."
 }
 ```
+`subject` (200 caractères au plus) vaut `null` si la personne l'a effacé ; `body` en compte 5 000 au plus. Un message n'est écrit que si la personne le demande, et Hublot ne l'envoie jamais.
 
 ### Skill (compétence suivie)
 ```json
@@ -473,7 +476,7 @@ Personnage fictif choisi par le backend selon `kind` (RH : chargée de recruteme
   "ended_at": null
 }
 ```
-`target_round` vaut 1, ou « dernier `round_number` des entretiens réels liés à la même candidature + 1 ». `focus_skills` : les compétences travaillées pendant la simulation (0 à 3).
+`target_round` vaut 1, ou « dernier `round_number` des entretiens réels liés à la même candidature + 1 ». `focus_skills` : le nom des compétences travaillées pendant la simulation (0 à 3, 80 caractères au plus) ; deux écritures de la même (`Skill.key`) n'en font qu'une.
 
 ### Turn (un échange question/réponse)
 ```json
@@ -507,7 +510,7 @@ Personnage fictif choisi par le backend selon `kind` (RH : chargée de recruteme
   "skills": [ { "name": "Kubernetes", "score": 62, "comment": "..." } ]
 }
 ```
-`skills` note chaque compétence de `focus_skills` (liste vide sans compétence visée).
+`skills` note les compétences de `focus_skills` que l'entretien a abordées ; une compétence restée de côté n'y figure pas. Ces notes ne comptent pas dans `overall_score`.
 
 Critères évalués selon `kind` :
 - `hr` : structure, relevance, concrete_examples, clarity, motivation_fit
@@ -614,7 +617,7 @@ Critères évalués selon `kind` :
 La clé personnelle n'est **jamais** renvoyée : seuls ses 4 derniers caractères le sont.
 Les routes marquées 🤖 ci-dessous appellent l'IA avec la clé de l'utilisateur. Sans clé (et hors mode démo), elles répondent `409 AI_NOT_CONFIGURED` sans rien enregistrer. Hublot n'applique aucun quota : seules les limites de Google pour cette clé comptent.
 
-**IA automatique.** Avec `auto_analysis`, l'interface appelle elle-même certaines routes 🤖 quand la personne utilise Hublot : l'analyse d'une annonce ajoutée ou modifiée (`analysis_todo`), une comparaison ouverte pour la première fois ou périmée, les recommandations de certifications périmées. Le serveur n'appelle jamais l'IA de sa propre initiative.
+**IA automatique.** Avec `auto_analysis`, l'interface appelle elle-même certaines routes 🤖 quand la personne utilise Hublot : la lecture d'une annonce qu'elle vient de coller, l'analyse d'une annonce ajoutée ou modifiée (`analysis_todo`), une comparaison ouverte pour la première fois ou périmée, les recommandations de certifications périmées, le plan d'une compétence qu'elle commence. Le serveur n'appelle jamais l'IA de sa propre initiative.
 
 ### 4.5 Candidatures
 | Méthode | Route | Corps / paramètres | Réponse |
@@ -627,15 +630,15 @@ Les routes marquées 🤖 ci-dessous appellent l'IA avec la clé de l'utilisateu
 | DELETE | `/api/applications/{id}` | – | `204` (les notes et entretiens liés passent à `application_id: null`) |
 | POST 🤖 | `/api/applications/{id}/analyze` | – | `200 Application` avec `match_analysis` rempli. Exige `offer_text` ou au moins `job_title` |
 | POST 🤖 | `/api/applications/extract` | `{ "text": "..." }`, 50 000 caractères au plus | `200 ExtractedOffer`. Rien n'est enregistré |
-| GET | `/api/applications/similar` | `?company=&job_title=&offer_url=` | `200 { items: ApplicationSummary[], total }` : au plus 5 candidatures qui semblent viser la même annonce (même adresse, ou même entreprise et intitulé proche) |
-| GET | `/api/applications/compare` | `?first=<id>&second=<id>`, dans n'importe quel ordre | `200 { "comparison": OfferComparison\|null }` |
+| GET | `/api/applications/similar` | `?company=&job_title=&offer_url=` | `200 { items: ApplicationSummary[], total }` : au plus 5 candidatures qui semblent viser la même annonce (même adresse, ou même entreprise et intitulé proche). `total` compte celles renvoyées |
+| GET | `/api/applications/compare` | `?first=<id>&second=<id>`, dans n'importe quel ordre | `200 { "comparison": OfferComparison\|null }`. Deux fois la même candidature : `422` |
 | POST 🤖 | `/api/applications/compare` | `{ "first_id", "second_id" }` | `200 OfferComparison`, enregistrée à la place de la précédente. Deux fois la même candidature : `422` |
-| GET | `/api/applications/{id}/messages` | – | `200 { items: ApplicationMessage[], total }`, du plus récent au plus ancien |
+| GET | `/api/applications/{id}/messages` | `?limit=&offset=` | `200 { items: ApplicationMessage[], total }`, du plus récent au plus ancien |
 | POST 🤖 | `/api/applications/{id}/messages` | `{ "kind": message_kind, "instructions": "..."? }` (500 caractères au plus) | `201 ApplicationMessage`, dans la langue de l'annonce |
-| PATCH | `/api/messages/{id}` | `{ "subject"?, "body"? }` | `200 ApplicationMessage` |
+| PATCH | `/api/messages/{id}` | `{ "subject"?: string\|null, "body"? }` | `200 ApplicationMessage` |
 | DELETE | `/api/messages/{id}` | – | `204` |
 | GET | `/api/saved-filters` | – | `200 { items: SavedFilter[], total }` par ordre alphabétique |
-| POST | `/api/saved-filters` | `{ "name", "query" }` | `201 SavedFilter`. 20 au plus par compte (`422` sur `name`), un seul par nom (`409 CONFLICT`) |
+| POST | `/api/saved-filters` | `{ "name", "query" }` | `201 SavedFilter`. 20 au plus par compte et 60 caractères par nom (`422` sur `name`), un seul filtre par nom (`409 CONFLICT`) |
 | PATCH / DELETE | `/api/saved-filters/{id}` | `{ "name"?, "query"? }` | `200 SavedFilter` / `204` |
 
 **Filtres de `GET /api/applications`.** Ils se cumulent. Un filtre à plusieurs valeurs les sépare par des virgules et garde les candidatures qui ont l'une d'elles.
@@ -649,7 +652,7 @@ Les routes marquées 🤖 ci-dessous appellent l'IA avec la clé de l'utilisateu
 | `applied_from`, `applied_to` | dates d'envoi, bornes comprises |
 | `follow_up` | `due` (envoyée, relance du jour ou passée), `planned` (une date est prévue), `none` (aucune) |
 | `analysis_todo` | `true` ou `false` |
-| `q` | mots cherchés dans l'entreprise, le poste, le lieu, les notes et le texte de l'annonce, sans tenir compte des accents ni des majuscules. Tous les mots doivent être trouvés |
+| `q` | mots cherchés dans l'entreprise, le poste, le lieu, les notes et le texte de l'annonce, sans tenir compte des accents ni des majuscules (200 caractères au plus). Tous les mots doivent être trouvés |
 | `sort` | `updated_desc` (défaut), `created_desc`, `applied_desc`, `follow_up_asc`, `score_desc`, `company_asc`. Les valeurs vides viennent en dernier |
 
 `ApplicationFacets` donne le nombre de candidatures derrière chaque choix. Chaque groupe tient compte de tous les filtres, sauf du sien :
@@ -662,7 +665,7 @@ Les routes marquées 🤖 ci-dessous appellent l'IA avec la clé de l'utilisateu
   "skills": [ { "key": "docker", "name": "Docker", "count": 6 } ]
 }
 ```
-Toutes les valeurs d'une énumération sont présentes, `none` compris. `skills` contient les 30 compétences les plus demandées.
+Toutes les valeurs d'une énumération sont présentes, `none` compris. `skills` contient les 30 compétences les plus demandées, puis celles du filtre `skill` si elles n'y sont pas.
 
 ### 4.6 Journal de bord (notes)
 | Méthode | Route | Corps / paramètres | Réponse |
@@ -755,12 +758,12 @@ Il contient enfin `tracked_skills` (compétences dont la personne a choisi le st
 | GET | `/api/assistant/conversations` | `?limit=&offset=` | `200 { items: AssistantConversation[], total }` triées par `updated_at` décroissant |
 | GET | `/api/assistant/conversations/{id}` | – | `200 AssistantConversation & { "messages": AssistantMessage[] }` (messages dans l'ordre chronologique) |
 | DELETE | `/api/assistant/conversations/{id}` | – | `204`, ses messages sont supprimés avec elle |
-| POST 🤖 | `/api/assistant/messages` | `{ "conversation_id": "uuid"?, "text": "...", "page": { "kind": assistant_page, "id": "uuid"? }? }` | `200 text/event-stream`, voir ci-dessous |
+| POST 🤖 | `/api/assistant/messages` | `{ "conversation_id": "uuid"?, "text": "...", "page": { "kind": assistant_page, "id": "uuid"?, "second_id": "uuid"? }? }` | `200 text/event-stream`, voir ci-dessous |
 
 **Corps de `POST /messages` :**
 - `text` (obligatoire) : de 1 à 4 000 caractères après suppression des espaces autour. Sinon `422 VALIDATION_ERROR`.
 - `conversation_id` (optionnel) : la conversation à poursuivre. Absent, une nouvelle conversation est créée. Une conversation inconnue ou d'un autre compte renvoie `404 NOT_FOUND`.
-- `page` (optionnel) : la page ouverte, `other` si absente. `page.id` n'est lu que pour `application` (identifiant de la candidature) et `interview_results` (identifiant de la simulation) ; un identifiant inconnu ou d'un autre compte est ignoré.
+- `page` (optionnel) : la page ouverte, `other` si absente. `page.id` n'est lu que pour `application` (identifiant de la candidature), `interview_results` (identifiant de la simulation) et `comparison`, où il désigne une des deux candidatures et `page.second_id` l'autre ; un identifiant inconnu ou d'un autre compte est ignoré.
 
 Ces erreurs, et `409 AI_NOT_CONFIGURED`, arrivent **avant** le flux, au format JSON de la section 1.2, et rien n'est enregistré.
 
@@ -778,8 +781,8 @@ Si le client se déconnecte pendant le flux, la réponse est tout de même enreg
 | POST | `/api/skills` | `{ "name", "status": "to_learn" }` | `201 Skill`. Si la compétence est déjà connue, son statut change |
 | PATCH | `/api/skills/{key}` | `{ "status"?, "steps_done": [bool]? }` | `200 Skill`. `steps_done` a autant d'éléments que le plan |
 | DELETE | `/api/skills/{key}` | – | `204` : le statut redevient automatique, le plan est effacé |
-| POST 🤖 | `/api/skills/{key}/plan` | – | `200 Skill` avec un nouveau `plan` |
-| GET | `/api/skills/export` | – | `200` fichier Excel (`Content-Disposition: attachment; filename="hublot-competences.xlsx"`) : compétences, compétences à développer, réalisations, certifications et candidatures |
+| POST 🤖 | `/api/skills/{key}/plan` | – | `200 Skill` avec un nouveau `plan`. La compétence passe à `learning`, sauf si la personne a changé son statut entre-temps |
+| GET | `/api/skills/export` | – | `200` fichier Excel (`Content-Disposition: attachment; filename="hublot-competences.xlsx"`) : compétences, compétences à développer, réalisations, certifications et candidatures. Fait pour être donné : ni réalisation tirée d'une note devenue privée, ni compétence ou certification écartée |
 
 Une compétence qui passe à `acquired` est ajoutée au profil, si elle n'y est pas déjà et s'il reste de la place. `offers_analyzed` et `offers_todo` comptent les candidatures en cours dont l'annonce a été analysée, ou reste à analyser.
 
@@ -792,7 +795,7 @@ Une compétence qui passe à `acquired` est ajoutée au profil, si elle n'y est 
 | PUT | `/api/certifications/{id}` | `{ "status": "planned" \| "passed" \| "dismissed" }` | `200 UserCertification` |
 | DELETE | `/api/certifications/{id}` | – | `204` : retirée de la liste de la personne |
 
-`outdated` vaut `true` si rien n'a encore été recommandé, si les compétences à développer ont changé depuis, ou après 30 jours. L'IA reçoit une présélection du catalogue et ne peut répondre que par des identifiants de cette liste.
+`outdated` vaut `true` si rien n'a encore été recommandé, si les compétences à développer ou le poste visé ont changé depuis, ou après 30 jours. L'IA reçoit une présélection du catalogue et ne peut répondre que par des identifiants de cette liste.
 
 ---
 
