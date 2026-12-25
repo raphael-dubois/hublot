@@ -75,6 +75,8 @@ export interface MockDbState {
   /** Sprint P9 (absents d'un état enregistré plus ancien). */
   trackedSkills?: Owned<StoredSkill>[];
   certifications?: Owned<UserCertification>[];
+  /** Ce qui a servi aux derniers conseils de certifications, par personne. */
+  certificationAdvice?: Record<string, { basis: string; at: string }>;
   savedFilters?: Owned<SavedFilter>[];
   messages?: Owned<ApplicationMessage>[];
   comparisons?: Owned<OfferComparison>[];

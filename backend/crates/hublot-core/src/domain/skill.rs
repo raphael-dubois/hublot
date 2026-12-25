@@ -40,6 +40,15 @@ pub struct Skill {
     pub updated_at: Option<DateTime<Utc>>,
 }
 
+impl Skill {
+    /// Faux si seule une réalisation la cite. Cette réalisation vient peut-être
+    /// d'une note devenue privée, dont rien ne part chez l'IA ; celles que l'IA
+    /// peut lire sont déjà dans son contexte.
+    pub fn can_reach_ai(&self) -> bool {
+        self.in_profile || self.tracked || self.offers.total > 0
+    }
+}
+
 /// Candidatures en cours dont l'annonce demande la compétence.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
 pub struct SkillDemand {

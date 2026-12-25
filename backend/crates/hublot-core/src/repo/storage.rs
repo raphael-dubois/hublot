@@ -18,9 +18,10 @@ pub const MAX_ACCOUNT_BYTES: i64 = 10 * 1024 * 1024;
 ///
 /// `octet_length` donne la taille réelle d'un texte sans le lire : le calcul
 /// reste rapide sur un gros compte. Les colonnes JSON, écrites par l'IA, sont
-/// comptées à leur taille sur le disque. Le profil n'y figure pas : une seule
-/// ligne par compte, déjà bornée par la taille d'une requête (1 Mo). Les colonnes
-/// que PostgreSQL calcule pour la recherche non plus : la personne n'y peut rien.
+/// comptées à leur taille sur le disque. Le profil et l'empreinte des conseils de
+/// certifications n'y figurent pas : une seule ligne par compte, déjà bornée. Les
+/// colonnes que PostgreSQL calcule pour la recherche non plus : la personne n'y
+/// peut rien.
 const USED_BYTES: &str = "\
 SELECT \
   (SELECT coalesce(sum(512 + octet_length(title) + octet_length(content) \
@@ -38,6 +39,9 @@ SELECT \
 + (SELECT coalesce(sum(512 + octet_length(key) + octet_length(name) \
      + coalesce(pg_column_size(plan), 0)), 0) \
    FROM tracked_skills WHERE user_id = $1) \
++ (SELECT coalesce(sum(512 + coalesce(octet_length(reason), 0) \
+     + octet_length(array_to_string(skills, ''))), 0) \
+   FROM user_certifications WHERE user_id = $1) \
 + (SELECT coalesce(sum(512 + octet_length(name) + octet_length(query)), 0) \
    FROM saved_filters WHERE user_id = $1) \
 + (SELECT coalesce(sum(512 + octet_length(summary) + pg_column_size(points) \

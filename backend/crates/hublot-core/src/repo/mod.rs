@@ -15,6 +15,8 @@
 pub mod ai_settings;
 pub mod applications;
 pub mod assistant;
+pub mod catalogue;
+pub mod certifications;
 pub mod mock_interviews;
 pub mod notes;
 pub mod offer_comparisons;

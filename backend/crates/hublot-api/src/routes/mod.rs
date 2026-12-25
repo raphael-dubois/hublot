@@ -6,6 +6,7 @@ pub mod ai_settings;
 pub mod applications;
 pub mod assistant;
 pub mod auth;
+pub mod certifications;
 pub mod dashboard;
 pub mod linkedin;
 pub mod mock_interviews;
@@ -153,6 +154,7 @@ pub fn router(state: AppState) -> Router {
         .merge(offer_reading::routes())
         .merge(offer_comparison::routes())
         .merge(skills::routes())
+        .merge(certifications::routes())
         .merge(saved_filters::routes())
         .layer(DefaultBodyLimit::max(DEFAULT_BODY_LIMIT))
         .layer(RequestBodyLimitLayer::new(DEFAULT_BODY_LIMIT));
