@@ -271,6 +271,24 @@ text_enum! {
 }
 
 text_enum! {
+    /// Origine d'une certification du catalogue.
+    pub enum CertificationSource {
+        FranceCompetences => "france_competences",
+        Hublot => "hublot",
+    }
+}
+
+text_enum! {
+    /// Place d'une certification dans le parcours de la personne.
+    pub enum CertificationStatus {
+        Suggested => "suggested",
+        Planned => "planned",
+        Passed => "passed",
+        Dismissed => "dismissed",
+    }
+}
+
+text_enum! {
     /// Message prêt à envoyer pour une candidature.
     pub enum MessageKind {
         CoverLetter => "cover_letter",

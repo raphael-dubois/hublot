@@ -10,6 +10,7 @@ pub mod application;
 pub mod application_filter;
 pub mod application_message;
 pub mod assistant;
+pub mod certification;
 pub mod dashboard;
 pub mod enums;
 pub mod interview;

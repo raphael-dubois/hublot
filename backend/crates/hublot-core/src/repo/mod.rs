@@ -16,6 +16,8 @@ pub mod ai_settings;
 pub mod application_messages;
 pub mod applications;
 pub mod assistant;
+pub mod catalogue;
+pub mod certifications;
 pub mod mock_interviews;
 pub mod notes;
 pub mod pg_types;
