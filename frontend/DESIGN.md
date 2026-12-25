@@ -278,6 +278,15 @@ La page reprend l'horizon du tableau de bord : ce qui vient au-dessus, ce qui es
 - **Une étiquette pleine est acquise, une étiquette cerclée reste à remplir**, sur cette page comme dans l'analyse d'une annonce. La précision (« un plus », « en cours ») est toujours écrite.
 - **Cinq lignes, le reste à la demande.** La barre donne la part des annonces qui demandent la compétence, en Large celles qui l'exigent ; le texte voisin dit la même chose.
 
+### S'entraîner sur une compétence
+
+Le même petit hublot suit la compétence partout : dans le bilan qui la note, puis à côté de son nom dans le suivi.
+
+- **La compétence d'abord.** Qui vient de « M'entraîner » la trouve en tête de la préparation, déjà choisie. Pour les autres, le choix reste discret, après le type d'entretien, et n'existe pas sans compétence dans le suivi.
+- **Des puces, trois au plus** : celles à développer d'emblée, les acquises derrière « 7 de plus ».
+- **Un seul geste par ligne du bilan** : « Marquer acquise » à partir de 70, « M'entraîner encore » en dessous.
+- **La salle ne change pas.** L'accueil dit une fois ce qui est « au programme ».
+
 ### Hublot au travail (`<AtWork>`)
 
 Quand Hublot travaille sans qu'on le lui demande, il le dit une fois, là où la personne regarde : le trait qui s'écrit, puis « Hublot lit cette annonce… ». Dans la coque, une ligne au bas du rail (sur téléphone, le trait seul, avec son « ? ») mène au réglage. Rien ne s'affiche quand il n'a rien à faire, et l'arrivée du résultat ne déplace jamais le focus.
@@ -294,7 +303,7 @@ Un critère par ligne, son nom à gauche et ses choix à la suite, comme un regi
 
 ### Le niveau (`<ScoreLevel>`)
 
-La compatibilité, dans une liste : un hublot de 20 px où la mer monte avec le score, suivi du nombre. Une colonne se lit d'un coup d'œil, sans couleur de jugement (ni rouge ni vert).
+Une note sur 100 : un hublot de 20 px où la mer monte avec elle, suivi du nombre. Une colonne se lit d'un coup d'œil, sans couleur de jugement (ni rouge ni vert). Il dit la compatibilité d'une candidature, et la dernière note d'une compétence. En grand (44 px), un trait marque **la plus haute mer** : la meilleure note, quand la dernière est plus basse.
 
 ### L'horizon d'une nouvelle candidature (`<OfferReader>`)
 

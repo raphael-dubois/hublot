@@ -16,6 +16,13 @@ export function frenchSpacing(text: string): string {
     .replace(/\s*»/g, `${NBSP}»`);
 }
 
+const listFormat = new Intl.ListFormat('fr');
+
+/** « Kubernetes, Rust et Anglais ». */
+export function listFr(items: readonly string[]): string {
+  return listFormat.format(items);
+}
+
 /** Met un texte entre guillemets français, avec les espaces insécables. */
 export function quoteFr(text: string): string {
   return frenchSpacing(`« ${text} »`);

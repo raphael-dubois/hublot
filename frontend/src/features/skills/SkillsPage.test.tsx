@@ -7,7 +7,14 @@ import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { api } from '../../api/client';
 import { queryKeys } from '../../api/keys';
-import type { Application, Profile, Skill, SkillsOverview } from '../../api/types';
+import { sendAnswer } from '../../api/interviews';
+import type {
+  Application,
+  MockInterviewStart,
+  Profile,
+  Skill,
+  SkillsOverview,
+} from '../../api/types';
 import { db } from '../../mocks/db';
 import { server } from '../../mocks/node';
 import { loginAsDemo, renderWithProviders } from '../../test/utils';
@@ -220,6 +227,54 @@ describe('the sheet of a skill', () => {
     await user.click(sheet.getByRole('button', { name: 'Retirer de mon suivi' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(await skillOf('scala')).toBeUndefined();
+  });
+});
+
+describe('practising a skill', () => {
+  /** Simulation sur Anglais et Scala, arrêtée après une réponse à chacune. */
+  async function practise(answer: string) {
+    const { interview } = await api.post<MockInterviewStart>('/mock-interviews', {
+      kind: 'mixed',
+      difficulty: 'easy',
+      focus_skills: ['Anglais', 'Scala'],
+    });
+    for (const index of [0, 1, 2])
+      await sendAnswer(interview.id, index, { kind: 'text', text: answer });
+    await api.post(`/mock-interviews/${interview.id}/finish`);
+  }
+
+  it('starts from the current skill, then shows the last score and the best one', async () => {
+    await readDemoOffer();
+    await api.post<Skill>('/skills', { name: 'Scala', status: 'learning' });
+    const { unmount } = open();
+    const before = await region(/^En cours.*Scala$/);
+    expect(before.queryByText('sur 100')).not.toBeInTheDocument();
+    expect(before.getByRole('link', { name: "M'entraîner" })).toHaveAttribute(
+      'href',
+      '/app/interviews?skill=Scala',
+    );
+    unmount();
+
+    await practise("J'ai réduit le temps de réponse de 2 s à 200 ms : un résultat mesuré.");
+    await practise('Oui, un peu.');
+    open();
+    const focus = await region(/^En cours.*Scala$/);
+    expect(focus.getByText('40')).toBeInTheDocument();
+    expect(focus.getByText(/^Dernière note, aujourd.hui$/)).toBeInTheDocument();
+    expect(focus.getByText('2 entraînements, 62 au mieux')).toBeInTheDocument();
+    // Dans une liste, la note suit le nom.
+    const row = (await region('À développer')).getAllByRole('listitem').at(-1)!;
+    expect(row).toHaveTextContent('Anglais, dernière note en simulation : 40sur 100');
+  });
+
+  it('is offered for any skill but a discarded one', async () => {
+    const { user } = open('/app/skills?skill=rust');
+    const sheet = within(await screen.findByRole('dialog', { name: 'Rust' }));
+    expect(sheet.getByRole('link', { name: "M'entraîner" })).toBeInTheDocument();
+    await user.selectOptions(sheet.getByRole('combobox', { name: 'Statut' }), 'Écartée');
+    await waitFor(() =>
+      expect(sheet.queryByRole('link', { name: "M'entraîner" })).not.toBeInTheDocument(),
+    );
   });
 });
 
