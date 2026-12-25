@@ -16,6 +16,7 @@
 //! (contexte, prompts, notation) est réutilisé tel quel.
 //!
 //! Sous-modules :
+//! - [`certifications`] : conseils de certifications, choisies dans le catalogue ;
 //! - [`context`] : construction du contexte de personnalisation ;
 //! - [`cv_reading`] : lecture d'un CV en PDF, pour remplir le profil ;
 //! - [`offer_reading`] : lecture d'une annonce collée ;
@@ -30,6 +31,7 @@
 //!   appel → enregistrement).
 
 pub mod assistant;
+pub mod certifications;
 pub mod context;
 pub mod cv_reading;
 pub mod gemini;

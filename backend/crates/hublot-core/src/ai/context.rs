@@ -8,7 +8,8 @@
 //!   d'abord** (au plus 8, par simple recouvrement de compétences et de mots-clés) ;
 //! - les entretiens réels de la même candidature (tour, questions, ressenti) ;
 //! - les axes d'amélioration des 3 dernières évaluations ;
-//! - les notes **non privées** liées à la candidature.
+//! - les notes **non privées** liées à la candidature ;
+//! - les certifications obtenues.
 //!
 //! Règles de sécurité :
 //! - **une note `is_private` n'entre jamais dans le contexte** : elle est
@@ -77,6 +78,8 @@ pub struct ContextSources {
     /// Vrai quand `notes` contient les dernières notes du journal de bord
     /// (entretien annuel, négociation) plutôt que les notes d'une candidature.
     pub notes_are_recent_journal: bool,
+    /// Titres des certifications obtenues.
+    pub certifications: Vec<String>,
 }
 
 /// Charge les sources du contexte depuis la base pour un utilisateur et,
@@ -89,6 +92,7 @@ pub async fn load_sources(
 ) -> CoreResult<ContextSources> {
     let profile = repo::profiles::get(pool, user_id).await.ok();
     let stories = repo::stories::list_recent_for_ai(pool, user_id, 200).await?;
+    let certifications = repo::certifications::passed_titles(pool, user_id).await?;
     let (application, notes) = match application_id {
         Some(id) => (
             repo::applications::get(pool, user_id, id).await.ok(),
@@ -107,6 +111,7 @@ pub async fn load_sources(
         improvement_areas: Vec::new(),
         notes,
         notes_are_recent_journal: false,
+        certifications,
     })
 }
 
@@ -236,6 +241,14 @@ impl ContextSources {
         }
         if let Some(profile) = &self.profile {
             render_profile(&mut out, profile, language);
+        }
+        if !self.certifications.is_empty() {
+            let _ = writeln!(
+                out,
+                "- {} : {}",
+                t("Certifications obtenues", "Certifications held"),
+                self.certifications.join(" ; ")
+            );
         }
 
         if let Some(application) = &self.application {
@@ -734,6 +747,21 @@ mod tests {
         assert!(rendered.contains("Contenu partageable"));
         assert!(!rendered.contains("SECRET-CLIENT-42"));
         assert!(!rendered.contains("Confidentiel"));
+    }
+
+    #[test]
+    fn certifications_held_are_part_of_the_context() {
+        let sources = ContextSources {
+            certifications: vec!["TOEIC".to_owned(), "PSM I".to_owned()],
+            ..ContextSources::default()
+        };
+        assert!(
+            sources
+                .render(Language::Fr)
+                .contains("- Certifications obtenues : TOEIC ; PSM I")
+        );
+        let none = ContextSources::default().render(Language::En);
+        assert!(!none.contains("Certifications"));
     }
 
     #[test]

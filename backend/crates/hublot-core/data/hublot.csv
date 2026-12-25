@@ -1,0 +1,68 @@
+# 2026-12-24 Certifications professionnelles mondiales, vérifiées à cette date sur le site officiel de chacune.
+id;title;issuer;topics;partners;url
+aws-cloud-practitioner;AWS Certified Cloud Practitioner;Amazon Web Services;Cloud Computing|AWS;300;https://aws.amazon.com/certification/certified-cloud-practitioner/
+aws-solutions-architect-associate;AWS Certified Solutions Architect - Associate;Amazon Web Services;Cloud Computing|AWS|Architecture cloud|Infrastructure;300;https://aws.amazon.com/certification/certified-solutions-architect-associate/
+aws-developer-associate;AWS Certified Developer - Associate;Amazon Web Services;Cloud Computing|AWS|Développement informatique|CI/CD;300;https://aws.amazon.com/certification/certified-developer-associate/
+aws-ai-practitioner;AWS Certified AI Practitioner;Amazon Web Services;Intelligence artificielle|IA générative|AWS;300;https://aws.amazon.com/certification/certified-ai-practitioner/
+azure-fundamentals;Microsoft Certified: Azure Fundamentals;Microsoft;Cloud Computing|Azure;300;https://learn.microsoft.com/en-us/credentials/certifications/azure-fundamentals/
+azure-administrator;Microsoft Certified: Azure Administrator Associate;Microsoft;Cloud Computing|Azure|Administration système;300;https://learn.microsoft.com/en-us/credentials/certifications/azure-administrator/
+google-associate-cloud-engineer;Associate Cloud Engineer;Google Cloud;Cloud Computing|Google Cloud|GCP|Infrastructure;300;https://cloud.google.com/learn/certification/cloud-engineer
+cka;Certified Kubernetes Administrator (CKA);The Linux Foundation;Kubernetes|Conteneurs|DevOps|Administration système;300;https://training.linuxfoundation.org/certification/certified-kubernetes-administrator-cka/
+ckad;Certified Kubernetes Application Developer (CKAD);The Linux Foundation;Kubernetes|Conteneurs|Docker|Développement informatique;300;https://training.linuxfoundation.org/certification/certified-kubernetes-application-developer-ckad/
+terraform-associate;HashiCorp Certified: Terraform Associate;HashiCorp;Terraform|Infrastructure as code|DevOps|Cloud Computing;300;https://developer.hashicorp.com/certifications
+github-foundations;GitHub Foundations;GitHub;Git|GitHub|Gestion de versions|Travail collaboratif;300;https://learn.microsoft.com/en-us/credentials/certifications/github-foundations/
+github-actions;GitHub Actions;GitHub;CI/CD|GitHub Actions|Intégration continue|DevOps;300;https://learn.microsoft.com/en-us/credentials/certifications/github-actions/
+lpic-1;LPIC-1;Linux Professional Institute;Linux|Administration système;300;https://www.lpi.org/our-certifications/lpic-1-overview/
+rhcsa;Red Hat Certified System Administrator (RHCSA);Red Hat;Linux|Administration système|Red Hat;300;https://www.redhat.com/en/services/certification/rhcsa
+ccna;Cisco Certified Network Associate (CCNA);Cisco;Réseau informatique|Cisco|Routage et commutation;300;https://www.cisco.com/site/us/en/learn/training-certifications/certifications/enterprise/ccna/index.html
+comptia-a-plus;CompTIA A+;CompTIA;Support informatique|Maintenance assistance informatique|Matériel informatique;300;https://www.comptia.org/en-us/certifications/a/
+comptia-security-plus;CompTIA Security+;CompTIA;Cybersécurité|Sécurité informatique;300;https://www.comptia.org/en-us/certifications/security/
+isc2-cc;Certified in Cybersecurity (CC);ISC2;Cybersécurité|Sécurité informatique;300;https://www.isc2.org/certifications/cc
+cissp;Certified Information Systems Security Professional (CISSP);ISC2;Cybersécurité|Sécurité informatique|Gouvernance de la sécurité;300;https://www.isc2.org/certifications/cissp
+cisa;Certified Information Systems Auditor (CISA);ISACA;Audit informatique|Système d'information|Contrôle interne;300;https://www.isaca.org/credentialing/cisa
+ceh;Certified Ethical Hacker (CEH);EC-Council;Cybersécurité|Test d'intrusion;300;https://www.eccouncil.org/train-certify/certified-ethical-hacker-ceh/
+oscp;OffSec Certified Professional (OSCP);OffSec;Cybersécurité|Test d'intrusion|Pentest;300;https://www.offsec.com/courses/pen-200/
+power-bi-data-analyst;Microsoft Certified: Power BI Data Analyst Associate;Microsoft;Power BI|Analyse de données|Data visualisation|Informatique décisionnelle;300;https://learn.microsoft.com/en-us/credentials/certifications/data-analyst-associate/
+databricks-data-engineer-associate;Databricks Certified Data Engineer Associate;Databricks;Ingénierie des données|Databricks|Apache Spark|Big data;300;https://www.databricks.com/learn/certification/data-engineer-associate
+snowpro-core;SnowPro Core Certification;Snowflake;Snowflake|Entrepôt de données|Ingénierie des données|SQL;300;https://learn.snowflake.com/en/certifications/
+confluent-developer-kafka;Confluent Certified Developer for Apache Kafka (CCDAK);Confluent;Apache Kafka|Architecture événementielle|Développement informatique;300;https://www.confluent.io/certification/
+java-se-21-developer;Oracle Certified Professional: Java SE 21 Developer;Oracle;Java|Développement informatique|Programmation orientée objet;300;https://education.oracle.com/java-se-21-developer-certified-professional/trackp_JSE21OCP
+pcap;PCAP - Certified Associate Python Programmer;Python Institute;Python|Développement informatique;300;https://pythoninstitute.org/pcap
+symfony;Symfony Certification;Symfony;Symfony|PHP|Développement web;300;https://certification.symfony.com/exams/symfony.html
+istqb-foundation;ISTQB Certified Tester Foundation Level (CTFL);ISTQB;Test logiciel|Assurance qualité logicielle|QA;300;https://istqb.org/certifications/certified-tester-foundation-level-ctfl-v4-0/
+pmp;Project Management Professional (PMP);Project Management Institute;Gestion de projet|Conduite projet|Pilotage de projet;300;https://www.pmi.org/certifications/project-management-pmp
+capm;Certified Associate in Project Management (CAPM);Project Management Institute;Gestion de projet|Conduite projet;300;https://www.pmi.org/certifications/certified-associate-capm
+psm-1;Professional Scrum Master I (PSM I);Scrum.org;Scrum|Méthode Agile|Conduite projet;300;https://www.scrum.org/assessments/professional-scrum-master-i-certification
+pspo-1;Professional Scrum Product Owner I (PSPO I);Scrum.org;Scrum|Méthode Agile|Product Owner|Gestion de produit;300;https://www.scrum.org/assessments/professional-scrum-product-owner-i-certification
+cpux-f;Foundation in Human-Centred Design (CPUX-F);UXQB;UX design|Ergonomie|Expérience utilisateur|Conception centrée utilisateur;300;https://www.uxqb.org/ux-training-and-certification/cpux-f/
+mos-excel-associate;Microsoft Office Specialist: Excel Associate (Microsoft 365 Apps);Microsoft;Excel|Logiciel Excel|Bureautique;300;https://learn.microsoft.com/en-us/credentials/certifications/mos-excel-associate-m365-apps/
+mos-excel-expert;Microsoft Office Specialist: Excel Expert (Microsoft 365 Apps);Microsoft;Excel|Logiciel Excel|Tableaux croisés dynamiques|Bureautique;300;https://learn.microsoft.com/en-us/credentials/certifications/mos-excel-expert-m365-apps/
+google-ads-search;Google Ads Search Certification;Google;Google Ads|Publicité en ligne|Marketing digital|SEA;300;https://support.google.com/google-ads/answer/9702955
+google-analytics;Google Analytics Certification;Google;Google Analytics|Web analytics|Marketing digital|Analyse de données;300;https://skillshop.withgoogle.com/
+hubspot-inbound-marketing;HubSpot Inbound Marketing Certification;HubSpot Academy;Marketing digital|Marketing de contenu|HubSpot|Génération de leads;300;https://academy.hubspot.com/courses/inbound-marketing
+hubspot-inbound-sales;HubSpot Inbound Sales Certification;HubSpot Academy;Vente|Prospection vente|Relation client|HubSpot|CRM;300;https://academy.hubspot.com/courses/inbound-sales
+meta-digital-marketing-associate;Meta Certified Digital Marketing Associate;Meta;Réseau social|Publicité en ligne|Marketing digital|Facebook|Instagram;300;https://www.facebook.com/business/learn/certification
+salesforce-platform-administrator;Salesforce Certified Platform Administrator;Salesforce;Salesforce|CRM|Gestion relation client;300;https://trailhead.salesforce.com/en/credentials/platformadministrator
+adobe-certified-professional;Adobe Certified Professional;Adobe;Photoshop|Illustrator|InDesign|Premiere Pro|After Effects|Infographie|Montage audiovisuel;300;https://certifiedprofessional.adobe.com/
+autocad-professional;Autodesk Certified Professional in AutoCAD for Design and Drafting;Autodesk;AutoCAD|Logiciel Autocad|DAO|Dessin technique;300;https://www.autodesk.com/certification/all-certifications/autocad-design-drafting-professional
+cfa;Chartered Financial Analyst (CFA);CFA Institute;Analyse financière|Finance de marché|Gestion d'actifs;300;https://www.cfainstitute.org/programs/cfa-program
+acca;ACCA Qualification;ACCA;Comptabilité|Audit financier|Finance d'entreprise|Contrôle de gestion;300;https://www.accaglobal.com/gb/en/qualifications/glance/acca/overview.html
+dipifr;Diploma in International Financial Reporting (DipIFR);ACCA;IFRS|Normes comptables internationales|Comptabilité|Consolidation;300;https://www.accaglobal.com/gb/en/qualifications/glance/dipifr/overview.html
+frm;Financial Risk Manager (FRM);GARP;Gestion risque financier|Gestion risque banque assurance|Finance de marché;300;https://www.garp.org/frm
+cia;Certified Internal Auditor (CIA);The Institute of Internal Auditors;Audit interne|Contrôle interne|Gestion des risques;300;https://www.theiia.org/en/certifications/cia/
+cipp-e;Certified Information Privacy Professional/Europe (CIPP/E);IAPP;Protection des données|RGPD|Règlement général protection données|DPO;300;https://iapp.org/certify/cippe
+aphri;Associate Professional in Human Resources - International (aPHRi);HRCI;Gestion ressources humaines|Recrutement|Administration du personnel;300;https://www.hrci.org/certifications/individual-certifications/aphri
+icf-acc;Associate Certified Coach (ACC);International Coaching Federation;Coaching|Coaching entreprise|Accompagnement professionnel;300;https://coachingfederation.org/credentialing/icf-credentials-overview/acc/
+cscp;Certified Supply Chain Professional (CSCP);ASCM;Supply chain|Logistique|Approvisionnement;300;https://www.ascm.org/learning-development/certifications-credentials/cscp/
+cpim;Certified in Planning and Inventory Management (CPIM);ASCM;Gestion des stocks|Planification production|Supply chain|Logistique;300;https://www.ascm.org/learning-development/certifications-credentials/cpim/
+cltd;Certified in Logistics, Transportation and Distribution (CLTD);ASCM;Logistique|Transport|Entreposage|Distribution|Supply chain;300;https://www.ascm.org/learning-development/certifications-credentials/cltd/
+iso-9001-lead-auditor;PECB Certified ISO 9001 Lead Auditor;PECB;Audit qualité|ISO 9001|Management de la qualité;300;https://pecb.com/en/education-and-certification-for-individuals/iso-9001/iso-9001-lead-auditor
+iso-45001-lead-implementer;PECB Certified ISO 45001 Lead Implementer;PECB;Santé sécurité travail|ISO 45001|QHSE|Prévention des risques;300;https://pecb.com/en/education-and-certification-for-individuals/iso-45001/iso-45001-lead-implementer
+nebosh-igc;NEBOSH International General Certificate in Occupational Health and Safety;NEBOSH;Santé sécurité travail|HSE|Prévention des risques;300;https://www.nebosh.org.uk/qualifications/international-general-certificate-in-occupational-health-and-safety
+leed-green-associate;LEED Green Associate;U.S. Green Building Council;Construction durable|Bâtiment|Performance énergétique|Développement durable;300;https://www.usgbc.org/credentials/leed-green-associate
+ielts;IELTS;British Council, IDP et Cambridge;Anglais;300;https://ielts.org/
+toefl-ibt;TOEFL iBT;Educational Testing Service;Anglais;300;https://www.ets.org/toefl.html
+cambridge-b2-first;B2 First;Cambridge English;Anglais;300;https://www.cambridgeenglish.org/fr/exams-and-tests/qualifications/first/
+cambridge-c1-advanced;C1 Advanced;Cambridge English;Anglais;300;https://www.cambridgeenglish.org/fr/exams-and-tests/qualifications/advanced/
+goethe-zertifikat-b2;Goethe-Zertifikat B2;Goethe-Institut;Allemand;300;https://www.goethe.de/ins/fr/fr/sta/par/prf/gzb2.cfm
+wset-2-wines;WSET Level 2 Award in Wines;Wine & Spirit Education Trust;Vin|Dégustation vin|Sommellerie|Commercialisation vin spiritueux;300;https://www.wsetglobal.com/explore-courses/explore-all-courses/level-2-award-in-wines/

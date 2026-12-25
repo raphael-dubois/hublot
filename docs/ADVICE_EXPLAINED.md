@@ -165,7 +165,24 @@ Livré par l'issue #89.
 
 ## 12. Certifications
 
-Livré par l'issue #90.
+Une certification inventée ferait perdre du temps et de l'argent. L'IA ne nomme donc jamais une certification elle-même : elle choisit dans un catalogue de certifications réelles.
+
+**Le catalogue** (table `certifications`, commune à tous) réunit deux listes, embarquées dans le binaire (`hublot-core/data/`) pour être là dès le premier démarrage, même sans Internet :
+
+- `france_competences.csv` : les certifications actives du Répertoire spécifique, le registre officiel. En production, `registry::keep_fresh` relit ce registre chaque semaine sur data.gouv.fr ;
+- `hublot.csv` : 66 certifications mondiales, chacune vérifiée sur son site officiel. **Personne ne la met à jour toute seule** : la relire une fois par an, et changer la date de sa première ligne.
+
+La mise à jour ne fait confiance à rien : adresse, taille, colonnes, nombre de fiches. Au moindre doute, le catalogue reste tel quel, le journal affiche `certification registry not updated`, et elle réessaie le lendemain. Une certification sortie du registre devient inactive : une personne peut l'avoir obtenue. Les fichiers sont lus ligne par ligne : 20 Mo de mémoire au plus fort, archive comprise.
+
+**Un conseil** (`ai/certifications.rs`) se fait en trois temps :
+
+1. l'IA traduit le poste visé en thèmes : « Cariste » mène à « Chariot automoteur », les mots du registre. Au-delà de 10 s, on s'en passe ;
+2. le serveur classe le catalogue (`registry/shortlist.rs`) et garde 40 certifications. Un mot rare compte plus qu'un mot courant ; à égalité, celle que le plus d'organismes préparent passe devant : c'est aussi la plus connue des recruteurs ;
+3. l'IA en choisit 5 au plus et dit pourquoi. Un identifiant hors de la liste est ignoré, une adresse web retirée.
+
+`certification_advice` garde l'empreinte du poste visé et des compétences à développer : si elle change, ou après 30 jours, `outdated` devient vrai. L'interface refait alors les conseils, une fois les annonces lues et une seule fois par visite.
+
+Pour partir d'un registre plus récent dans une installation neuve : `cargo run --release -p hublot-core --example refresh_certifications`, depuis `backend/`.
 
 ## 13. Export Excel
 

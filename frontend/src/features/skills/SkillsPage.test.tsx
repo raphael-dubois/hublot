@@ -227,10 +227,9 @@ describe('each state of the page', () => {
   it('waits for a Gemini key to read the offers', async () => {
     db().settings.mockMode = false;
     open();
-    expect(
-      await screen.findByText(/Une annonce attend votre clé Gemini pour être lue/),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Ajouter ma clé Gemini' })).toHaveAttribute(
+    // Les certifications rappellent aussi la clé, à côté de leur propre bouton.
+    const notice = await screen.findByText(/Une annonce attend votre clé Gemini pour être lue/);
+    expect(within(notice).getByRole('link', { name: 'Ajouter ma clé Gemini' })).toHaveAttribute(
       'href',
       '/app/settings?section=ai',
     );

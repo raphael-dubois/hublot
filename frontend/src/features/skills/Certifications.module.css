@@ -1,0 +1,200 @@
+.section {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.titleRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.quiet {
+  color: var(--ink-muted);
+}
+
+/* Les conseils, puis ce que l'on a : côte à côte s'il y a la place. */
+.layout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-6) var(--space-7);
+}
+
+.advice {
+  display: grid;
+  flex: 999 1 28rem;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.mine {
+  display: grid;
+  flex: 1 1 19rem;
+  justify-items: start;
+  gap: var(--space-5);
+  min-width: 0;
+  padding: var(--space-5);
+  border-radius: var(--radius-surface);
+  background: var(--sky);
+}
+
+.mine > section {
+  width: 100%;
+}
+
+.groupHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 2.25rem;
+}
+
+.groupTitle {
+  outline-offset: var(--space-1);
+  font-size: var(--step-1);
+}
+
+/* Une certification ------------------------------------------------------- */
+
+.name {
+  max-width: var(--measure);
+  font-size: var(--step-0);
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.source {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-4);
+  color: var(--ink-muted);
+  font-size: var(--step--1);
+}
+
+.official {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* Hublot parle : la raison est en Spectral. */
+.reason {
+  max-width: var(--measure);
+  margin-top: var(--space-2);
+  font-family: var(--font-voice);
+  font-size: var(--step-1);
+  line-height: 1.45;
+}
+
+.note {
+  color: var(--cire-ink);
+  font-size: var(--step--1);
+}
+
+.skills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.skills li {
+  padding: 0.125rem var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--sky);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+/* Listes ------------------------------------------------------------------ */
+
+.adviceList,
+.mineList,
+.results,
+.dismissed ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.adviceList > li,
+.results > li {
+  padding: var(--space-5) 0;
+  border-top: 1px solid var(--line);
+}
+
+/* Le premier conseil est le plus utile : il se lit en premier. */
+.adviceList > li:first-child .name {
+  font-size: var(--step-1);
+}
+
+.adviceList > li:first-child .reason {
+  font-size: var(--step-2);
+  line-height: 1.4;
+}
+
+.mineList > li {
+  display: flex;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+}
+
+.mineList svg {
+  flex: none;
+}
+
+.mineList > li > svg {
+  margin-top: 0.125rem;
+  color: var(--starboard);
+}
+
+/* Le libellé d'un bouton sans cadre s'aligne sur le texte. */
+.mineList .actions {
+  margin: var(--space-1) 0 0 calc(-1 * var(--space-4));
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+  max-width: var(--measure);
+}
+
+.dismissed summary {
+  width: fit-content;
+  padding: var(--space-2) 0;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+.dismissed li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--space-4);
+}
+
+.search {
+  display: grid;
+  gap: var(--space-3);
+}
+
+@media (pointer: coarse) {
+  .section button[data-size='sm'],
+  .search button[data-size='sm'] {
+    min-height: 2.75rem;
+  }
+}

@@ -19,7 +19,7 @@ use crate::ai::{OfferAnalysisRequest, OfferSkillDraft, StoryDraft, StoryExtracti
 use crate::domain::Language;
 use crate::domain::application::{Application, MatchAnalysis, OfferSkill};
 use crate::domain::note::Note;
-use crate::domain::skill::{SKILL_NAME_MAX, skill_key};
+use crate::domain::skill::{SKILL_NAME_MAX, Skill, skill_key};
 use crate::domain::story::{CareerStory, StoryFields};
 use crate::domain::user::User;
 use crate::domain::validate::{MEDIUM_TEXT_MAX, SHORT_TEXT_MAX};
@@ -62,13 +62,11 @@ pub async fn analyze_application(
         .as_ref()
         .map(|p| p.skills.clone())
         .unwrap_or_default();
-    // Sans celles que seule une réalisation cite : sa note est peut-être privée.
-    // Les réalisations que l'IA peut lire sont déjà dans le contexte.
     let known_skills: Vec<String> = repo::skills::overview(pool, user.id)
         .await?
         .items
         .into_iter()
-        .filter(|skill| skill.in_profile || skill.tracked || skill.offers.total > 0)
+        .filter(Skill::can_reach_ai)
         .take(MAX_KNOWN_SKILLS)
         .map(|skill| skill.name)
         .collect();
