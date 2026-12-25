@@ -285,7 +285,16 @@ Un critère par ligne, son nom à gauche et ses choix à la suite, comme un regi
 
 ### Le niveau (`<ScoreLevel>`)
 
-La compatibilité, dans une liste : un hublot de 20 px où la mer monte avec le score, suivi du nombre. Une colonne se lit d'un coup d'œil, sans couleur de jugement (ni rouge ni vert).
+La compatibilité, dans une liste : un hublot de 20 px où la mer monte avec le score, suivi du nombre. Une colonne se lit d'un coup d'œil, sans couleur de jugement (ni rouge ni vert). En grand (44 px), il en met deux face à face.
+
+### La comparaison de deux annonces
+
+Une seule grille pour toute la page : l'intitulé, une annonce, l'autre. **Là où les deux annonces disent la même chose, les deux colonnes n'en font plus qu'une**, en retrait et en dessous. Ce qui les sépare reste en tête, en gras, face à face. Ni cartes, ni « VS », ni couleur de jugement.
+
+- **Le soleil se lève du côté que Hublot conseille.** Le trait sous les noms est l'horizon, le seul trait appuyé de la page. Un demi-soleil s'y lève une fois (`--dur-signature`), avec « Conseil de Hublot » écrit à côté. C'est le seul Ciré de la page. Si rien ne se détache, ou si l'avis est périmé, il ne se lève pas ; sa place est réservée, son lever ne déplace rien.
+- **L'avis suit les mêmes colonnes** : chaque critère se range sous l'annonce qu'il avantage, ceux qui ne tranchent pas occupent les deux.
+- **Le nom de l'entreprise est la liste déroulante** qui en choisit une autre. Il peut tenir sur deux lignes au lieu d'être coupé.
+- **Au téléphone**, l'intitulé passe au-dessus et les deux valeurs restent face à face.
 
 ### L'horizon d'une nouvelle candidature (`<OfferReader>`)
 
