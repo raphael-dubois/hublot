@@ -3,12 +3,16 @@
  * (colonnes du kanban, options des formulaires, filtres).
  */
 import type {
+  ApplicationSort,
   ApplicationSource,
   ApplicationStatus,
+  CertificationStatus,
   ContractType,
   CriterionKey,
   ExperienceLevel,
+  FollowUpFilter,
   Language,
+  MessageKind,
   MockDifficulty,
   MockKind,
   NoteKind,
@@ -16,6 +20,7 @@ import type {
   RealInterviewOutcome,
   RemotePolicy,
   Situation,
+  SkillStatus,
 } from '../api/types';
 
 export const SITUATIONS: readonly Situation[] = [
@@ -46,6 +51,13 @@ export const APPLICATION_STATUSES: readonly ApplicationStatus[] = [
   'rejected',
   'accepted',
 ];
+/** Candidatures en cours : seules leurs annonces sont lues et comptées dans le suivi. */
+export const OPEN_STATUSES: readonly ApplicationStatus[] = [
+  'wishlist',
+  'applied',
+  'interview',
+  'offer',
+];
 export const APPLICATION_SOURCES: readonly ApplicationSource[] = [
   'linkedin',
   'indeed',
@@ -55,6 +67,15 @@ export const APPLICATION_SOURCES: readonly ApplicationSource[] = [
   'other',
 ];
 export const REMOTE_POLICIES: readonly RemotePolicy[] = ['onsite', 'hybrid', 'remote'];
+export const APPLICATION_SORTS: readonly ApplicationSort[] = [
+  'updated_desc',
+  'created_desc',
+  'applied_desc',
+  'follow_up_asc',
+  'score_desc',
+  'company_asc',
+];
+export const FOLLOW_UP_FILTERS: readonly FollowUpFilter[] = ['due', 'planned', 'none'];
 export const NOTE_KINDS: readonly NoteKind[] = [
   'work_journal',
   'interview_prep',
@@ -83,6 +104,19 @@ export const MOCK_KINDS: readonly MockKind[] = [
 ];
 export const MOCK_DIFFICULTIES: readonly MockDifficulty[] = ['easy', 'standard', 'hard'];
 export const LANGUAGES: readonly Language[] = ['fr', 'en'];
+export const SKILL_STATUSES: readonly SkillStatus[] = [
+  'to_learn',
+  'learning',
+  'acquired',
+  'ignored',
+];
+export const CERTIFICATION_STATUSES: readonly CertificationStatus[] = [
+  'suggested',
+  'planned',
+  'passed',
+  'dismissed',
+];
+export const MESSAGE_KINDS: readonly MessageKind[] = ['cover_letter', 'follow_up', 'thank_you'];
 
 /** Critères évalués selon le type d'entretien (contrat, objet Evaluation). */
 export const CRITERIA_BY_KIND: Record<MockKind, readonly CriterionKey[]> = {

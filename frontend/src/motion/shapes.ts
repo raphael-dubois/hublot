@@ -1,18 +1,11 @@
 /**
  * Bibliothèque des formes du trait. Chaque fonction est pure : mêmes
- * paramètres, même trait. Les variantes de l'orbe les composent selon l'état,
- * le temps et le niveau sonore.
+ * paramètres, même trait. Les glyphes (`glyphs.ts`) les composent dans le temps.
  *
- * Unités du viewBox de l'orbe (de -100 à 100), y vers le bas.
+ * Unités du viewBox du glyphe, y vers le bas.
  */
-import { clamp, smoothstep } from './math';
-import {
-  STROKE_POINTS,
-  resamplePolyline,
-  strokeFrom,
-  type Stroke,
-  type StrokePoint,
-} from './stroke';
+import { smoothstep } from './math';
+import { strokeFrom, type Stroke } from './stroke';
 
 const TAU = Math.PI * 2;
 
@@ -56,38 +49,6 @@ export function waveStroke({
       Math.sin(TAU * cycles * centered + phase) +
       harmonic * Math.sin(TAU * cycles * 2.1 * centered - harmonicPhase);
     return [x, y + amplitude * envelope * wave + tilt * x];
-  });
-}
-
-export interface RippleOptions {
-  halfWidth: number;
-  /** Houle de fond, très calme. */
-  swell: number;
-  /** Amplitude de l'ondulation centrale (suit le niveau du micro). */
-  ripple: number;
-  /** Largeur de l'ondulation, en fraction de la longueur. */
-  spread: number;
-  cycles: number;
-  phase: number;
-  y?: number;
-}
-
-/** Un horizon presque plat, qui ne s'anime qu'au centre (écoute). */
-export function rippleStroke({
-  halfWidth,
-  swell,
-  ripple,
-  spread,
-  cycles,
-  phase,
-  y = 0,
-}: RippleOptions): Stroke {
-  return strokeFrom((u) => {
-    const x = -halfWidth + 2 * halfWidth * u;
-    const centered = u - 0.5;
-    const gauss = Math.exp(-(centered * centered) / (2 * spread * spread));
-    const base = swell * Math.sin(TAU * 0.7 * centered + phase * 0.25);
-    return [x, y + base + ripple * gauss * Math.sin(TAU * cycles * centered - phase)];
   });
 }
 
@@ -198,53 +159,6 @@ export function spiralStroke({
   });
 }
 
-export interface OrbitOptions {
-  /** Demi-axes de l'ellipse. */
-  rx: number;
-  ry: number;
-  /** Inclinaison de l'anneau (radians). */
-  tilt: number;
-  /** Rotation le long de l'anneau : la faire croître fait tourner le trait. */
-  rotation: number;
-  /** Fraction de tour couverte (1 : anneau fermé). */
-  coverage?: number;
-  x?: number;
-  y?: number;
-}
-
-/**
- * Un anneau en orbite autour de la forme. La moitié haute de l'ellipse passe
- * derrière la forme (profondeur négative), la moitié basse devant.
- */
-export function orbitStroke({
-  rx,
-  ry,
-  tilt,
-  rotation,
-  coverage = 1,
-  x = 0,
-  y = 0,
-}: OrbitOptions): Stroke {
-  const cos = Math.cos(tilt);
-  const sin = Math.sin(tilt);
-  return strokeFrom((u) => {
-    const angle = rotation + TAU * coverage * u;
-    const ex = Math.cos(angle) * rx;
-    const ey = Math.sin(angle) * ry;
-    return [x + ex * cos - ey * sin, y + ex * sin + ey * cos, Math.sin(angle)];
-  });
-}
-
-/** La coche de la réussite, centrée sur la forme. */
-export function checkStroke(scale = 1, x = 0, y = 0): Stroke {
-  const vertices: StrokePoint[] = [
-    [x - 15 * scale, y + 0.5 * scale],
-    [x - 5 * scale, y + 10.5 * scale],
-    [x + 16 * scale, y - 12 * scale],
-  ];
-  return resamplePolyline(vertices, STROKE_POINTS);
-}
-
 export interface ArcOptions {
   halfWidth: number;
   /** Flèche de l'arc : positive, le milieu monte (un trait qui retombe aux bouts). */
@@ -263,56 +177,4 @@ export function arcStroke({ halfWidth, rise, swell = 0, phase = 0, y = 0 }: ArcO
       y - rise * (1 - centered * centered) + swell * Math.sin(TAU * 1.4 * u + phase),
     ];
   });
-}
-
-function fmt(value: number): string {
-  return String(Math.round(value * 100) / 100);
-}
-
-export interface SparkOptions {
-  /** Progression de 0 à 1 : les traits sortent, s'allongent puis se résorbent. */
-  progress: number;
-  /** Rayon où naissent les traits. */
-  radius: number;
-  count?: number;
-  /** Longueur maximale d'un trait. */
-  length?: number;
-  /** Décalage angulaire (radians). */
-  rotation?: number;
-  /** Centre de la gerbe (celui de la forme). */
-  centerX?: number;
-  centerY?: number;
-}
-
-/**
- * Petits traits qui rayonnent autour de la forme (la réussite). Un seul chemin
- * SVG. Les traits trop courts sont omis : un bout arrondi de longueur nulle
- * laisserait un point.
- */
-export function sparkPath({
-  progress,
-  radius,
-  count = 8,
-  length = 9,
-  rotation = -Math.PI / 2,
-  centerX = 0,
-  centerY = 0,
-}: SparkOptions): string {
-  const p = clamp(progress);
-  if (p <= 0 || p >= 1) return '';
-  let d = '';
-  for (let i = 0; i < count; i += 1) {
-    // Les traits partent l'un après l'autre, d'un quart de la durée au plus.
-    const delay = (i % 2) * 0.12 + (i / count) * 0.1;
-    const local = clamp((p - delay) / (1 - 0.22));
-    const grow = Math.sin(Math.PI * local);
-    const size = length * grow * (i % 2 === 0 ? 1 : 0.7);
-    if (size < 0.8) continue;
-    const angle = rotation + (i / count) * TAU;
-    const start = radius + 4 + local * 10;
-    const cos = Math.cos(angle);
-    const sin = Math.sin(angle);
-    d += `M${fmt(centerX + cos * start)} ${fmt(centerY + sin * start)}L${fmt(centerX + cos * (start + size))} ${fmt(centerY + sin * (start + size))}`;
-  }
-  return d;
 }

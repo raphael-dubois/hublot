@@ -1,0 +1,42 @@
+.region {
+  grid-column: 1 / -1;
+}
+
+/* Vide, elle reste connue des lecteurs d'écran sans prendre de place dans la grille. */
+.region:empty {
+  display: contents;
+}
+
+.notice {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-surface);
+  background: var(--sky);
+}
+
+.title {
+  font-weight: 700;
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Le statut reste à droite, même quand l'intitulé passe à la ligne. */
+.item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--space-4);
+}
+
+.link {
+  padding: var(--space-1) 0;
+}
+
+@media (pointer: coarse) {
+  .link {
+    padding: var(--space-3) 0;
+  }
+}

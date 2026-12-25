@@ -98,14 +98,15 @@ seules les limites de l'offre gratuite de Google s'appliquent, par clé.
 ## Simulations orales (cœur du produit)
 
 1. **Création** (`POST /api/mock-interviews`) : un personnage selon le type (Claire, chargée de recrutement ; Thomas,
-   lead développeur ; Nadia, responsable d'équipe ; Marc, manager ; Isabelle, DRH), le tour visé (dernier entretien
-   réel de la candidature + 1) et la question 0, générée avec le contexte personnalisé puis lue par la voix Gemini
+   lead développeur ; Nadia, responsable d'équipe ; Marc, manager ; Isabelle, DRH), le tour visé (prochain entretien
+   réel prévu pour la candidature, sinon le dernier + 1) et la question 0, générée avec le contexte personnalisé puis lue par la voix Gemini
    du personnage (PCM 24 kHz emballé en WAV, encodé en base64).
 2. **Réponse** (`POST /api/mock-interviews/{id}/answer`, multipart, limite 12 Mo) : WAV PCM 16 bits mono 16 kHz
    (sinon `415` ; au-delà de 10 Mio, l'envoi est lu jusqu'au bout puis refusé en `413`) ou texte. **Un seul
    appel** multimodal transcrit la réponse et produit la question suivante ; le recruteur peut relancer, mais le
    nombre de questions est respecté. Seule la transcription est stockée, **jamais l'audio**. Si la synthèse vocale
-   échoue, `question_audio` vaut `null` et le navigateur lit la question.
+   échoue, `question_audio` vaut `null` et le navigateur lit la question. Avec des compétences visées
+   (`focus_skills`), la majorité des questions portent sur elles, et chacune reçoit sa note à la fin.
 3. **Fin** (`POST /api/mock-interviews/{id}/finish`) : évaluation selon la grille fixe du type ; le backend calcule
    lui-même le score global (moyenne des critères) et le verdict. Sans aucune réponse, la simulation est `abandoned`.
 
@@ -165,6 +166,7 @@ backend/
     │       ├── repo/         accès PostgreSQL, une fonction par requête
     │       ├── ai/           trait AiProvider, Gemini, mode démo, contexte, prompts
     │       ├── interview/    limites, personnages, notation et déroulé des simulations
+    │       ├── excel/        fichier Excel à montrer à un conseiller
     │       ├── account.rs    export RGPD des données
     │       ├── auth.rs       Argon2id et jetons de session
     │       ├── crypto.rs     chiffrement AES-256-GCM des clés API
@@ -175,7 +177,8 @@ backend/
         │   ├── main.rs       démarrage (config → base → migrations → serveur)
         │   ├── config.rs     lecture et validation des variables d'environnement
         │   ├── error.rs      CoreError → statut HTTP + JSON du contrat
-        │   ├── gate.rs       file d'attente devant Argon2 et l'export du compte
+        │   ├── gate.rs       file d'attente devant Argon2, les exports et la lecture d'un CV
+        │   ├── upload.rs     lecture d'un fichier envoyé (réponse orale, CV)
         │   ├── state.rs      état partagé (pool, configuration, service IA)
         │   ├── extract.rs    extracteurs : session, JSON validé, paramètres, identifiant
         │   ├── session.rs    cookie de session hublot_session
@@ -192,12 +195,20 @@ backend/
 | `users` | comptes (e-mail unique, hash Argon2id facultatif, `linkedin_sub` unique) | – |
 | `sessions` | hash SHA-256 du jeton de session, expiration | `user_id` → `users` (cascade) |
 | `profiles` | profil professionnel (1-1), JSONB pour expériences / formations / emploi actuel | `user_id` → `users` (cascade) |
-| `applications` | candidatures (statut, dates de candidature et de relance, analyse IA en JSONB) | `user_id` → `users` (cascade) |
+| `applications` | candidatures (statut, dates de candidature et de relance, analyse IA en JSONB), et trois colonnes calculées pour les filtres (`search_text`, `score`, `offer_skills`) | `user_id` → `users` (cascade) |
+| `saved_filters` | filtres de candidatures enregistrés sous un nom, unique par compte | `user_id` → `users` (cascade) |
+| `offer_comparisons` | avis de Hublot sur deux candidatures, une ligne par paire (critères en JSONB) | `user_id` → `users`, `first_id` et `second_id` → `applications` (cascade) |
+| `application_messages` | lettres, relances et remerciements, une ligne par version | `user_id` → `users` (cascade), `application_id` → `applications` (cascade) |
 | `notes` | journal de bord (`is_private` : jamais envoyée à l'IA, tags `text[]`) | `user_id` → `users` (cascade), `application_id` → `applications` (mis à NULL) |
 | `ai_settings` | fournisseur IA, clé personnelle chiffrée (nonce + texte chiffré), 4 derniers caractères | `user_id` → `users` (cascade) |
 | `career_stories` | mémoire de carrière au format STAR | `user_id` → `users` (cascade), `source_note_id` → `notes` (mis à NULL) |
+| `tracked_skills` | compétences dont la personne a choisi le statut, plan d'apprentissage en JSONB | `user_id` → `users` (cascade) |
+| `certifications` | catalogue commun à tous : registre national et liste mondiale (`active` à faux quand une certification sort du registre) | – |
+| `certification_sources` | date des données de chaque liste, prochaine visite au registre | – |
+| `user_certifications` | certifications conseillées, prévues, obtenues ou écartées | `user_id` → `users` (cascade), `certification_id` → `certifications` |
+| `certification_advice` | empreinte de ce qui a servi aux derniers conseils (1-1) | `user_id` → `users` (cascade) |
 | `real_interviews` | entretiens réels déclarés (tour, questions posées, ressenti, issue) | `user_id` → `users` (cascade), `application_id` → `applications` (mis à NULL) |
-| `mock_interviews` | simulations (type, difficulté, personnage, statut, évaluation en JSONB) | `user_id` → `users` (cascade), `application_id` → `applications` (mis à NULL) |
+| `mock_interviews` | simulations (type, difficulté, personnage, compétences visées, statut, évaluation en JSONB) | `user_id` → `users` (cascade), `application_id` → `applications` (mis à NULL) |
 | `mock_interview_turns` | questions et transcriptions des réponses (jamais d'audio) | `interview_id` → `mock_interviews` (cascade) |
 
 Les énumérations du contrat sont stockées en `text` avec une contrainte `CHECK` ; `updated_at` est mis à jour par l'application.
@@ -209,18 +220,31 @@ Les énumérations du contrat sont stockées en `text` avec une contrainte `CHEC
 | `tests/system.rs` | health (base disponible ou non), config, format d'erreur sur route inconnue |
 | `tests/auth.rs` | inscription (cookie conforme), doublon d'e-mail, validation, connexion, même erreur pour e-mail inconnu et mot de passe faux, déconnexion (jeton révoqué), `401` sans session, `413` sur corps trop gros, `429` quand la file des mots de passe est pleine |
 | `tests/profile.rs` | profil vide à l'inscription, remplacement complet, validation, nom affiché, onboarding |
+| `tests/profile_import.rs` | CV lu puis proposé sans rien enregistrer, réponse de l'IA nettoyée et acceptée par `PUT /api/profile`, `422` sur `file`, `413` après lecture complète (vrai port TCP), `409` sans clé, `429` quand la file est pleine, isolation |
 | `tests/applications.rs` | CRUD complet, PATCH partiel avec `null`, filtres, recherche, tris, pagination, notes détachées à la suppression |
+| `tests/application_filters.rs` | chaque filtre et leurs combinaisons, recherche sans accents, tris, forme légère, total de chaque page, facettes, `422` sur le paramètre fautif, isolation |
+| `tests/saved_filters.rs` | enregistrer, renommer, supprimer ; critères relus comme ceux de la liste ; 20 au plus, un par nom ; compte plein, export, suppression du compte, isolation |
+| `tests/application_messages.rs` | écrire, corriger, supprimer ; ce que l'IA lit (rien de privé, le dernier entretien, la version précédente) ; réponse à trous redemandée une fois ; compte plein, export, suppression avec la candidature ou le compte, isolation, `409` sans clé |
+| `tests/offer_reading.rs` | annonce collée lue sans rien enregistrer, texte refusé avant tout appel à l'IA, `409` sans clé ; candidatures semblables (forme exacte du contrat, isolation, cinq au plus) |
+| `tests/offer_comparison.rs` | un avis par paire, dans les deux sens ; aucune préférence entre deux annonces jumelles ; périmé après une modification, même pendant l'appel ; ce que l'IA lit ; `422`, `404` et `409` sans rien enregistrer ; compte plein, export, suppression, isolation |
 | `tests/notes.rs` | CRUD, valeurs par défaut, filtres, tri, lien interdit vers la candidature d'un autre utilisateur |
+| `tests/certifications.rs` | recherche, conseils tirés du seul catalogue, choix définitifs, isolation, export et suppression, compte plein, `409` sans clé, mise à jour du registre tout ou rien |
 | `tests/storage_limit.rs` | compte plein : `409` à la création et à l'ajout de texte, même avec des requêtes simultanées ; raccourcir, supprimer et exporter reste possible ; aucun appel à l'IA |
 | `tests/dashboard.rs` | compteurs par statut, relances dues, notes de la semaine |
+| `tests/priorities.rs` | forme exacte de chaque action, ce qui la fait disparaître (réponse reçue, message écrit, relance reportée, simulation terminée), profil vide, isolation |
 | `tests/isolation.rs` | l'utilisateur B reçoit `404` sur toutes les données de A |
 | `tests/persistence.rs` | données et session toujours là après fermeture du pool et reconstruction complète de l'application |
 | `tests/ai_settings.rs` | `own_key` par défaut, `hublot` refusé, clé personnelle testée, chiffrée, jamais renvoyée ; clé refusée, IA locale refusée |
 | `tests/ai_features.rs` | analyse d'offre, extraction STAR, `403 NOTE_PRIVATE`, CRUD de la mémoire de carrière (mode démo) |
 | `tests/ai_access.rs` | `409 AI_NOT_CONFIGURED` sans clé, mode démo seulement sans clé, panne de Google sans rien enregistrer, table du quota supprimée |
+| `tests/skills.rs` | suivi des compétences : statut déduit ou choisi, compétence acquise ajoutée au profil, annonce à relire après un changement, isolation, export et suppression |
+| `tests/skills_ai.rs` | plan d'apprentissage : écrit, coché, refait ; ce que l'IA reçoit (jamais une note privée ni le nom), rien d'enregistré sans clé ou en cas d'échec |
 | `tests/real_interviews.rs` | CRUD, entreprise recopiée depuis la candidature, validation, isolation, entretiens à venir |
 | `tests/mock_interviews.rs` | parcours complet (réponse texte, réponse audio WAV générée dans le test, fin, score 0–100), `415`, `413` (y compris sur un vrai port TCP : l'envoi trop lourd est lu jusqu'au bout avant la réponse), `409`, index faux, abandon, tour visé, isolation, relance, voix WAV en base64 ou `null` |
+| `tests/targeted_practice.rs` | simulation ciblée : questions qui nomment la compétence, note de chacune, résumé dans le suivi, validations, isolation, `409` sans clé, compétence oubliée par l'IA, export, et reprise d'une base remplie avant la migration |
+| `tests/excel.rs` | fichier Excel relu avec un autre outil : contenu des cinq feuilles, vraies dates et liens intacts, rien d'une note privée ni de ce qui est écarté, compte vide, isolation, `401`, `429` |
 | `tests/progress.rs` | progression vide, puis scores, moyennes par critère et tendance |
+| `tests/search_review.rs` | bilan vide, puis taux d'entretien par source, contrat et compatibilité, groupe mis en avant, isolation |
 | `tests/account.rs` | changement de mot de passe (ancien exigé, autres sessions fermées), export complet sans secret, suppression confirmée de toutes les données |
 | `tests/linkedin.rs` | routes désactivées sans configuration, redirection avec `state` et `nonce`, création puis reconnexion, `state`/`nonce` invalides, annulation, adresse déjà utilisée jamais rattachée à la connexion, mode `link`, déliaison |
 

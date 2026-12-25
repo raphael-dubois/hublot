@@ -15,8 +15,8 @@ export const PANEL_TRANSITIONS = [
 
 /** Ce qui accompagne l'orbe de la conversation jusqu'au premier mot. */
 export const THINKING_LABELS = [
-  { id: 'pill', label: 'Pastille' },
   { id: 'text', label: 'Italique seul' },
+  { id: 'pill', label: 'Pastille' },
   { id: 'writing', label: 'Écriture' },
   { id: 'wave', label: 'Onde' },
   { id: 'loop', label: 'Boucle' },
@@ -26,9 +26,9 @@ export type ThinkingLabel = (typeof THINKING_LABELS)[number]['id'];
 
 /** L'arrivée du texte de la réponse. */
 export const ANSWER_STREAMS = [
-  { id: 'words-quill', label: 'Mots et trait' },
+  { id: 'words-quill', label: 'Mots et petite aube' },
   { id: 'words', label: 'Mots en fondu' },
-  { id: 'quill', label: 'Trait seul' },
+  { id: 'quill', label: 'Petite aube seule' },
   { id: 'plain', label: 'Sans effet' },
 ] as const;
 export type AnswerStream = (typeof ANSWER_STREAMS)[number]['id'];
@@ -52,6 +52,7 @@ export type LauncherHover = (typeof LAUNCHER_HOVERS)[number]['id'];
 
 /** Le signal d'une réponse arrivée fenêtre fermée. */
 export const READY_SIGNALS = [
+  { id: 'light', label: 'Lumière sur le cadre' },
   { id: 'dot', label: 'Pastille et onde' },
   { id: 'ripple', label: 'Onde seule' },
   { id: 'nudge', label: "Signe de l'orbe" },
@@ -70,12 +71,12 @@ export interface AssistantMotion {
 
 /** Les choix de l'application (argumentés dans DESIGN.md, section 7). */
 export const APP_MOTION: AssistantMotion = {
-  transition: 'morph',
-  thinking: 'pill',
+  transition: 'horizon',
+  thinking: 'text',
   stream: 'words-quill',
   welcome: 'orb',
   hover: 'wake',
-  ready: 'dot',
+  ready: 'light',
 };
 
 /** Nom de l'orbe repliée : elle dit aussi quand Hublot répond ou a répondu. */

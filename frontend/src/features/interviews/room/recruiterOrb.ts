@@ -1,12 +1,12 @@
 /**
  * L'orbe de chaque recruteur. Chaque type d'entretien a son heure du jour
- * (`hourForKind`, DESIGN.md « Les heures du hublot »). Toutes les orbes
- * restent du même bleu, le Large ; un recruteur se reconnaît à :
- * - son tempérament : une variante d'orbe par heure
- *   (`motion/orb/variants/recruiters.ts`), c'est-à-dire sa façon de parler,
- *   d'écouter et de réfléchir, et son tempo ;
+ * (`hourForKind`, DESIGN.md « Les heures du hublot »). Toutes les orbes ont le
+ * même cadre et la même eau ; un recruteur se reconnaît à :
+ * - son tempérament : une variante d'orbe par heure (`motion/orb/variants.ts`),
+ *   c'est-à-dire la hauteur de son soleil, la place de la lumière sur le cadre
+ *   et son allure ;
  * - le rythme de sa voix quand elle est simulée ;
- * - la couleur de ses étincelles, à la réussite : le soleil de son heure.
+ * - la couleur du soleil de son heure.
  */
 import type { CSSProperties } from 'react';
 import type { MockKind } from '../../../api/types';
@@ -16,8 +16,8 @@ export interface RecruiterOrb {
   hour: PortholeHour;
   /** Identifiant de la variante d'orbe (une par heure). */
   variant: PortholeHour;
-  /** Couleur des étincelles de la réussite : le soleil de son heure. */
-  spark: string;
+  /** Couleur du soleil et de la lumière : celle de son heure. */
+  sun: string;
   /** Graine de la voix simulée : chaque recruteur a son propre débit. */
   voiceSeed: number;
 }
@@ -31,14 +31,14 @@ const VOICE_SEEDS: Record<PortholeHour, number> = {
 };
 
 export function recruiterOrbForHour(hour: PortholeHour): RecruiterOrb {
-  return { hour, variant: hour, spark: HOURS[hour].sun, voiceSeed: VOICE_SEEDS[hour] };
+  return { hour, variant: hour, sun: HOURS[hour].sun, voiceSeed: VOICE_SEEDS[hour] };
 }
 
 export function recruiterOrbFor(kind: MockKind): RecruiterOrb {
   return recruiterOrbForHour(hourForKind[kind]);
 }
 
-/** Les variables CSS de l'orbe pour ce recruteur (à passer en `style`). La forme garde le Large. */
+/** Les variables CSS de l'orbe pour ce recruteur (à passer en `style`) : seul le soleil change. */
 export function recruiterOrbStyle(orb: RecruiterOrb): CSSProperties {
-  return { '--orb-spark': orb.spark } as CSSProperties;
+  return { '--orb-sun': orb.sun } as CSSProperties;
 }

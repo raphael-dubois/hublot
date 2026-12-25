@@ -1,7 +1,8 @@
 /**
  * Section « Orbe » du Studio : une grande orbe pilotée par des commandes
  * (état, variante, fond, taille, niveau, voix simulée, parcours automatique),
- * puis chaque variante dans chaque état, et les petites tailles.
+ * puis chaque variante dans chaque état, les humeurs de l'orbe repliée et les
+ * petites tailles.
  */
 import { useId, useState } from 'react';
 import { useSearchParams } from 'react-router';
@@ -10,7 +11,7 @@ import { Button } from '../../../design/components/Button';
 import { Segmented } from '../../../design/components/Segmented';
 import { Switch } from '../../../design/components/Switch';
 import { orbStateLabels } from '../../../lib/labels';
-import { ORB_STATES, type OrbState } from '../../../motion/orb/types';
+import { ORB_MOODS, ORB_STATES, type OrbMood, type OrbState } from '../../../motion/orb/types';
 import { ORB_VARIANTS } from '../../../motion/orb/variants';
 import { OrbStage } from '../OrbStage';
 import styles from '../Studio.module.css';
@@ -26,6 +27,11 @@ const TONE_OPTIONS = [
 ] as const;
 
 const STATE_OPTIONS = ORB_STATES.map((value) => ({ value, label: orbStateLabels[value] }));
+const MOOD_LABELS: Record<OrbMood, string> = {
+  folded: 'Repliée',
+  awake: 'Survol et focus',
+  ready: 'Réponse prête',
+};
 const VARIANT_OPTIONS = ORB_VARIANTS.map((variant) => ({
   value: variant.id,
   label: variant.label,
@@ -79,8 +85,9 @@ export function OrbSection() {
   return (
     <>
       <p className={styles.lead}>
-        Un rond bleu et un trait clair, l'horizon de Hublot. D'un état à l'autre, le trait se
-        transforme sans se couper. Le niveau sonore pilote la parole et l'écoute.
+        L'Aube : un cadre fin posé sur l'eau, un soleil à l'horizon, son reflet, et une lumière qui
+        court le long du cadre. D'un état à l'autre, le ciel change d'abord, puis l'eau, ligne après
+        ligne. Le niveau sonore pilote la parole et l'écoute.
       </p>
 
       <div className={styles.workbench}>
@@ -189,6 +196,16 @@ export function OrbSection() {
           </div>
         ))}
       </div>
+
+      <h3 className={styles.subheading}>Humeurs de l'orbe repliée</h3>
+      <ul className={styles.sizes} data-surface={tone} aria-label="Humeurs de l'orbe repliée">
+        {ORB_MOODS.map((mood) => (
+          <li key={mood}>
+            <Orb state={mood} tone={tone} size={112} />
+            <span>{MOOD_LABELS[mood]}</span>
+          </li>
+        ))}
+      </ul>
 
       <h3 className={styles.subheading}>Petites tailles</h3>
       <ul className={styles.sizes} data-surface={tone} aria-label="Petites tailles">

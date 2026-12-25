@@ -15,13 +15,13 @@ describe('recruiterOrbFor', () => {
     for (const [i, orb] of orbs.entries()) {
       expect(orb.hour).toBe(hourForKind[KINDS[i] as MockKind]);
       expect(getOrbVariant(orb.variant).id).toBe(orb.variant);
-      expect(orb.spark).toBe(HOURS[orb.hour].sun);
+      expect(orb.sun).toBe(HOURS[orb.hour].sun);
     }
   });
 
-  it('keeps the Large blue: only the sparks are set', () => {
+  it('keeps the same frame and water: only the sun is set', () => {
     expect(recruiterOrbStyle(recruiterOrbFor('technical'))).toEqual({
-      '--orb-spark': HOURS.noon.sun,
+      '--orb-sun': HOURS.noon.sun,
     });
   });
 });

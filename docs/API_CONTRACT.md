@@ -109,8 +109,14 @@ Ce nom est celui du champ **de premier niveau** du corps. Une erreur dans un él
 | `ai_provider` | `own_key`, `local` (`local` est réservé à la future app desktop : refusé sur le web) |
 | `language` | `fr`, `en` |
 | `criterion_key` | `structure`, `relevance`, `concrete_examples`, `clarity`, `technical_depth`, `motivation_fit`, `negotiation` |
-| `assistant_page` | `dashboard`, `applications`, `application`, `journal`, `memory`, `interviews`, `interview_results`, `settings`, `other` |
+| `assistant_page` | `dashboard`, `applications`, `application`, `comparison`, `journal`, `memory`, `skills`, `interviews`, `interview_results`, `settings`, `other` |
 | `assistant_role` | `user`, `assistant` |
+| `skill_status` | `to_learn`, `learning`, `acquired`, `ignored` |
+| `skill_importance` | `required`, `nice_to_have` |
+| `certification_source` | `france_competences`, `hublot` |
+| `certification_status` | `suggested`, `planned`, `passed`, `dismissed` |
+| `message_kind` | `cover_letter`, `follow_up`, `thank_you` |
+| `priority_kind` | `follow_up`, `interview_prep`, `thank_you`, `skill`, `apply`, `profile` |
 
 ---
 
@@ -177,10 +183,11 @@ Règles de `PUT /api/profile` (au-delà : `422 VALIDATION_ERROR`, sur le champ d
   "has_own_key": false,
   "key_last4": null,
   "local_available": false,
-  "mock_mode": false
+  "mock_mode": false,
+  "auto_analysis": true
 }
 ```
-`mock_mode` vaut `true` seulement quand le serveur est en mode démo et que l'utilisateur n'a pas de clé. Sur le web, `local_available` vaut toujours `false`.
+`mock_mode` vaut `true` seulement quand le serveur est en mode démo et que l'utilisateur n'a pas de clé. Sur le web, `local_available` vaut toujours `false`. `auto_analysis` (vrai par défaut) : Hublot lance l'IA sans clic pour rester à jour (section 4.4).
 
 ### Application (candidature)
 ```json
@@ -200,10 +207,37 @@ Règles de `PUT /api/profile` (au-delà : `422 VALIDATION_ERROR`, sur le champ d
   "follow_up_at": "2026-11-27",
   "notes": null,
   "match_analysis": null,
+  "analysis_todo": false,
   "created_at": "...",
   "updated_at": "..."
 }
 ```
+`analysis_todo` vaut `true` quand `offer_text` a été ajouté ou modifié depuis la dernière analyse, ou quand cette analyse date d'avant `MatchAnalysis.skills`. Sans `offer_text`, il vaut `false`. Une analyse ne change pas `updated_at` : seule la personne modifie sa candidature.
+
+Longueurs maximales : 200 caractères pour `company`, `job_title`, `location` et `salary`, 2 048 pour `offer_url`, 5 000 pour `notes`, 50 000 pour `offer_text`.
+
+### ApplicationSummary (candidature dans une liste)
+```json
+{
+  "id": "uuid",
+  "company": "Acme",
+  "job_title": "Développeur backend Rust",
+  "contract_type": "cdi",
+  "source": "linkedin",
+  "location": "Lyon",
+  "remote_policy": "hybrid",
+  "salary": "38-42 k€",
+  "status": "applied",
+  "applied_at": "2026-11-20",
+  "follow_up_at": "2026-11-27",
+  "score": 78,
+  "has_offer_text": true,
+  "analysis_todo": false,
+  "created_at": "...",
+  "updated_at": "..."
+}
+```
+La même candidature sans ses textes longs (`offer_text`, `notes`, `match_analysis`). `score` est celui de l'analyse, ou `null`.
 
 ### MatchAnalysis
 ```json
@@ -214,9 +248,155 @@ Règles de `PUT /api/profile` (au-delà : `422 VALIDATION_ERROR`, sur le champ d
   "gaps": ["..."],
   "likely_questions": ["..."],
   "advice": ["..."],
+  "skills": [
+    { "key": "kubernetes", "name": "Kubernetes", "importance": "required", "covered": false }
+  ],
   "analyzed_at": "..."
 }
 ```
+`skills` : les compétences demandées par l'annonce, 15 au plus, les plus importantes d'abord. `key` identifie la compétence dans tout Hublot (`Skill.key`). `covered` dit si le profil la couvrait au moment de l'analyse.
+
+### ExtractedOffer (annonce lue par l'IA)
+```json
+{
+  "company": "Acme",
+  "job_title": "Développeur backend Rust",
+  "contract_type": "cdi",
+  "location": "Lyon",
+  "remote_policy": "hybrid",
+  "salary": "38-42 k€"
+}
+```
+Un champ que l'annonce ne donne pas vaut `null`.
+
+### OfferComparison (comparaison de deux candidatures)
+```json
+{
+  "first_id": "uuid",
+  "second_id": "uuid",
+  "preferred_id": "uuid",
+  "summary": "Acme correspond mieux à votre profil ; Boréal paie davantage.",
+  "points": [
+    { "topic": "Rémunération", "preferred_id": "uuid", "comment": "..." }
+  ],
+  "questions": ["..."],
+  "outdated": false,
+  "compared_at": "..."
+}
+```
+`first_id` et `second_id` reviennent toujours dans le même ordre pour une même paire, quel que soit celui de la demande. `preferred_id` vaut l'un des deux, ou `null` (aucune ne se détache). `points` : de 3 à 7 critères. `questions` : ce qu'il faut demander aux entreprises pour trancher. `outdated` vaut `true` si l'une des candidatures a été modifiée ou analysée depuis.
+
+### SavedFilter (filtre enregistré)
+```json
+{
+  "id": "uuid",
+  "name": "CDI en télétravail",
+  "query": "contract_type=cdi&remote_policy=remote",
+  "created_at": "...",
+  "updated_at": "..."
+}
+```
+`query` reprend les filtres et le tri de `GET /api/applications` (sans `view`, `limit` ni `offset`).
+
+### ApplicationMessage (message prêt à envoyer)
+```json
+{
+  "id": "uuid",
+  "application_id": "uuid",
+  "kind": "follow_up",
+  "subject": "Ma candidature au poste de développeur backend",
+  "body": "...",
+  "created_at": "...",
+  "updated_at": "..."
+}
+```
+`subject` (200 caractères au plus) vaut `null` si la personne l'a effacé ; `body` en compte 5 000 au plus. Un message n'est écrit que si la personne le demande, et Hublot ne l'envoie jamais.
+
+### Skill (compétence suivie)
+```json
+{
+  "key": "kubernetes",
+  "name": "Kubernetes",
+  "status": "to_learn",
+  "tracked": false,
+  "in_profile": false,
+  "offers": { "total": 4, "required": 3 },
+  "stories": 0,
+  "practice": { "count": 1, "last_score": 62, "best_score": 62, "last_at": "..." },
+  "plan": {
+    "steps": [ { "title": "Déployer une application sur un cluster local", "detail": "...", "done": false } ],
+    "generated_at": "..."
+  },
+  "updated_at": null
+}
+```
+- `key` : le nom en minuscules, sans accent ni ponctuation, synonymes courants réunis (`K8s` et `Kubernetes` ont la même clé).
+- `status` est choisi par la personne (`tracked: true`), sinon déduit : `acquired` si la compétence est au profil, dans une réalisation, ou déjà couverte d'après l'analyse des annonces ; `to_learn` si une annonce la demande et que rien ne la couvre.
+- `offers` compte les candidatures en cours (`wishlist`, `applied`, `interview`, `offer`) dont l'annonce la demande. `stories` compte les réalisations qui la citent.
+- `practice` résume les simulations terminées qui la travaillaient (`focus_skills`), ou vaut `null`.
+- `plan` vaut `null` tant qu'il n'a pas été demandé : de 3 à 6 étapes.
+
+### Certification et UserCertification
+```json
+{
+  "certification": {
+    "id": "RS7229",
+    "source": "france_competences",
+    "title": "Certification TOEIC 4 compétences (écouter, parler, lire et écrire)",
+    "issuer": "Educational Testing Service",
+    "url": "https://www.francecompetences.fr/recherche/rs/7229/",
+    "topics": ["Anglais"],
+    "valid_until": "2030-07-18",
+    "active": true
+  },
+  "status": "suggested",
+  "reason": "Trois de vos annonces demandent un anglais professionnel.",
+  "skills": ["Anglais"],
+  "updated_at": "..."
+}
+```
+Une certification vient du catalogue de Hublot, jamais de l'IA : le Répertoire spécifique de France compétences (`france_competences`), mis à jour chaque semaine par le serveur, et une courte liste de certifications professionnelles mondiales (`hublot`). `active` passe à `false` quand la certification sort du registre. `reason` vaut `null` si la personne l'a ajoutée elle-même.
+
+### Priority (action utile du jour)
+```json
+{
+  "kind": "follow_up",
+  "application": { "id": "uuid", "company": "Acme", "job_title": "Développeur backend" },
+  "real_interview": null,
+  "skill": null,
+  "date": "2026-12-20"
+}
+```
+| `kind` | Rempli | `date` |
+|---|---|---|
+| `follow_up` | `application` | relance prévue |
+| `interview_prep` | `real_interview` `{ "id", "company", "kind", "round_number" }`, et `application` si elle est liée | jour de l'entretien |
+| `thank_you` | `real_interview` et `application` : sans candidature liée, rien n'est proposé | jour de l'entretien |
+| `skill` | `skill` `{ "key", "name", "status", "offers" }` (`offers` : nombre d'annonces) | `null` |
+| `apply` | `application` | `null` |
+| `profile` | rien : le profil n'a pas encore de compétence | `null` |
+
+Un objet non concerné vaut `null`. Quand chaque action apparaît, et ce qui la fait disparaître : `docs/ADVICE_EXPLAINED.md`, section 14.
+
+### SearchReview (bilan de la recherche)
+```json
+{
+  "sent": 24,
+  "waiting": 12,
+  "interviews": 5,
+  "offers": 1,
+  "rejected": 6,
+  "interview_rate": 21,
+  "by_source": [ { "key": "referral", "sent": 4, "interviews": 3, "rate": 75 } ],
+  "by_contract_type": [],
+  "by_score": [ { "key": "high", "sent": 8, "interviews": 4, "rate": 50 } ],
+  "best": { "dimension": "source", "key": "referral" }
+}
+```
+- `sent` : candidatures envoyées (tous les statuts sauf `wishlist`). `interviews` : celles qui ont obtenu un entretien (statut `interview`, `offer` ou `accepted`, ou un entretien réel déclaré). `waiting` : statut `applied`, sans entretien. `offers` : statut `offer` ou `accepted`. `rejected` : toutes celles restées sans suite, même après un entretien.
+- Les taux sont des pourcentages entiers, `null` sous 3 candidatures envoyées. `key` vaut `none` quand l'information manque.
+- `by_score` range les candidatures par compatibilité : `high` (70 et plus), `medium` (40 à 69), `low` (moins de 40).
+- `best` : le groupe qui obtient nettement plus d'entretiens que l'ensemble, ou `null`. Il compte au moins 4 envois et 3 entretiens, et dépasse le taux de l'ensemble de 25 points, même avec un entretien de moins.
 
 ### Note (Journal de bord)
 ```json
@@ -291,11 +471,12 @@ Personnage fictif choisi par le backend selon `kind` (RH : chargée de recruteme
   "status": "in_progress",
   "current_index": 0,
   "overall_score": null,
+  "focus_skills": ["Kubernetes"],
   "started_at": "...",
   "ended_at": null
 }
 ```
-`target_round` vaut 1, ou « dernier `round_number` des entretiens réels liés à la même candidature + 1 ».
+`target_round` : le tour que la simulation prépare, d'après les entretiens réels liés à la même candidature. C'est celui du prochain entretien en attente (aujourd'hui ou plus tard) ; sinon le dernier `round_number` + 1 ; sinon 1. `focus_skills` : le nom des compétences travaillées pendant la simulation (0 à 3, 80 caractères au plus) ; deux écritures de la même (`Skill.key`) n'en font qu'une.
 
 ### Turn (un échange question/réponse)
 ```json
@@ -325,9 +506,12 @@ Personnage fictif choisi par le backend selon `kind` (RH : chargée de recruteme
   ],
   "strengths": ["..."],
   "improvements": ["..."],
-  "next_steps": ["..."]
+  "next_steps": ["..."],
+  "skills": [ { "name": "Kubernetes", "score": 62, "comment": "..." } ]
 }
 ```
+`skills` note les compétences de `focus_skills` que l'entretien a abordées ; une compétence restée de côté n'y figure pas. Ces notes ne comptent pas dans `overall_score`.
+
 Critères évalués selon `kind` :
 - `hr` : structure, relevance, concrete_examples, clarity, motivation_fit
 - `technical` : structure, relevance, concrete_examples, clarity, technical_depth
@@ -418,26 +602,70 @@ Critères évalués selon `kind` :
 | PUT | `/api/profile` | `Profile` sans `updated_at` (remplacement complet) | `200 Profile` |
 | PATCH | `/api/account` | `{ "display_name"? }` | `200 User` |
 | POST | `/api/onboarding/complete` | – | `200 User` (`onboarding_completed: true`) |
+| POST 🤖 | `/api/profile/import` | **multipart/form-data** : `file`, un CV en PDF de 5 Mo au plus | `200 ProfileDraft`, voir ci-dessous |
+
+`POST /api/profile/import` lit un CV et propose un profil **sans rien enregistrer**. `ProfileDraft` a les champs `target_role`, `experience_level`, `location`, `skills`, `experiences`, `education`, `summary` et `current_job` du `Profile`, avec les mêmes règles ; ce que le CV ne donne pas vaut `null` ou une liste vide. La personne relit, puis `PUT /api/profile` enregistre. Le fichier n'est jamais conservé. Un fichier absent ou d'un autre format renvoie `422` sur `file`, un fichier trop lourd `413`.
 
 ### 4.4 Réglages IA
 | Méthode | Route | Corps | Réponse |
 |---|---|---|---|
 | GET | `/api/ai/settings` | – | `200 AiSettings` |
 | PUT | `/api/ai/settings` | `{ "provider": "own_key", "api_key": "AIza..." }` | `200 AiSettings`. `api_key` est obligatoire s'il n'y a pas encore de clé enregistrée. Chaque nouvelle clé est testée auprès de Google avant d'être enregistrée (`400 AI_KEY_INVALID`). `"local"` → `400 LOCAL_AI_DESKTOP_ONLY` |
+| PATCH | `/api/ai/settings` | `{ "auto_analysis": bool }` | `200 AiSettings` |
 | DELETE | `/api/ai/settings/key` | – | `200 AiSettings` (la clé est supprimée et `provider` reste `own_key`) |
 
 La clé personnelle n'est **jamais** renvoyée : seuls ses 4 derniers caractères le sont.
 Les routes marquées 🤖 ci-dessous appellent l'IA avec la clé de l'utilisateur. Sans clé (et hors mode démo), elles répondent `409 AI_NOT_CONFIGURED` sans rien enregistrer. Hublot n'applique aucun quota : seules les limites de Google pour cette clé comptent.
 
+**IA automatique.** Avec `auto_analysis`, l'interface appelle elle-même certaines routes 🤖 quand la personne utilise Hublot : la lecture d'une annonce qu'elle vient de coller, l'analyse d'une annonce ajoutée ou modifiée (`analysis_todo`), une comparaison ouverte pour la première fois ou périmée, les recommandations de certifications périmées, le plan d'une compétence qu'elle commence. Le serveur n'appelle jamais l'IA de sa propre initiative.
+
 ### 4.5 Candidatures
 | Méthode | Route | Corps / paramètres | Réponse |
 |---|---|---|---|
-| GET | `/api/applications` | `?status=&contract_type=&q=&sort=updated_desc\|created_desc\|follow_up_asc` | `200 { items: Application[], total }` |
+| GET | `/api/applications` | filtres, tri et `view=summary`, voir ci-dessous | `200 { items: Application[], total }`, ou `ApplicationSummary[]` avec `view=summary` |
+| GET | `/api/applications/facets` | les mêmes filtres | `200 ApplicationFacets`, voir ci-dessous |
 | POST | `/api/applications` | `company` et `job_title` obligatoires, autres champs optionnels, `status` vaut `wishlist` par défaut | `201 Application` |
 | GET | `/api/applications/{id}` | – | `200 Application` |
 | PATCH | `/api/applications/{id}` | champs modifiables | `200 Application` |
 | DELETE | `/api/applications/{id}` | – | `204` (les notes et entretiens liés passent à `application_id: null`) |
 | POST 🤖 | `/api/applications/{id}/analyze` | – | `200 Application` avec `match_analysis` rempli. Exige `offer_text` ou au moins `job_title` |
+| POST 🤖 | `/api/applications/extract` | `{ "text": "..." }`, 50 000 caractères au plus | `200 ExtractedOffer`. Rien n'est enregistré |
+| GET | `/api/applications/similar` | `?company=&job_title=&offer_url=` | `200 { items: ApplicationSummary[], total }` : au plus 5 candidatures qui semblent viser la même annonce (même adresse, ou même entreprise et intitulé proche). `total` compte celles renvoyées |
+| GET | `/api/applications/compare` | `?first=<id>&second=<id>`, dans n'importe quel ordre | `200 { "comparison": OfferComparison\|null }`. Deux fois la même candidature : `422` |
+| POST 🤖 | `/api/applications/compare` | `{ "first_id", "second_id" }` | `200 OfferComparison`, enregistrée à la place de la précédente. Deux fois la même candidature : `422` |
+| GET | `/api/applications/{id}/messages` | `?limit=&offset=` | `200 { items: ApplicationMessage[], total }`, du plus récent au plus ancien |
+| POST 🤖 | `/api/applications/{id}/messages` | `{ "kind": message_kind, "instructions": "..."? }` (500 caractères au plus) | `201 ApplicationMessage`, dans la langue de l'annonce |
+| PATCH | `/api/messages/{id}` | `{ "subject"?: string\|null, "body"? }` | `200 ApplicationMessage` |
+| DELETE | `/api/messages/{id}` | – | `204` |
+| GET | `/api/saved-filters` | – | `200 { items: SavedFilter[], total }` par ordre alphabétique |
+| POST | `/api/saved-filters` | `{ "name", "query" }` | `201 SavedFilter`. 20 au plus par compte et 60 caractères par nom (`422` sur `name`), un seul filtre par nom (`409 CONFLICT`) |
+| PATCH / DELETE | `/api/saved-filters/{id}` | `{ "name"?, "query"? }` | `200 SavedFilter` / `204` |
+
+**Filtres de `GET /api/applications`.** Ils se cumulent. Un filtre à plusieurs valeurs les sépare par des virgules et garde les candidatures qui ont l'une d'elles.
+
+| Paramètre | Valeurs |
+|---|---|
+| `status` | un ou plusieurs `application_status` |
+| `contract_type`, `source`, `remote_policy` | une ou plusieurs valeurs de l'énumération, ou `none` (non renseigné) |
+| `skill` | une ou plusieurs clés de compétence (`MatchAnalysis.skills[].key`) |
+| `min_score` | compatibilité minimale, de 0 à 100 |
+| `applied_from`, `applied_to` | dates d'envoi, bornes comprises |
+| `follow_up` | `due` (envoyée, relance du jour ou passée), `planned` (une date est prévue), `none` (aucune) |
+| `analysis_todo` | `true` ou `false` |
+| `q` | mots cherchés dans l'entreprise, le poste, le lieu, les notes et le texte de l'annonce, sans tenir compte des accents ni des majuscules (200 caractères au plus). Tous les mots doivent être trouvés |
+| `sort` | `updated_desc` (défaut), `created_desc`, `applied_desc`, `follow_up_asc`, `score_desc`, `company_asc`. Les valeurs vides viennent en dernier |
+
+`ApplicationFacets` donne le nombre de candidatures derrière chaque choix. Chaque groupe tient compte de tous les filtres, sauf du sien :
+```json
+{
+  "status": { "wishlist": 2, "applied": 5, "interview": 1, "offer": 0, "rejected": 3, "accepted": 0 },
+  "contract_type": { "cdi": 8, "cdd": 0, "internship": 0, "apprenticeship": 1, "freelance": 0, "other": 0, "none": 2 },
+  "source": { "linkedin": 4, "indeed": 0, "welcome_to_the_jungle": 2, "company_site": 3, "referral": 1, "other": 0, "none": 1 },
+  "remote_policy": { "onsite": 2, "hybrid": 6, "remote": 2, "none": 1 },
+  "skills": [ { "key": "docker", "name": "Docker", "count": 6 } ]
+}
+```
+Toutes les valeurs d'une énumération sont présentes, `none` compris. `skills` contient les 30 compétences les plus demandées, puis celles du filtre `skill` si elles n'y sont pas.
 
 ### 4.6 Journal de bord (notes)
 | Méthode | Route | Corps / paramètres | Réponse |
@@ -467,7 +695,7 @@ Les routes marquées 🤖 ci-dessous appellent l'IA avec la clé de l'utilisateu
 | Méthode | Route | Corps | Réponse |
 |---|---|---|---|
 | GET | `/api/mock-interviews` | `?status=` | `200 { items: MockInterview[], total }` |
-| POST 🤖 | `/api/mock-interviews` | `{ "kind", "difficulty": "standard", "question_count": 6, "application_id": null, "language": "fr" }` | `201 { "interview": MockInterview, "turn": Turn }` : la première question, avec son audio |
+| POST 🤖 | `/api/mock-interviews` | `{ "kind", "difficulty": "standard", "question_count": 6, "application_id": null, "language": "fr", "focus_skills": [] }` | `201 { "interview": MockInterview, "turn": Turn }` : la première question, avec son audio |
 | GET | `/api/mock-interviews/{id}` | – | `200 MockInterview & { "turns": Turn[], "evaluation": Evaluation\|null }` |
 | POST 🤖 | `/api/mock-interviews/{id}/answer` | **multipart/form-data**, voir ci-dessous | `200 { "answered_turn": Turn, "next_turn": Turn\|null, "is_last": bool }` |
 | POST 🤖 | `/api/mock-interviews/{id}/finish` | – | `200 { "interview": MockInterview, "evaluation": Evaluation\|null }` |
@@ -492,6 +720,8 @@ L'audio des réponses **n'est jamais stocké** : seules les transcriptions le so
 |---|---|---|
 | GET | `/api/dashboard` | voir ci-dessous |
 | GET | `/api/stats/progress` | voir ci-dessous |
+| GET | `/api/stats/search` | `200 SearchReview` |
+| GET | `/api/priorities` | `200 { items: Priority[] }` : de 0 à 3 actions, la plus utile d'abord. Aucun appel à l'IA |
 
 ```json
 {
@@ -520,18 +750,20 @@ L'audio des réponses **n'est jamais stocké** : seules les transcriptions le so
 
 L'export contient aussi `assistant_conversations` : les conversations avec Hublot (`AssistantConversation` avec leurs `messages: AssistantMessage[]`), de la plus ancienne à la plus récente. La suppression du compte efface ces conversations et leurs messages.
 
+Il contient enfin `tracked_skills` (compétences dont la personne a choisi le statut, avec leur plan), `certifications` (`UserCertification[]`), `saved_filters`, `application_messages` et `offer_comparisons`.
+
 ### 4.12 Assistant (Hublot, dans la colonne de droite)
 | Méthode | Route | Corps / paramètres | Réponse |
 |---|---|---|---|
 | GET | `/api/assistant/conversations` | `?limit=&offset=` | `200 { items: AssistantConversation[], total }` triées par `updated_at` décroissant |
 | GET | `/api/assistant/conversations/{id}` | – | `200 AssistantConversation & { "messages": AssistantMessage[] }` (messages dans l'ordre chronologique) |
 | DELETE | `/api/assistant/conversations/{id}` | – | `204`, ses messages sont supprimés avec elle |
-| POST 🤖 | `/api/assistant/messages` | `{ "conversation_id": "uuid"?, "text": "...", "page": { "kind": assistant_page, "id": "uuid"? }? }` | `200 text/event-stream`, voir ci-dessous |
+| POST 🤖 | `/api/assistant/messages` | `{ "conversation_id": "uuid"?, "text": "...", "page": { "kind": assistant_page, "id": "uuid"?, "second_id": "uuid"? }? }` | `200 text/event-stream`, voir ci-dessous |
 
 **Corps de `POST /messages` :**
 - `text` (obligatoire) : de 1 à 4 000 caractères après suppression des espaces autour. Sinon `422 VALIDATION_ERROR`.
 - `conversation_id` (optionnel) : la conversation à poursuivre. Absent, une nouvelle conversation est créée. Une conversation inconnue ou d'un autre compte renvoie `404 NOT_FOUND`.
-- `page` (optionnel) : la page ouverte, `other` si absente. `page.id` n'est lu que pour `application` (identifiant de la candidature) et `interview_results` (identifiant de la simulation) ; un identifiant inconnu ou d'un autre compte est ignoré.
+- `page` (optionnel) : la page ouverte, `other` si absente. `page.id` n'est lu que pour `application` (identifiant de la candidature), `interview_results` (identifiant de la simulation) et `comparison`, où il désigne une des deux candidatures et `page.second_id` l'autre ; un identifiant inconnu ou d'un autre compte est ignoré.
 
 Ces erreurs, et `409 AI_NOT_CONFIGURED`, arrivent **avant** le flux, au format JSON de la section 1.2, et rien n'est enregistré.
 
@@ -541,6 +773,29 @@ Ces erreurs, et `409 AI_NOT_CONFIGURED`, arrivent **avant** le flux, au format J
 3. pour finir, **soit** `done` : `{ "message": AssistantMessage }`, la réponse enregistrée ; **soit** `error` : `{ "error": { "code", "message" } }`, et la question est retirée (la conversation aussi, si elle venait d'être créée), pour que la personne puisse renvoyer son message sans doublon.
 
 Si le client se déconnecte pendant le flux, la réponse est tout de même enregistrée dans l'historique. Les notes privées n'entrent jamais dans le contexte envoyé à l'IA. Avant l'envoi et l'enregistrement, chaque adresse web de la réponse devient `[lien retiré]` et une phrase qui demande une clé, un mot de passe ou un code est remplacée par un rappel fixe.
+
+### 4.13 Compétences
+| Méthode | Route | Corps | Réponse |
+|---|---|---|---|
+| GET | `/api/skills` | – | `200 { items: Skill[], total, "offers_analyzed": int, "offers_todo": int }`, les plus demandées d'abord |
+| POST | `/api/skills` | `{ "name", "status": "to_learn" }` | `201 Skill`. Si la compétence est déjà connue, son statut change |
+| PATCH | `/api/skills/{key}` | `{ "status"?, "steps_done": [bool]? }` | `200 Skill`. `steps_done` a autant d'éléments que le plan |
+| DELETE | `/api/skills/{key}` | – | `204` : le statut redevient automatique, le plan est effacé |
+| POST 🤖 | `/api/skills/{key}/plan` | – | `200 Skill` avec un nouveau `plan`. La compétence passe à `learning`, sauf si la personne a changé son statut entre-temps |
+| GET | `/api/skills/export` | – | `200` fichier Excel (`Content-Disposition: attachment; filename="hublot-competences.xlsx"`) : compétences, compétences à développer, réalisations, certifications et candidatures. Fait pour être donné : ni réalisation tirée d'une note devenue privée, ni compétence ou certification écartée |
+
+Une compétence qui passe à `acquired` est ajoutée au profil, si elle n'y est pas déjà et s'il reste de la place. `offers_analyzed` et `offers_todo` comptent les candidatures en cours dont l'annonce a été analysée, ou reste à analyser.
+
+### 4.14 Certifications
+| Méthode | Route | Corps / paramètres | Réponse |
+|---|---|---|---|
+| GET | `/api/certifications` | – | `200 { items: UserCertification[], total, "outdated": bool, "catalogue_updated_at": date }` |
+| POST 🤖 | `/api/certifications/recommend` | – | `200`, même forme. Remplace les `suggested` par 5 recommandations au plus ; ne touche pas aux autres et ne les propose plus |
+| GET | `/api/certifications/search` | `?q=` (2 caractères au moins) | `200 { items: Certification[], total }`, 20 au plus |
+| PUT | `/api/certifications/{id}` | `{ "status": "planned" \| "passed" \| "dismissed" }` | `200 UserCertification` |
+| DELETE | `/api/certifications/{id}` | – | `204` : retirée de la liste de la personne |
+
+`outdated` vaut `true` si rien n'a encore été recommandé, si les compétences à développer ou le poste visé ont changé depuis, ou après 30 jours. L'IA reçoit une présélection du catalogue et ne peut répondre que par des identifiants de cette liste.
 
 ---
 
@@ -554,5 +809,6 @@ Si le client se déconnecte pendant le flux, la réponse est tout de même enreg
 | **P3 Entretiens** | Simulations orales tour par tour, évaluation, entretiens réels, progression | Salle d'entretien vocale, résultats, historique et progression, déclaration d'entretiens réels |
 | **P4 Compte et LinkedIn** | Connexion LinkedIn (désactivée si non configurée), mot de passe, export et suppression du compte, finitions | Bouton LinkedIn, paramètres du compte, RGPD, tests de bout en bout, captures d'écran, README final |
 | **P5 Intégration et déploiement** | Lecture complète d'un audio trop lourd avant le `413`, message d'année explicite, images Docker de production | Contrôle de taille audio, erreurs du profil visibles, messages LinkedIn, types nullables, mocks réalignés, suite de bout en bout contre le vrai backend ; DevOps : stack derrière Cloudflare Tunnel, GHCR, déploiement par runner |
+| **P9 Conseils** | Compétences, certifications, filtres, comparaison, messages, import du CV, export Excel, priorités et bilan | Les mêmes, avec des textes courts et une infobulle « ? » pour les explications |
 
 À la fin de **P1**, tout ce que le barème du TP exige est fonctionnel : CRUD, persistance, branches et PR.

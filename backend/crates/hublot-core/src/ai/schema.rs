@@ -20,9 +20,22 @@ pub fn offer_analysis() -> Value {
             "strengths": string_list(1, 6),
             "gaps": string_list(0, 6),
             "likely_questions": string_list(3, 8),
-            "advice": string_list(2, 6)
+            "advice": string_list(2, 6),
+            "skills": {
+                "type": "array",
+                "maxItems": 15,
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "name": { "type": "string" },
+                        "importance": { "type": "string", "enum": ["required", "nice_to_have"] },
+                        "covered": { "type": "boolean" }
+                    },
+                    "required": ["name", "importance", "covered"]
+                }
+            }
         },
-        "required": ["score", "summary", "strengths", "gaps", "likely_questions", "advice"]
+        "required": ["score", "summary", "strengths", "gaps", "likely_questions", "advice", "skills"]
     })
 }
 
@@ -65,10 +78,11 @@ pub fn interview_turn() -> Value {
     })
 }
 
-/// Réponse de `evaluate_interview` : seuls les critères demandés sont permis.
-pub fn evaluation(criteria: &[crate::domain::CriterionKey]) -> Value {
+/// Réponse de `evaluate_interview` : seuls les critères demandés sont permis, et
+/// `skills` n'apparaît que si la simulation vise des compétences.
+pub fn evaluation(criteria: &[crate::domain::CriterionKey], focus_count: usize) -> Value {
     let keys: Vec<&str> = criteria.iter().map(|key| key.as_str()).collect();
-    json!({
+    let mut schema = json!({
         "type": "object",
         "properties": {
             "criteria": {
@@ -104,5 +118,24 @@ pub fn evaluation(criteria: &[crate::domain::CriterionKey]) -> Value {
             "next_steps": string_list(1, 5)
         },
         "required": ["criteria", "per_question", "strengths", "improvements", "next_steps"]
-    })
+    });
+    if focus_count > 0 {
+        schema["properties"]["skills"] = json!({
+            "type": "array",
+            "maxItems": focus_count,
+            "items": {
+                "type": "object",
+                "properties": {
+                    "number": { "type": "integer", "minimum": 1, "maximum": focus_count },
+                    "score": { "type": "integer", "minimum": 0, "maximum": 100 },
+                    "comment": { "type": "string" }
+                },
+                "required": ["number", "score", "comment"]
+            }
+        });
+        if let Some(required) = schema["required"].as_array_mut() {
+            required.push("skills".into());
+        }
+    }
+    schema
 }

@@ -1,16 +1,16 @@
 /**
- * L'orbe repliée de Hublot, en bas à droite : un rond Papier cerclé d'un
- * filet. Elle suit l'échange même fenêtre fermée (elle réfléchit, parle,
- * coche) ; au repos, elle respire à peine ; au survol et au focus, elle
- * s'éveille ; quand une réponse arrive fenêtre fermée, une pastille Ciré et
- * une onde le signalent jusqu'à l'ouverture.
+ * L'orbe repliée de Hublot, en bas à droite : un rond Papier dont le cadre de
+ * L'Aube dessine le bord. Elle suit l'échange même fenêtre fermée (elle
+ * réfléchit, parle, coche) ; au repos, le soleil dort sur l'horizon ; au survol
+ * et au focus, il se lève ; quand une réponse arrive fenêtre fermée, la lumière
+ * bat sur le cadre et le reflet s'allume jusqu'à l'ouverture.
  *
  * Le nom du bouton dit tout (« sa réponse est prête ») ; l'orbe et ses
  * signes sont décoratifs. Variantes du Studio : `hover` et `ready`.
  */
 import { type Ref, useEffect, useState } from 'react';
 import { Orb } from '../../components/Orb';
-import type { OrbState } from '../../motion/orb/types';
+import type { OrbMood, OrbState } from '../../motion/orb/types';
 import { usePrefersReducedMotion } from '../../motion/usePrefersReducedMotion';
 import styles from './AssistantLauncher.module.css';
 import { type LauncherHover, type ReadySignal, launcherLabel } from './motionOptions';
@@ -34,7 +34,6 @@ interface AssistantLauncherProps {
   ref?: Ref<HTMLButtonElement>;
 }
 
-const wakeLevel = () => 0.22;
 const nudgeLevel = () => 0.55 + 0.25 * Math.sin(performance.now() / 90);
 
 export function AssistantLauncher({
@@ -44,7 +43,7 @@ export function AssistantLauncher({
   ready,
   onClick,
   hover = 'wake',
-  readySignal = 'dot',
+  readySignal = 'light',
   preview,
   ref,
 }: AssistantLauncherProps) {
@@ -72,16 +71,16 @@ export function AssistantLauncher({
   // L'échange en cours passe avant les réactions au survol.
   const active = engaged || preview !== undefined;
   const signing = nudging && nudges;
-  let shown: OrbState = state;
+  let shown: OrbState | OrbMood = state;
   let level = getLevel;
   if (state === 'idle') {
     if (signing) {
       shown = 'speaking';
       level = nudgeLevel;
-    } else if (active && hover === 'wake') {
-      shown = 'speaking';
-      level = wakeLevel;
-    } else if (active && hover === 'listen') shown = 'listening';
+    } else if (active && hover === 'wake') shown = 'awake';
+    else if (active && hover === 'listen') shown = 'listening';
+    else if (ready && readySignal === 'light') shown = 'ready';
+    else shown = 'folded';
   }
 
   return (
@@ -101,7 +100,7 @@ export function AssistantLauncher({
       onBlur={() => setEngaged(false)}
     >
       <span className={styles.orb}>
-        <Orb state={shown} getLevel={level} tone="day" size={52} backdrop={false} />
+        <Orb state={shown} getLevel={level} tone="day" size={72} fit="tight" />
       </span>
       {ready && (readySignal === 'dot' || readySignal === 'ripple') && (
         <span className={styles.ripple} aria-hidden="true" />

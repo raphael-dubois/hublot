@@ -7,19 +7,17 @@
  *   délibération, bilan prêt) avec la même correspondance étape → état que
  *   la salle (`roomOrbView`).
  * - Les cinq recruteurs (une heure du jour chacun), dans chaque état.
- * - Les variantes proposées pour chaque état important.
  *
  * `/studio?recruiter=noon#interview` choisit le recruteur de l'entretien simulé.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { Orb } from '../../../components/Orb';
 import type { PortholeHour } from '../../../components/portholeHours';
 import { Button } from '../../../design/components/Button';
 import { Segmented } from '../../../design/components/Segmented';
 import { mockKindInSentence, mockKindLabels, orbStateLabels } from '../../../lib/labels';
 import { quoteFr } from '../../../lib/typography';
-import { ORB_STATES, type OrbState } from '../../../motion/orb/types';
+import { ORB_STATES } from '../../../motion/orb/types';
 import { getOrbVariant } from '../../../motion/orb/variants';
 import { createSpeechEnvelope } from '../../../motion/voice';
 import { RecruiterOrb } from '../../interviews/room/RecruiterOrb';
@@ -288,26 +286,17 @@ function SimulatedInterview() {
   );
 }
 
-/** Pour chaque état important, les variantes qui peuvent le jouer. */
-const ALTERNATIVES: readonly (readonly [OrbState, readonly string[]])[] = [
-  ['speaking', ['wave', 'cord', 'helix', 'horizon']],
-  ['listening', ['wave', 'echo', 'point', 'loops', 'horizon']],
-  ['thinking', ['wave', 'loops', 'orbit', 'comet', 'balance', 'helix']],
-  ['done', ['wave', 'echo', 'loops', 'horizon']],
-  ['idle', ['wave', 'helix', 'cord']],
-];
-
 export function InterviewSection() {
   const getLevel = useStudioLevel(true, 0.5);
 
   return (
     <>
       <p className={studio.lead}>
-        Dans la salle d'entretien, l'orbe incarne le recruteur, sur fond Nuit. Toutes les orbes
-        restent du même bleu, le Large ; chaque recruteur garde son heure du jour par son
-        tempérament (sa façon de parler, d'écouter et de réfléchir, et son tempo), le rythme de sa
-        voix simulée et des étincelles de la couleur de son soleil. Une étiquette en pastille résume
-        l'étape sous l'orbe ; la phrase complète est annoncée aux lecteurs d'écran.
+        Dans la salle d'entretien, l'orbe incarne le recruteur, sur fond Nuit. Le cadre et l'eau
+        sont les mêmes pour tous ; chaque recruteur garde son heure du jour par la hauteur et la
+        couleur de son soleil, la place de la lumière sur le cadre, son allure et le rythme de sa
+        voix simulée. Une courte ligne en italique résume l'étape sous l'orbe ; la phrase complète
+        est annoncée aux lecteurs d'écran.
       </p>
 
       <h3 className={studio.subheading}>Entretien simulé</h3>
@@ -347,29 +336,6 @@ export function InterviewSection() {
             </div>
           );
         })}
-      </div>
-
-      <h3 className={studio.subheading}>Variantes par état</h3>
-      <p className={studio.lead}>
-        Chaque recruteur compose ces variantes. Elles sont montrées ici dans le bleu de base, avec
-        une voix simulée.
-      </p>
-      <div className={studio.variants}>
-        {ALTERNATIVES.map(([state, ids]) => (
-          <div key={state} className={studio.variantRow}>
-            <div className={studio.variantText}>
-              <h4>{orbStateLabels[state]}</h4>
-            </div>
-            <ul className={styles.grid} aria-label={`Variantes : ${orbStateLabels[state]}`}>
-              {ids.map((id) => (
-                <li key={id}>
-                  <Orb state={state} variant={id} tone="night" size={112} getLevel={getLevel} />
-                  <span>{getOrbVariant(id).label}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
       </div>
     </>
   );

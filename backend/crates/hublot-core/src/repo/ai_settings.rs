@@ -14,6 +14,7 @@ pub struct StoredAiSettings {
     pub api_key_nonce: Option<Vec<u8>>,
     pub api_key_ciphertext: Option<Vec<u8>>,
     pub key_last4: Option<String>,
+    pub auto_analysis: bool,
 }
 
 impl StoredAiSettings {
@@ -24,6 +25,7 @@ impl StoredAiSettings {
             api_key_nonce: None,
             api_key_ciphertext: None,
             key_last4: None,
+            auto_analysis: true,
         }
     }
 
@@ -42,7 +44,7 @@ impl StoredAiSettings {
 /// Réglages de l'utilisateur (valeurs par défaut s'il n'y a pas de ligne).
 pub async fn get(pool: &PgPool, user_id: Uuid) -> CoreResult<StoredAiSettings> {
     Ok(sqlx::query_as::<_, StoredAiSettings>(
-        "SELECT provider, api_key_nonce, api_key_ciphertext, key_last4 \
+        "SELECT provider, api_key_nonce, api_key_ciphertext, key_last4, auto_analysis \
          FROM ai_settings WHERE user_id = $1",
     )
     .bind(user_id)
@@ -86,6 +88,20 @@ pub async fn set_provider(
     )
     .bind(user_id)
     .bind(provider)
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+/// Autorise ou non l'interface à lancer l'IA sans clic.
+pub async fn set_auto_analysis(pool: &PgPool, user_id: Uuid, enabled: bool) -> CoreResult<()> {
+    sqlx::query(
+        "INSERT INTO ai_settings (user_id, auto_analysis) VALUES ($1, $2) \
+         ON CONFLICT (user_id) DO UPDATE SET auto_analysis = EXCLUDED.auto_analysis, \
+         updated_at = now()",
+    )
+    .bind(user_id)
+    .bind(enabled)
     .execute(pool)
     .await?;
     Ok(())

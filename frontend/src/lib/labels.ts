@@ -4,12 +4,16 @@
  * Les formulations évitent l'accord en genre (voir DESIGN.md, section 8).
  */
 import type {
+  ApplicationSort,
   ApplicationSource,
   ApplicationStatus,
+  CertificationStatus,
   ContractType,
   CriterionKey,
   ExperienceLevel,
+  FollowUpFilter,
   Language,
+  MessageKind,
   MockDifficulty,
   MockKind,
   MockStatus,
@@ -18,6 +22,8 @@ import type {
   RealInterviewOutcome,
   RemotePolicy,
   Situation,
+  SkillImportance,
+  SkillStatus,
 } from '../api/types';
 import type { OrbState } from '../motion/orb/types';
 
@@ -80,10 +86,33 @@ export const applicationSourceLabels: Record<ApplicationSource, string> = {
   other: 'Autre',
 };
 
+/** Niveaux de compatibilité du bilan de la recherche. */
+export const scoreLevelLabels: Record<'high' | 'medium' | 'low', string> = {
+  high: '70 et plus',
+  medium: '40 à 69',
+  low: 'Moins de 40',
+};
+
 export const remotePolicyLabels: Record<RemotePolicy, string> = {
   onsite: 'Sur site',
   hybrid: 'Hybride',
   remote: 'Télétravail complet',
+};
+
+/** Critères de tri, lus après « Tri : ». */
+export const applicationSortLabels: Record<ApplicationSort, string> = {
+  updated_desc: 'mise à jour',
+  created_desc: 'ajout',
+  applied_desc: 'envoi',
+  follow_up_asc: 'relance',
+  score_desc: 'compatibilité',
+  company_asc: 'entreprise',
+};
+
+export const followUpFilterLabels: Record<FollowUpFilter, string> = {
+  due: 'À faire',
+  planned: 'Prévue',
+  none: 'Aucune',
 };
 
 export const noteKindLabels: Record<NoteKind, string> = {
@@ -147,6 +176,39 @@ export const languageLabels: Record<Language, string> = {
   en: 'Anglais',
 };
 
+export const skillStatusLabels: Record<SkillStatus, string> = {
+  to_learn: 'À développer',
+  learning: 'En cours',
+  acquired: 'Acquise',
+  ignored: 'Écartée',
+};
+
+export const skillImportanceLabels: Record<SkillImportance, string> = {
+  required: 'Exigée',
+  nice_to_have: 'Un plus',
+};
+
+export const certificationStatusLabels: Record<CertificationStatus, string> = {
+  suggested: 'Conseillée',
+  planned: 'Prévue',
+  passed: 'Obtenue',
+  dismissed: 'Écartée',
+};
+
+/** Titres des groupes de certifications. */
+export const certificationGroupLabels: Record<CertificationStatus, string> = {
+  suggested: 'Conseillées',
+  planned: 'Prévues',
+  passed: 'Obtenues',
+  dismissed: 'Écartées',
+};
+
+export const messageKindLabels: Record<MessageKind, string> = {
+  cover_letter: 'Lettre de motivation',
+  follow_up: 'Relance',
+  thank_you: 'Remerciement',
+};
+
 /** Libellés de secours des critères (le backend fournit normalement `label`). */
 export const criterionLabels: Record<CriterionKey, string> = {
   structure: 'Structure (méthode STAR)',
@@ -156,6 +218,31 @@ export const criterionLabels: Record<CriterionKey, string> = {
   technical_depth: 'Profondeur technique',
   motivation_fit: 'Motivation et adéquation',
   negotiation: 'Négociation',
+};
+
+/** Ce qui marche le mieux, d'après le bilan de la recherche (« … : la recommandation »). */
+export const applicationSourceInSentence: Record<ApplicationSource, string> = {
+  linkedin: 'LinkedIn',
+  indeed: 'Indeed',
+  welcome_to_the_jungle: 'Welcome to the Jungle',
+  company_site: "le site de l'entreprise",
+  referral: 'la recommandation',
+  other: 'vos autres sources',
+};
+
+export const contractTypeInSentence: Record<ContractType, string> = {
+  cdi: 'les CDI',
+  cdd: 'les CDD',
+  internship: 'les stages',
+  apprenticeship: "l'alternance",
+  freelance: 'le freelance',
+  other: 'les autres contrats',
+};
+
+export const scoreLevelInSentence: Record<'high' | 'medium' | 'low', string> = {
+  high: 'les annonces très compatibles',
+  medium: 'les annonces moyennement compatibles',
+  low: 'les annonces peu compatibles',
 };
 
 /** Types d'entretien réel tels qu'on les écrit en milieu de phrase (« 1er tour RH »). */

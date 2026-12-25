@@ -1,9 +1,9 @@
 /**
- * L'orbe, le compagnon animé de Hublot (voir DESIGN.md, section 6) : un rond
- * bleu organique, traversé d'un trait clair qui semble tracé au feutre.
- * Le trait est l'horizon de Hublot : il ondule quand l'orbe parle, s'apaise
- * quand elle écoute, écrit des boucles quand elle réfléchit, se pose en coche
- * à la réussite. D'un état à l'autre, il se transforme sans jamais se couper.
+ * L'orbe, le compagnon animé de Hublot : « L'Aube » (voir DESIGN.md, section 6).
+ * Un cadre rond fin comme un cheveu, posé sur l'eau ; un petit soleil à
+ * l'horizon et son reflet ; une lumière dorée qui court le long du cadre. Le
+ * soleil monte avec la voix, l'horizon suit le micro, la lumière fait le tour
+ * du cadre pendant la réflexion, puis le cadre se ferme sur une coche.
  *
  * - Une seule boucle d'animation par orbe, arrêtée hors écran et onglet caché.
  * - Aucun rendu React par image : les attributs SVG sont écrits directement.
@@ -13,9 +13,9 @@
  * - Décorative (`aria-hidden`) : l'appelant annonce l'état en texte, dans une
  *   région `aria-live`, comme pour `Porthole`.
  *
- * Couleurs : variables CSS `--orb-disc`, `--orb-blob`, `--orb-stroke`,
- * `--orb-stroke-inside` (partie du trait sur la forme) et `--orb-spark`,
- * réglées par `tone` et surchargeables par l'appelant.
+ * Couleurs : variables CSS `--orb-line` (cadre, eau, coche), `--orb-sun`
+ * (soleil, reflet, lumière) et `--orb-warn` (soleil de l'erreur), réglées par
+ * `tone` et surchargeables par l'appelant.
  */
 import {
   type CSSProperties,
@@ -23,13 +23,14 @@ import {
   useEffect,
   useId,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
-import { DISC_RADIUS, ORB_VIEWBOX, strokeWidthFor } from '../motion/orb/geometry';
 import { OrbEngine, stillPose } from '../motion/orb/engine';
+import { type OrbFit, orbDetail, orbViewBox } from '../motion/orb/geometry';
 import { drawPose, type OrbDrawing } from '../motion/orb/render';
-import type { OrbState } from '../motion/orb/types';
+import type { OrbMood, OrbState } from '../motion/orb/types';
 import { getOrbVariant } from '../motion/orb/variants';
 import { useFrameLoop } from '../motion/useFrameLoop';
 import { usePrefersReducedMotion } from '../motion/usePrefersReducedMotion';
@@ -39,134 +40,183 @@ import styles from './Orb.module.css';
 export type { OrbState } from '../motion/orb/types';
 
 export interface OrbProps {
-  state?: OrbState;
-  /** Identifiant d'une variante enregistrée (`wave`, `loops`, `orbit`, `horizon`…). */
+  /** Un état de l'échange, ou une humeur de l'orbe repliée (`folded`, `awake`, `ready`). */
+  state?: OrbState | OrbMood;
+  /** Tempérament : `hublot`, `hello`, ou l'heure d'un recruteur (`morning`…). */
   variant?: string;
-  /** `night` : salle d'entretien (fond Nuit) ; `day` : fond clair (futur chatbot). */
+  /** `night` : salle d'entretien (fond Nuit) ; `day` : la coque, claire ou sombre. */
   tone?: 'night' | 'day';
   /** Taille en pixels. */
   size?: number;
+  /** `tight` : le cadre remplit la boîte ; `stage` : de l'air autour. */
+  fit?: OrbFit;
   /** Lu à chaque image : niveau sonore entre 0 et 1 (voix de l'orbe ou micro). */
   getLevel?: () => number;
-  /** Disque de fond à peine visible. */
-  backdrop?: boolean;
   className?: string;
   style?: CSSProperties;
 }
 
+/** Écrit un attribut seulement s'il a changé depuis la dernière image. */
+function createPainter(svg: SVGSVGElement) {
+  const parts = new Map<string, Element | null>();
+  const written = new Map<string, string>();
+  return (part: string, attribute: string, value: string | number) => {
+    const key = `${part} ${attribute}`;
+    const text = typeof value === 'number' ? String(Math.round(value * 100) / 100) : value;
+    if (written.get(key) === text) return;
+    written.set(key, text);
+    let element = parts.get(part);
+    if (element === undefined) {
+      element = svg.querySelector(`[data-part="${part}"]`);
+      parts.set(part, element);
+    }
+    element?.setAttribute(attribute, text);
+  };
+}
+
+function paint(write: ReturnType<typeof createPainter>, drawing: OrbDrawing) {
+  const { light, sun } = drawing;
+  write('light', 'cx', light.x);
+  write('light', 'cy', light.y);
+  write('light', 'r', light.reach);
+  write('light-halo', 'cx', light.x);
+  write('light-halo', 'cy', light.y);
+  write('light-halo', 'opacity', light.halo);
+  write('sun-halo', 'cy', sun.haloY);
+  write('sun-halo', 'r', sun.radius * 2.9);
+  write('sun-halo', 'opacity', sun.halo);
+  write('frame', 'd', drawing.frame);
+  write('frame-lit', 'd', drawing.frame);
+  write('sun', 'd', sun.path);
+  write('sun-warn', 'd', sun.path);
+  write('sun-warn', 'opacity', sun.warn);
+  drawing.water.forEach((line, index) => {
+    write(`water-${index}`, 'opacity', line.opacity);
+    write(`left-${index}`, 'd', line.left);
+    write(`right-${index}`, 'd', line.right);
+    write(`shine-${index}`, 'd', line.shine);
+  });
+  write('check', 'd', drawing.check);
+}
+
 export function Orb({
   state = 'idle',
-  variant = 'wave',
+  variant = 'hublot',
   tone = 'night',
   size = 160,
+  fit = 'stage',
   getLevel,
-  backdrop = true,
   className,
   style,
 }: OrbProps) {
   const reducedMotion = usePrefersReducedMotion();
-  const variantDefinition = getOrbVariant(variant);
-  const clipId = `orb-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  const temperament = getOrbVariant(variant);
+  const detail = useMemo(() => orbDetail(size, fit), [size, fit]);
+  const id = `orb-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const svgRef = useRef<SVGSVGElement>(null);
-  const strokeBackRef = useRef<SVGPathElement>(null);
-  const strokeFrontRef = useRef<SVGPathElement>(null);
-  const strokeInsideRef = useRef<SVGPathElement>(null);
-  const blobRef = useRef<SVGGElement>(null);
-  const blobARef = useRef<SVGPathElement>(null);
-  const blobBRef = useRef<SVGPathElement>(null);
-  const bridgeRef = useRef<SVGPathElement>(null);
-  const clipARef = useRef<SVGPathElement>(null);
-  const clipBRef = useRef<SVGPathElement>(null);
-  const clipBridgeRef = useRef<SVGPathElement>(null);
-  const sparksRef = useRef<SVGPathElement>(null);
-  const painted = useRef(new WeakMap<Element, string>());
-  const clock = useRef(0);
+  const painter = useRef<ReturnType<typeof createPainter> | null>(null);
   const level = useRef(0);
   const getLevelRef = useRef(getLevel);
-  const [engine] = useState(() => new OrbEngine(variantDefinition, state, 0));
+  const [engine] = useState(() => new OrbEngine(temperament, state));
 
   useEffect(() => {
     getLevelRef.current = getLevel;
   }, [getLevel]);
 
-  /** Recopie un dessin dans le DOM, en n'écrivant que ce qui a changé. */
-  const paint = useCallback((drawing: OrbDrawing) => {
-    const write = (element: Element | null, attribute: string, value: string) => {
-      if (!element || painted.current.get(element) === value) return;
-      painted.current.set(element, value);
-      element.setAttribute(attribute, value);
-    };
-    write(strokeBackRef.current, 'd', drawing.strokeBack);
-    write(strokeFrontRef.current, 'd', drawing.strokeFront);
-    write(strokeInsideRef.current, 'd', drawing.strokeFront);
-    write(blobARef.current, 'd', drawing.blobA);
-    write(blobBRef.current, 'd', drawing.blobB);
-    write(bridgeRef.current, 'd', drawing.bridge);
-    write(clipARef.current, 'd', drawing.blobA);
-    write(clipBRef.current, 'd', drawing.blobB);
-    write(clipBridgeRef.current, 'd', drawing.bridge);
-    write(sparksRef.current, 'd', drawing.sparks);
-    write(blobRef.current, 'opacity', String(Math.round(drawing.blobOpacity * 1000) / 1000));
-  }, []);
-
-  // Changement d'état ou de variante : le moteur fige la pose et lance la métamorphose.
+  // Le nombre de lignes d'eau suit la taille : on retrouve alors les éléments.
   useLayoutEffect(() => {
-    engine.setVariant(variantDefinition, clock.current, level.current);
-    engine.setState(state, clock.current, level.current);
-    if (reducedMotion) paint(drawPose(stillPose(variantDefinition, state), 0));
-    else paint(drawPose(engine.sample(clock.current, level.current), clock.current));
-  }, [engine, paint, reducedMotion, state, variantDefinition]);
+    painter.current = svgRef.current ? createPainter(svgRef.current) : null;
+  }, [detail]);
+
+  // Changement d'état ou de tempérament : le moteur fond l'ancien dans le nouveau.
+  useLayoutEffect(() => {
+    engine.setVariant(temperament);
+    engine.setPhase(state);
+    if (!painter.current) return;
+    const pose = reducedMotion
+      ? stillPose(temperament, state, detail.lines)
+      : engine.sample(detail.lines);
+    paint(painter.current, drawPose(pose, detail));
+  }, [detail, engine, reducedMotion, state, temperament]);
 
   const onFrame = useCallback(
     (dt: number) => {
-      clock.current += dt;
       level.current = followLevel(level.current, getLevelRef.current?.() ?? 0, dt);
-      paint(drawPose(engine.sample(clock.current, level.current), clock.current));
+      engine.advance(dt, level.current);
+      if (painter.current) paint(painter.current, drawPose(engine.sample(detail.lines), detail));
     },
-    [engine, paint],
+    [detail, engine],
   );
   useFrameLoop(svgRef, onFrame, !reducedMotion);
 
-  const strokeWidth = strokeWidthFor(size);
+  const url = (name: string) => `url(#${id}-${name})`;
 
   return (
     <svg
       ref={svgRef}
       className={[styles.orb, className].filter(Boolean).join(' ')}
       style={style}
-      viewBox={ORB_VIEWBOX}
+      viewBox={orbViewBox(fit)}
       width={size}
       height={size}
       data-tone={tone}
       data-state={state}
-      data-variant={variantDefinition.id}
+      data-variant={temperament.id}
       data-motion={reducedMotion ? 'still' : 'live'}
       aria-hidden="true"
       focusable="false"
     >
       <defs>
-        <clipPath id={clipId}>
-          <path ref={clipARef} />
-          <path ref={clipBRef} />
-          <path ref={clipBridgeRef} />
-        </clipPath>
+        {/* Le cadre s'efface sous la lumière sur fond clair ; la lumière s'y pose. */}
+        <radialGradient id={`${id}-light`} data-part="light" gradientUnits="userSpaceOnUse">
+          <stop className={styles.lineUnderLight} offset="0" />
+          <stop className={styles.lineUnderLight} offset="0.5" />
+          <stop className={styles.line} offset="0.9" />
+        </radialGradient>
+        <radialGradient id={`${id}-gold`} href={`#${id}-light`}>
+          <stop className={styles.gold} offset="0.27" />
+          <stop className={styles.gold} offset="0.45" stopOpacity="0.45" />
+          <stop className={styles.gold} offset="0.62" stopOpacity="0.08" />
+          <stop className={styles.gold} offset="0.8" stopOpacity="0" />
+        </radialGradient>
+        <radialGradient id={`${id}-halo`}>
+          <stop className={styles.halo} offset="0" />
+          <stop className={styles.haloSoft} offset="0.35" />
+          <stop className={styles.haloEnd} offset="1" />
+        </radialGradient>
+        <linearGradient id={`${id}-sun`} x1="0" y1="0" x2="0" y2="1">
+          <stop className={styles.sunTop} offset="0" />
+          <stop className={styles.sunLow} offset="0.9" />
+        </linearGradient>
+        <linearGradient id={`${id}-left`}>
+          <stop className={styles.line} offset="0.85" />
+          <stop className={styles.line} offset="1" stopOpacity="0" />
+        </linearGradient>
+        <linearGradient id={`${id}-right`}>
+          <stop className={styles.line} offset="0" stopOpacity="0" />
+          <stop className={styles.line} offset="0.15" />
+        </linearGradient>
+        <linearGradient id={`${id}-shine`}>
+          <stop className={styles.gold} offset="0" stopOpacity="0" />
+          <stop className={styles.gold} offset="0.14" />
+          <stop className={styles.gold} offset="0.86" />
+          <stop className={styles.gold} offset="1" stopOpacity="0" />
+        </linearGradient>
       </defs>
-      {backdrop && <circle className={styles.disc} r={DISC_RADIUS} />}
-      <path ref={strokeBackRef} className={styles.stroke} strokeWidth={strokeWidth} />
-      <g ref={blobRef} className={styles.blob}>
-        <path ref={blobARef} />
-        <path ref={blobBRef} />
-        <path ref={bridgeRef} />
-      </g>
-      <path ref={strokeFrontRef} className={styles.stroke} strokeWidth={strokeWidth} />
-      {/* La partie du trait posée sur la forme, dans sa propre couleur. */}
-      <path
-        ref={strokeInsideRef}
-        className={styles.strokeInside}
-        strokeWidth={strokeWidth}
-        clipPath={`url(#${clipId})`}
-      />
-      <path ref={sparksRef} className={styles.sparks} strokeWidth={strokeWidth * 0.7} />
+      <circle data-part="sun-halo" fill={url('halo')} />
+      <circle data-part="light-halo" r={26} fill={url('halo')} />
+      <path data-part="frame" fill={url('light')} />
+      <path data-part="frame-lit" fill={url('gold')} />
+      <path data-part="sun" fill={url('sun')} />
+      <path data-part="sun-warn" className={styles.warn} />
+      {Array.from({ length: detail.lines }, (_, index) => (
+        <g key={index} data-part={`water-${index}`}>
+          <path data-part={`left-${index}`} fill={url('left')} />
+          <path data-part={`right-${index}`} fill={url('right')} />
+          <path data-part={`shine-${index}`} fill={url('shine')} />
+        </g>
+      ))}
+      <path data-part="check" className={styles.check} />
     </svg>
   );
 }

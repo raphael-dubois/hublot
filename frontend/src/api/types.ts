@@ -16,6 +16,11 @@ export type ApplicationStatus =
 export type ApplicationSource =
   'linkedin' | 'indeed' | 'welcome_to_the_jungle' | 'company_site' | 'referral' | 'other';
 export type RemotePolicy = 'onsite' | 'hybrid' | 'remote';
+/** Tri de `GET /api/applications` (contrat, section 4.5). */
+export type ApplicationSort =
+  'updated_desc' | 'created_desc' | 'applied_desc' | 'follow_up_asc' | 'score_desc' | 'company_asc';
+/** Filtre sur la relance : à faire, prévue, ou aucune date. */
+export type FollowUpFilter = 'due' | 'planned' | 'none';
 export type NoteKind = 'work_journal' | 'interview_prep' | 'application' | 'general';
 export type RealInterviewKind = 'hr' | 'technical' | 'manager' | 'case_study' | 'other';
 export type RealInterviewOutcome = 'pending' | 'next_round' | 'rejected' | 'offer';
@@ -33,6 +38,13 @@ export type CriterionKey =
   | 'motivation_fit'
   | 'negotiation';
 export type AnswerMode = 'voice' | 'text';
+export type SkillStatus = 'to_learn' | 'learning' | 'acquired' | 'ignored';
+export type SkillImportance = 'required' | 'nice_to_have';
+export type CertificationSource = 'france_competences' | 'hublot';
+export type CertificationStatus = 'suggested' | 'planned' | 'passed' | 'dismissed';
+export type MessageKind = 'cover_letter' | 'follow_up' | 'thank_you';
+export type PriorityKind =
+  'follow_up' | 'interview_prep' | 'thank_you' | 'skill' | 'apply' | 'profile';
 
 /** Codes d'erreur du contrat (section 1.2). */
 export type ErrorCode =
@@ -86,9 +98,8 @@ export interface User {
 
 /**
  * Sous-objets du profil. Seuls `title` (expérience, emploi actuel) et
- * `degree` (formation) sont obligatoires côté API : les autres champs
- * peuvent valoir `null` (contrat, objet `Profile`), même si les formulaires
- * de Hublot les demandent.
+ * `degree` (formation) sont obligatoires : les autres champs peuvent valoir
+ * `null` (contrat, objet `Profile`).
  */
 export interface Experience {
   title: string;
@@ -132,6 +143,19 @@ export interface Profile {
 /** Corps de `PUT /api/profile` : le profil complet sans `updated_at`. */
 export type ProfileInput = Omit<Profile, 'updated_at'>;
 
+/** Profil proposé d'après un CV (`POST /api/profile/import`), jamais enregistré tel quel. */
+export type ProfileDraft = Pick<
+  Profile,
+  | 'target_role'
+  | 'experience_level'
+  | 'location'
+  | 'skills'
+  | 'experiences'
+  | 'education'
+  | 'summary'
+  | 'current_job'
+>;
+
 export interface AiSettings {
   provider: AiProvider;
   has_own_key: boolean;
@@ -139,6 +163,8 @@ export interface AiSettings {
   local_available: boolean;
   /** Mode démo (développement) : réponses simulées tant qu'aucune clé n'est enregistrée. */
   mock_mode: boolean;
+  /** Hublot lance l'IA sans clic : analyse des annonces, comparaisons… */
+  auto_analysis: boolean;
 }
 
 export type AiSettingsInput = { provider: 'own_key'; api_key?: string };
@@ -150,7 +176,18 @@ export interface MatchAnalysis {
   gaps: string[];
   likely_questions: string[];
   advice: string[];
+  /** Compétences demandées par l'annonce, les plus importantes d'abord. */
+  skills: OfferSkill[];
   analyzed_at: string;
+}
+
+export interface OfferSkill {
+  /** Clé commune à tout Hublot (`Skill.key`). */
+  key: string;
+  name: string;
+  importance: SkillImportance;
+  /** Couverte par le profil au moment de l'analyse. */
+  covered: boolean;
 }
 
 export interface Application {
@@ -171,14 +208,25 @@ export interface Application {
   follow_up_at: string | null;
   notes: string | null;
   match_analysis: MatchAnalysis | null;
+  /** L'annonce a été ajoutée ou modifiée depuis sa dernière analyse. */
+  analysis_todo: boolean;
   created_at: string;
   updated_at: string;
 }
 
+/** Candidature sans ses textes longs, pour les listes (`view=summary`). */
+export type ApplicationSummary = Omit<
+  Application,
+  'offer_url' | 'offer_text' | 'notes' | 'match_analysis'
+> & {
+  score: number | null;
+  has_offer_text: boolean;
+};
+
 /** Champs modifiables d'une candidature (création et `PATCH`). */
 export type ApplicationFields = Omit<
   Application,
-  'id' | 'match_analysis' | 'created_at' | 'updated_at'
+  'id' | 'match_analysis' | 'analysis_todo' | 'created_at' | 'updated_at'
 >;
 
 /** Création : `company` et `job_title` obligatoires, le reste facultatif. */
@@ -186,6 +234,53 @@ export type ApplicationCreate = Pick<ApplicationFields, 'company' | 'job_title'>
   Partial<Omit<ApplicationFields, 'company' | 'job_title'>>;
 
 export type ApplicationPatch = Partial<ApplicationFields>;
+
+/** Nombre de candidatures derrière chaque choix de filtre. */
+export interface ApplicationFacets {
+  status: Record<ApplicationStatus, number>;
+  contract_type: Record<ContractType | 'none', number>;
+  source: Record<ApplicationSource | 'none', number>;
+  remote_policy: Record<RemotePolicy | 'none', number>;
+  skills: { key: string; name: string; count: number }[];
+}
+
+export interface SavedFilter {
+  id: string;
+  name: string;
+  /** Filtres et tri de `GET /api/applications`, écrits comme une adresse. */
+  query: string;
+  created_at: string;
+  updated_at: string;
+}
+
+/** Annonce lue par l'IA : un champ absent de l'annonce vaut `null`. */
+export type ExtractedOffer = Pick<
+  Application,
+  'contract_type' | 'location' | 'remote_policy' | 'salary'
+> & { company: string | null; job_title: string | null };
+
+export interface OfferComparison {
+  first_id: string;
+  second_id: string;
+  /** L'une des deux candidatures, ou `null` si aucune ne se détache. */
+  preferred_id: string | null;
+  summary: string;
+  points: { topic: string; preferred_id: string | null; comment: string }[];
+  questions: string[];
+  /** Une des candidatures a changé depuis. */
+  outdated: boolean;
+  compared_at: string;
+}
+
+export interface ApplicationMessage {
+  id: string;
+  application_id: string;
+  kind: MessageKind;
+  subject: string | null;
+  body: string;
+  created_at: string;
+  updated_at: string;
+}
 
 export interface Note {
   id: string;
@@ -275,6 +370,8 @@ export interface MockInterview {
   status: MockStatus;
   current_index: number;
   overall_score: number | null;
+  /** Compétences travaillées pendant la simulation (0 à 3). */
+  focus_skills: string[];
   started_at: string;
   ended_at: string | null;
 }
@@ -317,6 +414,8 @@ export interface Evaluation {
   strengths: string[];
   improvements: string[];
   next_steps: string[];
+  /** Note de chaque compétence visée (liste vide sans compétence visée). */
+  skills: { name: string; score: number; comment: string }[];
 }
 
 /** Réponse de `GET /api/mock-interviews/{id}`. */
@@ -331,6 +430,7 @@ export interface MockInterviewCreate {
   question_count: number;
   application_id: string | null;
   language: Language;
+  focus_skills?: string[];
 }
 
 export interface MockInterviewStart {
@@ -401,6 +501,106 @@ export interface ProgressStats {
   trend: number | null;
 }
 
+/** Taux d'entretien d'un groupe de candidatures (`null` sous 3 envois). */
+export interface SearchGroup<K extends string> {
+  key: K;
+  sent: number;
+  interviews: number;
+  rate: number | null;
+}
+
+export interface SearchReview {
+  sent: number;
+  waiting: number;
+  interviews: number;
+  offers: number;
+  rejected: number;
+  interview_rate: number | null;
+  by_source: SearchGroup<ApplicationSource | 'none'>[];
+  by_contract_type: SearchGroup<ContractType | 'none'>[];
+  by_score: SearchGroup<'high' | 'medium' | 'low' | 'none'>[];
+  best: { dimension: 'source' | 'contract_type' | 'score'; key: string } | null;
+}
+
+/** Action utile du jour. Un objet non concerné par `kind` vaut `null`. */
+export interface Priority {
+  kind: PriorityKind;
+  application: Pick<Application, 'id' | 'company' | 'job_title'> | null;
+  real_interview: Pick<RealInterview, 'id' | 'company' | 'kind' | 'round_number'> | null;
+  skill: { key: string; name: string; status: SkillStatus; offers: number } | null;
+  /** Date seule, format `YYYY-MM-DD`. */
+  date: string | null;
+}
+
+// ---------------------------------------------------------------------------
+// Compétences et certifications (contrat, sections 4.13 et 4.14)
+// ---------------------------------------------------------------------------
+
+export interface PlanStep {
+  title: string;
+  detail: string;
+  done: boolean;
+}
+
+export interface Skill {
+  key: string;
+  name: string;
+  status: SkillStatus;
+  /** Statut choisi par la personne, sinon déduit par Hublot. */
+  tracked: boolean;
+  in_profile: boolean;
+  /** Candidatures en cours dont l'annonce la demande. */
+  offers: { total: number; required: number };
+  /** Réalisations qui la citent. */
+  stories: number;
+  practice: { count: number; last_score: number; best_score: number; last_at: string } | null;
+  plan: { steps: PlanStep[]; generated_at: string } | null;
+  updated_at: string | null;
+}
+
+export interface SkillsOverview extends Paginated<Skill> {
+  offers_analyzed: number;
+  offers_todo: number;
+}
+
+export interface SkillCreate {
+  name: string;
+  status?: SkillStatus;
+}
+
+export interface SkillPatch {
+  status?: SkillStatus;
+  steps_done?: boolean[];
+}
+
+export interface Certification {
+  id: string;
+  source: CertificationSource;
+  title: string;
+  issuer: string | null;
+  url: string;
+  topics: string[];
+  /** Date seule, format `YYYY-MM-DD`. */
+  valid_until: string | null;
+  active: boolean;
+}
+
+export interface UserCertification {
+  certification: Certification;
+  status: CertificationStatus;
+  /** Pourquoi Hublot la recommande ; `null` si la personne l'a ajoutée. */
+  reason: string | null;
+  skills: string[];
+  updated_at: string;
+}
+
+export interface CertificationsOverview extends Paginated<UserCertification> {
+  /** Les recommandations sont à refaire. */
+  outdated: boolean;
+  /** Date seule, format `YYYY-MM-DD`. */
+  catalogue_updated_at: string;
+}
+
 // ---------------------------------------------------------------------------
 // Corps de requêtes divers
 // ---------------------------------------------------------------------------
@@ -434,8 +634,10 @@ export type AssistantPage =
   | 'dashboard'
   | 'applications'
   | 'application'
+  | 'comparison'
   | 'journal'
   | 'memory'
+  | 'skills'
   | 'interviews'
   | 'interview_results'
   | 'settings'
@@ -465,8 +667,10 @@ export interface AssistantConversationDetail extends AssistantConversation {
 
 export interface AssistantPageRef {
   kind: AssistantPage;
-  /** Seulement pour une candidature ou les résultats d'un entretien. */
+  /** Une candidature, les résultats d'un entretien, ou la première annonce comparée. */
   id?: string;
+  /** Seconde annonce comparée. */
+  second_id?: string;
 }
 
 export interface AssistantMessageInput {

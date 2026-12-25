@@ -118,3 +118,27 @@ async fn invalid_missing_or_local_choices_are_refused(pool: PgPool) {
     no_provider.assert_status(StatusCode::UNPROCESSABLE_ENTITY);
     assert!(no_provider.json()["error"]["details"]["provider"].is_string());
 }
+
+#[sqlx::test(migrator = "hublot_core::repo::MIGRATOR")]
+async fn automatic_ai_is_on_by_default_and_can_be_turned_off(pool: PgPool) {
+    let app = TestApp::with_ai(pool, test_config(&[]));
+    let client = app.client();
+    client.register("alex@example.com").await;
+    let settings = client.get("/api/ai/settings").await.json();
+    assert_eq!(settings["auto_analysis"], true);
+
+    let off = client
+        .patch("/api/ai/settings", json!({ "auto_analysis": false }))
+        .await;
+    off.assert_status(StatusCode::OK);
+    assert_eq!(off.json()["auto_analysis"], false);
+    // Le choix survit à l'ajout puis au retrait d'une clé.
+    assert_eq!(client.add_gemini_key().await["auto_analysis"], false);
+    let removed = client.delete("/api/ai/settings/key").await.json();
+    assert_eq!(removed["auto_analysis"], false);
+
+    client
+        .patch("/api/ai/settings", json!({ "auto_analysis": "oui" }))
+        .await
+        .assert_status(StatusCode::UNPROCESSABLE_ENTITY);
+}

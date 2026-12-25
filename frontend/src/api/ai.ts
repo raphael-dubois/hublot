@@ -23,6 +23,16 @@ export function useUpdateAiSettings() {
   });
 }
 
+/** `PATCH /api/ai/settings` : coupe ou rétablit l'IA que Hublot lance sans clic. */
+export function useSetAutoAnalysis() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (enabled: boolean) =>
+      api.patch<AiSettings>('/ai/settings', { auto_analysis: enabled }),
+    onSuccess: (settings) => queryClient.setQueryData(queryKeys.aiSettings, settings),
+  });
+}
+
 export function useDeleteAiKey() {
   const queryClient = useQueryClient();
   return useMutation({

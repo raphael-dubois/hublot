@@ -25,7 +25,7 @@ sudo docker ps --format 'table {{.Names}}\t{{.Status}}\t{{.Image}}'
 ls -lht /var/backups/hublot | head -n 10
 
 # Déclencher une sauvegarde immédiate à la demande
-sudo docker exec hublot-db-backup-1 /tmp/hublot-backup.sh
+sudo docker exec hublot-db-backup-1 /bin/bash /tmp/hublot-backup.sh
 ```
 
 ---
@@ -50,6 +50,8 @@ sudo docker logs --tail 100 cloudflared
 ```
 
 > Les journaux de `nginx` et de `hublot-api` n'enregistrent jamais les query strings (protection des codes OAuth LinkedIn) ni les secrets.
+
+Une ligne `certification registry not updated` dans `hublot-api` n'appelle aucune action : le registre des certifications (data.gouv.fr) n'a pas répondu comme prévu, Hublot garde le sien et réessaie le lendemain. Si elle revient pendant des semaines, le format du registre a sans doute changé : voir [`ADVICE_EXPLAINED.md`](ADVICE_EXPLAINED.md), section 12.
 
 ---
 
@@ -108,7 +110,7 @@ sudo docker stop hublot-restore-check
 
 ```bash
 # 1. Prendre une sauvegarde de sécurité de l'état actuel avant toute action
-sudo docker exec hublot-db-backup-1 /tmp/hublot-backup.sh
+sudo docker exec hublot-db-backup-1 /bin/bash /tmp/hublot-backup.sh
 
 # 2. Choisir l'archive à restaurer
 ARCHIVE="/var/backups/hublot/hublot-AAAAMMJJTHHMMSSZ.sql.gz"

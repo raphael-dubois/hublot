@@ -39,10 +39,33 @@ export const PlusIcon = (p: IconProps) => (
   </Icon>
 );
 
+/** Deux colonnes, deux niveaux : comparer. */
+export const CompareIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <rect x="3.5" y="4.5" width="7" height="15" rx="1.5" />
+    <rect x="13.5" y="4.5" width="7" height="15" rx="1.5" />
+    <path d="M3.5 13.5h7M13.5 9.5h7" />
+  </Icon>
+);
+
 export const SearchIcon = (p: IconProps) => (
   <Icon {...p}>
     <circle cx="11" cy="11" r="6.5" />
     <path d="m16 16 4 4" />
+  </Icon>
+);
+
+export const FilterIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M4 7.5h7.5M16.5 7.5H20M4 16.5h3.5M12.5 16.5H20" />
+    <circle cx="14" cy="7.5" r="2.5" />
+    <circle cx="10" cy="16.5" r="2.5" />
+  </Icon>
+);
+
+export const BookmarkIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M7 4h10v16l-5-4-5 4V4Z" />
   </Icon>
 );
 
@@ -82,6 +105,12 @@ export const ExternalIcon = (p: IconProps) => (
   </Icon>
 );
 
+export const DownloadIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14" />
+  </Icon>
+);
+
 export const CheckIcon = (p: IconProps) => (
   <Icon {...p}>
     <path d="m5 12.5 4.5 4.5L19 7.5" />
@@ -108,6 +137,12 @@ export const ListIcon = (p: IconProps) => (
   </Icon>
 );
 
+export const RatesIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M4.5 4v16M8 7h11M8 12h7M8 17h3" />
+  </Icon>
+);
+
 export const SparkIcon = (p: IconProps) => (
   <Icon {...p}>
     <path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6" />
@@ -118,5 +153,19 @@ export const MicIcon = (p: IconProps) => (
   <Icon {...p}>
     <rect x="9" y="3" width="6" height="11" rx="3" />
     <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" />
+  </Icon>
+);
+
+export const CopyIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2" />
+    <path d="M5.5 15.5H5a1 1 0 0 1-1-1V6a2 2 0 0 1 2-2h8.5a1 1 0 0 1 1 1v.5" />
+  </Icon>
+);
+
+export const MailIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <rect x="3.5" y="5.5" width="17" height="13" rx="2" />
+    <path d="m4 7.5 8 6 8-6" />
   </Icon>
 );

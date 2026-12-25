@@ -3,6 +3,7 @@
  * temps du produit (Chercher, Décrocher, Évoluer), barre supérieure et menu
  * en panneau sur mobile, bandeau « Mode démo IA », zone de contenu et Hublot,
  * l'assistant, dans la colonne de droite (ou en orbe sur écran plus étroit).
+ * C'est aussi elle qui fait lire les annonces toute seule (`AutoReading`).
  */
 import { useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router';
@@ -11,6 +12,8 @@ import { useLogout, useMe } from '../api/auth';
 import type { User } from '../api/types';
 import { Drawer } from '../design/components/Drawer';
 import { MenuIcon, SparkIcon } from '../design/components/icons';
+import { AutoReadingProvider } from '../features/ai/AutoReading';
+import { AutoReadingStatus } from '../features/ai/AutoReadingStatus';
 import { Assistant } from '../features/assistant/Assistant';
 import { useAssistantDock } from '../features/assistant/useAssistantDock';
 import styles from './AppShell.module.css';
@@ -37,6 +40,7 @@ const NAVIGATION: NavGroup[] = [
     items: [
       { to: '/app/journal', label: 'Journal de bord' },
       { to: '/app/memory', label: 'Mémoire de carrière' },
+      { to: '/app/skills', label: 'Compétences' },
     ],
   },
 ];
@@ -122,53 +126,59 @@ export function AppShell() {
   if (!user) return null;
 
   return (
-    <div className={styles.shell} data-assistant={assistant.mode}>
-      <a className="skip-link" href="#contenu">
-        Aller au contenu
-      </a>
+    <AutoReadingProvider>
+      <div className={styles.shell} data-assistant={assistant.mode}>
+        <a className="skip-link" href="#contenu">
+          Aller au contenu
+        </a>
 
-      <aside className={styles.rail}>
-        <Link to="/app" className={styles.brand} aria-label="Hublot, tableau de bord">
-          <Logo />
-        </Link>
-        <Navigation />
-        <UserBlock user={user} />
-      </aside>
+        <aside className={styles.rail}>
+          <Link to="/app" className={styles.brand} aria-label="Hublot, tableau de bord">
+            <Logo />
+          </Link>
+          <Navigation />
+          <div className={styles.railFoot}>
+            <AutoReadingStatus />
+            <UserBlock user={user} />
+          </div>
+        </aside>
 
-      <header className={styles.topbar}>
-        <Link to="/app" className={styles.brand} aria-label="Hublot, tableau de bord">
-          <Logo size={28} />
-        </Link>
-        <button
-          type="button"
-          className={styles.menuButton}
-          aria-expanded={menuOpen}
-          onClick={() => setMenuOpen(true)}
-        >
-          <MenuIcon size={20} />
-          Menu
-        </button>
-      </header>
-      <Drawer open={menuOpen} onClose={closeMenu} title="Menu">
-        <div className={styles.drawerNav}>
-          <Navigation onNavigate={closeMenu} />
-          <UserBlock user={user} onNavigate={closeMenu} />
-        </div>
-      </Drawer>
+        <header className={styles.topbar}>
+          <Link to="/app" className={styles.brand} aria-label="Hublot, tableau de bord">
+            <Logo size={28} />
+          </Link>
+          <AutoReadingStatus compact />
+          <button
+            type="button"
+            className={styles.menuButton}
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen(true)}
+          >
+            <MenuIcon size={20} />
+            Menu
+          </button>
+        </header>
+        <Drawer open={menuOpen} onClose={closeMenu} title="Menu">
+          <div className={styles.drawerNav}>
+            <Navigation onNavigate={closeMenu} />
+            <UserBlock user={user} onNavigate={closeMenu} />
+          </div>
+        </Drawer>
 
-      <main id="contenu" className={styles.main} tabIndex={-1}>
-        {aiSettings?.mock_mode && (
-          <p className={styles.demo}>
-            <SparkIcon size={16} />
-            Mode démo IA : les analyses, les questions et les évaluations sont simulées.
-          </p>
-        )}
-        <div className={styles.content}>
-          <Outlet />
-        </div>
-      </main>
+        <main id="contenu" className={styles.main} tabIndex={-1}>
+          {aiSettings?.mock_mode && (
+            <p className={styles.demo}>
+              <SparkIcon size={16} />
+              Mode démo IA : les analyses, les questions et les évaluations sont simulées.
+            </p>
+          )}
+          <div className={styles.content}>
+            <Outlet />
+          </div>
+        </main>
 
-      <Assistant dock={assistant} />
-    </div>
+        <Assistant dock={assistant} />
+      </div>
+    </AutoReadingProvider>
   );
 }

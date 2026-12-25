@@ -1,5 +1,5 @@
 /**
- * Étape 3 : parcours (expériences, formations), compétences et résumé.
+ * Étape « Parcours » : expériences, formations, compétences et résumé.
  */
 import { Controller, useFieldArray, useFormContext, useWatch } from 'react-hook-form';
 import { Button } from '../../../design/components/Button';
@@ -34,11 +34,12 @@ export function BackgroundStep() {
               <Field label="Intitulé" error={errors.experiences?.[i]?.title?.message}>
                 {(c) => <TextInput {...c} {...register(`experiences.${i}.title`)} />}
               </Field>
-              <Field label="Entreprise" error={errors.experiences?.[i]?.company?.message}>
+              <Field label="Entreprise" optional error={errors.experiences?.[i]?.company?.message}>
                 {(c) => <TextInput {...c} {...register(`experiences.${i}.company`)} />}
               </Field>
               <Field
                 label="Début"
+                optional
                 hint="AAAA-MM"
                 error={errors.experiences?.[i]?.start_date?.message}
               >
@@ -109,7 +110,7 @@ export function BackgroundStep() {
               <Field label="Diplôme" error={errors.education?.[i]?.degree?.message}>
                 {(c) => <TextInput {...c} {...register(`education.${i}.degree`)} />}
               </Field>
-              <Field label="Établissement" error={errors.education?.[i]?.school?.message}>
+              <Field label="Établissement" optional error={errors.education?.[i]?.school?.message}>
                 {(c) => <TextInput {...c} {...register(`education.${i}.school`)} />}
               </Field>
               <Field label="Année" optional error={errors.education?.[i]?.year?.message}>
@@ -153,6 +154,7 @@ export function BackgroundStep() {
                 {...c}
                 value={field.value}
                 onChange={field.onChange}
+                maxTags={PROFILE_LIMITS.maxItems}
                 maxTagLength={PROFILE_LIMITS.skillLength}
                 placeholder="Rust, gestion de projet, anglais…"
               />

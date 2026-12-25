@@ -1,10 +1,11 @@
-//! Tableau de bord (contrat, section 4.10).
+//! Tableau de bord et priorités du jour (contrat, section 4.10).
 
 use axum::Json;
 use axum::extract::State;
 use chrono::{Datelike, Duration, NaiveTime, Utc};
 use hublot_core::domain::ApplicationStatus;
 use hublot_core::domain::dashboard::{ApplicationsByStatus, Dashboard};
+use hublot_core::domain::priority::{self, Priorities};
 use hublot_core::repo;
 
 use crate::error::ApiResult;
@@ -44,5 +45,17 @@ pub async fn dashboard(
         last_mock_interview: repo::mock_interviews::latest(&state.pool, user_id).await?,
         stories_count: repo::stories::count(&state.pool, user_id).await?,
         notes_this_week: repo::notes::count_created_since(&state.pool, user_id, week_start).await?,
+    }))
+}
+
+/// `GET /api/priorities` : de zéro à trois actions, la plus utile d'abord.
+pub async fn priorities(
+    State(state): State<AppState>,
+    auth_user: AuthUser,
+) -> ApiResult<Json<Priorities>> {
+    let today = Utc::now().date_naive();
+    let sources = repo::priorities::sources(&state.pool, auth_user.id(), today).await?;
+    Ok(Json(Priorities {
+        items: priority::choose(&sources, today),
     }))
 }

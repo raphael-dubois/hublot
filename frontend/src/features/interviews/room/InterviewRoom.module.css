@@ -14,6 +14,8 @@
 }
 
 .top {
+  /* Retient les libellés masqués, qui sinon élargiraient la page. */
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -24,6 +26,30 @@
 .progress {
   color: var(--night-muted);
   font-size: var(--step--1);
+}
+
+/* Sur un téléphone, la barre n'a la place que pour l'essentiel. */
+.short {
+  display: none;
+}
+
+@media (max-width: 36rem) {
+  .top {
+    padding: var(--space-4) var(--space-2);
+  }
+
+  .short {
+    display: inline;
+  }
+
+  .full {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 
 /* Spécificité renforcée : ces réglages doivent l'emporter sur les variantes du bouton. */

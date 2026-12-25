@@ -30,10 +30,7 @@ test('registration and onboarding lead to a personalised dashboard', async ({ pa
   await page.getByLabel(/En recherche d'emploi/).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
 
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Quel est votre cap ?');
-  await page.getByLabel('CDI', { exact: true }).check();
-  await page.getByLabel(/Poste visé/).fill('Chargée de communication');
-  await page.getByLabel(/Localisation/).fill('Nantes');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ajoutez votre clé Gemini.');
   await page.getByRole('button', { name: 'Continuer' }).click();
 
   await expect(page.getByRole('heading', { level: 1 })).toHaveText("D'où partez-vous ?");
@@ -41,6 +38,11 @@ test('registration and onboarding lead to a personalised dashboard', async ({ pa
   await skills.fill('Rédaction');
   await skills.press('Enter');
   await page.getByRole('button', { name: 'Continuer' }).click();
+
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Quel est votre cap ?');
+  await page.getByLabel('CDI', { exact: true }).check();
+  await page.getByLabel(/Poste visé/).fill('Chargée de communication');
+  await page.getByLabel(/Localisation/).fill('Nantes');
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByRole('button', { name: 'Ouvrir mon tableau de bord' }).click();
 
@@ -95,6 +97,9 @@ test('logging out ends the session, and an expired session sends back to login',
   await registerAndOnboard(page);
   await page.goto('/app/journal');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Journal de bord');
+  // Plus aucun appel en route (notes, réglages, annonces à lire) : le prochain
+  // viendra du clic.
+  await page.waitForLoadState('networkidle');
   expect((await page.request.post('/api/auth/logout')).status()).toBe(204);
   await page.getByRole('button', { name: 'Écrire ma première note' }).click();
   await expect(page).toHaveURL(/\/login/);

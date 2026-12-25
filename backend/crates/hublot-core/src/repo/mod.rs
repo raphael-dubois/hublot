@@ -13,14 +13,22 @@
 //! une implémentation SQLite des mêmes fonctions sans toucher au reste.
 
 pub mod ai_settings;
+pub mod application_messages;
 pub mod applications;
 pub mod assistant;
+pub mod catalogue;
+pub mod certifications;
 pub mod mock_interviews;
 pub mod notes;
+pub mod offer_comparisons;
 pub mod pg_types;
+pub mod priorities;
 pub mod profiles;
 pub mod real_interviews;
+pub mod saved_filters;
 pub mod sessions;
+pub mod similar;
+pub mod skills;
 pub mod storage;
 pub mod stories;
 pub mod users;

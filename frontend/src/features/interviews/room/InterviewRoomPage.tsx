@@ -25,7 +25,7 @@ import { useToast } from '../../../design/components/toastContext';
 import { errorMessage } from '../../../lib/errors';
 import { mockKindLabels } from '../../../lib/labels';
 import { canSpeak } from '../../../lib/speech';
-import { quoteFr } from '../../../lib/typography';
+import { listFr, quoteFr } from '../../../lib/typography';
 import { useDocumentTitle } from '../../../lib/useDocumentTitle';
 import { usePrefersReducedMotion } from '../../../motion/usePrefersReducedMotion';
 import { platform } from '../../../platform';
@@ -333,7 +333,7 @@ function Room({ interview, initialTurn, initialMode, maxAnswerSeconds, maxAudioB
     deliberating: `${name} délibère…`,
   };
 
-  const progress = `Question ${Math.min(state.answered + 1, interview.question_count)} sur ${interview.question_count}`;
+  const progress = `${Math.min(state.answered + 1, interview.question_count)} sur ${interview.question_count}`;
   const minutes = Math.floor(remaining / 60);
   const seconds = String(remaining % 60).padStart(2, '0');
 
@@ -378,9 +378,11 @@ function Room({ interview, initialTurn, initialMode, maxAnswerSeconds, maxAudioB
           className={styles.ghost}
           onClick={() => setConfirmStop(true)}
         >
-          Arrêter l'entretien
+          <BarLabel full="Arrêter l'entretien" short="Arrêter" />
         </Button>
-        <p className={`${styles.progress} tabular`}>{progress}</p>
+        <p className={`${styles.progress} tabular`}>
+          <BarLabel full={`Question ${progress}`} short={progress} />
+        </p>
         <Button
           variant="ghost"
           size="sm"
@@ -388,7 +390,10 @@ function Room({ interview, initialTurn, initialMode, maxAnswerSeconds, maxAudioB
           aria-pressed={subtitles}
           onClick={() => setSubtitles((v) => !v)}
         >
-          {subtitles ? 'Masquer les sous-titres' : 'Afficher les sous-titres'}
+          <BarLabel
+            full={subtitles ? 'Masquer les sous-titres' : 'Afficher les sous-titres'}
+            short="Sous-titres"
+          />
         </Button>
       </header>
 
@@ -418,6 +423,8 @@ function Room({ interview, initialTurn, initialMode, maxAnswerSeconds, maxAudioB
                 ? 'Répondez à voix haute ; un casque évite que la voix du recruteur soit captée par le micro.'
                 : 'Vous répondrez par écrit.'}
               {interview.target_round > 1 && ` Vous préparez le ${interview.target_round}ᵉ tour.`}
+              {interview.focus_skills.length > 0 &&
+                ` Au programme : ${listFr(interview.focus_skills)}.`}
             </p>
             {!canSpeak() && !initialTurn.question_audio && (
               <p className={styles.muted}>
@@ -620,6 +627,18 @@ function Room({ interview, initialTurn, initialMode, maxAnswerSeconds, maxAudioB
           : "Sans aucune réponse, l'entretien ne sera pas noté."}
       </ConfirmDialog>
     </div>
+  );
+}
+
+/** Libellé de la barre du haut : sur un téléphone, on voit le court, et le complet reste lu. */
+function BarLabel({ full, short }: { full: string; short: string }) {
+  return (
+    <>
+      <span className={styles.full}>{full}</span>
+      <span className={styles.short} aria-hidden="true">
+        {short}
+      </span>
+    </>
   );
 }
 

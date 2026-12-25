@@ -41,6 +41,10 @@ function valuesWith(patch: Partial<ReturnType<typeof toFormValues>>) {
   return { ...toFormValues(empty, user), ...patch };
 }
 
+function withoutDate({ updated_at: _date, ...input }: Profile) {
+  return input;
+}
+
 function issues(values: unknown): string[] {
   const result = onboardingSchema.safeParse(values);
   return result.success ? [] : result.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`);
@@ -91,10 +95,29 @@ describe('onboardingSchema', () => {
     ).toEqual(['education.0.school: 200 caractères au maximum.']);
   });
 
+  it('asks only for what the API needs', () => {
+    const untold = { company: '', start_date: '', end_date: '', description: '' };
+    const experience = { title: 'Bénévole', ongoing: true, ...untold };
+    expect(issues(valuesWith({ experiences: [experience] }))).toEqual([]);
+    expect(issues(valuesWith({ experiences: [{ ...experience, ongoing: false }] }))).toEqual([
+      'experiences.0.end_date: Indiquez le mois de fin, ou cochez « En cours ».',
+    ]);
+    expect(issues(valuesWith({ education: [{ degree: 'Bac', school: '', year: '' }] }))).toEqual(
+      [],
+    );
+    const job = { title: 'Fleuriste', company: '', since: '' };
+    expect(issues(valuesWith({ situation: 'employed', current_job: job }))).toEqual([]);
+    expect(
+      issues(valuesWith({ situation: 'employed', current_job: { ...job, title: '' } })),
+    ).toEqual(['current_job.title: Indiquez votre poste actuel.']);
+  });
+
   it('sends the cleaned profile to the API', () => {
     const input = toProfileInput(
       valuesWith({ education: [{ degree: ' Master ', school: ' Lyon ', year: '2026' }] }),
     );
     expect(input.education).toEqual([{ degree: 'Master', school: 'Lyon', year: 2026 }]);
+    // Un profil sans entreprise ni date de début, relu puis renvoyé tel quel.
+    expect(toProfileInput(toFormValues(profile, user))).toEqual(withoutDate(profile));
   });
 });

@@ -96,25 +96,28 @@ export function ProgressChart({ points }: { points: ProgressInterview[] }) {
           </text>
         )}
       </svg>
-      <table className="visually-hidden">
-        <caption>Scores des entretiens simulés terminés</caption>
-        <thead>
-          <tr>
-            <th scope="col">Date</th>
-            <th scope="col">Type</th>
-            <th scope="col">Score</th>
-          </tr>
-        </thead>
-        <tbody>
-          {points.map((p) => (
-            <tr key={p.id}>
-              <td>{formatDate(p.ended_at)}</td>
-              <td>{mockKindLabels[p.kind]}</td>
-              <td>{p.overall_score}</td>
+      {/* Un tableau ignore la largeur de `visually-hidden` : son cadre, lui, la tient. */}
+      <div className="visually-hidden">
+        <table>
+          <caption>Scores des entretiens simulés terminés</caption>
+          <thead>
+            <tr>
+              <th scope="col">Date</th>
+              <th scope="col">Type</th>
+              <th scope="col">Score</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {points.map((p) => (
+              <tr key={p.id}>
+                <td>{formatDate(p.ended_at)}</td>
+                <td>{mockKindLabels[p.kind]}</td>
+                <td>{p.overall_score}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </figure>
   );
 }

@@ -1,66 +1,85 @@
 /*
  * Couleurs de l'orbe, par ton. L'appelant peut les surcharger par la prop
- * `style` : --orb-disc (disque de fond), --orb-blob (la forme), --orb-stroke
- * (le trait), --orb-stroke-inside (le trait posé sur la forme), --orb-spark
- * (étincelles).
+ * `style` : --orb-line (cadre, eau, coche), --orb-sun (soleil, reflet et
+ * lumière du cadre), --orb-warn (soleil de l'erreur).
  */
 .orb {
   display: block;
   overflow: visible;
   flex: none;
-}
-
-/* Nuit : salle d'entretien. Le trait est clair partout. */
-.orb[data-tone='night'] {
-  --orb-disc: var(--night-raised, #163246);
-  --orb-blob: var(--brand-sea, #1b5e7b);
-  --orb-stroke: var(--night-text, #e8f0f2);
-  --orb-stroke-inside: var(--night-text, #e8f0f2);
-  --orb-spark: var(--cire, #ffc933);
+  --orb-sun: var(--brand-sun, #ffc933);
 }
 
 /*
- * Jour : l'orbe de Hublot dans la coque. Le trait est Encre hors de la forme,
- * Papier sur la forme. En thème sombre, l'Encre devient claire : le trait reste
- * lisible hors de la forme, et sur la forme il prend le Texte de nuit, comme
- * dans la salle d'entretien.
+ * Nuit : salle d'entretien, et la coque en thème sombre. La lumière se pose
+ * sur le cadre, le soleil luit un peu autour de lui.
+ */
+.orb[data-tone='night'],
+:global(:root[data-theme='dark']) .orb[data-tone='day'] {
+  --orb-line: var(--night-sea, #a9dcef);
+  --orb-warn: var(--night-port, #ff8a7a);
+  --orb-under-light: 1;
+  --orb-halo: 0.6;
+  --orb-sun-top: color-mix(in srgb, var(--orb-sun) 62%, #ffffff);
+  --orb-sun-low: var(--orb-sun);
+}
+
+/*
+ * Jour : la coque. Entre le Large et le Ciré, le cadre passe par le blanc :
+ * mélangés, ils donneraient un olive hors palette.
  */
 .orb[data-tone='day'] {
-  --orb-disc: var(--sky, #e4eef1);
-  --orb-blob: var(--brand-sea, #1b5e7b);
-  --orb-stroke: var(--ink, #10293a);
-  --orb-stroke-inside: var(--paper, #ffffff);
-  --orb-spark: var(--cire, #ffc933);
+  --orb-line: var(--sea, #1b5e7b);
+  --orb-warn: var(--port, #b13a2b);
+  --orb-under-light: 0;
+  --orb-halo: 0.2;
+  --orb-sun-top: var(--orb-sun);
+  --orb-sun-low: #ffb547;
 }
 
-:global(:root[data-theme='dark']) .orb[data-tone='day'] {
-  --orb-stroke-inside: var(--night-text, #e8f0f2);
+.line {
+  stop-color: var(--orb-line);
 }
 
-.disc {
-  fill: var(--orb-disc);
+.lineUnderLight {
+  stop-color: var(--orb-line);
+  stop-opacity: var(--orb-under-light);
 }
 
-.blob path {
-  fill: var(--orb-blob);
+.gold {
+  stop-color: var(--orb-sun);
 }
 
-.stroke,
-.strokeInside,
-.sparks {
-  fill: none;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+.sunTop {
+  stop-color: var(--orb-sun-top);
 }
 
-.stroke {
-  stroke: var(--orb-stroke);
+.sunLow {
+  stop-color: var(--orb-sun-low);
 }
 
-.strokeInside {
-  stroke: var(--orb-stroke-inside);
+.halo,
+.haloSoft,
+.haloEnd {
+  stop-color: var(--orb-sun);
 }
 
-.sparks {
-  stroke: var(--orb-spark);
+.halo {
+  stop-opacity: var(--orb-halo);
+}
+
+.haloSoft {
+  stop-opacity: calc(var(--orb-halo) * 0.4);
+}
+
+.haloEnd {
+  stop-opacity: 0;
+}
+
+.warn {
+  fill: var(--orb-warn);
+}
+
+.check {
+  fill: var(--orb-line);
 }

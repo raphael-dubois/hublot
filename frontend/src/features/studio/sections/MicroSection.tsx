@@ -3,10 +3,11 @@
  * l'interface, chacune en plusieurs variantes. L'application n'en emploie
  * qu'une par usage, marquée « application » (DESIGN.md, section 7).
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { DrawnCheck } from '../../../components/DrawnCheck';
 import { LogoMark } from '../../../components/Logo';
 import { LogoLoader } from '../../../components/LogoLoader';
+import { Orb } from '../../../components/Orb';
 import {
   CHECK_VARIANTS,
   LOGO_LOADER_VARIANTS,
@@ -23,7 +24,7 @@ import studio from '../Studio.module.css';
 import styles from './MicroSection.module.css';
 
 /** Le choix de l'application pour chaque usage. */
-const APP = { loader: 'rise', check: 'sparks', error: 'hesitate', score: 'count-sparks' };
+const APP = { loader: 'rise', check: 'sparks', error: 'orb', score: 'count-sparks' };
 
 function Caption({ label, chosen }: { label: string; chosen: boolean }) {
   return (
@@ -32,6 +33,16 @@ function Caption({ label, chosen }: { label: string; chosen: boolean }) {
       {chosen ? ' (application)' : ''}
     </span>
   );
+}
+
+/** L'orbe au repos, puis l'erreur : c'est le passage qui se regarde. */
+function ErrorOrb() {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setFailed(true), 400);
+    return () => window.clearTimeout(timer);
+  }, []);
+  return <Orb state={failed ? 'error' : 'idle'} tone="day" size={64} fit="tight" />;
 }
 
 function Replay({ onClick, children = 'Rejouer' }: { onClick: () => void; children?: string }) {
@@ -118,9 +129,15 @@ export function MicroSection() {
         ))}
       </ul>
 
-      <h3 className={studio.subheading}>Erreur sans brutalité : le trait hésite</h3>
+      <h3 className={studio.subheading}>Erreur sans brutalité</h3>
       <Replay onClick={replay} />
       <ul className={styles.row} aria-label="Erreur">
+        <li key={`orb-${round}`}>
+          <span className={styles.errorGlyph}>
+            <ErrorOrb />
+          </span>
+          <Caption label="Le soleil s'enfonce" chosen={APP.error === 'orb'} />
+        </li>
         {ERROR_GLYPHS.map((glyph) => (
           <li key={`${glyph.id}-${round}`}>
             <span className={styles.errorGlyph}>

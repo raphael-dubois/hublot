@@ -12,7 +12,9 @@ use crate::error::{CoreResult, Validator};
 use crate::messages::field as msg;
 
 /// Nombre maximal de compétences, d'expériences ou de formations.
-const MAX_ITEMS: usize = 50;
+pub const MAX_ITEMS: usize = 50;
+/// Années acceptées pour une formation.
+pub const EDUCATION_YEARS: std::ops::RangeInclusive<i32> = 1950..=2100;
 
 /// Profil renvoyé par `GET /api/profile`.
 #[derive(Debug, Clone, Serialize, sqlx::FromRow)]
@@ -64,6 +66,20 @@ pub struct CurrentJob {
     pub company: Option<String>,
     #[serde(default)]
     pub since: Option<String>,
+}
+
+/// Profil proposé d'après un CV (`POST /api/profile/import`), avec les mêmes
+/// règles que `PUT /api/profile`. Rien n'est enregistré : la personne relit.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct ProfileDraft {
+    pub target_role: Option<String>,
+    pub experience_level: Option<ExperienceLevel>,
+    pub location: Option<String>,
+    pub skills: Vec<String>,
+    pub experiences: Vec<Experience>,
+    pub education: Vec<Education>,
+    pub summary: Option<String>,
+    pub current_job: Option<CurrentJob>,
 }
 
 /// Corps de `PUT /api/profile` : remplacement complet. Un champ absent reprend
@@ -187,7 +203,7 @@ fn validate_experience(v: &mut Validator, e: Experience) -> Experience {
 fn validate_education(v: &mut Validator, e: Education) -> Education {
     if let Some(year) = e.year {
         v.check(
-            (1950..=2100).contains(&year),
+            EDUCATION_YEARS.contains(&year),
             "education",
             msg::INVALID_YEAR,
         );
