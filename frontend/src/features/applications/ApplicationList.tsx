@@ -82,6 +82,7 @@ export function ApplicationList({ applications, total, hasMore, ...more }: Appli
               <ButtonLink
                 size="sm"
                 to={`/app/applications/compare?first=${chosen[0]?.id}&second=${chosen[1]?.id}`}
+                state={{ search }}
               >
                 Comparer
               </ButtonLink>

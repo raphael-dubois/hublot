@@ -8,7 +8,7 @@
  */
 import { useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from 'react';
-import { useMatch } from 'react-router';
+import { useMatch, useSearchParams } from 'react-router';
 import { useAiSettings } from '../../api/ai';
 import {
   fetchOffersToRead,
@@ -44,7 +44,10 @@ export function AutoReadingProvider({ children }: { children: ReactNode }) {
   const automatic = available && settings.auto_analysis;
   const { data: offers = NO_OFFER, isSuccess } = useOffersToRead(available);
   const { mutateAsync: analyze } = useAnalyzeApplication();
-  const viewedId = useMatch('/app/applications/:id')?.params.id;
+  const openId = useMatch('/app/applications/:id')?.params.id;
+  const [search] = useSearchParams();
+  /** La candidature ouverte, ou les deux que l'on compare : elles passent d'abord. */
+  const viewed = openId === 'compare' ? [search.get('first'), search.get('second')] : [openId];
 
   const [attempts, setAttempts] = useState(loadAttempts);
   /** Annonces que la personne a demandé de lire, l'automatisme étant coupé. */
@@ -61,7 +64,7 @@ export function AutoReadingProvider({ children }: { children: ReactNode }) {
   // Une nouvelle clé relance ce qu'une clé refusée avait arrêté.
   const stopped = stop !== null && stop.key === (settings?.key_last4 ?? null);
   const active = waiting.length > 0 && !stopped;
-  const current = active ? (reading ?? nextOffer(waiting, attempts, viewedId) ?? null) : null;
+  const current = active ? (reading ?? nextOffer(waiting, attempts, viewed) ?? null) : null;
 
   /** Lit une annonce, puis attend. Renvoie `false` quand il faut s'arrêter. */
   const readNext = useEffectEvent(async (signal: AbortSignal): Promise<boolean> => {
@@ -82,7 +85,7 @@ export function AutoReadingProvider({ children }: { children: ReactNode }) {
       if (left.length === 0) return false;
       // Sauf celles que la personne vient de faire analyser elle-même.
       const free = left.filter(({ id }) => !isAnalyzing(queryClient, id));
-      offer = nextOffer(free, known, viewedId);
+      offer = nextOffer(free, known, viewed);
       if (offer) {
         setReading(offer);
         await analyze(offer.id);

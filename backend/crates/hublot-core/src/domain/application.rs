@@ -65,6 +65,15 @@ pub struct ApplicationSummary {
     pub updated_at: DateTime<Utc>,
 }
 
+/// Ligne d'un tableau à exporter : la candidature sans ses textes longs, et
+/// l'adresse de l'annonce.
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct ApplicationRow {
+    #[sqlx(flatten)]
+    pub summary: ApplicationSummary,
+    pub offer_url: Option<String>,
+}
+
 /// Analyse IA d'une offre par rapport au profil (stockée en JSONB).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MatchAnalysis {

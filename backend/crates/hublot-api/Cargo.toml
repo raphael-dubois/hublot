@@ -34,4 +34,5 @@ tracing-subscriber.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
+calamine.workspace = true
 http-body-util.workspace = true

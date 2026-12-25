@@ -288,6 +288,15 @@ text_enum! {
     }
 }
 
+text_enum! {
+    /// Message prêt à envoyer pour une candidature.
+    pub enum MessageKind {
+        CoverLetter => "cover_letter",
+        FollowUp => "follow_up",
+        ThankYou => "thank_you",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

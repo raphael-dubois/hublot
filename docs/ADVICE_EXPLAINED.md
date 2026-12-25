@@ -74,7 +74,27 @@ Pièges et choix :
 
 ## 6. Comparer deux annonces
 
-Livré par l'issue #83.
+On hésite entre deux offres. Le tableau montre en quelques secondes ce qui les sépare ; l'avis de Hublot vient ensuite, pour qui veut le lire.
+
+```
+ deux candidatures ──► tableau, calculé à l'écran ──► ce qui diffère, puis ce qui est commun
+          │
+          └──► POST /applications/compare ──► un avis gardé par paire ──► périmé dès que l'une change
+```
+
+**Le tableau** (`features/applications/comparison/`) n'appelle jamais l'IA. Il croise les deux candidatures, leur analyse et le suivi des compétences : une compétence acquise depuis l'analyse y est déjà.
+
+**L'avis** (`ai/offer_comparison.rs`). L'IA lit le profil, les deux annonces, leur compatibilité et les compétences qu'elles demandent. Elle les désigne par « first », « second » ou « none », jamais par un identifiant : le serveur fait le lien. Elle rend de 3 à 7 critères et, quand une annonce ne dit rien, la question à poser.
+
+**Quand il part.** Tout seul s'il manque ou s'il est périmé, une fois par visite, et jamais après un échec. Hublot lit d'abord les deux annonces, qui passent devant les autres : leur analyse rendrait aussitôt l'avis périmé.
+
+Les choix et les pièges :
+
+- **Le droit de ne pas choisir.** Une préférence qu'aucun critère n'appuie n'est pas gardée : `preferred_id` vaut `null`, et l'écran ne désigne personne.
+- **L'heure de la lecture.** `compared_at` est pris avant de lire les candidatures, pas à la réponse : une modification faite pendant que l'IA écrit rend déjà l'avis périmé. `outdated` se calcule à la lecture, il n'y a donc rien à tenir à jour.
+- **Une paire, un ordre.** `OfferPair` range toujours les deux identifiants de la même façon : A et B, ou B et A, c'est la même ligne. L'écran garde l'ordre de la personne, si bien que l'avis nomme les entreprises et jamais « la première annonce ».
+- **Les phrases d'une analyse ne repartent pas chez l'IA.** Elles citent parfois une réalisation dont la note est devenue privée depuis. Seuls partent la compatibilité et les compétences demandées.
+- **Des noms qui ressemblent à une adresse.** « Booking.com » deviendrait « [lien retiré] » : `reply_guard::clean_line` protège les noms des entreprises et des compétences.
 
 ## 7. Coller une annonce
 
@@ -101,7 +121,31 @@ Les pièges :
 
 ## 8. Messages prêts à envoyer
 
-Livré par l'issue #85.
+Une lettre de motivation, une relance ou un remerciement : Hublot écrit, la personne corrige, puis l'envoie elle-même. Un message ne s'écrit jamais sans qu'elle le demande.
+
+```
+ annonce, profil, réalisations ──► consigne commune + bloc du type ──► Gemini ──► vérification
+                                                                                     │
+ copie ou messagerie ◄── corrections enregistrées toutes seules ◄── lettre ouverte ◄─┘
+```
+
+**Ce que lit l'IA** (`ai/message_writing.rs`). Le contexte habituel, donc jamais une note privée ni une compétence que seule une telle note ferait connaître. S'y ajoutent la date d'envoi pour une relance, et le dernier entretien passé pour un remerciement, sans « ce qui a été difficile ». Une nouvelle version part de la précédente, avec les corrections de la personne : « plus court » a ainsi un sens. L'ancienne reste.
+
+**Ce qui rend un message juste** (`prompts/fr/write_message.md`). Une consigne commune fixe les faits, le style et la forme ; un court bloc par type dit quoi écrire. Les formules creuses y sont nommées, et une lettre sans preuve solide doit rester courte au lieu de meubler. L'IA reconnaît elle-même la langue de l'annonce.
+
+**Le texte part chez quelqu'un d'autre**, donc il est vérifié autrement que les réponses de l'assistant :
+
+- Un blanc à remplir (« [Nom du recruteur] ») fait refuser la réponse. Elle est redemandée une fois, puis c'est une erreur. Les crochets des données deviennent des parenthèses avant l'envoi : ceux de la réponse sont toujours des blancs.
+- Une phrase qui contient une adresse web est retirée en entier (`reply_guard::drop_links`). `clean` ne convient pas : il écrirait « [lien retiré] » dans la lettre, et remplacerait par un avertissement la phrase d'une personne qui parle de mots de passe parce que c'est son métier. « Booking.com » ou « Socket.io » restent, s'ils viennent du profil ou de la candidature.
+- La demande de la personne est annoncée hors des données : une annonce piégée ne peut pas se faire passer pour elle.
+
+**Le bon message au bon moment** (`messages/messageRules.ts`). La lettre avant l'envoi, la relance quand sa date est venue, le remerciement dans la semaine qui suit un entretien. Celui-là vient en tête, jusqu'à ce qu'il soit écrit.
+
+Les pièges :
+
+- **Chrome sous Windows ignore un lien `mailto:` de plus de 2 048 caractères**, sans rien dire. Un « é » en compte six une fois encodé : une lettre entière ne passe jamais. Au-delà, le bouton devient « Copier et ouvrir ma messagerie », et l'objet seul voyage dans le lien.
+- **Un enregistrement qui se termine ne touche pas au texte.** L'écran suit le clavier, jamais la réponse du serveur (`messages/useCorrections.ts`). Les envois passent un par un, et « Réécrire » attend le dernier.
+- **Une notification est invisible derrière un panneau ouvert** : « Copié » et « Prochaine relance le… » s'affichent dans le panneau.
 
 ## 9. Importer son CV
 
@@ -208,7 +252,36 @@ Pour partir d'un registre plus récent dans une installation neuve : `cargo run 
 
 ## 13. Export Excel
 
-Livré par l'issue #87.
+Un fichier à montrer tel quel à un conseiller, ou à garder pour justifier sa recherche. `GET /api/skills/export` l'écrit avec les données du moment ; il se télécharge depuis les pages Compétences et Paramètres.
+
+| Feuille | Ce qu'elle montre |
+|---|---|
+| Compétences | ce que la personne sait faire, et ce qui le prouve |
+| À développer | ce que les annonces demandent encore, chez qui, et où en est le plan |
+| Réalisations | ce qu'elle a fait, au format STAR |
+| Certifications | obtenues, prévues, puis conseillées |
+| Candidatures | toutes ses démarches, les dernières envoyées d'abord |
+
+**Il est fait pour être donné**, alors que l'export complet, en JSON, contient tout. Une réalisation tirée d'une note devenue privée n'y est pas, et ne compte pas dans ses chiffres (`repo::skills::list_to_share`). Une compétence ou une certification écartée non plus.
+
+**Le code** (`hublot-core`, `excel/`) sépare le contenu, dans `sheets.rs`, de la présentation, dans `table.rs` : un titre, un bilan en une phrase, des en-têtes figés, des filtres, une page prête à imprimer. Une colonne de plus, c'est un titre et une valeur ; le compilateur vérifie qu'il y en a autant. Les libellés sont ceux de l'interface : un test compare `labels.rs` à `frontend/src/lib/labels.ts`.
+
+**Pas de graphique à part** : dans « À développer », le nombre d'annonces est posé sur une barre à sa mesure. C'est une fonction d'Excel que LibreOffice affiche aussi, et elle suit le tri et les filtres.
+
+**Mémoire et durée.** Le fichier se construit en mémoire, dans les deux places de l'export complet (`gate.rs`). Mesures en version optimisée, sur un PC (un Raspberry Pi est plus lent) :
+
+| Compte | Mémoire | Durée | Fichier |
+|---|---|---|---|
+| 2 000 candidatures et 500 réalisations | 20 Mo | 0,25 s | 200 Ko |
+| 19 000 candidatures presque vides, le pire cas permis | 95 Mo | 0,7 s | 950 Ko |
+
+`rust_xlsxwriter`, sans aucune fonction facultative, ajoute 2,3 Mo au programme (de 19,1 à 21,3 Mo).
+
+Pièges rencontrés :
+
+- `rust_xlsxwriter` encode une deuxième fois une adresse déjà encodée, et les liens de LinkedIn avec un accent ne menaient plus nulle part : `links.rs` les protège.
+- Un texte qui commence par `=` est déjà écrit comme un texte, mais le retaper dans Excel en ferait une formule. Une mise en forme (`quote_prefix`) l'empêche.
+- « Export » peut aussi être une compétence : le fichier partage la route `/api/skills/{key}`, sinon la modifier répondait `405`.
 
 ## 14. Priorités du jour
 
