@@ -319,6 +319,25 @@ async fn the_ai_reads_what_helps_and_nothing_private(pool: PgPool) {
         .await;
     }
 
+    // Une réalisation tirée d'une note devenue privée, et la compétence qu'elle
+    // seule cite, ne partent plus.
+    let note = json!({
+        "title": "Projet confidentiel", "kind": "work_journal", "tags": ["Neptune"],
+        "content": "J'ai repris le déploiement d'un client. J'étais chargée du calendrier. \
+                    J'ai automatisé chaque étape. Le déploiement prend dix minutes."
+    });
+    let note = format!("/api/notes/{}", add(&client, "/api/notes", note).await);
+    client
+        .post_empty(&format!("{note}/extract-stories"))
+        .await
+        .assert_status(StatusCode::CREATED);
+    client
+        .patch(&note, json!({ "is_private": true }))
+        .await
+        .assert_status(StatusCode::OK);
+    let skills = client.get("/api/skills").await.json()["items"].to_string();
+    assert!(skills.contains("Neptune"), "{skills}");
+
     write(&client, &messages, "cover_letter").await;
     let read = provider.last_data();
     for expected in ["Alex Martin", OFFER, "Pourquoi eux"] {
@@ -329,6 +348,8 @@ async fn the_ai_reads_what_helps_and_nothing_private(pool: PgPool) {
         "45 k€",
         "Pourquoi Rust ?",
         "Version précédente",
+        "dix minutes",
+        "Neptune",
     ] {
         assert!(!read.contains(absent), "{absent}");
     }
