@@ -56,7 +56,7 @@ type Pages = InfiniteData<Paginated<ApplicationSummary>, number>;
  * Candidatures filtrées, page par page. `query` : filtres et tri écrits comme
  * dans une adresse (`features/applications/filters.ts`).
  */
-export function useApplicationPages(query: string, pageSize: number) {
+export function useApplicationPages(query: string, pageSize: number, enabled = true) {
   return useInfiniteQuery({
     queryKey: queryKeys.applications.pages(query, pageSize),
     queryFn: ({ pageParam, signal }) =>
@@ -76,6 +76,7 @@ export function useApplicationPages(query: string, pageSize: number) {
     },
     // Garde la liste affichée pendant qu'un nouveau filtre se charge.
     placeholderData: keepPreviousData,
+    enabled,
   });
 }
 

@@ -333,3 +333,21 @@ describe('ApplicationsPage: board', () => {
     );
   });
 });
+
+describe('ApplicationsPage: the review', () => {
+  it('opens next to the board and the list, and keeps the filters for later', async () => {
+    const { user } = openPage('?view=list&status=applied');
+    await waitFor(() => expect(companies()).toHaveLength(2));
+
+    await user.click(screen.getByRole('radio', { name: 'Bilan' }));
+    expect(address()).toBe('?status=applied&view=review');
+    // Le bilan porte sur toute la recherche : ni filtre ni recherche.
+    expect(await screen.findByText('4', { selector: 'dd' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Filtres/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('radio', { name: 'Liste' }));
+    expect(address()).toBe('?status=applied&view=list');
+    await waitFor(() => expect(companies()).toHaveLength(2));
+  });
+});

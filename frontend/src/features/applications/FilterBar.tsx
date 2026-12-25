@@ -1,12 +1,18 @@
 /**
  * Barre d'outils des candidatures : affichage, recherche, bouton « Filtres » et,
- * dans la liste, le tri.
+ * dans la liste, le tri. Le bilan ne garde que le choix de l'affichage.
  */
 import { type ReactNode, type Ref, useEffect } from 'react';
 import type { ApplicationSort } from '../../api/types';
 import { Button } from '../../design/components/Button';
 import { Select, TextInput } from '../../design/components/Field';
-import { BoardIcon, FilterIcon, ListIcon, SearchIcon } from '../../design/components/icons';
+import {
+  BoardIcon,
+  FilterIcon,
+  ListIcon,
+  RatesIcon,
+  SearchIcon,
+} from '../../design/components/icons';
 import { Segmented } from '../../design/components/Segmented';
 import { APPLICATION_SORTS } from '../../lib/enums';
 import { applicationSortLabels } from '../../lib/labels';
@@ -14,7 +20,7 @@ import styles from './Filters.module.css';
 import { SEARCH_MAX } from './filters';
 import { useDraft } from './useDraft';
 
-export type View = 'board' | 'list';
+export type View = 'board' | 'list' | 'review';
 
 /** Pause dans la frappe avant de lancer la recherche. */
 const SEARCH_DELAY_MS = 300;
@@ -51,19 +57,7 @@ export function FilterBar({
   return (
     <div className={styles.bar}>
       <div className={styles.toolbar}>
-        <Segmented<View>
-          label="Affichage"
-          name="applications-view"
-          value={view}
-          onChange={onView}
-          options={[
-            {
-              value: 'board',
-              label: <ViewLabel icon={<BoardIcon size={16} />}>Tableau</ViewLabel>,
-            },
-            { value: 'list', label: <ViewLabel icon={<ListIcon size={16} />}>Liste</ViewLabel> },
-          ]}
-        />
+        <ViewSwitch view={view} onView={onView} />
         <div className={styles.tools}>
           <SearchField value={search} onSearch={onSearch} />
           <Button
@@ -97,6 +91,23 @@ export function FilterBar({
         </div>
       </div>
     </div>
+  );
+}
+
+/** Le choix de l'affichage, commun aux trois vues. */
+export function ViewSwitch({ view, onView }: Pick<FilterBarProps, 'view' | 'onView'>) {
+  return (
+    <Segmented<View>
+      label="Affichage"
+      name="applications-view"
+      value={view}
+      onChange={onView}
+      options={[
+        { value: 'board', label: <ViewLabel icon={<BoardIcon size={16} />}>Tableau</ViewLabel> },
+        { value: 'list', label: <ViewLabel icon={<ListIcon size={16} />}>Liste</ViewLabel> },
+        { value: 'review', label: <ViewLabel icon={<RatesIcon size={16} />}>Bilan</ViewLabel> },
+      ]}
+    />
   );
 }
 
