@@ -22,6 +22,25 @@ function trackedOf(userId: string) {
   return (s.trackedSkills ??= []).filter((skill) => skill.user_id === userId);
 }
 
+/** Résumé des simulations terminées qui travaillaient chaque compétence. */
+function practiceOf(userId: string): Map<string, Skill['practice']> {
+  const practice = new Map<string, Skill['practice']>();
+  const finished = db()
+    .mockInterviews.filter((m) => m.user_id === userId && m.interview.ended_at !== null)
+    .sort((a, b) => (a.interview.ended_at ?? '').localeCompare(b.interview.ended_at ?? ''));
+  for (const { interview, evaluation } of finished)
+    for (const { name, score } of evaluation?.skills ?? []) {
+      const known = practice.get(skillKey(name));
+      practice.set(skillKey(name), {
+        count: (known?.count ?? 0) + 1,
+        last_score: score,
+        best_score: Math.max(known?.best_score ?? 0, score),
+        last_at: interview.ended_at ?? '',
+      });
+    }
+  return practice;
+}
+
 /** Rassemble le profil, les réalisations, les annonces et les choix de la personne. */
 export function skillsOf(userId: string): Skill[] {
   const s = db();
@@ -60,6 +79,7 @@ export function skillsOf(userId: string): Skill[] {
       if (asked.covered) skill.covered += 1;
     }
 
+  const practice = practiceOf(userId);
   const weight = (skill: Skill) => skill.offers.total + skill.offers.required;
   return [...found.values()]
     .map(({ covered, ...skill }): Skill => {
@@ -69,6 +89,7 @@ export function skillsOf(userId: string): Skill[] {
         ...skill,
         status: choice?.status ?? (acquired ? 'acquired' : 'to_learn'),
         tracked: Boolean(choice),
+        practice: practice.get(skill.key) ?? null,
         plan: choice?.plan ?? null,
         updated_at: choice?.updated_at ?? null,
       };

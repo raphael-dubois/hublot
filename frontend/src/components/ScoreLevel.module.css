@@ -14,3 +14,29 @@
   border-radius: 50%;
   background: linear-gradient(to top, var(--sea) var(--level), var(--sky) var(--level));
 }
+
+.level[data-size='lg'] {
+  gap: var(--space-3);
+  font-family: var(--font-voice);
+  font-size: var(--step-4);
+  font-weight: 300;
+  line-height: 1;
+}
+
+.level[data-size='lg'] .porthole {
+  width: 2.75rem;
+  height: 2.75rem;
+  border-width: 2px;
+}
+
+/* La marque de la plus haute mer : un trait, au-dessus de l'eau. */
+.porthole[data-best] {
+  background:
+    linear-gradient(
+      to top,
+      transparent calc(var(--best) - 1px),
+      var(--ink) calc(var(--best) - 1px) calc(var(--best) + 1px),
+      transparent calc(var(--best) + 1px)
+    ),
+    linear-gradient(to top, var(--sea) var(--level), var(--sky) var(--level));
+}

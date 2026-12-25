@@ -12,6 +12,7 @@ import { frenchSpacing } from '../../lib/typography';
 import { useAutoReading } from '../ai/autoReadingContext';
 import { AskingOffersLine } from './AskingOffers';
 import { LearningPlan } from './LearningPlan';
+import { Practice } from './Practice';
 import styles from './Skills.module.css';
 import { demandSentence, planProgress, skillPath } from './skillText';
 import type { SetSkillStatus } from './useSkillStatus';
@@ -80,6 +81,7 @@ export function SkillFocus({ overview, skill, onBegin, onStatus }: SkillFocusPro
             return onStatus(target, status);
           }}
         />
+        <Practice skill={skill} />
         <ButtonLink
           to={skillPath(skill.key)}
           preventScrollReset

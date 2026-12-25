@@ -1,8 +1,8 @@
 /**
  * Préparation d'une simulation (avant `POST /api/mock-interviews`) : type,
- * difficulté, nombre de questions (bornes de `config.interview`), candidature
- * liée, langue, puis test du micro avec vumètre. Micro refusé ou absent :
- * l'entretien se fera par écrit.
+ * compétences à travailler, difficulté, nombre de questions (bornes de
+ * `config.interview`), candidature liée, langue, puis test du micro avec
+ * vumètre. Micro refusé ou absent : l'entretien se fera par écrit.
  */
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
@@ -31,6 +31,7 @@ import {
 } from '../../lib/labels';
 import { platform } from '../../platform';
 import { useMicrophoneTest } from './audio/useMicrophoneTest';
+import { FocusSkills } from './FocusSkills';
 import styles from './Interviews.module.css';
 import { LevelMeter } from './LevelMeter';
 import type { AnswerMode } from './room/roomMachine';
@@ -40,6 +41,8 @@ export interface PrepDefaults {
   applicationId?: string;
   difficulty?: MockDifficulty;
   questionCount?: number;
+  /** Nom de la compétence à travailler, déjà choisie. */
+  skill?: string;
 }
 
 interface PrepDrawerProps {
@@ -77,7 +80,9 @@ function PrepForm({ defaults }: { defaults: PrepDefaults }) {
   const mic = useMicrophoneTest();
 
   const employed = profile?.situation === 'employed';
-  const min = config?.interview.min_questions ?? 3;
+  const [focusSkills, setFocusSkills] = useState(defaults.skill ? [defaults.skill] : []);
+  // L'accueil, puis au moins une question par compétence à travailler.
+  const min = Math.max(config?.interview.min_questions ?? 3, focusSkills.length + 1);
   const max = config?.interview.max_questions ?? 12;
 
   const [kind, setKind] = useState<MockKind>(defaults.kind ?? (employed ? 'annual_review' : 'hr'));
@@ -98,6 +103,11 @@ function PrepForm({ defaults }: { defaults: PrepDefaults }) {
     ? [...PERSONAL, ...MOCK_KINDS.filter((k) => !PERSONAL.includes(k))]
     : [...MOCK_KINDS];
 
+  // En tête pour qui vient d'une compétence ; sinon, après le type d'entretien.
+  const focus = (
+    <FocusSkills chosen={focusSkills} onChange={setFocusSkills} from={defaults.skill} />
+  );
+
   const submit = () => {
     if (!Number.isInteger(count) || count < min || count > max) {
       setCountError(`Choisissez entre ${min} et ${max} questions.`);
@@ -105,7 +115,14 @@ function PrepForm({ defaults }: { defaults: PrepDefaults }) {
     }
     setCountError(undefined);
     start.mutate(
-      { kind, difficulty, question_count: count, application_id: applicationId || null, language },
+      {
+        kind,
+        difficulty,
+        question_count: count,
+        application_id: applicationId || null,
+        language,
+        focus_skills: focusSkills,
+      },
       {
         onSuccess: ({ interview, turn }) => {
           mic.stop();
@@ -127,6 +144,8 @@ function PrepForm({ defaults }: { defaults: PrepDefaults }) {
         submit();
       }}
     >
+      {defaults.skill && focus}
+
       <ChoiceCards<MockKind>
         legend="Type d'entretien"
         name="mock-kind"
@@ -139,6 +158,8 @@ function PrepForm({ defaults }: { defaults: PrepDefaults }) {
           badge: employed && PERSONAL.includes(k) ? 'Pour vous' : undefined,
         }))}
       />
+
+      {!defaults.skill && focus}
 
       <ChoiceCards<MockDifficulty>
         legend="Difficulté"
