@@ -1,12 +1,11 @@
 /**
- * Tableau de bord personnalisé (`/app`). Il s'adapte à la situation :
- * en recherche ou en études, les candidatures et les relances d'abord ;
- * en poste, le journal de bord en tête, la mémoire de carrière et les
- * raccourcis vers l'entretien annuel et la négociation de salaire.
+ * Tableau de bord personnalisé (`/app`). Les priorités du jour d'abord, puis il
+ * s'adapte à la situation : en poste, le journal de bord et les raccourcis vers
+ * l'entretien annuel et la négociation de salaire.
  */
 import { Link } from 'react-router';
 import { useMe } from '../../api/auth';
-import { useDashboard, useProgress } from '../../api/dashboard';
+import { useDashboard, usePriorities, useProgress } from '../../api/dashboard';
 import { useProfile } from '../../api/profile';
 import { ButtonLink } from '../../design/components/Button';
 import { ErrorState, LoadingState } from '../../design/components/States';
@@ -14,20 +13,15 @@ import { errorMessage } from '../../lib/errors';
 import { firstNameOf } from '../../lib/dates';
 import { useDocumentTitle } from '../../lib/useDocumentTitle';
 import styles from './Dashboard.module.css';
-import {
-  FollowUps,
-  LastScore,
-  MemorySummary,
-  Pipeline,
-  QuickJournal,
-  UpcomingInterviews,
-} from './DashboardBlocks';
+import { ComingNext, LastScore, MemorySummary, Pipeline, QuickJournal } from './DashboardBlocks';
 import { capSentence, greeting } from './personalization';
+import { Priorities } from './Priorities';
 
 export function DashboardPage() {
   useDocumentTitle('Tableau de bord');
   const { data: user } = useMe();
   const dashboard = useDashboard();
+  const priorities = usePriorities();
   const profile = useProfile();
   // La progression est un plus : si elle échoue, le tableau de bord reste affiché.
   const progress = useProgress();
@@ -35,6 +29,7 @@ export function DashboardPage() {
   const employed = profile.data?.situation === 'employed';
   const cap = capSentence(profile.data);
   const name = user ? firstNameOf(user.display_name) : '';
+  const actions = priorities.data?.items ?? [];
 
   return (
     <div className={styles.page}>
@@ -45,7 +40,9 @@ export function DashboardPage() {
         {cap ? (
           <p className={styles.cap}>{cap}</p>
         ) : (
-          profile.isSuccess && (
+          // La priorité « profil » dit déjà la même chose.
+          profile.isSuccess &&
+          !actions.some(({ kind }) => kind === 'profile') && (
             <p className={styles.cap}>
               <Link to="/app/settings">Définissez votre cap</Link> pour des entraînements sur
               mesure.
@@ -54,39 +51,38 @@ export function DashboardPage() {
         )}
       </header>
 
-      {dashboard.isPending && <LoadingState label="Chargement du tableau de bord…" />}
-      {dashboard.isError && (
+      {dashboard.isError ? (
         <ErrorState
           message={errorMessage(dashboard.error)}
           onRetry={() => void dashboard.refetch()}
         />
-      )}
-      {dashboard.isSuccess && (
+      ) : dashboard.isPending || priorities.isPending ? (
+        <LoadingState label="Chargement du tableau de bord…" />
+      ) : (
         <>
-          <section className={styles.ahead} aria-labelledby="ahead-title">
-            <h2 id="ahead-title" className={styles.sectionTitle}>
-              {employed ? 'Cette semaine' : 'À venir'}
-            </h2>
-            {employed ? (
-              <div className={styles.employedAhead}>
-                <QuickJournal />
-                <div className={styles.shortcuts}>
-                  <p className={styles.shortcutsTitle}>Préparer un rendez-vous important</p>
-                  <ButtonLink to="/app/interviews?kind=annual_review" variant="secondary">
-                    Préparer mon entretien annuel
-                  </ButtonLink>
-                  <ButtonLink to="/app/interviews?kind=salary_negotiation" variant="secondary">
-                    Négocier mon salaire
-                  </ButtonLink>
+          <div className={styles.ahead}>
+            <Priorities priorities={priorities} />
+            {employed && (
+              <section aria-labelledby="week-title">
+                <h2 id="week-title" className={styles.sectionTitle}>
+                  Cette semaine
+                </h2>
+                <div className={styles.employedAhead}>
+                  <QuickJournal />
+                  <div className={styles.shortcuts}>
+                    <p className={styles.shortcutsTitle}>Préparer un rendez-vous important</p>
+                    <ButtonLink to="/app/interviews?kind=annual_review" variant="secondary">
+                      Préparer mon entretien annuel
+                    </ButtonLink>
+                    <ButtonLink to="/app/interviews?kind=salary_negotiation" variant="secondary">
+                      Négocier mon salaire
+                    </ButtonLink>
+                  </div>
                 </div>
-              </div>
-            ) : (
-              <div className={styles.grid2}>
-                <FollowUps items={dashboard.data.follow_ups_due} />
-                <UpcomingInterviews items={dashboard.data.upcoming_real_interviews} />
-              </div>
+              </section>
             )}
-          </section>
+          </div>
+          <ComingNext dashboard={dashboard.data} priorities={actions} />
 
           <hr className={styles.horizon} />
 

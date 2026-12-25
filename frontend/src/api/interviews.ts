@@ -43,6 +43,7 @@ function useInvalidateInterviews() {
   return () => {
     void queryClient.invalidateQueries({ queryKey: queryKeys.mockInterviews.all });
     void queryClient.invalidateQueries({ queryKey: queryKeys.dashboard });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.priorities });
     void queryClient.invalidateQueries({ queryKey: queryKeys.progress });
     void queryClient.invalidateQueries({ queryKey: queryKeys.aiSettings });
   };
@@ -124,6 +125,7 @@ function useInvalidateRealInterviews() {
   return () => {
     void queryClient.invalidateQueries({ queryKey: queryKeys.realInterviews.all });
     void queryClient.invalidateQueries({ queryKey: queryKeys.dashboard });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.priorities });
   };
 }
 
