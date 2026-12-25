@@ -10,6 +10,7 @@ import { Drawer } from '../../design/components/Drawer';
 import { Field, TextInput } from '../../design/components/Field';
 import { CheckIcon } from '../../design/components/icons';
 import { ErrorState } from '../../design/components/States';
+import { focusOnOpen } from '../../design/components/useModalDialog';
 import { errorMessage } from '../../lib/errors';
 import { useDebouncedValue } from '../../lib/useDebouncedValue';
 import { useCertificationChoices } from './certificationChoices';
@@ -39,15 +40,6 @@ export function CertificationSearch({ open, onClose, known }: CertificationSearc
       <SearchForm known={known} />
     </Drawer>
   );
-}
-
-/**
- * Un panneau natif donne le focus à l'élément qui porte l'attribut `autofocus`
- * au moment de s'ouvrir. React ne l'écrit pas : sa propriété `autoFocus` agit
- * trop tôt, quand le panneau est encore fermé.
- */
-function focusOnOpen(input: HTMLInputElement | null) {
-  input?.setAttribute('autofocus', '');
 }
 
 function SearchForm({ known }: Pick<CertificationSearchProps, 'known'>) {

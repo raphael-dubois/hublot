@@ -1,12 +1,20 @@
 /**
- * Blocs du tableau de bord. Au-dessus de l'horizon, ce qui vient (relances,
- * entretiens) ; en dessous, ce qui est acquis (candidatures, scores, mémoire).
+ * Blocs du tableau de bord. Au-dessus de l'horizon, ce qui vient et que les
+ * priorités du jour ne disent pas déjà (relances, entretiens) ; en dessous, ce
+ * qui est acquis (candidatures, scores, mémoire).
  */
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { useUpdateApplication } from '../../api/applications';
 import { useCreateNote } from '../../api/notes';
-import type { Application, ApplicationStatus, MockInterview, RealInterview } from '../../api/types';
+import type {
+  Application,
+  ApplicationStatus,
+  Dashboard,
+  MockInterview,
+  Priority,
+  RealInterview,
+} from '../../api/types';
 import { ScoreRing } from '../../components/ScoreRing';
 import { StatusBar } from '../../components/StatusBar';
 import { Button, ButtonLink } from '../../design/components/Button';
@@ -20,99 +28,120 @@ import {
   formatShortDay,
   todayValue,
 } from '../../lib/dates';
-import { mockKindInSentence, mockKindLabels, realInterviewKindInSentence } from '../../lib/labels';
+import { mockKindInSentence, mockKindLabels } from '../../lib/labels';
 import styles from './Dashboard.module.css';
 import { trendSentence } from './personalization';
+import { prepPath, roundOf } from './priorityText';
 
-export function FollowUps({ items }: { items: Application[] }) {
+/** Relances affichées ; les autres sont à un clic, dans la liste filtrée. */
+const FOLLOW_UPS_SHOWN = 3;
+const ALL_FOLLOW_UPS = '/app/applications?follow_up=due&sort=follow_up_asc&view=list';
+
+interface ComingNextProps {
+  dashboard: Dashboard;
+  priorities: Priority[];
+}
+
+/** La suite : ce que les priorités du jour ne disent pas déjà. */
+export function ComingNext({ dashboard, priorities }: ComingNextProps) {
+  const interviews = dashboard.upcoming_real_interviews.filter(
+    ({ id }) => !priorities.some((priority) => priority.real_interview?.id === id),
+  );
+  const followUps = dashboard.follow_ups_due.filter(
+    ({ id }) => !priorities.some((priority) => priority.application?.id === id),
+  );
+  if (interviews.length === 0 && followUps.length === 0) return null;
+  return (
+    <section className={styles.next} aria-labelledby="next-title">
+      <h2 id="next-title" className={styles.sectionTitle}>
+        Ensuite
+      </h2>
+      <div className={styles.grid2}>
+        {interviews.length > 0 && <UpcomingInterviews items={interviews} />}
+        {followUps.length > 0 && (
+          <FollowUps items={followUps} total={dashboard.follow_ups_due.length} />
+        )}
+      </div>
+    </section>
+  );
+}
+
+/** `total` compte aussi les relances déjà dans les priorités. */
+function FollowUps({ items, total }: { items: Application[]; total: number }) {
   const update = useUpdateApplication();
   const toast = useToast();
   return (
     <section className={styles.block} aria-labelledby="follow-ups-title">
       <h3 id="follow-ups-title" className={styles.blockTitle}>
         Relances à faire
-        {items.length > 0 && <span className={styles.count}>{items.length}</span>}
       </h3>
-      {items.length === 0 ? (
-        <p className={styles.quiet}>Aucune relance en attente : vous êtes à jour.</p>
-      ) : (
-        <ul className={styles.list}>
-          {items.map((application) => (
-            <li key={application.id} className={styles.row}>
-              <div className={styles.rowText}>
-                <Link to={`/app/applications/${application.id}`} className={styles.rowTitle}>
-                  {application.company}
-                </Link>
-                <span className={styles.rowMeta}>
-                  {application.job_title}
-                  {application.follow_up_at && (
-                    <>, relance prévue {formatRelativeDay(application.follow_up_at)}</>
-                  )}
-                </span>
-              </div>
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled={update.isPending}
-                onClick={() =>
-                  update.mutate(
-                    { id: application.id, patch: { follow_up_at: addDaysValue(todayValue(), 7) } },
-                    {
-                      onSuccess: () =>
-                        toast.success(`Relance de ${application.company} reportée d'une semaine.`),
-                      onError: (error) => toast.error(errorMessage(error)),
-                    },
-                  )
-                }
-              >
-                Reporter d'une semaine
-              </Button>
-            </li>
-          ))}
-        </ul>
+      <ul className={styles.list}>
+        {items.slice(0, FOLLOW_UPS_SHOWN).map((application) => (
+          <li key={application.id} className={styles.row}>
+            <div className={styles.rowText}>
+              <Link to={`/app/applications/${application.id}`} className={styles.rowTitle}>
+                {application.company}
+              </Link>
+              <span className={styles.rowMeta}>
+                {application.job_title}
+                {application.follow_up_at && (
+                  <>, relance prévue {formatRelativeDay(application.follow_up_at)}</>
+                )}
+              </span>
+            </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={update.isPending}
+              onClick={() =>
+                update.mutate(
+                  { id: application.id, patch: { follow_up_at: addDaysValue(todayValue(), 7) } },
+                  {
+                    onSuccess: () =>
+                      toast.success(`Relance de ${application.company} reportée d'une semaine.`),
+                    onError: (error) => toast.error(errorMessage(error)),
+                  },
+                )
+              }
+            >
+              Reporter d'une semaine
+            </Button>
+          </li>
+        ))}
+      </ul>
+      {items.length > FOLLOW_UPS_SHOWN && (
+        <Link to={ALL_FOLLOW_UPS} className={styles.more}>
+          Voir les {total} relances
+        </Link>
       )}
     </section>
   );
 }
 
-export function UpcomingInterviews({ items }: { items: RealInterview[] }) {
+function UpcomingInterviews({ items }: { items: RealInterview[] }) {
   return (
     <section className={styles.block} aria-labelledby="upcoming-title">
       <h3 id="upcoming-title" className={styles.blockTitle}>
         Prochains entretiens
       </h3>
-      {items.length === 0 ? (
-        <p className={styles.quiet}>
-          Aucun entretien prévu. Déclarez-le dans <Link to="/app/interviews">Entretiens</Link> dès
-          qu'il est fixé.
-        </p>
-      ) : (
-        <ul className={styles.list}>
-          {items.map((interview) => (
-            <li key={interview.id} className={styles.row}>
-              <span className={styles.date}>{formatShortDay(interview.date)}</span>
-              <div className={styles.rowText}>
-                <span className={styles.rowTitle}>{interview.company}</span>
-                <span className={styles.rowMeta}>
-                  {interview.round_number === 1 ? '1er tour' : `${interview.round_number}ᵉ tour`},{' '}
-                  {realInterviewKindInSentence[interview.kind]}
-                </span>
-              </div>
-              <ButtonLink
-                variant="secondary"
-                size="sm"
-                to={
-                  interview.application_id
-                    ? `/app/interviews?application=${interview.application_id}`
-                    : '/app/interviews'
-                }
-              >
-                Me préparer
-              </ButtonLink>
-            </li>
-          ))}
-        </ul>
-      )}
+      <ul className={styles.list}>
+        {items.map((interview) => (
+          <li key={interview.id} className={styles.row}>
+            <span className={styles.date}>{formatShortDay(interview.date)}</span>
+            <div className={styles.rowText}>
+              <span className={styles.rowTitle}>{interview.company}</span>
+              <span className={styles.rowMeta}>{roundOf(interview)}</span>
+            </div>
+            <ButtonLink
+              variant="secondary"
+              size="sm"
+              to={prepPath(interview.kind, interview.application_id)}
+            >
+              M'entraîner
+            </ButtonLink>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

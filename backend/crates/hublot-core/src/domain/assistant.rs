@@ -55,10 +55,13 @@ pub struct AssistantConversationDetail {
 #[derive(Debug, Clone, Copy, Deserialize)]
 pub struct PageRef {
     pub kind: AssistantPage,
-    /// Identifiant de la candidature (page `application`) ou de la
-    /// simulation (page `interview_results`).
+    /// Identifiant de la candidature (page `application`), de la simulation
+    /// (page `interview_results`) ou de la première annonce (page `comparison`).
     #[serde(default)]
     pub id: Option<Uuid>,
+    /// Seconde annonce (page `comparison`).
+    #[serde(default)]
+    pub second_id: Option<Uuid>,
 }
 
 /// Corps de `POST /api/assistant/messages`.
@@ -79,6 +82,8 @@ pub struct AssistantAsk {
     pub text: String,
     pub page: AssistantPage,
     pub page_id: Option<Uuid>,
+    /// Seconde annonce d'une comparaison.
+    pub second_id: Option<Uuid>,
 }
 
 impl AssistantMessageInput {
@@ -90,16 +95,19 @@ impl AssistantMessageInput {
         let page = self.page.unwrap_or(PageRef {
             kind: AssistantPage::Other,
             id: None,
+            second_id: None,
         });
-        let page_id = match page.kind {
-            AssistantPage::Application | AssistantPage::InterviewResults => page.id,
-            _ => None,
+        let (page_id, second_id) = match page.kind {
+            AssistantPage::Application | AssistantPage::InterviewResults => (page.id, None),
+            AssistantPage::Comparison => (page.id, page.second_id),
+            _ => (None, None),
         };
         Ok(AssistantAsk {
             conversation_id: self.conversation_id,
             text,
             page: page.kind,
             page_id,
+            second_id,
         })
     }
 }

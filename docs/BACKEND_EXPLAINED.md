@@ -114,6 +114,7 @@ Les migrations sont **embarquées dans le binaire** et appliquées **automatique
 | `ai.rs` | Réglages IA renvoyés au frontend (fournisseur, fin de la clé, mode démo). |
 | `interview.rs` | Entretiens réels, simulations, tours, évaluation, progression. |
 | `dashboard.rs` | Forme de la réponse du tableau de bord. |
+| `priority.rs` | Priorités du jour : les règles qui choisissent et classent trois actions au plus ([guide des conseils](ADVICE_EXPLAINED.md)). |
 | `mod.rs` | `Page<T>` (`{ items, total }`) et la pagination (50 par défaut, 200 au plus). |
 
 **`repo/`** : l'accès à PostgreSQL, **une fonction par requête SQL**, toutes filtrées par `user_id`. Les écritures
@@ -131,6 +132,7 @@ qui peuvent agrandir un compte passent en plus par `storage.rs`, qui les annule 
 | `saved_filters.rs` | Filtres enregistrés : 20 par compte, un seul par nom. |
 | `offer_comparisons.rs` | Avis sur deux candidatures. Savoir s'il est périmé se calcule à la lecture. |
 | `application_messages.rs` | Messages prêts à envoyer d'une candidature, versions précédentes comprises. |
+| `priorities.rs` | Ce qu'il faut lire pour choisir les priorités du jour : entretiens en attente, relances, candidatures à envoyer. |
 | `ai_settings.rs` | Réglages IA et clé Gemini chiffrée. |
 | `real_interviews.rs`, `mock_interviews.rs` | Entretiens réels et simulations (avec leurs tours). |
 | `storage.rs` | La place occupée par un compte : 10 Mo de texte au plus. Au-delà, créer ou allonger répond `409 CONFLICT` ; lire, raccourcir, supprimer et exporter reste possible. |

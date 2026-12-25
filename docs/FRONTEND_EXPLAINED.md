@@ -110,7 +110,7 @@ frontend/
 | `landing/` | page d'accueil, avec un hublot qui lit une question à voix haute |
 | `auth/` | connexion, inscription, bouton LinkedIn, page de retour LinkedIn, gardes de navigation |
 | `onboarding/` | assistant en 5 étapes (`schema.ts` : schéma zod et conversion vers `PUT /api/profile`), import du CV (`CvImport.tsx`, `cvMerge.ts`), aussi utilisé par les paramètres ([guide des conseils](ADVICE_EXPLAINED.md)) |
-| `dashboard/` | tableau de bord selon la situation, phrases personnalisées (`personalization.ts`) |
+| `dashboard/` | tableau de bord selon la situation : priorités du jour (`Priorities.tsx`, `priorityText.ts`, [guide des conseils](ADVICE_EXPLAINED.md)), phrases personnalisées (`personalization.ts`) |
 | `applications/` | kanban, liste, filtres dans l'adresse (`filters.ts`, `FilterPanel.tsx`) et filtres enregistrés, formulaire en panneau latéral, annonce collée (`OfferReader`, `useAutoFill`), doublons (`SimilarApplications`), détail, analyse IA, comparaison de deux annonces (`comparison/`), messages à envoyer (`messages/`, [guide des conseils](ADVICE_EXPLAINED.md)) |
 | `journal/` | journal de bord, éditeur, note privée, extraction STAR |
 | `memory/` | mémoire de carrière (cartes STAR) |
@@ -235,6 +235,7 @@ Points clés :
   - deux annonces comparées depuis la liste, puis depuis une candidature, et face à face au téléphone ;
   - note privée puis note normale, et extraction STAR ;
   - simulation écrite jusqu'aux résultats ;
+  - priorités du jour : un entretien préparé et une relance écrite disparaissent, sur ordinateur et sur téléphone ;
   - réponse orale enregistrée avec le micro factice de Chromium ;
   - LinkedIn simulé, mot de passe, export et suppression du compte ;
   - export Excel, depuis les compétences et depuis les paramètres ;
@@ -253,6 +254,7 @@ Points clés :
   - entretien écrit jusqu'au bilan, réponse orale acceptée en WAV, reprise et suppression, entretien réel modifié ;
   - profil (règles de l'API vérifiées avant l'envoi), nom, mot de passe, export, suppression du compte, tableau de bord ;
   - compétences : une annonce lue sans clic, un plan coché jusqu'au profil, et rien d'envoyé une fois l'automatisme coupé ;
+  - priorités du jour : du profil vide à « Rien d'urgent », puis les actions qui suivent ce que la personne déclare ;
   - export Excel : le fichier reçu est un vrai classeur de cinq feuilles ;
   - LinkedIn : départ vers LinkedIn, connexion annulée et demande expirée, avec les vrais codes du backend.
 

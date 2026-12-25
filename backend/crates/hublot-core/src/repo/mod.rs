@@ -22,6 +22,7 @@ pub mod mock_interviews;
 pub mod notes;
 pub mod offer_comparisons;
 pub mod pg_types;
+pub mod priorities;
 pub mod profiles;
 pub mod real_interviews;
 pub mod saved_filters;

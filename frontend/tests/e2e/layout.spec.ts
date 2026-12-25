@@ -1,0 +1,39 @@
+/**
+ * Ce que seul un vrai navigateur peut dire : la largeur d'une page, ce qui tient
+ * à l'écran, et l'endroit où se place le focus quand un panneau s'ouvre.
+ */
+import { expect, type Page, test } from '@playwright/test';
+
+async function openPage(page: Page, path: string) {
+  await page.goto('/login');
+  await page.getByLabel('Adresse e-mail').fill('alex@example.com');
+  await page.getByLabel('Mot de passe', { exact: true }).fill('hublot-demo');
+  await page.getByRole('button', { name: 'Se connecter' }).click();
+  await expect(page).toHaveURL(/\/app$/);
+  await page.goto(path);
+}
+
+test('the board scrolls inside a phone screen, not the page', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openPage(page, '/app/applications');
+  await expect(page.getByRole('link', { name: 'Océane Logistique' })).toBeVisible();
+  const width = await page.evaluate(() => document.documentElement.scrollWidth);
+  expect(width).toBe(390);
+});
+
+test('adding a skill starts in its field', async ({ page }) => {
+  await openPage(page, '/app/skills');
+  await page.getByRole('button', { name: 'Ajouter une compétence' }).click();
+  await expect(page.getByRole('textbox', { name: 'Compétence' })).toBeFocused();
+});
+
+test('the assistant opens on its whole greeting', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await openPage(page, '/app');
+  await page.getByRole('button', { name: "Ouvrir Hublot, l'assistant" }).click();
+  // Ni l'orbe, en haut, ni la dernière question, en bas, ne sont coupées.
+  await expect(page.locator('[data-welcome] [data-panel-orb]')).toBeInViewport({ ratio: 0.99 });
+  await expect(
+    page.getByRole('list', { name: 'Questions pour commencer' }).getByRole('button').last(),
+  ).toBeInViewport({ ratio: 0.99 });
+});

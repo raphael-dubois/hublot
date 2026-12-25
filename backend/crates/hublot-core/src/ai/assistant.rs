@@ -24,6 +24,7 @@ use sqlx::PgPool;
 use uuid::Uuid;
 
 use crate::ai::context::{self, wrap_untrusted};
+use crate::ai::offer_comparison;
 use crate::ai::reply_guard::ReplyGuard;
 use crate::ai::service::AiService;
 use crate::ai::{AiError, AiProvider, AssistantRequest, AssistantTurn, DeltaSender, prompts};
@@ -32,6 +33,7 @@ use crate::domain::assistant::{
     AssistantAsk, AssistantConversation, AssistantMessage, conversation_title,
 };
 use crate::domain::interview::MockInterviewDetail;
+use crate::domain::offer_comparison::OfferPair;
 use crate::domain::skill::Skill;
 use crate::domain::user::User;
 use crate::domain::{ApplicationStatus, AssistantPage, AssistantRole, Language, SkillStatus};
@@ -71,7 +73,7 @@ pub async fn prepare(
         Some(id) => Some(repo::assistant::get(pool, user.id, id).await?),
         None => None,
     };
-    let system = system_prompt(pool, user, ask.page, ask.page_id).await?;
+    let system = system_prompt(pool, user, &ask).await?;
     repo::storage::ensure_room(pool, user.id).await?;
     let handle = ai.acquire(pool, user.id).await?;
 
@@ -188,13 +190,9 @@ async fn history(pool: &PgPool, conversation_id: Uuid) -> CoreResult<Vec<Assista
 
 /// Prompt système : consignes, page ouverte, puis données de la personne
 /// dans le bloc non fiable.
-async fn system_prompt(
-    pool: &PgPool,
-    user: &User,
-    page: AssistantPage,
-    page_id: Option<Uuid>,
-) -> CoreResult<String> {
-    let application_id = match (page, page_id) {
+async fn system_prompt(pool: &PgPool, user: &User, ask: &AssistantAsk) -> CoreResult<String> {
+    let page = ask.page;
+    let application_id = match (page, ask.page_id) {
         (AssistantPage::Application, Some(id))
             if repo::applications::exists(pool, user.id, id).await? =>
         {
@@ -218,7 +216,7 @@ async fn system_prompt(
     let skills = repo::skills::overview(pool, user.id).await?.items;
     render_skills(&mut data, &skills);
 
-    match (page, page_id) {
+    match (page, ask.page_id) {
         (AssistantPage::Dashboard | AssistantPage::Applications, _) => {
             let applications = repo::applications::list_all(pool, user.id).await?;
             render_pipeline(&mut data, &applications);
@@ -227,6 +225,15 @@ async fn system_prompt(
             // Une simulation d'un autre compte, ou supprimée, est ignorée.
             if let Ok(detail) = engine::detail(pool, user.id, id).await {
                 render_interview(&mut data, &detail);
+            }
+        }
+        (AssistantPage::Comparison, first) => {
+            // Une paire incomplète ou inconnue est ignorée, comme les autres pages.
+            if let Ok(pair) = OfferPair::new(["id", "second_id"], [first, ask.second_id]) {
+                let profile = sources.profile.as_ref();
+                data.push_str(
+                    &offer_comparison::describe_pair(pool, user.id, pair, profile).await?,
+                );
             }
         }
         _ => {}
@@ -250,7 +257,9 @@ fn page_label(page: AssistantPage, has_application: bool) -> &'static str {
             "la fiche d'une candidature (la « Candidature visée » des données)"
         }
         AssistantPage::Application => "la fiche d'une candidature",
-        AssistantPage::Comparison => "la comparaison de deux annonces",
+        AssistantPage::Comparison => {
+            "la comparaison de deux annonces (les « Annonce comparée » des données)"
+        }
         AssistantPage::Journal => "le journal de bord",
         AssistantPage::Memory => "la mémoire de carrière",
         AssistantPage::Skills => "le suivi des compétences",
