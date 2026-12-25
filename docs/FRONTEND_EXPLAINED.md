@@ -75,7 +75,7 @@ frontend/
 | `client.ts` | `request()` et ses raccourcis `api.get/post/put/patch/delete/postForm`. Ajoute `credentials: 'include'` (cookie de session), sérialise le JSON, et transforme toute réponse non 2xx en `ApiError { status, code, message, details }`. Un 401 hors connexion appelle le gestionnaire de session expirée. `download()` sert à l'export RGPD. |
 | `keys.ts` | clés de cache de TanStack Query, toutes au même endroit. |
 | `queryClient.ts` | réglages du cache : nouvelle tentative seulement pour les erreurs passagères (réseau, 5xx). |
-| `auth.ts`, `profile.ts`, `ai.ts`, `applications.ts`, `offerReading.ts`, `notes.ts`, `stories.ts`, `interviews.ts`, `dashboard.ts`, `skills.ts`, `certifications.ts`, `savedFilters.ts`, `comparison.ts`, `account.ts`, `system.ts` | un fichier par ressource du contrat, avec ses hooks `useQuery` (lecture) et `useMutation` (écriture). |
+| `auth.ts`, `profile.ts`, `ai.ts`, `applications.ts`, `offerReading.ts`, `notes.ts`, `stories.ts`, `interviews.ts`, `dashboard.ts`, `skills.ts`, `certifications.ts`, `savedFilters.ts`, `comparison.ts`, `messages.ts`, `account.ts`, `system.ts` | un fichier par ressource du contrat, avec ses hooks `useQuery` (lecture) et `useMutation` (écriture). |
 
 ### `src/mocks/` : le backend simulé
 
@@ -111,7 +111,7 @@ frontend/
 | `auth/` | connexion, inscription, bouton LinkedIn, page de retour LinkedIn, gardes de navigation |
 | `onboarding/` | assistant en 5 étapes (`schema.ts` : schéma zod et conversion vers `PUT /api/profile`), import du CV (`CvImport.tsx`, `cvMerge.ts`), aussi utilisé par les paramètres ([guide des conseils](ADVICE_EXPLAINED.md)) |
 | `dashboard/` | tableau de bord selon la situation, phrases personnalisées (`personalization.ts`) |
-| `applications/` | kanban, liste, filtres dans l'adresse (`filters.ts`, `FilterPanel.tsx`) et filtres enregistrés, formulaire en panneau latéral, annonce collée (`OfferReader`, `useAutoFill`), doublons (`SimilarApplications`), détail, analyse IA, comparaison de deux annonces (`comparison/`, [guide des conseils](ADVICE_EXPLAINED.md)) |
+| `applications/` | kanban, liste, filtres dans l'adresse (`filters.ts`, `FilterPanel.tsx`) et filtres enregistrés, formulaire en panneau latéral, annonce collée (`OfferReader`, `useAutoFill`), doublons (`SimilarApplications`), détail, analyse IA, comparaison de deux annonces (`comparison/`), messages à envoyer (`messages/`, [guide des conseils](ADVICE_EXPLAINED.md)) |
 | `journal/` | journal de bord, éditeur, note privée, extraction STAR |
 | `memory/` | mémoire de carrière (cartes STAR) |
 | `skills/` | suivi des compétences et certifications ([guide des conseils](ADVICE_EXPLAINED.md)) |

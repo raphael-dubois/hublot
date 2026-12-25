@@ -121,7 +121,31 @@ Les pièges :
 
 ## 8. Messages prêts à envoyer
 
-Livré par l'issue #85.
+Une lettre de motivation, une relance ou un remerciement : Hublot écrit, la personne corrige, puis l'envoie elle-même. Un message ne s'écrit jamais sans qu'elle le demande.
+
+```
+ annonce, profil, réalisations ──► consigne commune + bloc du type ──► Gemini ──► vérification
+                                                                                     │
+ copie ou messagerie ◄── corrections enregistrées toutes seules ◄── lettre ouverte ◄─┘
+```
+
+**Ce que lit l'IA** (`ai/message_writing.rs`). Le contexte habituel, donc jamais une note privée ni une compétence que seule une telle note ferait connaître. S'y ajoutent la date d'envoi pour une relance, et le dernier entretien passé pour un remerciement, sans « ce qui a été difficile ». Une nouvelle version part de la précédente, avec les corrections de la personne : « plus court » a ainsi un sens. L'ancienne reste.
+
+**Ce qui rend un message juste** (`prompts/fr/write_message.md`). Une consigne commune fixe les faits, le style et la forme ; un court bloc par type dit quoi écrire. Les formules creuses y sont nommées, et une lettre sans preuve solide doit rester courte au lieu de meubler. L'IA reconnaît elle-même la langue de l'annonce.
+
+**Le texte part chez quelqu'un d'autre**, donc il est vérifié autrement que les réponses de l'assistant :
+
+- Un blanc à remplir (« [Nom du recruteur] ») fait refuser la réponse. Elle est redemandée une fois, puis c'est une erreur. Les crochets des données deviennent des parenthèses avant l'envoi : ceux de la réponse sont toujours des blancs.
+- Une phrase qui contient une adresse web est retirée en entier (`reply_guard::drop_links`). `clean` ne convient pas : il écrirait « [lien retiré] » dans la lettre, et remplacerait par un avertissement la phrase d'une personne qui parle de mots de passe parce que c'est son métier. « Booking.com » ou « Socket.io » restent, s'ils viennent du profil ou de la candidature.
+- La demande de la personne est annoncée hors des données : une annonce piégée ne peut pas se faire passer pour elle.
+
+**Le bon message au bon moment** (`messages/messageRules.ts`). La lettre avant l'envoi, la relance quand sa date est venue, le remerciement dans la semaine qui suit un entretien. Celui-là vient en tête, jusqu'à ce qu'il soit écrit.
+
+Les pièges :
+
+- **Chrome sous Windows ignore un lien `mailto:` de plus de 2 048 caractères**, sans rien dire. Un « é » en compte six une fois encodé : une lettre entière ne passe jamais. Au-delà, le bouton devient « Copier et ouvrir ma messagerie », et l'objet seul voyage dans le lien.
+- **Un enregistrement qui se termine ne touche pas au texte.** L'écran suit le clavier, jamais la réponse du serveur (`messages/useCorrections.ts`). Les envois passent un par un, et « Réécrire » attend le dernier.
+- **Une notification est invisible derrière un panneau ouvert** : « Copié » et « Prochaine relance le… » s'affichent dans le panneau.
 
 ## 9. Importer son CV
 

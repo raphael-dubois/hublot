@@ -13,6 +13,7 @@
 //! une implémentation SQLite des mêmes fonctions sans toucher au reste.
 
 pub mod ai_settings;
+pub mod application_messages;
 pub mod applications;
 pub mod assistant;
 pub mod catalogue;

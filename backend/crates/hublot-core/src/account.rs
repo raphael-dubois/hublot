@@ -10,6 +10,7 @@ use sqlx::PgPool;
 
 use crate::domain::AiProviderKind;
 use crate::domain::application::Application;
+use crate::domain::application_message::ApplicationMessage;
 use crate::domain::assistant::AssistantConversationDetail;
 use crate::domain::certification::UserCertification;
 use crate::domain::interview::{MockInterviewDetail, RealInterview};
@@ -47,6 +48,7 @@ pub struct AccountExport {
     pub certifications: Vec<UserCertification>,
     pub saved_filters: Vec<SavedFilter>,
     pub offer_comparisons: Vec<OfferComparison>,
+    pub application_messages: Vec<ApplicationMessage>,
 }
 
 /// Réglages IA exportés : jamais la clé, même chiffrée.
@@ -84,5 +86,6 @@ pub async fn export(pool: &PgPool, user: &User) -> CoreResult<AccountExport> {
         certifications: repo::certifications::list(pool, user.id).await?,
         saved_filters: repo::saved_filters::list(pool, user.id).await?,
         offer_comparisons: repo::offer_comparisons::list_all(pool, user.id).await?,
+        application_messages: repo::application_messages::list_all(pool, user.id).await?,
     })
 }

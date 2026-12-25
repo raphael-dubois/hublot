@@ -880,6 +880,7 @@ export const handlers = [
       for (const mock of s.mockInterviews)
         if (mock.interview.application_id === id) mock.interview.application_id = null;
       s.comparisons = s.comparisons?.filter((c) => c.first_id !== id && c.second_id !== id);
+      s.messages = s.messages?.filter((message) => message.application_id !== id);
       return noContent();
     }),
   ),
