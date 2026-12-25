@@ -297,6 +297,22 @@ async fn the_ai_reads_the_wishes_and_both_offers(pool: PgPool) {
         .post_empty(&format!("/api/applications/{acme}/analyze"))
         .await
         .assert_status(StatusCode::OK);
+    // La phrase cite une réalisation dont la note est peut-être devenue privée.
+    sqlx::query(
+        "UPDATE applications SET match_analysis = \
+         jsonb_set(match_analysis, '{strengths}', '[\"Votre projet Neptune.\"]') \
+         WHERE match_analysis IS NOT NULL",
+    )
+    .execute(&app.pool)
+    .await
+    .unwrap();
+    client
+        .post(
+            "/api/skills",
+            json!({ "name": "Kubernetes", "status": "acquired" }),
+        )
+        .await
+        .assert_status(StatusCode::CREATED);
     client
         .post(
             "/api/notes",
@@ -318,13 +334,13 @@ async fn the_ai_reads_the_wishes_and_both_offers(pool: PgPool) {
         "Contrats recherchés : CDI",
         "Localisation : Lyon",
         "Rust et Kubernetes.",
-        "Kubernetes (exigée, à développer)",
+        "Rust (exigée, déjà acquise), Kubernetes (exigée, déjà acquise)",
         "Vous ferez du React.",
         "Salaire : non précisé",
     ] {
         assert!(read[0].contains(expected), "{expected}");
     }
-    for absent in ["Alex", "Jeanne", "manager"] {
+    for absent in ["Alex", "Jeanne", "manager", "Neptune"] {
         assert!(!read[0].contains(absent), "{absent} should not be sent");
     }
 }

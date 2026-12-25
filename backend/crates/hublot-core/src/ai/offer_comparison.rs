@@ -22,6 +22,7 @@ use crate::ai::service::AiService;
 use crate::ai::structured::{RequestPart, StructuredRequest};
 use crate::domain::application::{Application, MatchAnalysis};
 use crate::domain::offer_comparison::{ComparisonPoint, OfferComparison, OfferPair};
+use crate::domain::skill::skill_key;
 use crate::domain::{Language, RemotePolicy, SkillImportance};
 use crate::error::{CoreError, CoreResult};
 use crate::repo;
@@ -73,7 +74,8 @@ pub async fn compare(
     let compared_at = Utc::now();
     let first = repo::applications::get(pool, user_id, pair.first).await?;
     let second = repo::applications::get(pool, user_id, pair.second).await?;
-    // Le profil suffit : l'analyse de chaque annonce a déjà lu les réalisations.
+    // Le profil suffit : la compatibilité de chaque annonce tient déjà compte des
+    // réalisations.
     let sources = ContextSources {
         profile: Some(repo::profiles::get(pool, user_id).await?),
         ..ContextSources::default()
@@ -94,10 +96,13 @@ fn request(
     first: &Application,
     second: &Application,
 ) -> StructuredRequest {
-    let sought = sources
-        .profile
-        .as_ref()
-        .map_or(&[][..], |profile| &profile.contract_types);
+    let profile = sources.profile.as_ref();
+    let sought = profile.map_or(&[][..], |profile| &profile.contract_types);
+    let owned: Vec<String> = profile
+        .iter()
+        .flat_map(|profile| &profile.skills)
+        .map(|name| skill_key(name))
+        .collect();
     let choice = json!({ "type": "string", "enum": ["first", "second", "none"] });
     StructuredRequest {
         task: "offer_comparison",
@@ -107,9 +112,9 @@ fn request(
         parts: vec![
             RequestPart::Data(sources.render(Language::Fr)),
             RequestPart::Instruction("Première annonce (first) :".to_owned()),
-            RequestPart::Data(describe(first)),
+            RequestPart::Data(describe(first, &owned)),
             RequestPart::Instruction("Seconde annonce (second) :".to_owned()),
-            RequestPart::Data(describe(second)),
+            RequestPart::Data(describe(second, &owned)),
             RequestPart::Instruction(
                 "Compare ces deux annonces pour la personne décrite au début.".to_owned(),
             ),
@@ -148,8 +153,8 @@ fn request(
 }
 
 /// Une annonce telle que l'IA la lit. Ce qui manque est écrit « non précisé » :
-/// elle doit le dire, pas le deviner.
-fn describe(offer: &Application) -> String {
+/// elle doit le dire, pas le deviner. `owned` : clés des compétences du profil.
+fn describe(offer: &Application, owned: &[String]) -> String {
     const UNKNOWN: &str = "non précisé";
     let mut out = String::new();
     for (label, value) in [
@@ -171,7 +176,7 @@ fn describe(offer: &Application) -> String {
         let _ = writeln!(out, "- {label} : {value}");
     }
     if let Some(analysis) = &offer.match_analysis {
-        describe_analysis(&mut out, analysis, offer.analysis_todo);
+        describe_analysis(&mut out, analysis, offer.analysis_todo, owned);
     }
     let text = offer.offer_text.as_deref().unwrap_or(UNKNOWN);
     let _ = writeln!(
@@ -182,7 +187,10 @@ fn describe(offer: &Application) -> String {
     out
 }
 
-fn describe_analysis(out: &mut String, analysis: &MatchAnalysis, stale: bool) {
+/// La compatibilité et les compétences demandées, avec ce que la personne possède
+/// aujourd'hui. Les phrases de l'analyse ne partent pas : elles citent parfois une
+/// réalisation dont la note est devenue privée depuis.
+fn describe_analysis(out: &mut String, analysis: &MatchAnalysis, stale: bool, owned: &[String]) {
     let title = if stale {
         "Analyse d'une version précédente de l'annonce"
     } else {
@@ -191,11 +199,9 @@ fn describe_analysis(out: &mut String, analysis: &MatchAnalysis, stale: bool) {
     let _ = writeln!(out, "\n## {title}");
     let _ = writeln!(
         out,
-        "- Compatibilité avec le profil : {} sur 100. {}",
-        analysis.score, analysis.summary
+        "- Compatibilité avec le profil : {} sur 100",
+        analysis.score
     );
-    let _ = writeln!(out, "- Forces : {}", analysis.strengths.join(" ; "));
-    let _ = writeln!(out, "- Manques : {}", analysis.gaps.join(" ; "));
     let skills: Vec<String> = analysis
         .skills
         .iter()
@@ -204,12 +210,12 @@ fn describe_analysis(out: &mut String, analysis: &MatchAnalysis, stale: bool) {
                 SkillImportance::Required => "exigée",
                 SkillImportance::NiceToHave => "un plus",
             };
-            let owned = if skill.covered {
+            let level = if skill.covered || owned.contains(&skill.key) {
                 "déjà acquise"
             } else {
                 "à développer"
             };
-            format!("{} ({importance}, {owned})", skill.name)
+            format!("{} ({importance}, {level})", skill.name)
         })
         .collect();
     let _ = writeln!(out, "- Compétences demandées : {}", skills.join(", "));
