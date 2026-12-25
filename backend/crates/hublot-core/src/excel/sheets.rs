@@ -210,6 +210,7 @@ pub fn applications(book: &mut Book, applications: &[ApplicationRow]) -> Result<
             column("Salaire", 20.0),
             column("Source", 23.0),
             column("Envoyée le", 15.0),
+            // Une espace insécable coupe le titre au bon endroit.
             column("Relance prévue\u{a0}le", 14.0),
             column("Compatibilité sur\u{a0}100", 17.0),
             column("Annonce", 27.0),

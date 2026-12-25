@@ -17,16 +17,23 @@ use zip::{ZipArchive, ZipWriter};
 /// ceux du repère.
 const LINK_MAX: usize = 2_000;
 const MARK: &str = "%7Bhublot%7D";
+/// Caractères qu'Excel encode dans une adresse, alors qu'un navigateur les y
+/// laisse.
+const TO_ENCODE: &[char] = &['[', ']', '{', '}', '^', '`', '|', '\\'];
 
 /// Lien vers cette adresse, montré par le nom du site (« linkedin.com »), ou
 /// `None` si elle doit rester un simple texte.
 pub fn link(address: &str) -> Option<Url> {
     let url = reqwest::Url::parse(address).ok()?;
-    if !matches!(url.scheme(), "http" | "https") || url.as_str().len() > LINK_MAX {
+    let mut target = url.to_string();
+    for c in TO_ENCODE {
+        target = target.replace(*c, &format!("%{:02X}", u32::from(*c)));
+    }
+    if !matches!(url.scheme(), "http" | "https") || target.len() > LINK_MAX {
         return None;
     }
     let site = url.host_str()?;
-    let target = url.as_str().replacen("://", &format!("://{MARK}"), 1);
+    let target = target.replacen("://", &format!("://{MARK}"), 1);
     Some(Url::new(target).set_text(site.strip_prefix("www.").unwrap_or(site)))
 }
 

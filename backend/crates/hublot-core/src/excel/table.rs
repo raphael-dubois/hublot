@@ -430,7 +430,7 @@ mod tests {
     fn links_keep_their_address() {
         let addresses = [
             "https://www.linkedin.com/jobs/view/d%C3%A9veloppeur-rust-42?ref=a%2Fb%3D#postuler",
-            "https://example.com/?q=a%20b&tags[]=rust",
+            "https://example.com/?q=a%20b&tags%5B%5D=rust",
             "https://example.com/offre",
         ];
         let mut file = written(addresses.map(Cell::Link).into());
@@ -446,6 +446,14 @@ mod tests {
         let range = file.worksheet_range(SHEET).unwrap();
         let shown = range.get_value((HEADER_ROW + 1, 0)).unwrap();
         assert_eq!(shown, &Data::String("linkedin.com".into()));
+
+        // Ce qu'Excel n'accepterait pas tel quel est encodé.
+        let mut raw = written(vec![Cell::Link("https://example.com/é?tags[]=a|b")]);
+        let links = raw.hyperlinks_by_sheet_name(SHEET).unwrap();
+        assert_eq!(
+            links[0].target.as_deref(),
+            Some("https://example.com/%C3%A9?tags%5B%5D=a%7Cb")
+        );
 
         assert_eq!(
             first(Cell::Link("ftp://example.com")),
