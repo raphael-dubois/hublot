@@ -15,6 +15,7 @@ import { ConfirmDialog } from '../../design/components/ConfirmDialog';
 import { Field, Select } from '../../design/components/Field';
 import {
   ArrowLeftIcon,
+  CompareIcon,
   ExternalIcon,
   LockIcon,
   MicIcon,
@@ -127,6 +128,14 @@ export function ApplicationDetailPage() {
             <Button variant="secondary" icon={<PencilIcon />} onClick={() => setEditing(true)}>
               Modifier
             </Button>
+            <ButtonLink
+              variant="ghost"
+              icon={<CompareIcon />}
+              to={`/app/applications/compare?first=${app.id}`}
+              state={state}
+            >
+              Comparer
+            </ButtonLink>
             <Button variant="ghost" icon={<TrashIcon />} onClick={() => setConfirmDelete(true)}>
               Supprimer
             </Button>

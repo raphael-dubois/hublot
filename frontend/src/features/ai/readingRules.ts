@@ -66,16 +66,16 @@ export function readable(offers: readonly OfferToRead[], attempts: Attempts): Of
 }
 
 /**
- * Prochaine annonce : celle que la personne regarde, sinon la première parmi les
- * moins essayées. Une annonce qui échoue laisse ainsi passer les autres.
+ * Prochaine annonce : une de celles que la personne regarde, sinon la première
+ * parmi les moins essayées. Une annonce qui échoue laisse ainsi passer les autres.
  */
 export function nextOffer(
   offers: readonly OfferToRead[],
   attempts: Attempts,
-  viewedId: string | undefined,
+  viewed: readonly (string | null | undefined)[],
 ): OfferToRead | undefined {
   const rank = (offer: OfferToRead) =>
-    offer.id === viewedId ? -1 : (attempts[offerVersion(offer)]?.count ?? 0);
+    viewed.includes(offer.id) ? -1 : (attempts[offerVersion(offer)]?.count ?? 0);
   return readable(offers, attempts).sort((a, b) => rank(a) - rank(b))[0];
 }
 

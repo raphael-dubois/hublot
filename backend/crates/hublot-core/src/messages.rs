@@ -54,6 +54,7 @@ pub mod field {
     pub const INVALID_URL: &str = "Adresse web invalide (http:// ou https://).";
     pub const SEARCH_TOO_SHORT: &str = "Tapez au moins deux caractères.";
     pub const APPLICATION_NOT_FOUND: &str = "Candidature introuvable.";
+    pub const SAME_APPLICATION: &str = "Choisissez deux candidatures différentes.";
     pub const INVALID_FILTER: &str = "Ces filtres ne sont pas reconnus.";
     pub const TOO_MANY_SAVED_FILTERS: &str =
         "Vous avez déjà 20 filtres enregistrés : supprimez-en un d'abord.";

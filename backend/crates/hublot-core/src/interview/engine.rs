@@ -27,8 +27,8 @@ use sqlx::PgPool;
 use uuid::Uuid;
 
 use crate::ai::context::{self, ContextSources};
+use crate::ai::reply_guard;
 use crate::ai::service::AiService;
-use crate::ai::skill_plan::clean_text;
 use crate::ai::{
     AiProvider, CandidateAnswer, EvaluationDraft, EvaluationRequest, Exchange, InterviewSetup,
     InterviewTurnRequest, mock, within,
@@ -485,7 +485,7 @@ pub fn build_evaluation(
             Some(SkillScore {
                 name: name.clone(),
                 score: noted.score.clamp(0, 100),
-                comment: clean_text(&noted.comment, name, SKILL_COMMENT_MAX),
+                comment: reply_guard::clean_line(&noted.comment, &[name], SKILL_COMMENT_MAX),
             })
         })
         .collect();

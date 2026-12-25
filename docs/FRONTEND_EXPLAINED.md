@@ -75,7 +75,7 @@ frontend/
 | `client.ts` | `request()` et ses raccourcis `api.get/post/put/patch/delete/postForm`. Ajoute `credentials: 'include'` (cookie de session), sérialise le JSON, et transforme toute réponse non 2xx en `ApiError { status, code, message, details }`. Un 401 hors connexion appelle le gestionnaire de session expirée. `download()` sert à l'export RGPD. |
 | `keys.ts` | clés de cache de TanStack Query, toutes au même endroit. |
 | `queryClient.ts` | réglages du cache : nouvelle tentative seulement pour les erreurs passagères (réseau, 5xx). |
-| `auth.ts`, `profile.ts`, `ai.ts`, `applications.ts`, `offerReading.ts`, `notes.ts`, `stories.ts`, `interviews.ts`, `dashboard.ts`, `skills.ts`, `certifications.ts`, `savedFilters.ts`, `messages.ts`, `account.ts`, `system.ts` | un fichier par ressource du contrat, avec ses hooks `useQuery` (lecture) et `useMutation` (écriture). |
+| `auth.ts`, `profile.ts`, `ai.ts`, `applications.ts`, `offerReading.ts`, `notes.ts`, `stories.ts`, `interviews.ts`, `dashboard.ts`, `skills.ts`, `certifications.ts`, `savedFilters.ts`, `comparison.ts`, `messages.ts`, `account.ts`, `system.ts` | un fichier par ressource du contrat, avec ses hooks `useQuery` (lecture) et `useMutation` (écriture). |
 
 ### `src/mocks/` : le backend simulé
 
@@ -111,7 +111,7 @@ frontend/
 | `auth/` | connexion, inscription, bouton LinkedIn, page de retour LinkedIn, gardes de navigation |
 | `onboarding/` | assistant en 5 étapes (`schema.ts` : schéma zod et conversion vers `PUT /api/profile`), import du CV (`CvImport.tsx`, `cvMerge.ts`), aussi utilisé par les paramètres ([guide des conseils](ADVICE_EXPLAINED.md)) |
 | `dashboard/` | tableau de bord selon la situation, phrases personnalisées (`personalization.ts`) |
-| `applications/` | kanban, liste, filtres dans l'adresse (`filters.ts`, `FilterPanel.tsx`) et filtres enregistrés, formulaire en panneau latéral, annonce collée (`OfferReader`, `useAutoFill`), doublons (`SimilarApplications`), détail, analyse IA, messages à envoyer (`messages/`, [guide des conseils](ADVICE_EXPLAINED.md)) |
+| `applications/` | kanban, liste, filtres dans l'adresse (`filters.ts`, `FilterPanel.tsx`) et filtres enregistrés, formulaire en panneau latéral, annonce collée (`OfferReader`, `useAutoFill`), doublons (`SimilarApplications`), détail, analyse IA, comparaison de deux annonces (`comparison/`), messages à envoyer (`messages/`, [guide des conseils](ADVICE_EXPLAINED.md)) |
 | `journal/` | journal de bord, éditeur, note privée, extraction STAR |
 | `memory/` | mémoire de carrière (cartes STAR) |
 | `skills/` | suivi des compétences, certifications et export Excel ([guide des conseils](ADVICE_EXPLAINED.md)) |
@@ -232,6 +232,7 @@ Points clés :
   - inscription et onboarding, à la main ou à partir d'un CV (`cv-import.spec.ts`) ;
   - candidature déplacée au clavier puis par glisser-déposer ;
   - annonce collée : champs remplis, doublon signalé ; sans clé Gemini, saisie à la main ;
+  - deux annonces comparées depuis la liste, puis depuis une candidature, et face à face au téléphone ;
   - note privée puis note normale, et extraction STAR ;
   - simulation écrite jusqu'aux résultats ;
   - réponse orale enregistrée avec le micro factice de Chromium ;
@@ -247,6 +248,7 @@ Points clés :
   - CV importé puis relu, fichier trop lourd ou d'un autre format refusé à travers le proxy ;
   - candidatures : filtres et tri appliqués par l'API, analyse d'offre, statut, entretien réel déclaré depuis la fiche, suppression, page introuvable ;
   - annonce collée, lue par l'API, enregistrée, puis reconnue sous une autre écriture ;
+  - deux annonces comparées : l'avis arrive sans clic, est gardé, puis refait quand une annonce change ;
   - journal : note privée jamais envoyée à l'IA, extraction STAR, modification, filtres, suppression ; mémoire de carrière ;
   - entretien écrit jusqu'au bilan, réponse orale acceptée en WAV, reprise et suppression, entretien réel modifié ;
   - profil (règles de l'API vérifiées avant l'envoi), nom, mot de passe, export, suppression du compte, tableau de bord ;

@@ -15,6 +15,7 @@ pub mod dashboard;
 pub mod enums;
 pub mod interview;
 pub mod note;
+pub mod offer_comparison;
 pub mod profile;
 pub mod saved_filter;
 pub mod serde_ext;
