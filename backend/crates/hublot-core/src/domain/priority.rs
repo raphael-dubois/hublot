@@ -5,6 +5,8 @@
 //! est faite, ou elle n'est plus d'actualité. La personne ne revoit donc pas la
 //! même tous les jours sans raison.
 
+use std::collections::HashSet;
+
 use chrono::{DateTime, Datelike, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -144,13 +146,17 @@ pub fn choose(sources: &PrioritySources, today: NaiveDate) -> Vec<Priority> {
     chosen
 }
 
-/// Entretiens de la semaine, sans simulation depuis qu'ils sont déclarés.
+/// Entretiens de la semaine, sans simulation depuis qu'ils sont déclarés. Une
+/// simulation prépare tous les tours d'une candidature : seul le plus proche
+/// compte.
 fn interviews_to_prepare(sources: &PrioritySources, today: NaiveDate) -> Vec<Priority> {
+    let mut seen = HashSet::new();
     sources
         .interviews
         .iter()
         .filter(|facts| (0..=PREP_DAYS).contains(&(facts.date - today).num_days()))
         .filter(|facts| !facts.practiced)
+        .filter(|facts| facts.application.as_ref().is_none_or(|a| seen.insert(a.id)))
         .map(|facts| Priority {
             application: facts.application.clone(),
             real_interview: Some(facts.interview.clone()),
@@ -411,6 +417,18 @@ mod tests {
         };
         assert!(within(0) && within(7));
         assert!(!within(8));
+
+        // Deux tours chez la même entreprise se préparent ensemble.
+        let (next, mut later) = (interview("Acme", 2), interview("Acme", 6));
+        later.application = next.application.clone();
+        let interviews = vec![next, later, interview("Boréal", 6)];
+        assert_eq!(
+            read(&PrioritySources {
+                interviews,
+                ..calm()
+            }),
+            ["interview_prep Acme", "interview_prep Boréal"]
+        );
 
         // Une simulation terminée depuis suffit.
         let mut practiced = interview("Acme", 2);

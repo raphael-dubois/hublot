@@ -42,7 +42,7 @@ export function Priorities({ priorities }: { priorities: ReturnType<typeof usePr
         {actions.length > 0 && (
           <ol className={styles.priorities}>
             {actions.map(({ sentence, reason, button, to }, index) => (
-              <li key={sentence} className={styles.priority}>
+              <li key={index} className={styles.priority}>
                 <div className={styles.priorityText}>
                   <p id={`${id}-${index}`} className={styles.sentence}>
                     {sentence}

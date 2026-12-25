@@ -30,6 +30,9 @@ export function DashboardPage() {
   const cap = capSentence(profile.data);
   const name = user ? firstNameOf(user.display_name) : '';
   const actions = priorities.data?.items ?? [];
+  // Un profil vide est déjà une priorité : l'inviter deux fois serait de trop.
+  const inviteToSetCap =
+    profile.isSuccess && !priorities.isPending && !actions.some(({ kind }) => kind === 'profile');
 
   return (
     <div className={styles.page}>
@@ -40,9 +43,7 @@ export function DashboardPage() {
         {cap ? (
           <p className={styles.cap}>{cap}</p>
         ) : (
-          // La priorité « profil » dit déjà la même chose.
-          profile.isSuccess &&
-          !actions.some(({ kind }) => kind === 'profile') && (
+          inviteToSetCap && (
             <p className={styles.cap}>
               <Link to="/app/settings">Définissez votre cap</Link> pour des entraînements sur
               mesure.

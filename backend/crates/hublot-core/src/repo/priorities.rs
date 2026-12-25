@@ -40,7 +40,8 @@ async fn pending_interviews(
          EXISTS (SELECT 1 FROM mock_interviews m \
              WHERE m.user_id = $1 AND m.status = 'completed' AND m.ended_at >= r.created_at \
              AND (r.application_id IS NULL OR m.application_id = r.application_id)) AS practiced \
-         FROM real_interviews r LEFT JOIN applications a ON a.id = r.application_id \
+         FROM real_interviews r LEFT JOIN applications a \
+             ON a.id = r.application_id AND a.user_id = $1 \
          WHERE r.user_id = $1 AND r.date >= $2 AND r.outcome = 'pending' \
          AND a.status IS DISTINCT FROM 'rejected' \
          ORDER BY r.date, r.round_number, r.id",

@@ -69,8 +69,13 @@ function prioritiesOf(userId: string, today: string): Priority[] {
         (application_id === null || interview.application_id === application_id),
     );
 
+  // Une simulation prépare tous les tours d'une candidature : le plus proche suffit.
   const preps = pending
     .filter(({ inDays, interview }) => inDays >= 0 && inDays <= PREP_DAYS && !practiced(interview))
+    .filter(
+      ({ application }, i, week) =>
+        !application || week.findIndex((other) => other.application === application) === i,
+    )
     .map(aboutInterview('interview_prep'));
   const thanks = pending
     .filter(({ inDays, application }) => inDays < 0 && application)
