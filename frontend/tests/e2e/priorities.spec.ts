@@ -34,6 +34,8 @@ test('an interview stays a priority until a simulation is finished', async ({ pa
   await expect(prep.getByLabel('Candidature liée').locator('option:checked')).toHaveText(
     /^Océane Logistique/,
   );
+  // Le tour annoncé par la priorité, pas le suivant.
+  await expect(prep.getByText('Vous préparez le 2ᵉ tour.')).toBeVisible();
   await prep.getByRole('radio', { name: /Par écrit/ }).check();
   await prep.getByRole('button', { name: 'Entrer dans la salle' }).click();
   await page.getByRole('button', { name: "Commencer l'entretien" }).click();

@@ -8,6 +8,7 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use axum::http::StatusCode;
+use chrono::{Duration, Utc};
 use common::{Client, FormPart, TestApp, test_config, wav_16k_mono};
 use hublot_api::routes::UPLOAD_BODY_LIMIT;
 use hublot_core::ai::mock::MockProvider;
@@ -442,6 +443,42 @@ async fn early_finish_evaluates_answered_questions_only(pool: PgPool) {
         .await
         .json();
     assert_eq!(detail["turns"].as_array().unwrap().len(), 1);
+}
+
+/// Un entretien déclaré à venir est celui que l'on prépare, pas un tour déjà passé.
+#[sqlx::test(migrator = "hublot_core::repo::MIGRATOR")]
+async fn an_upcoming_interview_is_the_round_to_prepare(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let client = app.client();
+    client.register("alex@example.com").await;
+    let application = client
+        .post(
+            "/api/applications",
+            json!({ "company": "Acme", "job_title": "Dev Rust" }),
+        )
+        .await
+        .json();
+    let declare = async |round: i32, days: i64, outcome: &str| {
+        let date = (Utc::now().date_naive() + Duration::days(days)).to_string();
+        client
+            .post(
+                "/api/real-interviews",
+                json!({ "application_id": application["id"], "date": date, "round_number": round,
+                        "kind": "hr", "outcome": outcome }),
+            )
+            .await
+            .assert_status(StatusCode::CREATED);
+    };
+    let target = async || {
+        let settings = json!({ "kind": "hr", "application_id": application["id"] });
+        start(&client, settings).await["interview"]["target_round"].clone()
+    };
+    declare(1, -10, "next_round").await;
+    assert_eq!(target().await, 2);
+    // Prévu aujourd'hui ou plus tard : le plus proche des deux.
+    declare(3, 12, "pending").await;
+    declare(2, 0, "pending").await;
+    assert_eq!(target().await, 2);
 }
 
 #[sqlx::test(migrator = "hublot_core::repo::MIGRATOR")]
