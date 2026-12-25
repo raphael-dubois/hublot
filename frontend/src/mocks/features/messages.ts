@@ -219,8 +219,8 @@ function examplesOf(userId: string, target: string, detailed: boolean): string[]
     .filter((story) => story.user_id === userId && !isPrivate(story.source_note_id))
     .sort((a, b) => score(b.skills) - score(a.skills));
   if (stories.length > 0)
-    return stories.map(({ situation, task, action, result }) =>
-      sentences(detailed ? [situation, task, action, result] : [situation, result]),
+    return stories.map(({ situation, action, result }) =>
+      sentences(detailed ? [situation, action, result] : [situation, result]),
     );
   return (s.profiles[userId]?.experiences ?? []).flatMap(({ title, company, description }) =>
     title && description

@@ -82,3 +82,22 @@ export function mailtoLink({ subject, body }: MessageText): { href: string; comp
     ? { href: full, complete: true }
     : { href: short, complete: false };
 }
+
+/** Ce que disent les boutons, et Hublot pendant qu'il écrit. */
+export const messageTexts: Record<MessageKind, { write: string; open: string; writing: string }> = {
+  cover_letter: {
+    write: 'Écrire ma lettre',
+    open: 'Ouvrir ma lettre',
+    writing: 'Hublot écrit votre lettre…',
+  },
+  follow_up: {
+    write: 'Écrire ma relance',
+    open: 'Ouvrir ma relance',
+    writing: 'Hublot écrit votre relance…',
+  },
+  thank_you: {
+    write: 'Écrire mon remerciement',
+    open: 'Ouvrir mon remerciement',
+    writing: 'Hublot écrit votre remerciement…',
+  },
+};

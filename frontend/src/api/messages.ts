@@ -62,11 +62,10 @@ export function useWriteMessage(applicationId: string) {
 }
 
 /**
- * Dernier message de ce type demandé à l'IA : elle continue d'écrire quand le
- * panneau se ferme ou que la page change. `undefined` si aucun n'a été demandé
- * récemment.
+ * Dernière demande de ce type : l'IA continue d'écrire quand le panneau se ferme
+ * ou que la page change. `undefined` si rien n'a été demandé récemment.
  */
-export function useLastWriting(applicationId: string, kind: MessageKind) {
+export function useLastWriting(applicationId: string, kind: MessageKind | null) {
   const requestOf = (state: { variables: unknown }) => state.variables as MessageRequest;
   return useMutationState({
     filters: {
@@ -76,7 +75,7 @@ export function useLastWriting(applicationId: string, kind: MessageKind) {
     select: ({ state }) => ({
       status: state.status,
       error: state.error,
-      rewriting: requestOf(state).instructions !== undefined,
+      request: requestOf(state),
     }),
   }).at(-1);
 }
