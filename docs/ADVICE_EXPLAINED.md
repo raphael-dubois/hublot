@@ -74,7 +74,27 @@ Pièges et choix :
 
 ## 6. Comparer deux annonces
 
-Livré par l'issue #83.
+On hésite entre deux offres. Le tableau montre en quelques secondes ce qui les sépare ; l'avis de Hublot vient ensuite, pour qui veut le lire.
+
+```
+ deux candidatures ──► tableau, calculé à l'écran ──► ce qui diffère, puis ce qui est commun
+          │
+          └──► POST /applications/compare ──► un avis gardé par paire ──► périmé dès que l'une change
+```
+
+**Le tableau** (`features/applications/comparison/`) n'appelle jamais l'IA. Il croise les deux candidatures, leur analyse et le suivi des compétences : une compétence acquise depuis l'analyse y est déjà.
+
+**L'avis** (`ai/offer_comparison.rs`). L'IA lit le profil, les deux annonces, leur compatibilité et les compétences qu'elles demandent. Elle les désigne par « first », « second » ou « none », jamais par un identifiant : le serveur fait le lien. Elle rend de 3 à 7 critères et, quand une annonce ne dit rien, la question à poser.
+
+**Quand il part.** Tout seul s'il manque ou s'il est périmé, une fois par visite, et jamais après un échec. Hublot lit d'abord les deux annonces, qui passent devant les autres : leur analyse rendrait aussitôt l'avis périmé.
+
+Les choix et les pièges :
+
+- **Le droit de ne pas choisir.** Une préférence qu'aucun critère n'appuie n'est pas gardée : `preferred_id` vaut `null`, et l'écran ne désigne personne.
+- **L'heure de la lecture.** `compared_at` est pris avant de lire les candidatures, pas à la réponse : une modification faite pendant que l'IA écrit rend déjà l'avis périmé. `outdated` se calcule à la lecture, il n'y a donc rien à tenir à jour.
+- **Une paire, un ordre.** `OfferPair` range toujours les deux identifiants de la même façon : A et B, ou B et A, c'est la même ligne. L'écran garde l'ordre de la personne, si bien que l'avis nomme les entreprises et jamais « la première annonce ».
+- **Les phrases d'une analyse ne repartent pas chez l'IA.** Elles citent parfois une réalisation dont la note est devenue privée depuis. Seuls partent la compatibilité et les compétences demandées.
+- **Des noms qui ressemblent à une adresse.** « Booking.com » deviendrait « [lien retiré] » : `reply_guard::clean_line` protège les noms des entreprises et des compétences.
 
 ## 7. Coller une annonce
 
