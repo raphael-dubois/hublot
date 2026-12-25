@@ -284,7 +284,7 @@ Un champ que l'annonce ne donne pas vaut `null`.
   "compared_at": "..."
 }
 ```
-`preferred_id` vaut `first_id`, `second_id` ou `null` (aucune ne se détache). `points` : de 3 à 7 critères. `questions` : ce qu'il faut demander aux entreprises pour trancher. `outdated` vaut `true` si l'une des candidatures a été modifiée ou analysée depuis.
+`first_id` et `second_id` reviennent toujours dans le même ordre pour une même paire, quel que soit celui de la demande. `preferred_id` vaut l'un des deux, ou `null` (aucune ne se détache). `points` : de 3 à 7 critères. `questions` : ce qu'il faut demander aux entreprises pour trancher. `outdated` vaut `true` si l'une des candidatures a été modifiée ou analysée depuis.
 
 ### SavedFilter (filtre enregistré)
 ```json
@@ -631,7 +631,7 @@ Les routes marquées 🤖 ci-dessous appellent l'IA avec la clé de l'utilisateu
 | POST 🤖 | `/api/applications/{id}/analyze` | – | `200 Application` avec `match_analysis` rempli. Exige `offer_text` ou au moins `job_title` |
 | POST 🤖 | `/api/applications/extract` | `{ "text": "..." }`, 50 000 caractères au plus | `200 ExtractedOffer`. Rien n'est enregistré |
 | GET | `/api/applications/similar` | `?company=&job_title=&offer_url=` | `200 { items: ApplicationSummary[], total }` : au plus 5 candidatures qui semblent viser la même annonce (même adresse, ou même entreprise et intitulé proche). `total` compte celles renvoyées |
-| GET | `/api/applications/compare` | `?first=<id>&second=<id>`, dans n'importe quel ordre | `200 { "comparison": OfferComparison\|null }` |
+| GET | `/api/applications/compare` | `?first=<id>&second=<id>`, dans n'importe quel ordre | `200 { "comparison": OfferComparison\|null }`. Deux fois la même candidature : `422` |
 | POST 🤖 | `/api/applications/compare` | `{ "first_id", "second_id" }` | `200 OfferComparison`, enregistrée à la place de la précédente. Deux fois la même candidature : `422` |
 | GET | `/api/applications/{id}/messages` | `?limit=&offset=` | `200 { items: ApplicationMessage[], total }`, du plus récent au plus ancien |
 | POST 🤖 | `/api/applications/{id}/messages` | `{ "kind": message_kind, "instructions": "..."? }` (500 caractères au plus) | `201 ApplicationMessage`, dans la langue de l'annonce |
@@ -758,12 +758,12 @@ Il contient enfin `tracked_skills` (compétences dont la personne a choisi le st
 | GET | `/api/assistant/conversations` | `?limit=&offset=` | `200 { items: AssistantConversation[], total }` triées par `updated_at` décroissant |
 | GET | `/api/assistant/conversations/{id}` | – | `200 AssistantConversation & { "messages": AssistantMessage[] }` (messages dans l'ordre chronologique) |
 | DELETE | `/api/assistant/conversations/{id}` | – | `204`, ses messages sont supprimés avec elle |
-| POST 🤖 | `/api/assistant/messages` | `{ "conversation_id": "uuid"?, "text": "...", "page": { "kind": assistant_page, "id": "uuid"? }? }` | `200 text/event-stream`, voir ci-dessous |
+| POST 🤖 | `/api/assistant/messages` | `{ "conversation_id": "uuid"?, "text": "...", "page": { "kind": assistant_page, "id": "uuid"?, "second_id": "uuid"? }? }` | `200 text/event-stream`, voir ci-dessous |
 
 **Corps de `POST /messages` :**
 - `text` (obligatoire) : de 1 à 4 000 caractères après suppression des espaces autour. Sinon `422 VALIDATION_ERROR`.
 - `conversation_id` (optionnel) : la conversation à poursuivre. Absent, une nouvelle conversation est créée. Une conversation inconnue ou d'un autre compte renvoie `404 NOT_FOUND`.
-- `page` (optionnel) : la page ouverte, `other` si absente. `page.id` n'est lu que pour `application` (identifiant de la candidature) et `interview_results` (identifiant de la simulation) ; un identifiant inconnu ou d'un autre compte est ignoré.
+- `page` (optionnel) : la page ouverte, `other` si absente. `page.id` n'est lu que pour `application` (identifiant de la candidature), `interview_results` (identifiant de la simulation) et `comparison`, où il désigne une des deux candidatures et `page.second_id` l'autre ; un identifiant inconnu ou d'un autre compte est ignoré.
 
 Ces erreurs, et `409 AI_NOT_CONFIGURED`, arrivent **avant** le flux, au format JSON de la section 1.2, et rien n'est enregistré.
 

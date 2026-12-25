@@ -1,7 +1,7 @@
 /**
  * La page ouverte, telle que Hublot la lit pour répondre : son type, l'objet
- * qu'elle montre (une candidature, les résultats d'un entretien) et le nom
- * affiché dans la bande « Hublot voit cette page ».
+ * qu'elle montre (une candidature, deux annonces comparées, les résultats d'un
+ * entretien) et le nom affiché dans la bande « Hublot voit cette page ».
  */
 import type { AssistantPage, AssistantPageRef } from '../../api/types';
 
@@ -27,15 +27,23 @@ const LABELS: Record<AssistantPage, string> = {
   other: 'Hublot',
 };
 
+/** Un identifiant qui n'en est pas un ne part pas : Hublot lit la page sans son objet. */
+const isId = (id: string | null | undefined): id is string => Boolean(id && UUID.test(id));
+
 function context(kind: AssistantPage, id?: string): AssistantPageContext {
-  // Un identifiant qui n'en est pas un ne part pas : Hublot lit alors la page
-  // sans son objet.
-  const ref: AssistantPageRef = id && UUID.test(id) ? { kind, id } : { kind };
-  return { ref, label: LABELS[kind] };
+  return { ref: isId(id) ? { kind, id } : { kind }, label: LABELS[kind] };
 }
 
-/** Page de l'application correspondant à un chemin (`/app/...`). */
-export function pageContextFor(pathname: string): AssistantPageContext {
+/** Les deux annonces comparées sont dans l'adresse (`?first=…&second=…`). */
+function comparisonContext(search: string): AssistantPageContext {
+  const params = new URLSearchParams(search);
+  const [id, second_id] = [params.get('first'), params.get('second')];
+  const page = context('comparison');
+  return isId(id) && isId(second_id) ? { ...page, ref: { ...page.ref, id, second_id } } : page;
+}
+
+/** Page de l'application correspondant à une adresse (`/app/...`). */
+export function pageContextFor(pathname: string, search = ''): AssistantPageContext {
   const parts = pathname.replace(/\/+$/, '').split('/').filter(Boolean);
   if (parts[0] !== 'app') return context('other');
   const [, section, id, sub] = parts;
@@ -43,7 +51,7 @@ export function pageContextFor(pathname: string): AssistantPageContext {
     case undefined:
       return context('dashboard');
     case 'applications':
-      if (id === 'compare') return context('comparison');
+      if (id === 'compare') return comparisonContext(search);
       return id ? context('application', id) : context('applications');
     case 'journal':
       return context('journal');
