@@ -24,8 +24,8 @@ import { useAssistantChat } from './useAssistantChat';
 export const COMPACT_QUERY = '(max-width: 48rem)';
 
 export function Assistant({ dock }: { dock: AssistantDock }) {
-  const { pathname } = useLocation();
-  const page = pageContextFor(pathname);
+  const { pathname, search } = useLocation();
+  const page = pageContextFor(pathname, search);
   const chat = useAssistantChat(page.ref);
   const titleId = useId();
   const compact = useMediaQuery(COMPACT_QUERY);
