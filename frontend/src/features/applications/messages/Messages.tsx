@@ -122,8 +122,11 @@ function MessageRow({ kind, application, written, reason, detail, onOpen }: Mess
   // Une relance prévue depuis la dernière en demande une nouvelle.
   const toWrite = !writing && (reason !== null || !latest);
 
+  // Le panneau a pu être fermé avant la fin : la ligne dit aussi l'échec.
+  const failed = toWrite && last?.status === 'error';
+
   let state = detail;
-  if (last?.status === 'error') state = "Hublot n'a pas pu l'écrire. Réessayez.";
+  if (failed) state = "Hublot n'a pas pu l'écrire. Réessayez.";
   else if (latest) {
     const day = formatDate(latest.created_at);
     state =
@@ -143,7 +146,7 @@ function MessageRow({ kind, application, written, reason, detail, onOpen }: Mess
         {writing ? (
           <AtWork>{texts.writing}</AtWork>
         ) : (
-          (reason === null || last?.status === 'error') && <p className={page.quiet}>{state}</p>
+          (reason === null || failed) && <p className={page.quiet}>{state}</p>
         )}
       </div>
       <Button

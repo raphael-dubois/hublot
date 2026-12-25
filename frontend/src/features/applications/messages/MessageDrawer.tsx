@@ -32,9 +32,6 @@ const SUBJECT_MAX = 200;
 const BODY_MAX = 5000;
 const INSTRUCTIONS_MAX = 500;
 
-/** La feuille, déjà là pendant que Hublot écrit. */
-const BLANK: MessageText = { subject: '', body: '' };
-
 interface MessageDrawerProps {
   /** Type de message à montrer ; `null`, le panneau est fermé. */
   kind: MessageKind | null;
@@ -125,7 +122,7 @@ export function MessageDrawer({ kind, application, messages, onClose }: MessageD
             <AiErrorNotice error={last.error} onRetry={() => write.mutate(last.request)} />
           )}
 
-          {writing && !shown && <LetterSheet text={BLANK} readOnly />}
+          {writing && !shown && <LetterSheet readOnly />}
           {shown && (
             <>
               <LetterSheet
@@ -160,7 +157,8 @@ export function MessageDrawer({ kind, application, messages, onClose }: MessageD
 }
 
 interface LetterSheetProps {
-  text: MessageText;
+  /** Absent, la feuille est vierge : elle attend le texte de Hublot. */
+  text?: MessageText;
   readOnly: boolean;
   onChange?: (patch: Partial<MessageText>) => void;
   onBlur?: () => void;
@@ -170,12 +168,12 @@ interface LetterSheetProps {
 function LetterSheet({ text, readOnly, onChange, onBlur }: LetterSheetProps) {
   const id = useId();
   return (
-    <div className={styles.sheet} inert={text === BLANK} onBlur={onBlur}>
+    <div className={styles.sheet} inert={!text} onBlur={onBlur}>
       <div className={styles.subject}>
         <label htmlFor={id}>Objet</label>
         <input
           id={id}
-          value={text.subject}
+          value={text?.subject ?? ''}
           maxLength={SUBJECT_MAX}
           readOnly={readOnly}
           placeholder={readOnly ? undefined : 'Sans objet'}
@@ -183,10 +181,10 @@ function LetterSheet({ text, readOnly, onChange, onBlur }: LetterSheetProps) {
         />
       </div>
       {/* Le même texte, invisible, donne sa hauteur au champ : rien ne défile dedans. */}
-      <div className={styles.body} data-text={text.body}>
+      <div className={styles.body} data-text={text?.body}>
         <textarea
           aria-label="Message"
-          value={text.body}
+          value={text?.body ?? ''}
           maxLength={BODY_MAX}
           readOnly={readOnly}
           onChange={(event) => onChange?.({ body: event.target.value })}
