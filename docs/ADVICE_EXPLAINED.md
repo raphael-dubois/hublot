@@ -260,7 +260,7 @@ En ouvrant Hublot, la personne doit savoir quoi faire dans l'heure : trois actio
 
 | Ordre | Action | Elle apparaît | Elle disparaît |
 |---|---|---|---|
-| 1 | préparer un entretien | pendant la semaine qui le précède | une fois une simulation terminée, pour la même candidature s'il en a une |
+| 1 | préparer un entretien | pendant la semaine qui le précède | après une simulation terminée, pour la même candidature s'il en a une |
 | 2 | remercier | le lendemain de l'entretien | message écrit, réponse connue, ou après trois jours |
 | 3 | relancer | à la date prévue, la plus en retard d'abord | message écrit, relance reportée, entretien déclaré, ou après un mois |
 | 4 | compléter un profil sans compétence | tout de suite, sauf pour une personne en poste | à la première compétence |
@@ -269,7 +269,7 @@ En ouvrant Hublot, la personne doit savoir quoi faire dans l'heure : trois actio
 
 **L'ordre** place d'abord ce qui a une date, puis ce qui prépare la suite. Le profil passe avant les deux derniers conseils, qui en dépendent : sans compétence au profil, tout paraît manquer.
 
-**Jamais la même tous les jours sans raison.** Chaque ligne a une sortie, même si la personne ne fait rien : après un mois, une relance ou une annonce n'est plus d'actualité. Plusieurs candidatures à envoyer passent à tour de rôle, une par jour.
+**Jamais la même tous les jours sans raison.** Une relance ou une annonce oubliée s'efface après un mois : elle n'est plus d'actualité. Plusieurs candidatures à envoyer passent à tour de rôle, une par jour. Une compétence conseillée reste jusqu'à une réponse, et « Je l'ai déjà » ou « Écarter » en sont une.
 
 **Les relances s'accumulent vite.** Une seule est sûre d'avoir sa place : les autres prennent celles que rien ne réclame, et restent dans la liste « Ensuite », juste en dessous. Une relance écrite y descend aussi : il ne reste qu'à reporter sa date, en un clic.
 
