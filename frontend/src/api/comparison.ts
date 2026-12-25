@@ -30,7 +30,11 @@ export function useCompare(first: string, second: string) {
     mutationKey: key,
     mutationFn: () =>
       api.post<OfferComparison>('/applications/compare', { first_id: first, second_id: second }),
-    onSuccess: (comparison) => queryClient.setQueryData<SavedComparison>(key, { comparison }),
+    onSuccess: async (comparison) => {
+      // Une relecture partie avant l'avis rapporterait encore l'ancien.
+      await queryClient.cancelQueries({ queryKey: key });
+      queryClient.setQueryData<SavedComparison>(key, { comparison });
+    },
   });
   const last = useMutationState({
     filters: { mutationKey: key },
