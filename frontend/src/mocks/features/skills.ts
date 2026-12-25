@@ -2,7 +2,7 @@
  * Suivi des compétences du backend simulé (contrat, section 4.13). Les règles
  * sont celles du backend (`hublot-core`, `domain/skill.rs`).
  */
-import { http, type HttpHandler } from 'msw';
+import { http, HttpResponse, type HttpHandler } from 'msw';
 import type { Application, PlanStep, Skill, SkillStatus, SkillsOverview } from '../../api/types';
 import { isOneOf, OPEN_STATUSES, SKILL_STATUSES } from '../../lib/enums';
 import { db, defaultProfile, type StoredSkill } from '../db';
@@ -169,6 +169,20 @@ export const skillHandlers: HttpHandler[] = [
       };
       return json(overview);
     }),
+  ),
+
+  // Seul le vrai backend sait écrire un fichier Excel : ici, on n'en a que le nom.
+  http.get(
+    '/api/skills/export',
+    authed(
+      () =>
+        new HttpResponse('Fichier Excel simulé', {
+          headers: {
+            'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Disposition': 'attachment; filename="hublot-competences.xlsx"',
+          },
+        }),
+    ),
   ),
 
   http.post(
