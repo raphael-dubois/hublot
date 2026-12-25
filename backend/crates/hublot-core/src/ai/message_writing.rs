@@ -485,7 +485,7 @@ mod tests {
         assert!(letter.body.contains("sous 200 ms."));
         assert!(letter.body.ends_with("Cordialement,\nAlex Martin"));
         assert!(
-            (120..=300).contains(&word_count(&letter.body)),
+            (80..=300).contains(&word_count(&letter.body)),
             "{}",
             letter.body
         );

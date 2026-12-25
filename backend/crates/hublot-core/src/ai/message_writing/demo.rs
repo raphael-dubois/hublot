@@ -176,7 +176,7 @@ fn examples(sources: &ContextSources, detailed: bool) -> Vec<String> {
             .into_iter()
             .map(|story| {
                 if detailed {
-                    sentences(&[&story.situation, &story.task, &story.action, &story.result])
+                    sentences(&[&story.situation, &story.action, &story.result])
                 } else {
                     sentences(&[&story.situation, &story.result])
                 }
