@@ -328,7 +328,7 @@ La réponse d'abord, dans la voix de Hublot, sur le Ciel : « Ce qui marche le m
 
 ### L'horizon d'une nouvelle candidature (`<OfferReader>`)
 
-Au-dessus de l'horizon, l'annonce telle qu'elle est (Ciel) ; en dessous, la candidature (Papier). L'orbe est posée sur la ligne, comme un hublot. Elle réfléchit pendant la lecture, puis pose sa coche, et les champs s'éclairent (voir « Le surligneur »). À côté, Hublot dit une seule phrase, en Spectral :
+Au-dessus de l'horizon, l'annonce telle qu'elle est (Ciel) ; en dessous, la candidature (Papier). L'orbe est posée sur la ligne, et son eau la prolonge. Elle réfléchit pendant la lecture, puis pose sa coche, et les champs s'éclairent (voir « Le surligneur »). À côté, Hublot dit une seule phrase, en Spectral :
 
 | Moment | Orbe | Phrase |
 |---|---|---|
