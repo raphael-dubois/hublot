@@ -39,6 +39,15 @@ export const PlusIcon = (p: IconProps) => (
   </Icon>
 );
 
+/** Deux colonnes, deux niveaux : comparer. */
+export const CompareIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <rect x="3.5" y="4.5" width="7" height="15" rx="1.5" />
+    <rect x="13.5" y="4.5" width="7" height="15" rx="1.5" />
+    <path d="M3.5 13.5h7M13.5 9.5h7" />
+  </Icon>
+);
+
 export const SearchIcon = (p: IconProps) => (
   <Icon {...p}>
     <circle cx="11" cy="11" r="6.5" />

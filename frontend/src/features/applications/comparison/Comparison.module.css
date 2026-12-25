@@ -1,0 +1,312 @@
+/*
+ * Une seule grille pour toute la page : l'intitulé, une annonce, l'autre. Ce qui
+ * vaut pour les deux occupe les deux colonnes. Elle suit la place disponible, pas
+ * l'écran : la colonne de Hublot en prend parfois un tiers.
+ */
+.page {
+  --label: 9rem;
+
+  container-type: inline-size;
+}
+
+.quiet {
+  color: var(--ink-muted);
+  font-size: var(--step-0);
+  font-weight: 400;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.table :is(th, td) {
+  padding: var(--space-3) var(--space-5) var(--space-3) 0;
+  text-align: left;
+  vertical-align: baseline;
+}
+
+.table tr > :last-child {
+  padding-right: 0;
+}
+
+.table .corner {
+  width: var(--label);
+}
+
+/* L'horizon : le seul trait appuyé de la page --------------------------------- */
+
+.table thead tr {
+  border-bottom: 2px solid var(--ink);
+}
+
+/* La place du soleil est toujours là : son lever ne déplace rien. */
+.table thead th {
+  position: relative;
+  padding-top: 0;
+  padding-bottom: 2.5rem;
+  font-weight: 400;
+  vertical-align: top;
+}
+
+.picker {
+  position: relative;
+  display: block;
+  width: fit-content;
+  border-radius: var(--radius-surface);
+}
+
+.picker > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-family: var(--font-voice);
+  font-size: var(--step-3);
+  font-weight: 500;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.picker svg {
+  flex: none;
+}
+
+.picker select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.picker:hover > span {
+  color: var(--sea-deep);
+}
+
+.picker:has(:focus-visible) {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.jobTitle {
+  display: inline-block;
+  margin-top: var(--space-1);
+}
+
+/* Le soleil se lève du côté que Hublot conseille. Un seul Ciré sur la page. */
+.sun {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+  overflow: clip;
+  font-size: var(--step--1);
+  font-weight: 700;
+}
+
+.sun::before {
+  content: '';
+  flex: none;
+  width: 2.5rem;
+  height: 1.25rem;
+  border: 2px solid var(--ink);
+  border-bottom: 0;
+  border-radius: 1.25rem 1.25rem 0 0;
+  background: var(--cire);
+  animation: rise var(--dur-signature) var(--ease-tide);
+}
+
+@keyframes rise {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+/* Ce qui les sépare, puis ce qu'elles ont en commun --------------------------- */
+
+.table tbody tr {
+  border-bottom: 1px solid var(--line);
+}
+
+.table tbody th {
+  color: var(--ink-muted);
+  font-weight: 400;
+}
+
+.table tbody td {
+  font-size: var(--step-1);
+  font-weight: 700;
+}
+
+.table .common tr {
+  border-bottom: 0;
+}
+
+.table .common :is(th, td) {
+  padding-block: var(--space-1);
+  color: var(--ink-muted);
+  font-size: var(--step-0);
+  font-weight: 400;
+}
+
+.table .common th[scope='rowgroup'] {
+  padding-top: var(--space-6);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+/* L'avis ---------------------------------------------------------------------- */
+
+.opinion {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+  margin-top: var(--space-8);
+}
+
+.opinionHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  width: 100%;
+}
+
+.opinionHead button[data-variant] {
+  margin-left: auto;
+}
+
+.ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-5);
+}
+
+.advice {
+  display: grid;
+  grid-template-columns: var(--label) repeat(2, minmax(0, 1fr));
+  row-gap: var(--space-6);
+  width: 100%;
+}
+
+.verdict {
+  grid-column: 2 / -1;
+  max-width: 44ch;
+  font-family: var(--font-voice);
+  font-size: var(--step-3);
+  line-height: 1.35;
+}
+
+.advice h3 {
+  grid-column: 1;
+  color: var(--ink-muted);
+  font-size: var(--step-0);
+  font-weight: 400;
+}
+
+.advice > div {
+  padding-right: var(--space-5);
+}
+
+/* Les mêmes noms, dans la même voix, qu'en tête du tableau. */
+.advice h4 {
+  margin-bottom: var(--space-3);
+  font-family: var(--font-voice);
+  font-size: var(--step-2);
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+.both {
+  grid-column: 2 / -1;
+}
+
+ul.both {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-left: 1.1em;
+}
+
+.points {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.points dt {
+  font-weight: 700;
+}
+
+.points dd {
+  margin: 0;
+}
+
+/* Trop étroit pour trois colonnes : l'intitulé passe au-dessus, et les deux
+   valeurs restent face à face. */
+@container (max-width: 40rem) {
+  .table .corner {
+    display: none;
+  }
+
+  .table,
+  .table :is(thead, tbody) {
+    display: block;
+  }
+
+  .table tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--space-4);
+  }
+
+  .table :is(th, td) {
+    padding-right: 0;
+  }
+
+  .table tbody :is(th, [colspan]) {
+    grid-column: 1 / -1;
+  }
+
+  .table tbody th {
+    padding-bottom: 0;
+    font-size: var(--step--1);
+  }
+
+  .table tbody td {
+    padding-top: var(--space-1);
+  }
+
+  /* Une seule valeur : elle tient à côté de son intitulé. */
+  .table .common :is(th[scope='row'], td) {
+    grid-column: auto;
+  }
+
+  .picker > span {
+    font-size: var(--step-2);
+  }
+
+  .advice {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--space-4);
+  }
+
+  .verdict,
+  .both,
+  .advice h3 {
+    grid-column: 1;
+  }
+}
+
+@media (pointer: coarse) {
+  .picker > span,
+  .jobTitle,
+  .opinionHead button[data-variant] {
+    min-height: 2.75rem;
+  }
+}

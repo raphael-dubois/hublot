@@ -14,3 +14,17 @@
   border-radius: 50%;
   background: linear-gradient(to top, var(--sea) var(--level), var(--sky) var(--level));
 }
+
+.level[data-size='lg'] {
+  gap: var(--space-3);
+  font-family: var(--font-voice);
+  font-size: var(--step-4);
+  font-weight: 500;
+  line-height: 1;
+}
+
+.level[data-size='lg'] .porthole {
+  width: 2.75rem;
+  height: 2.75rem;
+  border-width: 2.5px;
+}
