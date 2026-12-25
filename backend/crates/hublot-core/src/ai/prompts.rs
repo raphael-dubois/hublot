@@ -189,10 +189,10 @@ pub fn interview_turn_request(
 pub fn focus_request(language: Language, number: usize) -> String {
     match language {
         Language::Fr => format!(
-            "Cette question vise la compétence n°{number} de la liste « Compétences à travailler », sauf si la réponse appelle une relance."
+            "Cette question vise la compétence n°{number} de la liste « Compétences à travailler ». Seule exception : relancer une réponse trop vague sur une autre compétence de cette liste."
         ),
         Language::En => format!(
-            "This question targets skill {number} of the \"Skills to practise\" list, unless the answer calls for a follow-up."
+            "This question targets skill {number} of the \"Skills to practise\" list. Only exception: following up on an answer that is too vague about another skill of that list."
         ),
     }
 }
