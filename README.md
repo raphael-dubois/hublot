@@ -196,7 +196,7 @@ Chaque table est rattachée à `users` (suppression en cascade), sauf le catalog
 | P6 Pile Portainer & ARM64 | Pile Portainer, `/var/backups/hublot`, logs `1m` ([#34](https://github.com/raphael-dubois/hublot/issues/34)) | Images `amd64`/`arm64`, `/version.json`, `Infra lint`, guides ([#35](https://github.com/raphael-dubois/hublot/issues/35), [#36](https://github.com/raphael-dubois/hublot/issues/36)) |
 | P7 Identité animée et assistant | Routes et garde-fous de l'assistant ([#60](https://github.com/raphael-dubois/hublot/pull/60), [#63](https://github.com/raphael-dubois/hublot/pull/63)) | Orbe, salle d'entretien, assistant et thème sombre ([#54](https://github.com/raphael-dubois/hublot/pull/54), [#57](https://github.com/raphael-dubois/hublot/pull/57), [#58](https://github.com/raphael-dubois/hublot/pull/58), [#61](https://github.com/raphael-dubois/hublot/pull/61), [#64](https://github.com/raphael-dubois/hublot/pull/64)) |
 | P8 Sécurité | Limites de débit et de place, connexion LinkedIn, dépendances ([#67](https://github.com/raphael-dubois/hublot/pull/67) à [#77](https://github.com/raphael-dubois/hublot/pull/77)) | – |
-| P9 Compétences et recherche | Issues [#80](https://github.com/raphael-dubois/hublot/issues/80) à [#94](https://github.com/raphael-dubois/hublot/issues/94) et [#108](https://github.com/raphael-dubois/hublot/issues/108), une PR chacune vers `sprint/p9` | |
+| P9 Compétences et recherche | Jalon [Sprint P9](https://github.com/raphael-dubois/hublot/milestone/4?closed=1), une Issue et une PR par sujet vers `sprint/p9` | |
 
 > **À relire et personnaliser par le binôme** : précisez ici qui a relu et fusionné chaque PR, et ajoutez les éventuels échanges ou ajustements faits à la main.
 
