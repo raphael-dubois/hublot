@@ -178,6 +178,9 @@ pub struct InterviewSetup<'a> {
     pub interviewer: &'a Interviewer,
     /// Nom affiché du candidat (utilisé par le mode démo pour l'accueil).
     pub candidate_name: &'a str,
+    /// Compétences visées. Leurs noms viennent de la personne : ils partent dans
+    /// le contexte, jamais dans une consigne, qui les désigne par leur numéro.
+    pub focus_skills: &'a [String],
 }
 
 /// Un échange déjà terminé (question posée, réponse transcrite).
@@ -257,6 +260,15 @@ pub struct QuestionDraft {
     pub better_answer: String,
 }
 
+/// Note d'une compétence visée proposée par l'IA.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SkillDraft {
+    /// Sa place dans la liste, à partir de 1.
+    pub number: i32,
+    pub score: i32,
+    pub comment: String,
+}
+
 /// Évaluation proposée par l'IA (le backend calcule score global et verdict).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct EvaluationDraft {
@@ -265,6 +277,8 @@ pub struct EvaluationDraft {
     pub strengths: Vec<String>,
     pub improvements: Vec<String>,
     pub next_steps: Vec<String>,
+    #[serde(default)]
+    pub skills: Vec<SkillDraft>,
 }
 
 /// Fournisseur d'IA : opérations de haut niveau utilisées par Hublot.

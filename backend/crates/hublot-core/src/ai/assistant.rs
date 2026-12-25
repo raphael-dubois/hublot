@@ -332,6 +332,13 @@ fn render_skills(out: &mut String, skills: &[Skill]) {
                 skill.offers.total, skill.offers.required
             );
         }
+        if let Some(practice) = &skill.practice {
+            let _ = write!(
+                out,
+                ", dernière note en simulation : {}/100",
+                practice.last_score
+            );
+        }
         let _ = writeln!(out);
         for step in skill.plan.iter().flat_map(|plan| &plan.steps) {
             let state = if step.done { "faite" } else { "à faire" };
@@ -359,6 +366,13 @@ fn render_interview(out: &mut String, detail: &MockInterviewDetail) {
     }
     for improvement in &evaluation.improvements {
         let _ = writeln!(out, "- À travailler : {improvement}");
+    }
+    for skill in &evaluation.skills {
+        let _ = writeln!(
+            out,
+            "- Compétence travaillée, {} : {}/100. {}",
+            skill.name, skill.score, skill.comment
+        );
     }
     for question in &evaluation.per_question {
         let _ = writeln!(

@@ -3,7 +3,15 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { Skill } from '../../api/types';
-import { demandSentence, isOnlyMine, planProgress, shortDemand, statusOrigin } from './skillText';
+import {
+  demandSentence,
+  isOnlyMine,
+  planProgress,
+  practicePath,
+  practiceSummary,
+  shortDemand,
+  statusOrigin,
+} from './skillText';
 
 function skill(fields: Partial<Skill> = {}): Skill {
   return {
@@ -22,6 +30,30 @@ function skill(fields: Partial<Skill> = {}): Skill {
 }
 
 const asked = (total: number, required: number) => skill({ offers: { total, required } });
+
+describe('practice', () => {
+  const summary = (count: number, last_score: number, best_score: number) =>
+    practiceSummary(
+      { count, last_score, best_score, last_at: '2026-12-24T18:00:00Z' },
+      new Date('2026-12-25T10:00:00Z'),
+    );
+
+  it('compares the last score to the others', () => {
+    expect(summary(1, 62, 62)).toEqual({ last: 'Première note, hier' });
+    expect(summary(3, 78, 78)).toEqual({
+      last: 'Votre meilleure note, hier',
+      past: '3 entraînements',
+    });
+    expect(summary(3, 62, 78)).toEqual({
+      last: 'Dernière note, hier',
+      past: '3 entraînements, 78 au mieux',
+    });
+  });
+
+  it('is prepared with the name of the skill', () => {
+    expect(practicePath('CI/CD & tests')).toBe('/app/interviews?skill=CI%2FCD%20%26%20tests');
+  });
+});
 
 describe('demandSentence', () => {
   it.each([

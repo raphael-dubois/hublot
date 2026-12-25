@@ -1,9 +1,9 @@
 /**
  * Centre d'entraînement (`/app/interviews`) : lancer une simulation, suivre
  * sa progression (courbe et moyennes par critère), revoir l'historique et
- * déclarer ses entretiens réels. `?kind=`, `?application=` ou `?new=1`
- * ouvrent directement la préparation (liens du tableau de bord et du détail
- * d'une candidature).
+ * déclarer ses entretiens réels. `?kind=`, `?application=`, `?skill=` (un nom
+ * de compétence) ou `?new=1` ouvrent directement la préparation, depuis le
+ * tableau de bord, une candidature ou le suivi des compétences.
  */
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
@@ -26,6 +26,7 @@ import {
   realInterviewKindInSentence,
   realInterviewOutcomeLabels,
 } from '../../lib/labels';
+import { listFr } from '../../lib/typography';
 import { useDocumentTitle } from '../../lib/useDocumentTitle';
 import { trendSentence } from '../dashboard/personalization';
 import styles from './Interviews.module.css';
@@ -39,7 +40,12 @@ export function InterviewsPage() {
   const [params, setParams] = useSearchParams();
   const kindParam = params.get('kind');
   const applicationParam = params.get('application');
-  const prepOpen = params.get('new') === '1' || kindParam !== null || applicationParam !== null;
+  const skillParam = params.get('skill')?.trim();
+  const prepOpen =
+    params.get('new') === '1' ||
+    kindParam !== null ||
+    applicationParam !== null ||
+    Boolean(skillParam);
   const mocks = useMockInterviews();
   const progress = useProgress();
   const real = useRealInterviews();
@@ -130,6 +136,7 @@ export function InterviewsPage() {
                   <span className={styles.rowMeta}>
                     {formatDate(mock.started_at)}, avec {mock.interviewer.name}, difficulté{' '}
                     {mockDifficultyLabels[mock.difficulty].toLowerCase()}
+                    {mock.focus_skills.length > 0 && `, sur ${listFr(mock.focus_skills)}`}
                   </span>
                 </div>
                 <span className={styles.rowScore}>
@@ -204,8 +211,10 @@ export function InterviewsPage() {
         open={prepOpen}
         onClose={closePrep}
         defaults={{
-          kind: isOneOf(MOCK_KINDS, kindParam) ? kindParam : undefined,
+          // L'entretien mixte convient à une compétence, technique ou non.
+          kind: isOneOf(MOCK_KINDS, kindParam) ? kindParam : skillParam ? 'mixed' : undefined,
           applicationId: applicationParam ?? undefined,
+          skill: skillParam || undefined,
         }}
       />
       <RealInterviewDrawer

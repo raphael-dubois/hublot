@@ -5,7 +5,7 @@
  * pose sa coche quand le bilan est prêt (`data-state`).
  */
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { captureForReadme } from './helpers';
+import { answerInWriting, captureForReadme } from './helpers';
 
 /** L'orbe du recruteur, reconnue à sa variante (une par heure du jour). */
 function recruiterOrb(page: Page, variant: string): Locator {
@@ -19,20 +19,6 @@ async function loginAsDemo(page: Page) {
   await page.getByLabel('Mot de passe', { exact: true }).fill('hublot-demo');
   await page.getByRole('button', { name: 'Se connecter' }).click();
   await expect(page).toHaveURL(/\/app$/);
-}
-
-/** Passe la lecture de la question si elle est en cours, puis répond par écrit. */
-async function answerInWriting(page: Page, text: string) {
-  const answer = page.getByLabel('Votre réponse écrite');
-  const skip = page.getByRole('button', { name: 'Passer' });
-  // La lecture peut finir entre le moment où « Passer » est vu et le clic :
-  // on réessaie jusqu'à ce que le champ de réponse soit là.
-  await expect(async () => {
-    if (await skip.isVisible()) await skip.click({ timeout: 1_000 });
-    await expect(answer).toBeVisible({ timeout: 1_000 });
-  }).toPass({ timeout: 30_000 });
-  await answer.fill(text);
-  await page.getByRole('button', { name: 'Envoyer ma réponse' }).click();
 }
 
 test('a written mock interview goes from preparation to results', async ({ page }) => {

@@ -3,10 +3,31 @@
  * vient son statut. Fonctions pures, pour garder les écrans courts.
  */
 import type { Skill } from '../../api/types';
+import { formatRelativeDay } from '../../lib/dates';
 
 /** Adresse de la fiche d'une compétence. */
 export function skillPath(key: string): string {
   return `/app/skills?skill=${encodeURIComponent(key)}`;
+}
+
+/** Adresse qui prépare une simulation sur une compétence, désignée par son nom. */
+export function practicePath(name: string): string {
+  return `/app/interviews?skill=${encodeURIComponent(name)}`;
+}
+
+/**
+ * La dernière note en simulation, « Dernière note, hier », puis les autres :
+ * « 3 entraînements, 78 au mieux ».
+ */
+export function practiceSummary(
+  { count, last_score, best_score, last_at }: NonNullable<Skill['practice']>,
+  now?: Date,
+): { last: string; past?: string } {
+  const when = formatRelativeDay(last_at, now);
+  if (count === 1) return { last: `Première note, ${when}` };
+  const past = `${count} entraînements`;
+  if (last_score >= best_score) return { last: `Votre meilleure note, ${when}`, past };
+  return { last: `Dernière note, ${when}`, past: `${past}, ${best_score} au mieux` };
 }
 
 /** « 3 de vos 5 annonces la demandent, 2 l'exigent. » */

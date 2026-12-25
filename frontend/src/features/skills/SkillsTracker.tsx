@@ -11,6 +11,7 @@ import { ButtonLink } from '../../design/components/Button';
 import { EmptyState, ErrorState, LoadingState } from '../../design/components/States';
 import { errorMessage } from '../../lib/errors';
 import { useAutoReading } from '../ai/autoReadingContext';
+import { PracticeLevel } from './Practice';
 import { ReadingNotice } from './ReadingNotice';
 import { ShowMore } from './ShowMore';
 import { SkillChips } from './SkillChips';
@@ -98,9 +99,12 @@ function AlsoLearning({ skills }: { skills: Skill[] }) {
       <ul className={styles.list}>
         {skills.map((skill) => (
           <li key={skill.key} className={styles.row} data-learning>
-            <SkillLink skill={skill.key} className={styles.name}>
-              {skill.name}
-            </SkillLink>
+            <span className={styles.nameCell}>
+              <SkillLink skill={skill.key} className={styles.name}>
+                {skill.name}
+              </SkillLink>
+              <PracticeLevel practice={skill.practice} />
+            </span>
             <span>
               {skill.plan
                 ? (skill.plan.steps.find((step) => !step.done)?.title ?? 'À marquer acquise')

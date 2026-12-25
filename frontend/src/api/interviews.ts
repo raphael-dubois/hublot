@@ -44,6 +44,8 @@ function useInvalidateInterviews() {
     void queryClient.invalidateQueries({ queryKey: queryKeys.mockInterviews.all });
     void queryClient.invalidateQueries({ queryKey: queryKeys.dashboard });
     void queryClient.invalidateQueries({ queryKey: queryKeys.progress });
+    // Le suivi montre la dernière note des compétences travaillées.
+    void queryClient.invalidateQueries({ queryKey: queryKeys.skills });
     void queryClient.invalidateQueries({ queryKey: queryKeys.aiSettings });
   };
 }
