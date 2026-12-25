@@ -8,12 +8,14 @@
 pub mod ai;
 pub mod application;
 pub mod application_filter;
+pub mod application_message;
 pub mod assistant;
 pub mod certification;
 pub mod dashboard;
 pub mod enums;
 pub mod interview;
 pub mod note;
+pub mod offer_comparison;
 pub mod profile;
 pub mod saved_filter;
 pub mod serde_ext;

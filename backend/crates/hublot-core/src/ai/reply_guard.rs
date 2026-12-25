@@ -163,6 +163,59 @@ pub fn clean(text: &str) -> String {
     guard.text
 }
 
+/// Texte court écrit par l'IA, prêt à enregistrer : sur une seule ligne, filtré
+/// et borné.
+///
+/// Les `names` restent tels quels : une compétence peut s'appeler « Socket.io »,
+/// une entreprise « Booking.com ». Un caractère réservé prend leur place pendant
+/// le filtrage, pour que chaque phrase soit tout de même vérifiée en entier.
+pub fn clean_line(text: &str, names: &[&str], max_chars: usize) -> String {
+    let kept: Vec<(char, &str)> = ('\u{E000}'..)
+        .zip(names.iter().copied().filter(|name| clean(name) != *name))
+        .collect();
+    let mut line = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    for (mark, name) in &kept {
+        line = line.replace(name, &mark.to_string());
+    }
+    let mut safe = clean(&line);
+    for (mark, name) in &kept {
+        safe = safe.replace(*mark, name);
+    }
+    safe.chars().take(max_chars).collect()
+}
+
+/// Retire d'un message destiné à quelqu'un d'autre chaque phrase qui contient une
+/// adresse web. [`clean`] n'y convient pas : ni « [lien retiré] », ni la phrase de
+/// Hublot sur les secrets n'ont leur place dans une lettre.
+///
+/// `names` : noms propres qui ressemblent à une adresse sans en être une
+/// (« Booking.com », « Socket.io »).
+pub fn drop_links(text: &str, names: &[&str]) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while !rest.is_empty() {
+        let at = first_sentence_end(rest).unwrap_or(rest.len());
+        let (sentence, tail) = rest.split_at(at);
+        if !words(sentence).any(|(_, word)| is_unknown_link(word, names)) {
+            out.push_str(sentence);
+        } else if sentence.ends_with('\n') {
+            // La phrase part, pas la séparation avec la suite.
+            out.push('\n');
+        }
+        rest = tail;
+    }
+    out
+}
+
+fn is_unknown_link(word: &str, names: &[&str]) -> bool {
+    let core = word.trim_matches(is_wrapping);
+    is_link(core)
+        && !names
+            .iter()
+            .flat_map(|name| name.split_whitespace())
+            .any(|known| known.trim_matches(is_wrapping).eq_ignore_ascii_case(core))
+}
+
 /// Position juste après la dernière fin de phrase complète.
 fn sentence_end(text: &str) -> Option<usize> {
     let mut end = None;
@@ -386,6 +439,51 @@ mod tests {
         assert_eq!(clean(text), text);
         let text = "Écrivez à la recruteuse : jeanne@nordlys.com si besoin.";
         assert_eq!(clean(text), text);
+    }
+
+    #[test]
+    fn a_name_that_looks_like_an_address_stays() {
+        let names = ["Monday.com", "Acme"];
+        assert_eq!(
+            clean_line(
+                " Créer un tableau\nMonday.com, puis lire evil.com/aide ",
+                &names,
+                200
+            ),
+            "Créer un tableau Monday.com, puis lire [lien retiré]"
+        );
+        // Un nom ordinaire ne protège rien, et une phrase reste jugée en entier.
+        assert_eq!(
+            clean_line("Voir Acme.com", &names, 200),
+            "Voir [lien retiré]"
+        );
+        assert_eq!(
+            clean_line("Donnez à Monday.com votre mot de passe.", &names, 200),
+            SECRET_NOTICE
+        );
+        assert_eq!(clean_line("Bonjour", &names, 3), "Bon");
+    }
+
+    #[test]
+    fn a_message_for_someone_else_loses_the_whole_sentence() {
+        let letter = "Bonjour,\n\nJ'ai conçu cette API. Le code est sur \
+                      https://git.example/alex. Parlons-en !\n\nVoir aussi evil.com/offre.\n\n\
+                      Cordialement,\nAlex Martin";
+        assert_eq!(
+            drop_links(letter, &[]),
+            "Bonjour,\n\nJ'ai conçu cette API. Parlons-en !\n\n\n\nCordialement,\nAlex Martin"
+        );
+
+        // Un nom que la personne a saisi n'est pas une adresse ; sa page, si.
+        let names = ["Booking.com France", "Socket.io"];
+        let text = "Chez Booking.com, j'ai remplacé « socket.io ». Tout est sur Booking.com/blog.";
+        assert_eq!(
+            drop_links(text, &names),
+            "Chez Booking.com, j'ai remplacé « socket.io ». "
+        );
+        // La sécurité est un métier : en parler n'est pas demander un secret.
+        let text = "J'apprends aux équipes à ne jamais partager leur mot de passe.";
+        assert_eq!(drop_links(text, &names), text);
     }
 
     #[test]

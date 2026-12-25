@@ -3,6 +3,7 @@
 
 pub mod account;
 pub mod ai_settings;
+pub mod application_messages;
 pub mod applications;
 pub mod assistant;
 pub mod auth;
@@ -11,6 +12,7 @@ pub mod dashboard;
 pub mod linkedin;
 pub mod mock_interviews;
 pub mod notes;
+pub mod offer_comparison;
 pub mod offer_reading;
 pub mod profile;
 pub mod profile_import;
@@ -151,9 +153,11 @@ pub fn router(state: AppState) -> Router {
         .route("/api/stats/progress", get(stats::progress))
         // Fonctions du sprint P9 : chacune déclare ses routes dans son module.
         .merge(offer_reading::routes())
+        .merge(offer_comparison::routes())
         .merge(skills::routes())
         .merge(certifications::routes())
         .merge(saved_filters::routes())
+        .merge(application_messages::routes())
         .layer(DefaultBodyLimit::max(DEFAULT_BODY_LIMIT))
         .layer(RequestBodyLimitLayer::new(DEFAULT_BODY_LIMIT));
 

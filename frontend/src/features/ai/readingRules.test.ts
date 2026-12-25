@@ -24,23 +24,25 @@ beforeEach(() => localStorage.clear());
 afterEach(() => vi.useRealTimers());
 
 describe('nextOffer', () => {
-  it('starts with the offer on screen, then keeps the order of the list', () => {
+  it('starts with the offers on screen, then keeps the order of the list', () => {
     const offers = [offer('a'), offer('b'), offer('c')];
-    expect(nextOffer(offers, {}, undefined)?.id).toBe('a');
-    expect(nextOffer(offers, {}, 'c')?.id).toBe('c');
+    expect(nextOffer(offers, {}, [])?.id).toBe('a');
+    expect(nextOffer(offers, {}, ['c'])?.id).toBe('c');
+    // Deux annonces que l'on compare passent avant les autres.
+    expect(nextOffer(offers, {}, ['c', 'b'])?.id).toBe('b');
   });
 
   it('lets the others go first when an offer has failed', () => {
     const attempts = recordAttempt(offer('a'));
-    expect(nextOffer([offer('a'), offer('b')], attempts, undefined)?.id).toBe('b');
-    expect(nextOffer([offer('a')], attempts, undefined)?.id).toBe('a');
+    expect(nextOffer([offer('a'), offer('b')], attempts, [])?.id).toBe('b');
+    expect(nextOffer([offer('a')], attempts, [])?.id).toBe('a');
   });
 
   it('gives an offer two readings a day, even when it is on screen', () => {
     recordAttempt(offer('a'));
     const attempts = recordAttempt(offer('a'));
     expect(readable([offer('a')], attempts)).toEqual([]);
-    expect(nextOffer([offer('a')], attempts, 'a')).toBeUndefined();
+    expect(nextOffer([offer('a')], attempts, ['a'])).toBeUndefined();
   });
 });
 
