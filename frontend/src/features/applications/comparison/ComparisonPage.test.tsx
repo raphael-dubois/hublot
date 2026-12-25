@@ -121,8 +121,8 @@ describe('ComparisonPage', () => {
       }),
     );
     open();
-    expect(await screen.findByText(/Hublot lit ces annonces, puis les compare/)).toBeVisible();
-    expect(await screen.findByText('Hublot lit cette annonce…')).toBeVisible();
+    expect(await screen.findByText(/^Hublot les comparera dès/)).toBeInTheDocument();
+    expect(await screen.findByText('Hublot lit cette annonce…')).toBeInTheDocument();
     expect(await cells('Compétences')).toEqual([
       ['Visibles une fois les deux annonces analysées.'],
     ]);

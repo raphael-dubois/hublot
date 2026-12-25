@@ -75,6 +75,7 @@ export function ComparisonPage() {
   const queries = [first, second];
   const missing = queries.some(({ error }) => isApiError(error, 'NOT_FOUND'));
   const failure = queries.find(({ error }) => error && !isApiError(error, 'NOT_FOUND'));
+  const loading = queries.some(({ isLoading }) => isLoading);
   let invitation = 'Choisissez deux annonces : ce qui les sépare apparaîtra ici.';
   if (missing) invitation = 'Cette candidature est introuvable. Choisissez-en une autre.';
   else if (a || b) invitation = "Choisissez l'autre annonce : ce qui les sépare apparaîtra ici.";
@@ -109,15 +110,17 @@ export function ComparisonPage() {
 
         {a && b ? (
           <HublotOpinion key={`${a.id} ${b.id}`} first={a} second={b} />
-        ) : failure ? (
-          <ErrorState
-            message={errorMessage(failure.error)}
-            onRetry={() => void failure.refetch()}
-          />
-        ) : queries.some(({ isLoading }) => isLoading) ? (
-          <LoadingState label="Chargement des annonces…" />
         ) : (
-          <p role={missing ? 'alert' : undefined}>{invitation}</p>
+          <div className={styles.state}>
+            {failure && (
+              <ErrorState
+                message={errorMessage(failure.error)}
+                onRetry={() => void failure.refetch()}
+              />
+            )}
+            {!failure && loading && <LoadingState label="Chargement des annonces…" />}
+            {!failure && !loading && <p role={missing ? 'alert' : undefined}>{invitation}</p>}
+          </div>
         )}
       </div>
     </>

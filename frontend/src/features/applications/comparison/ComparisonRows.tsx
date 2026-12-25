@@ -27,7 +27,7 @@ export function ComparisonRows({ first, second }: { first: Application; second: 
 
   const scores = [first, second].map((offer) => offer.match_analysis?.score);
   if (scores[0] !== undefined && scores[0] === scores[1])
-    common.push({ label: 'Compatibilité', values: [<Score key="both" offer={first} />] });
+    common.push({ label: 'Compatibilité', values: [<ScoreLevel key="both" score={scores[0]} />] });
   else
     apart.push({
       label: 'Compatibilité',
@@ -101,11 +101,7 @@ const contractOf = ({ contract_type }: Application) =>
 const remoteOf = ({ remote_policy }: Application) =>
   remote_policy && remotePolicyLabels[remote_policy];
 
-const quiet = (text: string) => (
-  <span key={text} className={styles.quiet}>
-    {text}
-  </span>
-);
+const quiet = (content: ReactNode) => <span className={styles.quiet}>{content}</span>;
 const unknown = quiet('Non renseigné');
 const none = quiet('Aucune');
 const skillsLater = quiet('Visibles une fois les deux annonces analysées.');
@@ -115,8 +111,7 @@ function Score({ offer }: { offer: Application }) {
   const last = useLastAnalysis(offer.id);
   const { waiting } = useAutoReading();
   if (offer.match_analysis) return <ScoreLevel score={offer.match_analysis.score} size="lg" />;
-  if (last?.status === 'pending') return <AtWork>Hublot lit cette annonce…</AtWork>;
-  if (waiting.some(({ id }) => id === offer.id))
-    return <AtWork>Hublot la lira dans un instant.</AtWork>;
+  if (last?.status === 'pending') return quiet(<AtWork>Hublot lit cette annonce…</AtWork>);
+  if (waiting.some(({ id }) => id === offer.id)) return quiet('Hublot la lira dans un instant.');
   return quiet('Pas encore analysée');
 }

@@ -37,6 +37,8 @@ export function HublotOpinion({ first, second }: { first: Application; second: A
   const reading = automatic && waiting.some(({ id }) => id === first.id || id === second.id);
   const asked = last !== undefined && last.submittedAt >= openedAt;
   const alone = due && ready && automatic && !reading && !writing && !failed && !asked;
+  const comparing = writing || alone;
+  const later = due && reading && !writing;
 
   const askAlone = useEffectEvent(ask);
   useEffect(() => {
@@ -48,10 +50,6 @@ export function HublotOpinion({ first, second }: { first: Application; second: A
     // Le bouton cliqué laisse la place à « Hublot compare… » : le focus reste ici.
     title.current?.focus({ preventScroll: true });
   };
-
-  let progress = '';
-  if (writing || alone) progress = 'Hublot compare ces deux annonces…';
-  else if (due && reading) progress = 'Hublot lit ces annonces, puis les compare…';
 
   return (
     <section
@@ -83,8 +81,9 @@ export function HublotOpinion({ first, second }: { first: Application; second: A
         <ErrorState message={errorMessage(saved.error)} onRetry={() => void saved.refetch()} />
       )}
       {failed && <AiErrorNotice error={last.error} />}
-      {progress && <AtWork>{progress}</AtWork>}
-      {due && ready && !progress && (
+      {comparing && <AtWork>Hublot compare ces deux annonces…</AtWork>}
+      {later && <p className={styles.quiet}>Hublot les comparera dès qu'il les aura lues.</p>}
+      {due && ready && !comparing && !later && (
         <div className={styles.ask}>
           <p>
             {comparison
