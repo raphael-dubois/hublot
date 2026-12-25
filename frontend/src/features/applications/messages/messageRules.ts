@@ -11,6 +11,11 @@ import type {
 } from '../../../api/types';
 import { addDaysValue, daysFromToday, formatRelativeDay, parseDate } from '../../../lib/dates';
 
+/** Adresse de la section « Messages » d'une candidature. */
+export function messagesPath(applicationId: string): string {
+  return `/app/applications/${applicationId}?section=messages`;
+}
+
 /** Un remerciement arrive dans la semaine ; après, il surprend. */
 const THANK_YOU_DAYS = 7;
 /** Une relance écrite un peu en avance compte pour la date prévue. */

@@ -20,6 +20,12 @@ export function useMessages(applicationId: string) {
   });
 }
 
+/** Un message écrit ou supprimé change ce qu'il reste à faire aujourd'hui. */
+function useInvalidatePriorities() {
+  const queryClient = useQueryClient();
+  return () => void queryClient.invalidateQueries({ queryKey: queryKeys.priorities });
+}
+
 /** Change la liste gardée en cache, sans la relire. */
 function useEditList(applicationId: string) {
   const queryClient = useQueryClient();
@@ -53,11 +59,15 @@ const writeKey = (applicationId: string) => ['messages', 'write', applicationId]
 /** Fait écrire un message par l'IA. Les précédents restent. */
 export function useWriteMessage(applicationId: string) {
   const editList = useEditList(applicationId);
+  const invalidatePriorities = useInvalidatePriorities();
   return useMutation({
     mutationKey: writeKey(applicationId),
     mutationFn: (request: MessageRequest) =>
       api.post<ApplicationMessage>(`/applications/${applicationId}/messages`, request),
-    onSuccess: (message) => editList((items) => [message, ...items]),
+    onSuccess: (message) => {
+      editList((items) => [message, ...items]);
+      invalidatePriorities();
+    },
   });
 }
 
@@ -102,8 +112,12 @@ export function useUpdateMessage(applicationId: string) {
 
 export function useDeleteMessage(applicationId: string) {
   const editList = useEditList(applicationId);
+  const invalidatePriorities = useInvalidatePriorities();
   return useMutation({
     mutationFn: (id: string) => api.delete(`/messages/${id}`),
-    onSuccess: (_data, id) => editList((items) => items.filter((item) => item.id !== id)),
+    onSuccess: (_data, id) => {
+      editList((items) => items.filter((item) => item.id !== id));
+      invalidatePriorities();
+    },
   });
 }
