@@ -12,6 +12,7 @@
 //! - [`crypto`] : chiffrement AES-256-GCM des clés API personnelles ;
 //! - [`auth`] : hachage des mots de passe (Argon2id) et jetons de session ;
 //! - [`error`] : l'erreur métier unique et ses codes du contrat ;
+//! - [`excel`] : le fichier Excel à montrer à un conseiller ;
 //! - [`messages`] : les textes français affichés à l'utilisateur ;
 //! - [`registry`] : le catalogue des certifications et sa mise à jour ;
 //! - [`repo`] : l'accès à PostgreSQL, une fonction par requête ;
@@ -23,6 +24,7 @@ pub mod auth;
 pub mod crypto;
 pub mod domain;
 pub mod error;
+pub mod excel;
 pub mod interview;
 pub mod messages;
 pub mod registry;

@@ -1,6 +1,8 @@
 //! Suivi des compétences : table `tracked_skills`, et lecture de ce que le
 //! profil, les réalisations et les annonces en disent.
 
+use std::collections::HashMap;
+
 use sqlx::types::Json;
 use sqlx::{PgConnection, PgExecutor, PgPool};
 use uuid::Uuid;
@@ -25,7 +27,7 @@ macro_rules! open_applications {
 
 /// Suivi complet (`GET /api/skills`), les compétences les plus demandées d'abord.
 pub async fn overview(pool: &PgPool, user_id: Uuid) -> CoreResult<SkillsOverview> {
-    let items = build_skills(sources(pool, user_id).await?);
+    let items = build_skills(sources(pool, user_id, Stories::All).await?);
     let (offers_analyzed, offers_todo): (i64, i64) = sqlx::query_as(concat!(
         "SELECT count(*) FILTER (WHERE match_analysis IS NOT NULL AND NOT analysis_todo), \
          count(*) FILTER (WHERE analysis_todo) FROM applications WHERE ",
@@ -44,13 +46,27 @@ pub async fn overview(pool: &PgPool, user_id: Uuid) -> CoreResult<SkillsOverview
 
 /// Une compétence du suivi, sinon `404 NOT_FOUND`.
 pub async fn get(pool: &PgPool, user_id: Uuid, key: &str) -> CoreResult<Skill> {
-    build_skills(sources(pool, user_id).await?)
+    build_skills(sources(pool, user_id, Stories::All).await?)
         .into_iter()
         .find(|skill| skill.key == key)
         .ok_or(CoreError::NotFound)
 }
 
-async fn sources(pool: &PgPool, user_id: Uuid) -> CoreResult<SkillSources> {
+/// Suivi à montrer à quelqu'un d'autre (export Excel) : les réalisations tirées
+/// d'une note devenue privée n'y comptent pas.
+pub async fn list_to_share(pool: &PgPool, user_id: Uuid) -> CoreResult<Vec<Skill>> {
+    let sources = sources(pool, user_id, Stories::WithoutPrivateNotes).await?;
+    Ok(build_skills(sources))
+}
+
+/// Réalisations lues pour établir un suivi.
+#[derive(PartialEq)]
+enum Stories {
+    All,
+    WithoutPrivateNotes,
+}
+
+async fn sources(pool: &PgPool, user_id: Uuid, stories: Stories) -> CoreResult<SkillSources> {
     let profile: Option<Vec<String>> =
         sqlx::query_scalar("SELECT skills FROM profiles WHERE user_id = $1")
             .bind(user_id)
@@ -58,9 +74,12 @@ async fn sources(pool: &PgPool, user_id: Uuid) -> CoreResult<SkillSources> {
             .await?;
     let stories = sqlx::query_scalar(
         "SELECT skills FROM career_stories WHERE user_id = $1 AND skills <> '{}' \
+         AND ($2 OR NOT EXISTS (SELECT 1 FROM notes \
+         WHERE notes.id = career_stories.source_note_id AND notes.is_private)) \
          ORDER BY updated_at DESC, id",
     )
     .bind(user_id)
+    .bind(stories == Stories::All)
     .fetch_all(pool)
     .await?;
     let offers: Vec<Json<Vec<OfferSkill>>> = sqlx::query_scalar(concat!(
@@ -110,6 +129,24 @@ pub async fn offers_asking(
     .bind(limit)
     .fetch_all(pool)
     .await?)
+}
+
+/// Entreprises dont l'annonce demande chaque compétence, par clé et par ordre
+/// alphabétique (candidatures en cours).
+pub async fn companies_asking(
+    pool: &PgPool,
+    user_id: Uuid,
+) -> CoreResult<HashMap<String, Vec<String>>> {
+    let companies: Vec<(String, Vec<String>)> = sqlx::query_as(concat!(
+        "SELECT skill, array_agg(DISTINCT company) FROM applications, \
+         jsonb_object_keys(offer_skills) AS skill WHERE ",
+        open_applications!(),
+        " GROUP BY skill"
+    ))
+    .bind(user_id)
+    .fetch_all(pool)
+    .await?;
+    Ok(companies.into_iter().collect())
 }
 
 /// Compétences dont la personne a choisi le statut (aussi pour l'export RGPD).
