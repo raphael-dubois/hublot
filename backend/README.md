@@ -166,6 +166,7 @@ backend/
     │       ├── repo/         accès PostgreSQL, une fonction par requête
     │       ├── ai/           trait AiProvider, Gemini, mode démo, contexte, prompts
     │       ├── interview/    limites, personnages, notation et déroulé des simulations
+    │       ├── excel/        fichier Excel à montrer à un conseiller
     │       ├── account.rs    export RGPD des données
     │       ├── auth.rs       Argon2id et jetons de session
     │       ├── crypto.rs     chiffrement AES-256-GCM des clés API
@@ -176,7 +177,7 @@ backend/
         │   ├── main.rs       démarrage (config → base → migrations → serveur)
         │   ├── config.rs     lecture et validation des variables d'environnement
         │   ├── error.rs      CoreError → statut HTTP + JSON du contrat
-        │   ├── gate.rs       file d'attente devant Argon2, l'export du compte et la lecture d'un CV
+        │   ├── gate.rs       file d'attente devant Argon2, les exports et la lecture d'un CV
         │   ├── upload.rs     lecture d'un fichier envoyé (réponse orale, CV)
         │   ├── state.rs      état partagé (pool, configuration, service IA)
         │   ├── extract.rs    extracteurs : session, JSON validé, paramètres, identifiant
@@ -240,6 +241,7 @@ Les énumérations du contrat sont stockées en `text` avec une contrainte `CHEC
 | `tests/real_interviews.rs` | CRUD, entreprise recopiée depuis la candidature, validation, isolation, entretiens à venir |
 | `tests/mock_interviews.rs` | parcours complet (réponse texte, réponse audio WAV générée dans le test, fin, score 0–100), `415`, `413` (y compris sur un vrai port TCP : l'envoi trop lourd est lu jusqu'au bout avant la réponse), `409`, index faux, abandon, tour visé, isolation, relance, voix WAV en base64 ou `null` |
 | `tests/targeted_practice.rs` | simulation ciblée : questions qui nomment la compétence, note de chacune, résumé dans le suivi, validations, isolation, `409` sans clé, compétence oubliée par l'IA, export, et reprise d'une base remplie avant la migration |
+| `tests/excel.rs` | fichier Excel relu avec un autre outil : contenu des cinq feuilles, vraies dates et liens intacts, rien d'une note privée ni de ce qui est écarté, compte vide, isolation, `401`, `429` |
 | `tests/progress.rs` | progression vide, puis scores, moyennes par critère et tendance |
 | `tests/account.rs` | changement de mot de passe (ancien exigé, autres sessions fermées), export complet sans secret, suppression confirmée de toutes les données |
 | `tests/linkedin.rs` | routes désactivées sans configuration, redirection avec `state` et `nonce`, création puis reconnexion, `state`/`nonce` invalides, annulation, adresse déjà utilisée jamais rattachée à la connexion, mode `link`, déliaison |

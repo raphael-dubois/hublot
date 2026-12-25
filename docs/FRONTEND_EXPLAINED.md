@@ -114,7 +114,7 @@ frontend/
 | `applications/` | kanban, liste, filtres dans l'adresse (`filters.ts`, `FilterPanel.tsx`) et filtres enregistrés, formulaire en panneau latéral, annonce collée (`OfferReader`, `useAutoFill`), doublons (`SimilarApplications`), détail, analyse IA, comparaison de deux annonces (`comparison/`), messages à envoyer (`messages/`, [guide des conseils](ADVICE_EXPLAINED.md)) |
 | `journal/` | journal de bord, éditeur, note privée, extraction STAR |
 | `memory/` | mémoire de carrière (cartes STAR) |
-| `skills/` | suivi des compétences et certifications ([guide des conseils](ADVICE_EXPLAINED.md)) |
+| `skills/` | suivi des compétences, certifications et export Excel ([guide des conseils](ADVICE_EXPLAINED.md)) |
 | `interviews/` | préparation, salle d'entretien (`room/`), audio (`audio/`), résultats, progression, entretiens réels, compétences à travailler (`FocusSkills`) et leur note (`SkillScores`) ([guide des conseils](ADVICE_EXPLAINED.md)) |
 | `ai/` | clé Gemini (partagée par l'onboarding et les paramètres), lecture automatique des annonces et son réglage |
 | `settings/` | paramètres : profil, IA, compte, données |
@@ -237,6 +237,7 @@ Points clés :
   - simulation écrite jusqu'aux résultats ;
   - réponse orale enregistrée avec le micro factice de Chromium ;
   - LinkedIn simulé, mot de passe, export et suppression du compte ;
+  - export Excel, depuis les compétences et depuis les paramètres ;
   - le Studio : une orbe animée bouge, s'arrête hors écran, et reste immobile avec le mouvement réduit ;
   - le mouvement de Hublot (`assistant-motion.spec.ts`) : la fenêtre naît de l'orbe en découpe ronde, sans fondu, et y rentre avec le focus ; l'orbe ne cache jamais la fin du tableau de bord à 1280 et 390 px ; rien ne bouge avec le mouvement réduit ; le Studio mène un faux échange et montre chaque micro-interaction (`studio-motion.spec.ts`).
   - la salle d'entretien suit l'orbe du recruteur (`data-state` : repos, écoute, réflexion, terminé ; immobile en mouvement réduit), et l'entretien simulé du Studio enchaîne ses étapes, se met en pause et change de recruteur.
@@ -252,6 +253,7 @@ Points clés :
   - entretien écrit jusqu'au bilan, réponse orale acceptée en WAV, reprise et suppression, entretien réel modifié ;
   - profil (règles de l'API vérifiées avant l'envoi), nom, mot de passe, export, suppression du compte, tableau de bord ;
   - compétences : une annonce lue sans clic, un plan coché jusqu'au profil, et rien d'envoyé une fois l'automatisme coupé ;
+  - export Excel : le fichier reçu est un vrai classeur de cinq feuilles ;
   - LinkedIn : départ vers LinkedIn, connexion annulée et demande expirée, avec les vrais codes du backend.
 
   Chaque test échoue si l'API a renvoyé une erreur 5xx, même masquée par l'interface. Avec `E2E_BASE_URL`, la suite vise une instance déjà lancée, par exemple la pile Docker derrière nginx, au lieu de démarrer l'API et Vite. La CI la lance à chaque PR (`.github/workflows/integration.yml`).

@@ -4,7 +4,7 @@
  */
 import { useMutation, useMutationState, useQuery, useQueryClient } from '@tanstack/react-query';
 import { OPEN_STATUSES } from '../lib/enums';
-import { api } from './client';
+import { api, download } from './client';
 import { queryKeys } from './keys';
 import type {
   Application,
@@ -20,6 +20,13 @@ export function useSkills() {
   return useQuery({
     queryKey: queryKeys.skills,
     queryFn: ({ signal }) => api.get<SkillsOverview>('/skills', { signal }),
+  });
+}
+
+/** Fichier Excel des compétences et des candidatures, à montrer à un conseiller. */
+export function useExportSkills() {
+  return useMutation({
+    mutationFn: () => download('/skills/export', 'hublot-competences.xlsx'),
   });
 }
 

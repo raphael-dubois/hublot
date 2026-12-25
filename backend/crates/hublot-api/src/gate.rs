@@ -15,7 +15,9 @@ use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 /// Calculs Argon2 menés en même temps. Deux suffisent à connecter une salle de
 /// classe en quelques secondes, et laissent des cœurs libres au Raspberry Pi.
 pub const PASSWORD_PLACES: usize = 2;
-/// Exports de compte préparés en même temps.
+/// Exports préparés en même temps, en JSON ou en Excel. Un compte plein de
+/// candidatures presque vides, le pire cas, occupe 95 Mo le temps d'un fichier
+/// Excel ; un gros compte ordinaire, une vingtaine.
 pub const EXPORT_PLACES: usize = 2;
 /// CV lus en même temps par Gemini. Un CV de 5 Mo en occupe environ 20 pendant
 /// l'appel (le fichier, sa copie en base64, la requête) : huit restent sous
@@ -51,25 +53,33 @@ impl Gate {
         }
     }
 
-    /// Exécute un calcul long hors de la boucle asynchrone, quand une place se
-    /// libère.
-    ///
-    /// La place part **avec** le calcul : `spawn_blocking` va toujours jusqu'au
-    /// bout, même si la personne ferme la connexion entre-temps. La garder dans
-    /// la requête permettrait de dépasser la limite en coupant les connexions.
+    /// Exécute un calcul long quand une place se libère ([`run_in_place`]).
     pub async fn run_blocking<T, F>(&self, task: F) -> CoreResult<T>
     where
         T: Send + 'static,
         F: FnOnce() -> CoreResult<T> + Send + 'static,
     {
-        let place = self.enter().await?;
-        tokio::task::spawn_blocking(move || {
-            let _place = place;
-            task()
-        })
-        .await
-        .map_err(|err| CoreError::Internal(format!("blocking task failed: {err}")))?
+        run_in_place(self.enter().await?, task).await
     }
+}
+
+/// Exécute un calcul long hors de la boucle asynchrone, dans une place déjà
+/// obtenue.
+///
+/// La place part **avec** le calcul : `spawn_blocking` va toujours jusqu'au
+/// bout, même si la personne ferme la connexion entre-temps. La garder dans
+/// la requête permettrait de dépasser la limite en coupant les connexions.
+pub async fn run_in_place<T, F>(place: OwnedSemaphorePermit, task: F) -> CoreResult<T>
+where
+    T: Send + 'static,
+    F: FnOnce() -> CoreResult<T> + Send + 'static,
+{
+    tokio::task::spawn_blocking(move || {
+        let _place = place;
+        task()
+    })
+    .await
+    .map_err(|err| CoreError::Internal(format!("blocking task failed: {err}")))?
 }
 
 #[cfg(test)]
