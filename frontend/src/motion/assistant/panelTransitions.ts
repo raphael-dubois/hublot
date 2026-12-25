@@ -9,8 +9,9 @@
  *   la première image, et l'orbe glisse du bouton jusqu'à l'en-tête ;
  * - `trace` (« Tracé ») : le trait part du bouton et dessine le contour du
  *   panneau, qui se remplit ensuite (idée retenue d'une étude vidéo) ;
- * - `horizon` (« Horizon ») : une ligne d'horizon se trace, puis s'ouvre en
- *   panneau, vers le haut et vers le bas ;
+ * - `horizon` (« Horizon », celle de l'application) : une ligne d'horizon se
+ *   trace à la hauteur du bouton, puis s'ouvre en panneau, vers le haut et
+ *   vers le bas : la surface est opaque dès la première image ;
  * - `tide` (« Marée ») : le panneau monte doucement en apparaissant.
  *
  * La fermeture rejoue l'ouverture à l'envers. Mouvement réduit : rien ne
@@ -238,6 +239,11 @@ export async function playPanelTransition(
   }
 
   if (variant === 'horizon') {
+    // La ligne passe par le bouton ; sans lui, par le milieu du panneau.
+    const middle = targets.launcher ? centerIn(targets.launcher, frame).y : frame.height / 2;
+    const y = Math.min(Math.max(middle, 1), Math.max(1, frame.height - 1));
+    const closed = `inset(${y - 1}px 0px ${frame.height - y - 1}px 0px round 1px)`;
+    if (targets.horizon) targets.horizon.style.top = `${y}px`;
     animations.push(
       run(
         targets.horizon,
@@ -254,9 +260,9 @@ export async function playPanelTransition(
       run(
         panel,
         [
-          { clipPath: 'inset(calc(50% - 1px) 0 calc(50% - 1px) 0 round 1px)' },
-          { clipPath: 'inset(calc(50% - 1px) 0 calc(50% - 1px) 0 round 1px)', offset: 0.3 },
-          { clipPath: `inset(0 0 0 0 round ${radius}px)` },
+          { clipPath: closed },
+          { clipPath: closed, offset: 0.3 },
+          { clipPath: `inset(0px 0px 0px 0px round ${radius}px)` },
         ],
         { duration },
         closing,

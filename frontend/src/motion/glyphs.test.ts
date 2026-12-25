@@ -1,15 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import {
-  ERROR_GLYPHS,
-  QUILL_GLYPH,
-  TYPING_GLYPHS,
-  getErrorGlyph,
-  getTypingGlyph,
-  glyphPath,
-} from './glyphs';
+import { ERROR_GLYPHS, TYPING_GLYPHS, getTypingGlyph, glyphPath } from './glyphs';
 import { STROKE_POINTS } from './stroke';
 
-const ALL = [...TYPING_GLYPHS, ...ERROR_GLYPHS, QUILL_GLYPH];
+const ALL = [...TYPING_GLYPHS, ...ERROR_GLYPHS];
 
 describe('glyphs', () => {
   it.each(ALL.map((glyph) => [glyph.id, glyph] as const))(
@@ -47,8 +40,7 @@ describe('glyphs', () => {
     }
   });
 
-  it('falls back on the default glyphs', () => {
+  it('falls back on the default glyph', () => {
     expect(getTypingGlyph('nope').id).toBe('writing');
-    expect(getErrorGlyph('nope').id).toBe('hesitate');
   });
 });

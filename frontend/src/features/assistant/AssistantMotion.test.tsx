@@ -1,6 +1,6 @@
 /**
- * Le mouvement de Hublot : orbe de la conversation et sa pastille, mots qui
- * arrivent avec un trait au bout, accueil animé une fois par ouverture,
+ * Le mouvement de Hublot : orbe de la conversation, mots qui arrivent avec
+ * une petite aube au bout, accueil animé une fois par ouverture,
  * signal « réponse prête » sur l'orbe repliée.
  */
 import { render, screen } from '@testing-library/react';
@@ -76,7 +76,7 @@ describe('the motion of Hublot', () => {
     expect(screen.getByRole('button', { name: 'Ouvrir Hublot, qui répond' })).toBeInTheDocument();
     rerender(<Harness initial="launcher" phase="done" />);
     const orb = screen.getByRole('button', { name: 'Ouvrir Hublot, sa réponse est prête' });
-    expect(orb).toHaveAttribute('data-ready', 'dot');
+    expect(orb).toHaveAttribute('data-ready', 'light');
 
     await user.click(orb);
     await user.click(screen.getByRole('button', { name: 'Fermer Hublot' }));
@@ -94,21 +94,23 @@ describe('the motion of Hublot', () => {
     expect(screen.getByRole('textbox', { name: 'Écrire à Hublot' })).toHaveFocus();
   });
 
-  it('thinks out loud with a pill under the conversation orb', () => {
+  it('thinks out loud next to the conversation orb', () => {
     const { rerender, container } = render(<LiveOrb state="thinking" />);
+    expect(screen.getByText('Hublot réfléchit…')).toBeInTheDocument();
+    rerender(<LiveOrb state="thinking" label="pill" />);
     expect(screen.getByText('Hublot réfléchit')).toBeInTheDocument();
     rerender(<LiveOrb state="thinking" label="writing" />);
     expect(container.querySelector('svg[data-glyph="writing"]')).not.toBeNull();
     rerender(<LiveOrb state="done" />);
-    expect(screen.queryByText('Hublot réfléchit')).toBeNull();
+    expect(screen.queryByText(/Hublot réfléchit/)).toBeNull();
   });
 
-  it('writes the answer word by word with a stroke at its end, then settles', () => {
+  it('writes the answer word by word with a small dawn at its end, then settles', () => {
     const { container, rerender } = render(
       <AnswerText text={'Relancez - vite.\n\n- Atelier Nord'} streaming />,
     );
     expect(container.querySelectorAll('span[class*="word"]').length).toBeGreaterThan(2);
-    expect(container.querySelector('li svg[data-glyph="quill"]')).not.toBeNull();
+    expect(container.querySelector('li svg[data-state="speaking"]')).not.toBeNull();
     rerender(<AnswerText text={'Relancez - vite.\n\n- Atelier Nord'} />);
     expect(container.querySelector('svg')).toBeNull();
     expect(container.querySelectorAll('span[class*="word"]')).toHaveLength(0);

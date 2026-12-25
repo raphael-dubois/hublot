@@ -1,6 +1,6 @@
 /**
  * Le mouvement de Hublot, l'assistant, dans un vrai navigateur : la fenêtre
- * naît de l'orbe (opaque, jamais en fondu) et y rentre, l'orbe repliée ne
+ * s'ouvre à l'horizon de l'orbe (opaque, jamais en fondu) et s'y referme, l'orbe repliée ne
  * cache jamais la fin d'une page, et rien ne bouge avec le mouvement réduit.
  */
 import { type Locator, type Page, expect, test } from '@playwright/test';
@@ -40,19 +40,21 @@ async function overlaps(a: Locator, b: Locator): Promise<boolean> {
 test.describe('on a laptop', () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
-  test('the window is born from the orb, opaque, and goes back into it', async ({ page }) => {
+  test('the window opens from the horizon of the orb, opaque, and closes back', async ({
+    page,
+  }) => {
     await loginAsDemo(page);
     await page.getByRole('button', { name: "Ouvrir Hublot, l'assistant" }).click();
     const dialog = page.getByRole('dialog', { name: 'Hublot' });
 
-    // Une découpe ronde qui grandit depuis l'orbe, jamais un fondu de la surface.
+    // Une ligne à la hauteur de l'orbe qui s'ouvre, jamais un fondu de la surface.
     const opening = await animationsOf(dialog);
-    expect(opening.some(({ clip }) => clip[0]?.startsWith('circle(32px'))).toBe(true);
+    expect(opening.some(({ clip }) => clip[0]?.startsWith('inset('))).toBe(true);
     expect(opening.every(({ opacity }) => opacity === 1)).toBe(true);
     await expect(dialog).toHaveCSS('opacity', '1');
     await expect(page.getByRole('textbox', { name: 'Écrire à Hublot' })).toBeFocused();
 
-    // L'accueil s'anime : l'orbe salue, puis les questions arrivent.
+    // L'accueil s'anime : l'orbe se dessine, puis les questions arrivent.
     await expect(dialog.getByRole('button', { name: /Par quoi commencer/ })).toBeVisible();
 
     await page.keyboard.press('Escape');
@@ -69,7 +71,7 @@ test.describe('on a laptop', () => {
     expect(await overlaps(orb, link)).toBe(false);
   });
 
-  test('a question shows the conversation orb, its pill, then the answer', async ({ page }) => {
+  test('a question shows the conversation orb, then the answer', async ({ page }) => {
     await loginAsDemo(page);
     await page.getByRole('button', { name: "Ouvrir Hublot, l'assistant" }).click();
     const dialog = page.getByRole('dialog', { name: 'Hublot' });

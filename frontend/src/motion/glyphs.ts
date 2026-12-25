@@ -1,8 +1,8 @@
 /**
- * Les « glyphes » : de petits traits animés, cousins de celui de l'orbe, pour
- * les endroits où une orbe entière serait trop : l'indicateur de réflexion de
- * l'assistant (le trait écrit au lieu de trois points), le curseur du texte
- * qui arrive, l'erreur sans brutalité (le trait hésite puis retombe).
+ * Les « glyphes » : de petits traits animés, montrés dans le Studio comme
+ * d'autres façons d'attendre (le trait écrit au lieu de trois points) ou de
+ * dire une erreur (le trait hésite puis retombe). L'application emploie
+ * L'Aube pour ces deux moments (DESIGN.md, section 7).
  *
  * Chaque glyphe est une fonction pure du temps (secondes) qui rend un trait de
  * `STROKE_POINTS` points et sa portion visible. Le composant `StrokeGlyph` ne
@@ -67,8 +67,7 @@ const WRITING_CYCLE = 2.6;
 
 /**
  * « Écriture » : comme une plume, le trait écrit trois boucles cursives de
- * gauche à droite, puis s'efface par le début et recommence. C'est l'image la
- * plus proche du compagnon de Duet quand il réfléchit.
+ * gauche à droite, puis s'efface par le début et recommence.
  */
 export function writingGlyph(t: number): GlyphPose {
   const p = (((t % WRITING_CYCLE) + WRITING_CYCLE) % WRITING_CYCLE) / WRITING_CYCLE;
@@ -88,7 +87,7 @@ export function writingGlyph(t: number): GlyphPose {
   };
 }
 
-/** « Défilé » : les boucles cursives défilent sans fin, comme l'orbe qui réfléchit. */
+/** « Défilé » : les boucles cursives défilent sans fin. */
 export function scrollingLoopsGlyph(t: number): GlyphPose {
   return {
     stroke: loopsStroke({
@@ -195,34 +194,6 @@ export function getTypingGlyph(id: string): GlyphDefinition {
 }
 
 /* ------------------------------------------------------------------ */
-/* Curseur du texte qui arrive                                         */
-/* ------------------------------------------------------------------ */
-
-/** Un trait court qui ondule au bout du texte en cours d'écriture, comme une plume. */
-export function quillGlyph(t: number): GlyphPose {
-  return {
-    stroke: waveStroke({
-      halfWidth: 9,
-      amplitude: 2.2,
-      cycles: 1,
-      phase: t * 7,
-      edge: 0.5,
-    }),
-    reveal: FULL,
-  };
-}
-
-export const QUILL_GLYPH: GlyphDefinition = {
-  id: 'quill',
-  label: 'Plume',
-  pose: quillGlyph,
-  viewBox: '-12 -6 24 12',
-  aspect: 2,
-  strokeWidth: 2.6,
-  still: 0.2,
-};
-
-/* ------------------------------------------------------------------ */
 /* L'erreur sans brutalité                                             */
 /* ------------------------------------------------------------------ */
 
@@ -309,8 +280,3 @@ export const ERROR_GLYPHS: readonly GlyphDefinition[] = [
     still: 1.3,
   },
 ];
-
-/** L'erreur `id`, ou « Hésitation » si elle est inconnue. */
-export function getErrorGlyph(id: string): GlyphDefinition {
-  return ERROR_GLYPHS.find((glyph) => glyph.id === id) ?? (ERROR_GLYPHS[0] as GlyphDefinition);
-}

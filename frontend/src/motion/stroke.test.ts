@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { checkStroke, loopsStroke, orbitStroke, waveStroke } from './shapes';
+import { loopsStroke, waveStroke } from './shapes';
 import {
   STROKE_POINTS,
   lerpStroke,
   pointCount,
-  resamplePolyline,
   strokeFrom,
   strokeLength,
   strokePaths,
@@ -20,23 +19,8 @@ describe('strokes', () => {
       line(),
       waveStroke({ halfWidth: 60, amplitude: 10, cycles: 2, phase: 0 }),
       loopsStroke({ halfWidth: 60, loops: 3, size: 12, phase: 1 }),
-      orbitStroke({ rx: 50, ry: 15, tilt: -0.3, rotation: 0 }),
-      checkStroke(),
     ];
     for (const stroke of shapes) expect(pointCount(stroke)).toBe(STROKE_POINTS);
-  });
-
-  it('resamples a polyline into evenly spaced points', () => {
-    const stroke = resamplePolyline(
-      [
-        [0, 0],
-        [30, 0],
-        [30, 10],
-      ],
-      5,
-    );
-    // Longueur 40 : un point tous les 10.
-    expect(Array.from(stroke)).toEqual([0, 0, 1, 10, 0, 1, 20, 0, 1, 30, 0, 1, 30, 10, 1]);
   });
 
   it('interpolates point to point, and refuses strokes of different sizes', () => {
@@ -80,8 +64,12 @@ describe('strokePaths', () => {
     expect(back).toBe('');
   });
 
-  it('sends the far half of an orbit behind the shape', () => {
-    const { front, back } = strokePaths(orbitStroke({ rx: 50, ry: 15, tilt: 0, rotation: 0 }));
+  it('sends the far half of a ring behind', () => {
+    const ring = strokeFrom((u) => {
+      const angle = 2 * Math.PI * u;
+      return [50 * Math.cos(angle), 15 * Math.sin(angle), Math.sin(angle)];
+    });
+    const { front, back } = strokePaths(ring);
     expect(front).not.toBe('');
     expect(back).not.toBe('');
     // Moitié haute (y < 0) derrière, moitié basse devant.

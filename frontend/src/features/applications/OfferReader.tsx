@@ -141,7 +141,7 @@ export function OfferReader({
       </Field>
       {reading.isError && <AiErrorNotice error={reading.error} onRetry={() => read(text)} />}
       <div className={styles.status}>
-        <Orb state={state} tone="day" size={64} className={styles.orb} />
+        <Orb state={state} tone="day" size={64} fit="tight" className={styles.orb} />
         <p id={statusId} role="status" className={styles.voice}>
           {sentence}
         </p>

@@ -53,6 +53,9 @@
   --night-line: #26465b;
   --night-text: #e8f0f2;
   --night-muted: #9db4c0;
+  /* Le trait de l'orbe la nuit, et le rouge Bâbord vu de nuit. */
+  --night-sea: #a9dcef;
+  --night-port: #ff8a7a;
 
   /* Typographie */
   --font-voice: 'Spectral', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;

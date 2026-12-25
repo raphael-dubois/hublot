@@ -1,8 +1,8 @@
 /**
  * L'accueil de Hublot, avant le premier message. Une fois par ouverture
  * (`animate`), c'est la seule séquence orchestrée du panneau (DESIGN.md,
- * section 7) : l'orbe gonfle, trace son trait et fait un petit signe, puis
- * la salutation apparaît, puis les questions pour commencer, une à une.
+ * section 7) : la lumière dessine le cadre, le soleil sort de l'eau, puis la
+ * salutation apparaît, puis les questions pour commencer, une à une.
  * Sinon (colonne déjà ouverte au chargement, mouvement réduit), tout est là.
  *
  * Variantes (Studio) : `orb` (salut de l'orbe, celle de l'application),
@@ -38,8 +38,13 @@ export function AssistantWelcome({
         </span>
       ) : (
         <span className={styles.welcomeOrb} data-panel-orb="">
-          {/* « Bonjour » trace le trait et salue à son apparition ; « Onde » est au repos. */}
-          <Orb state="idle" variant={moving ? 'hello' : 'wave'} tone="day" size={64} />
+          <Orb
+            state="idle"
+            variant={moving ? 'hello' : 'hublot'}
+            tone="day"
+            size={72}
+            fit="tight"
+          />
         </span>
       )}
       <p className={styles.greeting}>{firstName ? `Bonjour ${firstName}.` : 'Bonjour.'}</p>

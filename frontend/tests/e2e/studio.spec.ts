@@ -5,14 +5,14 @@
  */
 import { type Locator, type Page, expect, test } from '@playwright/test';
 
-/** Le trait devant la forme (second chemin `stroke` de l'orbe). */
-function frontStroke(orb: Locator): Locator {
-  return orb.locator('path[class*="stroke"]:not([class*="Inside"])').nth(1);
+/** Le soleil de l'orbe : il monte et descend un peu, même au repos. */
+function sun(orb: Locator): Locator {
+  return orb.locator('path[data-part="sun"]');
 }
 
-async function strokeAfter(page: Page, orb: Locator, ms: number): Promise<string | null> {
+async function sunAfter(page: Page, orb: Locator, ms: number): Promise<string | null> {
   await page.waitForTimeout(ms);
-  return frontStroke(orb).getAttribute('d');
+  return sun(orb).getAttribute('d');
 }
 
 test('the Studio shows the logo, the orb and the reserved sections', async ({ page }) => {
@@ -30,15 +30,15 @@ test('a live orb moves, and pauses once off screen', async ({ page }) => {
   await page.goto('/studio#orb');
   const stage = page.locator('[class*="_stage_"] svg');
   await expect(stage).toHaveAttribute('data-motion', 'live');
-  const first = await frontStroke(stage).getAttribute('d');
-  expect(await strokeAfter(page, stage, 400)).not.toBe(first);
+  const first = await sun(stage).getAttribute('d');
+  expect(await sunAfter(page, stage, 400)).not.toBe(first);
 
   // Une orbe de la dernière rangée, hors écran en haut de page, ne calcule rien.
   await page.goto('/studio');
   const offscreen = page.locator('ul[aria-label="Petites tailles"] svg').last();
   await expect(offscreen).toHaveAttribute('data-motion', 'live');
-  const still = await strokeAfter(page, offscreen, 200);
-  expect(await strokeAfter(page, offscreen, 400)).toBe(still);
+  const still = await sunAfter(page, offscreen, 200);
+  expect(await sunAfter(page, offscreen, 400)).toBe(still);
 });
 
 test('nothing moves with reduced motion', async ({ page }) => {
@@ -46,7 +46,7 @@ test('nothing moves with reduced motion', async ({ page }) => {
   await page.goto('/studio?state=speaking&voice=1#orb');
   const stage = page.locator('[class*="_stage_"] svg');
   await expect(stage).toHaveAttribute('data-motion', 'still');
-  const first = await frontStroke(stage).getAttribute('d');
+  const first = await sun(stage).getAttribute('d');
   expect(first).toMatch(/^M/);
-  expect(await strokeAfter(page, stage, 400)).toBe(first);
+  expect(await sunAfter(page, stage, 400)).toBe(first);
 });

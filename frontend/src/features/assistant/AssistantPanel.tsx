@@ -7,7 +7,7 @@
  * d'`Assistant`) : le Studio le montre dans chaque état avec un faux échange.
  * Le mouvement suit `motion` (`APP_MOTION` par défaut) : orbe de 56 px dans
  * la conversation, accueil animé une fois par ouverture, mots en fondu avec
- * un trait au bout pendant le flux.
+ * une petite aube au bout pendant le flux.
  */
 import {
   Fragment,
@@ -119,13 +119,7 @@ export function AssistantPanel({
           data-hidden={welcoming || undefined}
           {...(welcoming ? {} : { 'data-panel-orb': '' })}
         >
-          <Orb
-            state={chat.orbState}
-            getLevel={chat.getLevel}
-            tone="day"
-            size={40}
-            backdrop={false}
-          />
+          <Orb state={chat.orbState} getLevel={chat.getLevel} tone="day" size={40} fit="tight" />
         </span>
         <h2 id={titleId} className={styles.title} data-panel-content="">
           Hublot

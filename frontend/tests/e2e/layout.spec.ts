@@ -37,3 +37,17 @@ test('the assistant opens on its whole greeting', async ({ page }) => {
     page.getByRole('list', { name: 'Questions pour commencer' }).getByRole('button').last(),
   ).toBeInViewport({ ratio: 0.99 });
 });
+
+test('the water of the orb extends the horizon of a new application', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openPage(page, '/app/applications?new=1');
+  const drawer = page.getByRole('dialog', { name: 'Nouvelle candidature' });
+  await expect(drawer.getByText("Collez l'annonce, Hublot remplit la suite.")).toBeVisible();
+  const gap = await drawer.locator('svg [data-part="water-0"]').evaluate((water) => {
+    const { top, height } = water.getBoundingClientRect();
+    // L'horizon est la bordure basse, de 2 px, de la bande où l'on colle l'annonce.
+    const band = water.closest('svg')?.parentElement?.parentElement;
+    return top + height / 2 - ((band?.getBoundingClientRect().bottom ?? 0) - 1);
+  });
+  expect(Math.abs(gap)).toBeLessThan(1);
+});
