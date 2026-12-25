@@ -51,6 +51,24 @@ beforeEach(async () => {
 });
 
 describe('Coller une annonce', () => {
+  it('does not take the cursor from someone already typing', async () => {
+    // Les réglages de l'IA arrivent en retard, au milieu d'un mot.
+    let answer = () => {};
+    const late = new Promise<void>((resolve) => (answer = resolve));
+    server.use(
+      http.get('/api/ai/settings', async () => {
+        await late;
+      }),
+    );
+    const { user } = renderWithProviders(<ApplicationForm onCancel={vi.fn()} onSaved={vi.fn()} />);
+    await user.type(company(), 'Atelier');
+    answer();
+    await screen.findByText(INVITATION);
+    expect(company()).toHaveFocus();
+    await user.keyboard(' Nacre');
+    expect(company()).toHaveValue('Atelier Nacre');
+  });
+
   it('fills the empty fields, keeps what the person typed, and saves the text', async () => {
     const { user, paste, onSaved } = await openForm();
     await user.type(screen.getByLabelText('Lieu'), 'Rezé');
