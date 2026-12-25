@@ -117,8 +117,8 @@ impl SearchReview {
             groups.sort_by_key(|g| (g.key == NONE, Reverse(g.rate), Reverse(g.sent), g.key));
         }
         // La compatibilité garde son ordre naturel.
-        by_score.sort_by_key(|g| ["high", "medium", "low"].iter().position(|k| *k == g.key));
-        by_score.sort_by_key(|g| g.key == NONE);
+        let levels = ["high", "medium", "low", NONE];
+        by_score.sort_by_key(|g| levels.iter().position(|level| *level == g.key));
 
         let best = [
             (Dimension::Source, &by_source),
