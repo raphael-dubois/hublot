@@ -376,7 +376,7 @@ Une certification vient du catalogue de Hublot, jamais de l'IA : le Répertoire 
 | `apply` | `application` | `null` |
 | `profile` | rien : le profil n'a pas encore de compétence | `null` |
 
-Un objet non concerné vaut `null`.
+Un objet non concerné vaut `null`. Quand chaque action apparaît, et ce qui la fait disparaître : `docs/ADVICE_EXPLAINED.md`, section 14.
 
 ### SearchReview (bilan de la recherche)
 ```json
@@ -476,7 +476,7 @@ Personnage fictif choisi par le backend selon `kind` (RH : chargée de recruteme
   "ended_at": null
 }
 ```
-`target_round` vaut 1, ou « dernier `round_number` des entretiens réels liés à la même candidature + 1 ». `focus_skills` : le nom des compétences travaillées pendant la simulation (0 à 3, 80 caractères au plus) ; deux écritures de la même (`Skill.key`) n'en font qu'une.
+`target_round` : le tour que la simulation prépare, d'après les entretiens réels liés à la même candidature. C'est celui du prochain entretien en attente (aujourd'hui ou plus tard) ; sinon le dernier `round_number` + 1 ; sinon 1. `focus_skills` : le nom des compétences travaillées pendant la simulation (0 à 3, 80 caractères au plus) ; deux écritures de la même (`Skill.key`) n'en font qu'une.
 
 ### Turn (un échange question/réponse)
 ```json

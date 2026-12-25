@@ -18,7 +18,7 @@ import { ChoiceCards } from '../../design/components/Choices';
 import { Drawer } from '../../design/components/Drawer';
 import { Field, Select, TextInput } from '../../design/components/Field';
 import { MicIcon } from '../../design/components/icons';
-import { formatDate } from '../../lib/dates';
+import { formatDate, todayValue } from '../../lib/dates';
 import { MOCK_DIFFICULTIES, MOCK_KINDS } from '../../lib/enums';
 import {
   languageLabels,
@@ -29,6 +29,7 @@ import {
   realInterviewKindInSentence,
   realInterviewOutcomeLabels,
 } from '../../lib/labels';
+import { roundToPrepare } from '../../lib/rounds';
 import { platform } from '../../platform';
 import { useMicrophoneTest } from './audio/useMicrophoneTest';
 import { FocusSkills } from './FocusSkills';
@@ -97,7 +98,7 @@ function PrepForm({ defaults }: { defaults: PrepDefaults }) {
   const micBlocked = mic.status === 'denied' || mic.status === 'unavailable';
   const effectiveMode: AnswerMode = micBlocked ? 'text' : mode;
   const declared = applicationId ? (realInterviews.data?.items ?? []) : [];
-  const nextRound = declared.length > 0 ? Math.max(...declared.map((r) => r.round_number)) + 1 : 1;
+  const nextRound = roundToPrepare(declared, todayValue());
 
   const kinds = employed
     ? [...PERSONAL, ...MOCK_KINDS.filter((k) => !PERSONAL.includes(k))]

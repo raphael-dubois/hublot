@@ -304,8 +304,8 @@ donc introuvable : `404 NOT_FOUND` (et pas `403`, pour ne même pas révéler qu
 ## 6. Le déroulé d'une simulation orale
 
 1. **Création** (`POST /api/mock-interviews`) : le backend choisit le personnage selon le type (Claire pour un
-   entretien RH…), calcule le **tour visé** (s'il y a déjà eu 2 entretiens réels pour cette candidature, on
-   prépare le tour 3), puis l'IA génère la question d'accueil avec tout le contexte. La question est lue par la
+   entretien RH…), calcule le **tour visé** (le prochain entretien réel prévu pour cette candidature ; sinon,
+   après 2 entretiens, le tour 3), puis l'IA génère la question d'accueil avec tout le contexte. La question est lue par la
    voix Gemini du personnage : Gemini renvoie du son brut (PCM), le backend ajoute un en-tête WAV et l'encode en
    base64.
 2. **Réponse** (`POST /api/mock-interviews/{id}/answer`, multipart) : le candidat répond à l'oral (fichier WAV

@@ -98,8 +98,8 @@ seules les limites de l'offre gratuite de Google s'appliquent, par clé.
 ## Simulations orales (cœur du produit)
 
 1. **Création** (`POST /api/mock-interviews`) : un personnage selon le type (Claire, chargée de recrutement ; Thomas,
-   lead développeur ; Nadia, responsable d'équipe ; Marc, manager ; Isabelle, DRH), le tour visé (dernier entretien
-   réel de la candidature + 1) et la question 0, générée avec le contexte personnalisé puis lue par la voix Gemini
+   lead développeur ; Nadia, responsable d'équipe ; Marc, manager ; Isabelle, DRH), le tour visé (prochain entretien
+   réel prévu pour la candidature, sinon le dernier + 1) et la question 0, générée avec le contexte personnalisé puis lue par la voix Gemini
    du personnage (PCM 24 kHz emballé en WAV, encodé en base64).
 2. **Réponse** (`POST /api/mock-interviews/{id}/answer`, multipart, limite 12 Mo) : WAV PCM 16 bits mono 16 kHz
    (sinon `415` ; au-delà de 10 Mio, l'envoi est lu jusqu'au bout puis refusé en `413`) ou texte. **Un seul

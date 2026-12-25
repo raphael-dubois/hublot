@@ -23,6 +23,7 @@
 
 use std::time::{Duration, Instant};
 
+use chrono::Utc;
 use sqlx::PgPool;
 use uuid::Uuid;
 
@@ -98,11 +99,11 @@ pub async fn start(
             .await
             .map_or(Language::Fr, |profile| profile.interview_language),
     };
-    // Tour visé : 1, ou dernier tour réel de la même candidature + 1.
     let target_round = match settings.application_id {
-        Some(application_id) => repo::real_interviews::max_round(pool, user.id, application_id)
-            .await?
-            .map_or(1, |round| round + 1),
+        Some(application_id) => {
+            let today = Utc::now().date_naive();
+            repo::real_interviews::round_to_prepare(pool, user.id, application_id, today).await?
+        }
         None => 1,
     };
     let interviewer = personas::interviewer(settings.kind, language);

@@ -34,13 +34,14 @@ test('a written mock interview goes from preparation to results', async ({ page 
   await prep
     .getByLabel('Candidature liée')
     .selectOption({ label: 'Océane Logistique, Développeur backend Rust' });
-  await expect(prep.getByText('Vous préparez le 3ᵉ tour.')).toBeVisible();
+  // Son 2ᵉ tour est prévu dans trois jours : c'est celui que l'on prépare.
+  await expect(prep.getByText('Vous préparez le 2ᵉ tour.')).toBeVisible();
   await prep.getByRole('radio', { name: /Par écrit/ }).check();
   await prep.getByRole('button', { name: 'Entrer dans la salle' }).click();
 
   await expect(page).toHaveURL(/\/app\/interviews\/[0-9a-f-]+$/);
   await expect(page.getByRole('heading', { name: 'Entretien RH avec Claire' })).toBeVisible();
-  await expect(page.getByText('Vous préparez le 3ᵉ tour.')).toBeVisible();
+  await expect(page.getByText('Vous préparez le 2ᵉ tour.')).toBeVisible();
   // Claire (entretien RH) a l'orbe du matin ; mouvement réduit : rien ne bouge.
   const orb = recruiterOrb(page, 'morning');
   await expect(orb).toHaveAttribute('data-state', 'idle');

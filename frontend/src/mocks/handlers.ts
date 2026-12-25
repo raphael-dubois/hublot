@@ -41,6 +41,7 @@ import {
   isOneOf,
 } from '../lib/enums';
 import { criterionLabels } from '../lib/labels';
+import { roundToPrepare } from '../lib/rounds';
 import {
   facetsOf,
   matchesFilter,
@@ -1229,10 +1230,8 @@ export const handlers = [
       if (blocked) return blocked;
       await latency(600);
 
-      const linkedRounds = appId
-        ? db()
-            .realInterviews.filter((r) => r.user_id === user.id && r.application_id === appId)
-            .map((r) => r.round_number)
+      const linked = appId
+        ? db().realInterviews.filter((r) => r.user_id === user.id && r.application_id === appId)
         : [];
       const interview: MockInterview = {
         id: uuid(),
@@ -1241,7 +1240,7 @@ export const handlers = [
         difficulty,
         question_count: count,
         language,
-        target_round: linkedRounds.length > 0 ? Math.max(...linkedRounds) + 1 : 1,
+        target_round: roundToPrepare(linked, todayIso()),
         interviewer: interviewerFor(kind, language),
         status: 'in_progress',
         current_index: 0,

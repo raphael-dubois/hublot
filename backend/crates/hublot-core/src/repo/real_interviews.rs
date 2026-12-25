@@ -73,17 +73,27 @@ pub async fn list_for_application(
     .await?)
 }
 
-/// Dernier tour réel déclaré pour une candidature (`None` s'il n'y en a pas).
-pub async fn max_round(
+/// Tour à préparer pour une candidature : celui du prochain entretien prévu,
+/// aujourd'hui ou plus tard ; sinon celui qui suit le dernier déclaré ; sinon le
+/// premier.
+pub async fn round_to_prepare(
     pool: &PgPool,
     user_id: Uuid,
     application_id: Uuid,
-) -> CoreResult<Option<i32>> {
-    Ok(sqlx::query_scalar::<_, Option<i32>>(
-        "SELECT max(round_number) FROM real_interviews WHERE user_id = $1 AND application_id = $2",
+    today: NaiveDate,
+) -> CoreResult<i32> {
+    Ok(sqlx::query_scalar(
+        "WITH declared AS (SELECT round_number, date, outcome FROM real_interviews \
+             WHERE user_id = $1 AND application_id = $2) \
+         SELECT coalesce( \
+             (SELECT round_number FROM declared WHERE outcome = 'pending' AND date >= $3 \
+              ORDER BY date, round_number LIMIT 1), \
+             (SELECT max(round_number) + 1 FROM declared), \
+             1)",
     )
     .bind(user_id)
     .bind(application_id)
+    .bind(today)
     .fetch_one(pool)
     .await?)
 }
