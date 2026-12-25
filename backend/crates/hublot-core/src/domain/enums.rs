@@ -289,6 +289,15 @@ text_enum! {
 }
 
 text_enum! {
+    /// Message prêt à envoyer pour une candidature.
+    pub enum MessageKind {
+        CoverLetter => "cover_letter",
+        FollowUp => "follow_up",
+        ThankYou => "thank_you",
+    }
+}
+
+text_enum! {
     /// Action utile proposée en ouvrant Hublot.
     pub enum PriorityKind {
         FollowUp => "follow_up",
