@@ -305,6 +305,15 @@ Un critère par ligne, son nom à gauche et ses choix à la suite, comme un regi
 
 Une note sur 100 : un hublot de 20 px où la mer monte avec elle, suivi du nombre. Une colonne se lit d'un coup d'œil, sans couleur de jugement (ni rouge ni vert). Il dit la compatibilité d'une candidature, et la dernière note d'une compétence. En grand (44 px), un trait marque **la plus haute mer** : la meilleure note, quand la dernière est plus basse.
 
+### La comparaison de deux annonces
+
+Une seule grille pour toute la page : l'intitulé, une annonce, l'autre. **Là où les deux annonces disent la même chose, les deux colonnes n'en font plus qu'une**, en retrait et en dessous. Ce qui les sépare reste en tête, en gras, face à face. Ni cartes, ni « VS », ni couleur de jugement.
+
+- **Le soleil se lève du côté que Hublot conseille.** Le trait sous les noms est l'horizon, le seul trait appuyé de la page. Un demi-soleil s'y lève une fois (`--dur-signature`), avec « Conseil de Hublot » écrit à côté. C'est le seul Ciré de la page. Si rien ne se détache, ou si l'avis est périmé, il ne se lève pas ; sa place est réservée, son lever ne déplace rien.
+- **L'avis suit les mêmes colonnes** : chaque critère se range sous l'annonce qu'il avantage, ceux qui ne tranchent pas occupent les deux.
+- **Le nom de l'entreprise est la liste déroulante** qui en choisit une autre. Il peut tenir sur deux lignes au lieu d'être coupé.
+- **Au téléphone**, l'intitulé passe au-dessus et les deux valeurs restent face à face.
+
 ### L'horizon d'une nouvelle candidature (`<OfferReader>`)
 
 Au-dessus de l'horizon, l'annonce telle qu'elle est (Ciel) ; en dessous, la candidature (Papier). L'orbe est posée sur la ligne, comme un hublot. Elle réfléchit pendant la lecture, puis pose sa coche, et les champs s'éclairent (voir « Le surligneur »). À côté, Hublot dit une seule phrase, en Spectral :

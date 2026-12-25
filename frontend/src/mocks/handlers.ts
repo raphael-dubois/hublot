@@ -70,7 +70,7 @@ import {
   questionFor,
 } from './demoAi';
 import { certificationHandlers } from './features/certifications';
-import { comparisonHandlers } from './features/comparison';
+import { comparisonHandlers, comparisonsOf } from './features/comparison';
 import { cvImportHandlers } from './features/cvImport';
 import { insightHandlers } from './features/insights';
 import { messageHandlers } from './features/messages';
@@ -879,6 +879,7 @@ export const handlers = [
       for (const ri of s.realInterviews) if (ri.application_id === id) ri.application_id = null;
       for (const mock of s.mockInterviews)
         if (mock.interview.application_id === id) mock.interview.application_id = null;
+      s.comparisons = s.comparisons?.filter((c) => c.first_id !== id && c.second_id !== id);
       s.messages = s.messages?.filter((message) => message.application_id !== id);
       return noContent();
     }),
@@ -1675,7 +1676,7 @@ export const handlers = [
         certifications: mine(s.certifications ?? []),
         saved_filters: mine(s.savedFilters ?? []),
         application_messages: mine(s.messages ?? []),
-        offer_comparisons: mine(s.comparisons ?? []),
+        offer_comparisons: comparisonsOf(user.id),
       };
       return new HttpResponse(JSON.stringify(payload, null, 2), {
         status: 200,
