@@ -89,6 +89,18 @@ describe('the letter', () => {
     expect((await letter()).value).toBe('Bonjour Claire, je pense à vous. ');
   });
 
+  it('comes back as it was saved when it is closed empty', async () => {
+    const { user, saved } = open('Brume Studio');
+    await user.click(await button('Écrire ma relance'));
+    const field = await letter();
+    const { value } = field;
+    await user.clear(field);
+    await user.click(await button('Fermer le panneau'));
+    await user.click(await button('Ouvrir ma relance'));
+    expect((await letter()).value).toBe(value);
+    expect((await saved())[0]?.body).toBe(value);
+  });
+
   it('says when a correction is not saved, and tries again', async () => {
     const { user, saved } = open('Brume Studio');
     await user.click(await button('Écrire ma relance'));

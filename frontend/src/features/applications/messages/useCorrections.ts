@@ -64,8 +64,10 @@ export function useCorrections(applicationId: string, message: ApplicationMessag
     timer.current = window.setTimeout(() => void save(), PAUSE_MS);
   };
 
-  /** À la fermeture : l'écran n'est plus là pour dire qu'un envoi a échoué. */
+  /** À la fermeture. L'écran n'est plus là pour dire qu'un envoi a échoué. */
   const leave = useCallback(async () => {
+    // Le texte envoyé est déjà dans la liste ; un message vidé retrouve le sien.
+    setDraft(null);
     if (!(await save())) showError("Vos dernières corrections n'ont pas pu être enregistrées.");
   }, [save, showError]);
 
