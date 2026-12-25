@@ -782,7 +782,7 @@ Si le client se déconnecte pendant le flux, la réponse est tout de même enreg
 | PATCH | `/api/skills/{key}` | `{ "status"?, "steps_done": [bool]? }` | `200 Skill`. `steps_done` a autant d'éléments que le plan |
 | DELETE | `/api/skills/{key}` | – | `204` : le statut redevient automatique, le plan est effacé |
 | POST 🤖 | `/api/skills/{key}/plan` | – | `200 Skill` avec un nouveau `plan`. La compétence passe à `learning`, sauf si la personne a changé son statut entre-temps |
-| GET | `/api/skills/export` | – | `200` fichier Excel (`Content-Disposition: attachment; filename="hublot-competences.xlsx"`) : compétences, compétences à développer, réalisations, certifications et candidatures. Fait pour être donné : ni réalisation tirée d'une note devenue privée, ni compétence ou certification écartée. |
+| GET | `/api/skills/export` | – | `200` fichier Excel (`Content-Disposition: attachment; filename="hublot-competences.xlsx"`) : compétences, compétences à développer, réalisations, certifications et candidatures. Fait pour être donné : ni réalisation tirée d'une note devenue privée, ni compétence ou certification écartée |
 
 Une compétence qui passe à `acquired` est ajoutée au profil, si elle n'y est pas déjà et s'il reste de la place. `offers_analyzed` et `offers_todo` comptent les candidatures en cours dont l'annonce a été analysée, ou reste à analyser.
 
