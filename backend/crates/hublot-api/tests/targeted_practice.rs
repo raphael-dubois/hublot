@@ -303,7 +303,7 @@ impl AiProvider for ForgetfulProvider {
 }
 
 #[sqlx::test(migrator = "hublot_core::repo::MIGRATOR")]
-async fn a_skill_the_ai_forgets_breaks_nothing(pool: PgPool) {
+async fn a_skill_the_interview_did_not_cover_stays_without_a_score(pool: PgPool) {
     let provider = Arc::new(ForgetfulProvider::default());
     let app = TestApp::with_key_provider(pool, test_config(&[]), provider.clone());
     let (client, _) = learner(&app, "alex@example.com").await;
@@ -317,18 +317,12 @@ async fn a_skill_the_ai_forgets_breaks_nothing(pool: PgPool) {
     let id = started["interview"]["id"].as_str().unwrap();
     answer(&client, id, 0, PRECISE).await;
     let finished = finish(&client, id).await;
-    let forgotten = "L'entretien ne l'a pas assez abordée pour la noter : note neutre de 50.";
     assert_eq!(
         finished["evaluation"]["skills"],
-        json!([
-            { "name": "Kubernetes", "score": 50, "comment": forgotten },
-            { "name": "Rust", "score": 81, "comment": "Un cas réel, bien raconté." },
-        ])
+        json!([{ "name": "Rust", "score": 81, "comment": "Un cas réel, bien raconté." }])
     );
-    assert_eq!(
-        skill(&client, "kubernetes").await["practice"]["last_score"],
-        50
-    );
+    // Le suivi ne montre pas un résultat qui n'existe pas.
+    assert_eq!(skill(&client, "kubernetes").await["practice"], Value::Null);
 
     // À chaque appel, les compétences sont dans les données, numérotées.
     let contexts = provider.contexts.lock().unwrap();

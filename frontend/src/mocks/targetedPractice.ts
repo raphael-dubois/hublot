@@ -79,24 +79,19 @@ function comment(skill: string, score: number, language: Language): string {
 
 /**
  * Note chaque compétence sur les réponses aux questions qui la visaient. Sans
- * réponse de ce genre (entretien arrêté avant), la note est neutre.
+ * réponse de ce genre (entretien arrêté avant), elle n'a pas de note.
  */
 export function scoreSkills(
   skills: string[],
   language: Language,
   answers: { index: number; score: number }[],
 ): Evaluation['skills'] {
-  return skills.map((name, position) => {
+  return skills.flatMap((name, position) => {
     const scores = answers
       .filter(({ index }) => focusOf(index, skills.length) === position)
       .map(({ score }) => score);
-    if (scores.length === 0)
-      return {
-        name,
-        score: 50,
-        comment: "L'entretien ne l'a pas assez abordée pour la noter : note neutre de 50.",
-      };
+    if (scores.length === 0) return [];
     const score = Math.floor(scores.reduce((a, b) => a + b, 0) / scores.length);
-    return { name, score, comment: comment(name, score, language) };
+    return [{ name, score, comment: comment(name, score, language) }];
   });
 }

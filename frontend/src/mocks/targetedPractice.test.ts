@@ -30,12 +30,14 @@ describe('targeted practice', () => {
     expect(focusQuestion([], 'fr', 1)).toBeNull();
   });
 
-  it('scores a skill on its own questions, and stays neutral without any', () => {
+  it('scores a skill on its own questions, and not at all without any', () => {
     const answers = [90, 80, 40].map((score, index) => ({ index, score }));
     const skills = scoreSkills(['Kubernetes', 'Rust', 'Anglais'], 'fr', answers);
-    expect(skills.map(({ score }) => score)).toEqual([80, 40, 50]);
+    expect(skills.map(({ name, score }) => [name, score])).toEqual([
+      ['Kubernetes', 80],
+      ['Rust', 40],
+    ]);
     expect(skills[0]?.comment).toContain('Vos exemples prouvent la compétence Kubernetes.');
-    expect(skills[2]?.comment).toContain('note neutre de 50');
   });
 
   it('keeps one name per skill', () => {

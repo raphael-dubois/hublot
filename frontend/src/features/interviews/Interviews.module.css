@@ -366,6 +366,10 @@
   border-bottom: 1px solid var(--line);
 }
 
+.unscored {
+  color: var(--ink-muted);
+}
+
 .acquired {
   display: inline-flex;
   align-items: center;

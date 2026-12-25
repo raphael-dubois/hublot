@@ -304,8 +304,8 @@ pub struct Evaluation {
     pub strengths: Vec<String>,
     pub improvements: Vec<String>,
     pub next_steps: Vec<String>,
-    /// Une note par compétence visée. Absente des bilans enregistrés avant
-    /// l'entraînement ciblé : ils se lisent comme une liste vide.
+    /// Une note par compétence visée que l'entretien a abordée. Absente des bilans
+    /// enregistrés avant l'entraînement ciblé : ils se lisent comme une liste vide.
     #[serde(default)]
     pub skills: Vec<SkillScore>,
 }

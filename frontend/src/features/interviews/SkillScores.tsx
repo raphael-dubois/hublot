@@ -1,7 +1,7 @@
 /**
  * Compétences travaillées pendant la simulation : la note de chacune, un
  * conseil, et le geste suivant. Bonne note : la marquer acquise. Sinon :
- * s'entraîner encore.
+ * s'entraîner encore. Celle que l'entretien n'a pas abordée reste sans note.
  */
 import { useRef } from 'react';
 import { useAddSkill, useSkills } from '../../api/skills';
@@ -18,7 +18,13 @@ import { SkillLink } from '../skills/SkillLink';
 import { practicePath } from '../skills/skillText';
 import styles from './Interviews.module.css';
 
-export function SkillScores({ scores }: { scores: Evaluation['skills'] }) {
+interface SkillScoresProps {
+  /** Compétences choisies à la préparation. */
+  names: string[];
+  scores: Evaluation['skills'];
+}
+
+export function SkillScores({ names, scores }: SkillScoresProps) {
   const tracker = useSkills();
   return (
     <section className={styles.section} aria-labelledby="skills-title">
@@ -32,18 +38,23 @@ export function SkillScores({ scores }: { scores: Evaluation['skills'] }) {
         </InfoTip>
       </div>
       <ul className={styles.skillScores}>
-        {scores.map(({ name, score, comment }) => {
+        {names.map((name) => {
+          const noted = scores.find((item) => item.name === name);
           const skill = tracker.data?.items.find((item) => item.name === name);
           return (
             <li key={name} className={styles.skillScore}>
-              <ScoreLevel score={score} size="lg" />
+              {noted ? (
+                <ScoreLevel score={noted.score} size="lg" />
+              ) : (
+                <span className={styles.unscored}>Sans note</span>
+              )}
               <div>
                 <h3 className={styles.rowTitle}>
                   {skill ? <SkillLink skill={skill.key}>{name}</SkillLink> : name}
                 </h3>
-                <p>{frenchSpacing(comment)}</p>
+                <p>{noted ? frenchSpacing(noted.comment) : "L'entretien ne l'a pas abordée."}</p>
               </div>
-              {score < SCORE_CELEBRATION ? (
+              {!noted || noted.score < SCORE_CELEBRATION ? (
                 <ButtonLink to={practicePath(name)} variant="secondary" size="sm">
                   M'entraîner encore<span className="visually-hidden"> : {name}</span>
                 </ButtonLink>

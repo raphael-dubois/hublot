@@ -179,7 +179,7 @@ Savoir faire ne suffit pas : il faut savoir en parler. Une simulation peut viser
 
 Pièges et choix :
 
-- **Une compétence sans note.** L'entretien a pu s'arrêter avant elle, ou l'IA l'oublier. Elle reçoit 50, une note neutre, avec l'explication, comme un critère oublié.
+- **Une compétence sans note.** L'entretien a pu s'arrêter avant elle, ou l'IA la laisser de côté. Elle n'en reçoit aucune, et le bilan le dit : un 50 par défaut s'afficherait dans le suivi comme un vrai résultat.
 - **Les simulations d'avant.** `focus_skills` y est vide et leur bilan n'a pas de `skills` : il se lit comme une liste vide. Une simulation commencée avant la mise à jour se termine normalement (testé en migrant une base déjà remplie).
 - **S'entraîner n'ajoute rien au suivi.** Une compétence y entre par une annonce, le profil, une réalisation ou un choix. Quand la candidature se ferme, sa compétence part avec elle ; ses notes restent dans les bilans.
 - **Entretien mixte par défaut**, plutôt que technique : le recruteur technique est un lead développeur, et une compétence peut être l'anglais ou la vente.

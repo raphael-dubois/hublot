@@ -146,7 +146,9 @@ function Results({
         </div>
       </section>
 
-      {evaluation.skills.length > 0 && <SkillScores scores={evaluation.skills} />}
+      {interview.focus_skills.length > 0 && (
+        <SkillScores names={interview.focus_skills} scores={evaluation.skills} />
+      )}
 
       <section className={styles.section} aria-labelledby="criteria-title">
         <h2 id="criteria-title" className={styles.sectionTitle}>

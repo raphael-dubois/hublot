@@ -83,8 +83,6 @@ pub mod interview {
     pub const TRANSCRIPT_UNAVAILABLE: &str = "[Transcription indisponible]";
     pub const CRITERION_NOT_EVALUATED: &str = "Critère non évalué par l'IA : note neutre de 50.";
     pub const QUESTION_NOT_EVALUATED: &str = "Pas de retour détaillé pour cette question.";
-    pub const SKILL_NOT_EVALUATED: &str =
-        "L'entretien ne l'a pas assez abordée pour la noter : note neutre de 50.";
 }
 
 /// Verdicts affichés à la fin d'une simulation (barème fixe du contrat).

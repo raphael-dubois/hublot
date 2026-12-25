@@ -432,9 +432,9 @@ pub fn build_evaluation(
     answered: &[&Turn],
     focus_skills: &[String],
 ) -> Evaluation {
-    // Un critère, une question ou une compétence que l'IA n'a pas notés reçoivent
-    // une note neutre, jamais la moyenne des autres : une réponse piégée qui ne
-    // ferait noter qu'un critère à 100 ne gonfle pas le score global.
+    // Un critère ou une question que l'IA n'a pas notés reçoivent une note
+    // neutre, jamais la moyenne des autres : une réponse piégée qui ne ferait
+    // noter qu'un critère à 100 ne gonfle pas le score global.
     let estimate = scoring::NOT_EVALUATED_SCORE;
     let criteria: Vec<CriterionScore> = scoring::criteria_for(kind)
         .iter()
@@ -476,21 +476,17 @@ pub fn build_evaluation(
             },
         )
         .collect();
+    // Une compétence que l'entretien n'a pas abordée reste sans note : un chiffre
+    // par défaut s'afficherait dans le suivi comme un vrai résultat.
     let skills = (1..)
         .zip(focus_skills)
-        .map(|(number, name)| {
-            let (score, comment) = match draft.skills.iter().find(|s| s.number == number) {
-                Some(s) => (
-                    s.score.clamp(0, 100),
-                    clean_text(&s.comment, name, SKILL_COMMENT_MAX),
-                ),
-                None => (estimate, fallback::SKILL_NOT_EVALUATED.to_owned()),
-            };
-            SkillScore {
+        .filter_map(|(number, name)| {
+            let noted = draft.skills.iter().find(|s| s.number == number)?;
+            Some(SkillScore {
                 name: name.clone(),
-                score,
-                comment,
-            }
+                score: noted.score.clamp(0, 100),
+                comment: clean_text(&noted.comment, name, SKILL_COMMENT_MAX),
+            })
         })
         .collect();
     let overall_score = scoring::overall_score(&criteria);
@@ -689,7 +685,7 @@ mod tests {
     }
 
     #[test]
-    fn every_chosen_skill_gets_a_score_whatever_the_ai_returns() {
+    fn a_skill_is_scored_once_and_only_if_the_interview_covered_it() {
         let note = |number, score, comment: &str| SkillDraft {
             number,
             score,
@@ -714,21 +710,13 @@ mod tests {
         let focus = ["Kubernetes".to_owned(), "Rust".to_owned()];
         let evaluation = build_evaluation(MockKind::Technical, draft, &refs, &focus);
 
-        let skill = |name: &str, score, comment: &str| SkillScore {
-            name: name.to_owned(),
-            score,
-            comment: comment.to_owned(),
-        };
         assert_eq!(
             evaluation.skills,
-            [
-                skill(
-                    "Kubernetes",
-                    scoring::NOT_EVALUATED_SCORE,
-                    fallback::SKILL_NOT_EVALUATED
-                ),
-                skill("Rust", 100, "Un cas précis. Voir [lien retiré]"),
-            ]
+            [SkillScore {
+                name: "Rust".to_owned(),
+                score: 100,
+                comment: "Un cas précis. Voir [lien retiré]".to_owned(),
+            }]
         );
     }
 

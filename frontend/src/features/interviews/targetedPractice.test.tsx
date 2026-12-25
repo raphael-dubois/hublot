@@ -176,6 +176,18 @@ describe('the results', () => {
     expect((await preparation()).getByRole('checkbox', { name: 'Kubernetes' })).toBeChecked();
   });
 
+  it('give no score to a skill the interview did not cover', async () => {
+    // Trois questions, accueil compris : la troisième compétence n'a pas la sienne.
+    const focus_skills = ['Kubernetes', 'Rust', 'Anglais'];
+    open(await finished(PRECISE, { focus_skills }));
+    const section = await results();
+    expect(section.getAllByText('Sans note')).toHaveLength(1);
+    expect(section.getByText("L'entretien ne l'a pas abordée.")).toBeInTheDocument();
+    expect(
+      section.getByRole('link', { name: /^M'entraîner encore.*Anglais$/ }),
+    ).toBeInTheDocument();
+  });
+
   it('keeps the skills in the journal, and when the interview is done again', async () => {
     const { user } = open(await finished('Oui, un peu.', { focus_skills: ['Kubernetes'] }));
     await results();
