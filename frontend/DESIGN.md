@@ -160,9 +160,9 @@ Alignement à gauche partout (texte en drapeau). Seule la salle d'entretien et l
 │ ◐ Hublot      │  Bonjour Alex.                                   │
 │               │  Votre cap : développeur backend, à Lyon.        │
 │ Aujourd'hui   │                                                  │
-│               │  À venir                                         │
-│ Chercher      │   Relances à faire        Prochains entretiens   │
-│  Candidatures │                                                  │
+│               │  Priorités du jour (?)                           │
+│ Chercher      │   Préparez votre entretien…       ( M'entraîner )│
+│  Candidatures │  Ensuite                                         │
 │ Décrocher     │ ─────────────────── horizon ──────────────────── │
 │  Entretiens   │                                                  │
 │ Évoluer       │  Votre parcours                                  │
@@ -195,7 +195,7 @@ Hublot répond aux questions de la personne, à côté de la page qu'elle regard
 
 ### L'horizon comme structure
 
-Sur le tableau de bord, un seul filet horizontal (l'horizon) sépare **ce qui vient** (relances, entretiens à venir, invitation à noter sa semaine) de **ce qui est acquis** (candidatures par statut, scores, mémoire de carrière). Ce filet est le seul séparateur appuyé de l'écran.
+Sur le tableau de bord, un seul filet horizontal (l'horizon) sépare **ce qui vient** (priorités du jour, entretiens et relances, invitation à noter sa semaine) de **ce qui est acquis** (candidatures par statut, scores, mémoire de carrière). Ce filet est le seul séparateur appuyé de l'écran.
 
 ### Salle d'entretien
 
@@ -245,6 +245,15 @@ Le cadre du hublot se remplit en arc (de 0 à 100), le score s'affiche au centre
 
 Hublot n'héberge pas d'IA : chacun crée sa clé Gemini. Le guide est un vrai parcours, donc des étapes numérotées (ouvrir Google AI Studio, créer la clé, la coller), reliées par un filet vertical comme une route sur une carte marine. L'étape en cours porte la lumière Ciré cerclée d'Encre, comme le repère actif de la navigation ; une étape faite passe au Large avec une coche. Le parcours avance avec ce que fait la personne (ouvrir le lien, coller une clé), sans bouton « Suivant ». Une fois la clé enregistrée, le guide laisse place à un panneau Ciel sobre : la fin de la clé, « Remplacer ma clé », « Supprimer ma clé ». Partout ailleurs, une action IA sans clé mène à « Ajouter ma clé Gemini ».
 
+### L'import du CV (`<CvImport>`)
+
+Une surface Ciel, une feuille, une phrase, un bouton. La disposition ne bouge pas d'un état à l'autre. La feuille est un CV traversé par la ligne d'horizon, la mer en dessous, comme le hublot. Pendant la lecture, **la mer monte et descend** ; une fois le CV lu, elle s'est retirée. C'est le seul mouvement, et il répond à un geste.
+
+- **Ni pointillés ni nuage** : la phrase dit qu'on peut déposer un fichier, et la surface se cerne de Large quand il la survole.
+- **Un seul bouton**, qui change de rôle et garde le focus : « Choisir mon CV », « Annuler », « Choisir un autre CV », ou « Ajouter ma clé Gemini » quand elle manque.
+- **Le résultat** est la seule phrase en Encre grasse : « 3 expériences, 2 formations et 8 compétences ajoutées. »
+- Mouvement réduit : l'horizon reste immobile, la phrase annonce l'état (`role="status"`).
+
 ### L'infobulle « ? » (`<InfoTip>`)
 
 L'écran dit l'essentiel en une phrase ; l'explication attend derrière un « ? ». Le bouton est un instrument, donc un cercle, cerclé de `--control`. Il ouvre une bulle pleine (`--solid`), celle du logo : c'est Hublot qui explique. Sa pointe arrondie désigne le bouton.
@@ -252,7 +261,100 @@ L'écran dit l'essentiel en une phrase ; l'explication attend derrière un « ? 
 - **À la souris**, elle s'ouvre au survol ; un clic la fixe. **Au clavier et au toucher**, le bouton l'ouvre et la referme. Échap la referme sans fermer le panneau latéral qui la contient.
 - **Placée** sous le bouton, au-dessus s'il n'y a pas la place, toujours entière à l'écran, jamais coupée par un panneau ou un tableau.
 - **Annoncée** à l'ouverture. Son nom dit ce qu'elle explique : « Aide : Le suivi des compétences ».
-- **Emplacements prévus** : `info` de `PageHeader` et de `Field`, ou juste après un titre de section.
+- **Emplacements prévus** : `info` de `PageHeader`, de `Field`, de `Switch` et de `Drawer`, ou juste après un titre de section.
+
+### Les priorités du jour (`<Priorities>`)
+
+Sur le Ciel, en tête du tableau de bord, Hublot dit quoi faire maintenant : trois phrases en Spectral au plus, sans numéro, icône ni carte.
+
+- **Une phrase, une raison, un bouton.** La raison tient en une ligne d'Atkinson (« 2ᵉ tour, technique, dans 3 jours »). Seule la première action a un bouton plein : c'est par là qu'on commence.
+- **Rien d'urgent** se dit en une phrase : « Rien d'urgent aujourd'hui. »
+- **« Ensuite »** reste plus discret, sans fond ni carte, et ne répète rien de ce qui est dit au-dessus. S'il n'y a rien, la partie n'existe pas.
+- **En poste**, la question du journal de bord suit les priorités, sur le même Ciel.
+
+### Le suivi des compétences
+
+La page reprend l'horizon du tableau de bord : ce qui vient au-dessus, ce qui est acquis en dessous.
+
+- **Une seule réponse en tête**, dans la voix de Hublot : « À travailler d'abord : Kubernetes », sa raison en une phrase, trois gestes. Dans le hublot, **le soleil se lève** à mesure que les étapes du plan sont cochées. C'est le seul Ciré de la page.
+- **Le plan est une route** : des repères ronds, qui sont les cases à cocher, reliés par un filet. Seule l'étape en cours montre son détail.
+- **Une étiquette pleine est acquise, une étiquette cerclée reste à remplir**, sur cette page comme dans l'analyse d'une annonce. La précision (« un plus », « en cours ») est toujours écrite.
+- **Cinq lignes, le reste à la demande.** La barre donne la part des annonces qui demandent la compétence, en Large celles qui l'exigent ; le texte voisin dit la même chose.
+
+### S'entraîner sur une compétence
+
+Le même petit hublot suit la compétence partout : dans le bilan qui la note, puis à côté de son nom dans le suivi.
+
+- **La compétence d'abord.** Qui vient de « M'entraîner » la trouve en tête de la préparation, déjà choisie. Pour les autres, le choix reste discret, après le type d'entretien, et n'existe pas sans compétence dans le suivi.
+- **Des puces, trois au plus** : celles à développer d'emblée, les acquises derrière « 7 de plus ».
+- **Un seul geste par ligne du bilan** : « Marquer acquise » à partir de 70, « M'entraîner encore » en dessous.
+- **La salle ne change pas.** L'accueil dit une fois ce qui est « au programme ».
+
+### Hublot au travail (`<AtWork>`)
+
+Quand Hublot travaille sans qu'on le lui demande, il le dit une fois, là où la personne regarde : le trait qui s'écrit, puis « Hublot lit cette annonce… ». Dans la coque, une ligne au bas du rail (sur téléphone, le trait seul, avec son « ? ») mène au réglage. Rien ne s'affiche quand il n'a rien à faire, et l'arrivée du résultat ne déplace jamais le focus.
+
+### Les filtres des candidatures (`<FilterPanel>`)
+
+Un critère par ligne, son nom à gauche et ses choix à la suite, comme un registre. **Seules les lignes qui départagent les candidatures de la personne s'affichent** : le panneau est court avec trois candidatures, complet avec trois cents.
+
+- **Des puces** (stade) pour les choix qui s'ajoutent, chacune avec son nombre ; **un contrôle segmenté** pour ceux qui s'excluent. La forme dit la règle. Un choix sans candidature s'efface mais garde sa place.
+- **Au repos, rien de plus** que la recherche et le bouton « Filtres ». Un filtre actif ajoute une seule ligne : le nombre de candidatures, une étiquette Ciel par filtre à retirer d'un clic, « Tout effacer » et « Enregistrer ces filtres ».
+- **Les filtres enregistrés** sont des vues nommées, à un clic. Celle qui est appliquée passe à l'Encre, comme une puce cochée.
+- **Dans le tableau**, une colonne écartée par le filtre de statut reste en place (« Hors de vos filtres ») : on peut toujours y déposer une carte.
+- **Sur téléphone**, le panneau devient un panneau latéral dont le bouton dit ce qu'il va montrer : « Voir 12 candidatures ».
+
+### Le niveau (`<ScoreLevel>`)
+
+Une note sur 100 : un hublot de 20 px où la mer monte avec elle, suivi du nombre. Une colonne se lit d'un coup d'œil, sans couleur de jugement (ni rouge ni vert). Il dit la compatibilité d'une candidature, et la dernière note d'une compétence. En grand (44 px), un trait marque **la plus haute mer** : la meilleure note, quand la dernière est plus basse.
+
+### La comparaison de deux annonces
+
+Une seule grille pour toute la page : l'intitulé, une annonce, l'autre. **Là où les deux annonces disent la même chose, les deux colonnes n'en font plus qu'une**, en retrait et en dessous. Ce qui les sépare reste en tête, en gras, face à face. Ni cartes, ni « VS », ni couleur de jugement.
+
+- **Le soleil se lève du côté que Hublot conseille.** Le trait sous les noms est l'horizon, le seul trait appuyé de la page. Un demi-soleil s'y lève une fois (`--dur-signature`), avec « Conseil de Hublot » écrit à côté. C'est le seul Ciré de la page. Si rien ne se détache, ou si l'avis est périmé, il ne se lève pas ; sa place est réservée, son lever ne déplace rien.
+- **L'avis suit les mêmes colonnes** : chaque critère se range sous l'annonce qu'il avantage, ceux qui ne tranchent pas occupent les deux.
+- **Le nom de l'entreprise est la liste déroulante** qui en choisit une autre. Il peut tenir sur deux lignes au lieu d'être coupé.
+- **Au téléphone**, l'intitulé passe au-dessus et les deux valeurs restent face à face.
+
+### Le bilan de la recherche (`<Review>`)
+
+La réponse d'abord, dans la voix de Hublot, sur le Ciel : « Ce qui marche le mieux : la recommandation. » Sa raison et cinq nombres en dessous, sans carte ni flèche de tendance.
+
+- **Une barre par groupe, toutes sur la même échelle, de 0 à 100 %.** Un trait d'Encre marque le taux de l'ensemble : on lit d'un coup d'œil ce qui passe devant.
+- **Seul le groupe de la conclusion est en Large**, les autres en `--control`. Si rien ne se détache, aucune barre ne se détache non plus. Le taux et les nombres sont toujours écrits à côté.
+- **Ce qui ne se compare pas ne s'affiche pas.** Les groupes trop petits tiennent en une ligne, sans taux.
+- **Trop peu de candidatures** : une phrase dit combien il en manque, au lieu d'une page de zéros.
+
+### L'horizon d'une nouvelle candidature (`<OfferReader>`)
+
+Au-dessus de l'horizon, l'annonce telle qu'elle est (Ciel) ; en dessous, la candidature (Papier). L'orbe est posée sur la ligne, comme un hublot. Elle réfléchit pendant la lecture, puis pose sa coche, et les champs s'éclairent (voir « Le surligneur »). À côté, Hublot dit une seule phrase, en Spectral :
+
+| Moment | Orbe | Phrase |
+|---|---|---|
+| Rien n'est collé | `idle` | « Collez l'annonce, Hublot remplit la suite. » |
+| Lecture | `thinking` | « Hublot lit l'annonce… » |
+| Champs remplis | `done` | « 5 champs remplis. Relisez-les avant d'enregistrer. » |
+| Texte pas encore lu | `idle` | « Hublot peut la lire. », avec « Remplir le formulaire » |
+| Échec | `error` | l'erreur et « Réessayer », puis « Vous pouvez aussi remplir à la main. » |
+
+- **Le champ prend le focus** à l'ouverture : il n'y a plus qu'à coller. La phrase garde sa hauteur d'un moment à l'autre, pour que les champs ne bougent pas.
+- **Sans clé Gemini**, la bande n'existe pas : le formulaire commence par l'entreprise et le poste.
+
+### Le surligneur (`filled` de `<Field>`)
+
+Quand Hublot remplit un champ à la place de la personne, il le surligne en Ciré doux, comme on surligne une annonce sur papier. C'est la mise en avant de l'écran : tout ce qui est surligné est à relire.
+
+- **Le trait** se pose de gauche à droite, une seule fois (`--dur-panel`). Le pictogramme de l'IA, à côté du libellé, dit la même chose sans la couleur ; un lecteur d'écran entend « Rempli par Hublot ».
+- **Il s'efface** dès que la personne modifie la valeur : elle est à elle, et Hublot n'y touche plus. Un champ déjà rempli à la main n'est jamais remplacé.
+
+### Les messages (`<Messages>`)
+
+Un registre de trois lignes : la lettre, la relance, le remerciement. Celui qui a du sens maintenant passe en tête, sur le Ciel de ce qui vient, et Hublot dit pourquoi en Spectral : « Relance prévue hier : c'est le moment d'écrire. » Sans raison d'écrire, aucune ligne n'est mise en avant.
+
+- **On écrit sur la lettre.** Le message s'ouvre comme une feuille, en Spectral : c'est la voix de la personne. L'objet et le corps se corrigent sur place, et la feuille grandit avec le texte ; rien ne défile à l'intérieur. Elle est déjà là, vierge, pendant que Hublot écrit.
+- **Le bouton dit ce qui va se passer** : « Copier » devient « Copié », « Ouvrir dans ma messagerie » devient « Copier et ouvrir ma messagerie » quand le texte est trop long pour un lien.
+- **L'état se lit dans le panneau** (« Enregistré », « Copié »), jamais dans une notification, qui passerait derrière lui.
 
 ### Le logo, « La bulle »
 

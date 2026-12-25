@@ -94,11 +94,18 @@
   box-shadow: var(--shadow-position-light);
 }
 
+/* Bas du rail : ce que fait Hublot, puis la personne. */
+.railFoot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin-top: auto;
+}
+
 .user {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  margin-top: auto;
   padding-top: var(--space-4);
   border-top: 1px solid var(--line);
 }
@@ -199,6 +206,8 @@
 @media (max-width: 64rem) {
   .shell {
     grid-template-columns: minmax(0, 1fr);
+    /* Sur une page courte, la barre du haut ne s'étire pas. */
+    grid-template-rows: auto minmax(0, 1fr);
   }
 
   .rail {

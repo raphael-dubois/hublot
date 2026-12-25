@@ -4,13 +4,12 @@
 
 mod common;
 
-use std::io::{Read, Write};
 use std::sync::Arc;
-use std::time::Duration;
 
 use async_trait::async_trait;
 use axum::http::StatusCode;
-use common::{Client, FormPart, SESSION_COOKIE, TestApp, test_config, wav_16k_mono};
+use chrono::{Duration, Utc};
+use common::{Client, FormPart, TestApp, test_config, wav_16k_mono};
 use hublot_api::routes::UPLOAD_BODY_LIMIT;
 use hublot_core::ai::mock::MockProvider;
 use hublot_core::ai::{
@@ -303,74 +302,30 @@ async fn audio_must_be_a_16khz_mono_wav_within_the_size_limit(pool: PgPool) {
     assert_eq!(detail["turns"][0]["answer_transcript"], Value::Null);
 }
 
-/// Sur un vrai port TCP : un audio trop lourd est lu jusqu'au bout avant le
-/// `413`. Si le serveur répondait en plein envoi, il fermerait la connexion
-/// pendant que le client écrit encore : l'écriture échouerait ici, comme elle
-/// échoue pour un proxy (Vite, nginx, cloudflared), qui renvoie alors un `502`
-/// vide au navigateur au lieu de l'erreur du contrat.
+/// Sur un vrai port TCP : un audio trop lourd est lu jusqu'au bout avant le `413`.
 #[sqlx::test(migrator = "hublot_core::repo::MIGRATOR")]
 async fn oversized_audio_is_read_to_the_end_before_the_413(pool: PgPool) {
     let app = TestApp::new(pool);
     let client = app.client();
     client.register("alex@example.com").await;
-    let token = client.session_token().expect("session cookie");
     let started = start(&client, json!({ "kind": "hr" })).await;
-    let id = started["interview"]["id"].as_str().unwrap().to_owned();
+    let id = started["interview"]["id"].as_str().unwrap();
 
-    // Petits tampons TCP des deux côtés : sinon le noyau absorbe la fin de
-    // l'envoi et masquerait une réponse donnée avant la fin de la lecture.
-    let server_socket = tokio::net::TcpSocket::new_v4().unwrap();
-    server_socket.set_recv_buffer_size(8 * 1024).unwrap();
-    server_socket.bind("127.0.0.1:0".parse().unwrap()).unwrap();
-    let listener = server_socket.listen(16).unwrap();
-    let address = listener.local_addr().unwrap();
-    let router = app.router.clone();
-    let server = tokio::spawn(async move { axum::serve(listener, router).await });
-    let client_socket = tokio::net::TcpSocket::new_v4().unwrap();
-    client_socket.set_send_buffer_size(8 * 1024).unwrap();
-    let stream = client_socket
-        .connect(address)
-        .await
-        .unwrap()
-        .into_std()
-        .unwrap();
-    stream.set_nonblocking(false).unwrap();
-
-    const BOUNDARY: &str = "hublot-tcp-boundary-0e7f";
-    let mut body = format!(
-        "--{BOUNDARY}\r\nContent-Disposition: form-data; name=\"index\"\r\n\r\n0\r\n\
-         --{BOUNDARY}\r\nContent-Disposition: form-data; name=\"audio\"; filename=\"answer.wav\"\r\n\
-         Content-Type: audio/wav\r\n\r\n"
-    )
-    .into_bytes();
-    body.resize(body.len() + MAX_AUDIO_BYTES + 1024 * 1024, 0);
-    body.extend_from_slice(format!("\r\n--{BOUNDARY}--\r\n").as_bytes());
+    let audio = vec![0u8; MAX_AUDIO_BYTES + 1024 * 1024];
     assert!(
-        body.len() < UPLOAD_BODY_LIMIT,
+        audio.len() < UPLOAD_BODY_LIMIT,
         "stays under the route limit"
     );
-    let head = format!(
-        "POST /api/mock-interviews/{id}/answer HTTP/1.1\r\nHost: {address}\r\n\
-         Cookie: {SESSION_COOKIE}={token}\r\n\
-         Content-Type: multipart/form-data; boundary={BOUNDARY}\r\n\
-         Content-Length: {}\r\nConnection: close\r\n\r\n",
-        body.len()
-    );
-
-    let response = tokio::task::spawn_blocking(move || -> std::io::Result<String> {
-        let mut stream = stream;
-        stream.set_read_timeout(Some(Duration::from_secs(30)))?;
-        stream.write_all(head.as_bytes())?;
-        stream.write_all(&body)?;
-        let mut response = Vec::new();
-        stream.read_to_end(&mut response)?;
-        Ok(String::from_utf8_lossy(&response).into_owned())
-    })
-    .await
-    .unwrap()
-    .expect("the server reads the whole upload before answering");
-    server.abort();
-
+    let response = app
+        .post_multipart_over_tcp(
+            &client,
+            &format!("/api/mock-interviews/{id}/answer"),
+            &[
+                FormPart::Text("index", "0"),
+                FormPart::File("audio", "audio/wav", &audio),
+            ],
+        )
+        .await;
     assert!(response.starts_with("HTTP/1.1 413"), "{response}");
     assert!(
         response.contains(r#""code":"PAYLOAD_TOO_LARGE""#),
@@ -488,6 +443,42 @@ async fn early_finish_evaluates_answered_questions_only(pool: PgPool) {
         .await
         .json();
     assert_eq!(detail["turns"].as_array().unwrap().len(), 1);
+}
+
+/// Un entretien déclaré à venir est celui que l'on prépare, pas un tour déjà passé.
+#[sqlx::test(migrator = "hublot_core::repo::MIGRATOR")]
+async fn an_upcoming_interview_is_the_round_to_prepare(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let client = app.client();
+    client.register("alex@example.com").await;
+    let application = client
+        .post(
+            "/api/applications",
+            json!({ "company": "Acme", "job_title": "Dev Rust" }),
+        )
+        .await
+        .json();
+    let declare = async |round: i32, days: i64, outcome: &str| {
+        let date = (Utc::now().date_naive() + Duration::days(days)).to_string();
+        client
+            .post(
+                "/api/real-interviews",
+                json!({ "application_id": application["id"], "date": date, "round_number": round,
+                        "kind": "hr", "outcome": outcome }),
+            )
+            .await
+            .assert_status(StatusCode::CREATED);
+    };
+    let target = async || {
+        let settings = json!({ "kind": "hr", "application_id": application["id"] });
+        start(&client, settings).await["interview"]["target_round"].clone()
+    };
+    declare(1, -10, "next_round").await;
+    assert_eq!(target().await, 2);
+    // Prévu aujourd'hui ou plus tard : le plus proche des deux.
+    declare(3, 12, "pending").await;
+    declare(2, 0, "pending").await;
+    assert_eq!(target().await, 2);
 }
 
 #[sqlx::test(migrator = "hublot_core::repo::MIGRATOR")]

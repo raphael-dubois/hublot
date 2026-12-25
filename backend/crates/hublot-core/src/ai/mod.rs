@@ -16,26 +16,38 @@
 //! (contexte, prompts, notation) est réutilisé tel quel.
 //!
 //! Sous-modules :
+//! - [`certifications`] : conseils de certifications, choisies dans le catalogue ;
 //! - [`context`] : construction du contexte de personnalisation ;
+//! - [`cv_reading`] : lecture d'un CV en PDF, pour remplir le profil ;
+//! - [`message_writing`] : lettre de motivation, relance et remerciement ;
+//! - [`offer_comparison`] : avis sur deux candidatures ;
+//! - [`offer_reading`] : lecture d'une annonce collée ;
 //! - [`prompts`] : prompts système (fichiers `prompts/fr` et `prompts/en`) ;
 //! - [`reply_guard`] : filet de sécurité sur les réponses de l'assistant ;
 //! - [`schema`] : schémas JSON des sorties structurées ;
 //! - [`service`] : choix du fournisseur (clé Hublot, clé perso, démo) et quota ;
+//! - [`skill_plan`] : plan d'apprentissage d'une compétence ;
 //! - [`structured`] : demande générique « consigne, données, schéma », pour les
 //!   fonctions qui n'ont pas de méthode à elles dans le trait ;
 //! - [`tasks`] : orchestration complète d'une action IA (quota → contexte →
 //!   appel → enregistrement).
 
 pub mod assistant;
+pub mod certifications;
 pub mod context;
+pub mod cv_reading;
 pub mod gemini;
 pub mod http;
+pub mod message_writing;
 pub mod mock;
+pub mod offer_comparison;
+pub mod offer_reading;
 pub mod prompts;
 pub mod reply_guard;
 pub mod routing;
 pub mod schema;
 pub mod service;
+pub mod skill_plan;
 pub mod structured;
 pub mod tasks;
 
@@ -170,6 +182,9 @@ pub struct InterviewSetup<'a> {
     pub interviewer: &'a Interviewer,
     /// Nom affiché du candidat (utilisé par le mode démo pour l'accueil).
     pub candidate_name: &'a str,
+    /// Compétences visées. Leurs noms viennent de la personne : ils partent dans
+    /// le contexte, jamais dans une consigne, qui les désigne par leur numéro.
+    pub focus_skills: &'a [String],
 }
 
 /// Un échange déjà terminé (question posée, réponse transcrite).
@@ -249,6 +264,15 @@ pub struct QuestionDraft {
     pub better_answer: String,
 }
 
+/// Note d'une compétence visée proposée par l'IA.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SkillDraft {
+    /// Sa place dans la liste, à partir de 1.
+    pub number: i32,
+    pub score: i32,
+    pub comment: String,
+}
+
 /// Évaluation proposée par l'IA (le backend calcule score global et verdict).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct EvaluationDraft {
@@ -257,6 +281,8 @@ pub struct EvaluationDraft {
     pub strengths: Vec<String>,
     pub improvements: Vec<String>,
     pub next_steps: Vec<String>,
+    #[serde(default)]
+    pub skills: Vec<SkillDraft>,
 }
 
 /// Fournisseur d'IA : opérations de haut niveau utilisées par Hublot.

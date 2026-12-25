@@ -3,7 +3,7 @@
 #
 # Démarre nginx avec la configuration du dépôt, devant une fausse API, puis
 # vérifie les limites de débit de la connexion et de l'inscription, et l'envoi
-# d'une réponse orale. Construire l'image ne lit jamais
+# des fichiers (réponse orale, CV). Construire l'image ne lit jamais
 # frontend/nginx/default.conf : sans ce contrôle, une erreur n'apparaîtrait
 # qu'en production, avec un conteneur `web` à l'arrêt.
 #
@@ -23,8 +23,8 @@ cleanup() {
 trap cleanup EXIT
 
 # Fausse API, sous le nom que nginx cherche sur le réseau Docker : `200` à tout,
-# sauf à la session sans cookie (`401`). Comme la vraie, elle lit toute la
-# réponse orale avant de répondre : le second serveur n'est joint qu'ensuite.
+# sauf à la session sans cookie (`401`). Comme la vraie, elle lit tout le
+# fichier envoyé avant de répondre : le second serveur n'est joint qu'ensuite.
 cat > "$work/api.conf" << 'EOF'
 server {
   listen 8080;
@@ -35,6 +35,7 @@ server {
     return 200 "ok";
   }
   location /api/mock-interviews/ { proxy_pass http://127.0.0.1:8081; }
+  location = /api/profile/import { proxy_pass http://127.0.0.1:8081; }
 }
 server {
   listen 8081;
@@ -46,7 +47,7 @@ docker network create "$name" > /dev/null
 docker run -d --name "$name-api" --network "$name" --network-alias hublot-api \
   -v "$work/api.conf:/etc/nginx/conf.d/default.conf:ro" "$image" > /dev/null
 # Système de fichiers en lecture seule, comme en production, et un /tmp plus
-# petit que la réponse orale envoyée plus bas : la garder échouerait.
+# petit que le fichier envoyé plus bas : le garder échouerait.
 docker run -d --name "$name-web" --network "$name" -p 127.0.0.1::8080 \
   --read-only --tmpfs /tmp:size=1m \
   -v "$root/frontend/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro" \
@@ -97,32 +98,44 @@ expect "même réseau IPv6, autre adresse" 429 \
   "$(statuses POST 2001:db8:1:2:a:b:c:d /api/auth/login)"
 expect "réseau IPv6 voisin" 200 "$(statuses POST 2001:db8:1:3::1 /api/auth/login)"
 
-# answer [option curl...] : envoie une réponse orale de 5 Mo, affiche le corps
+answer=/api/mock-interviews/0/answer
+cv=/api/profile/import
+session='Cookie: hublot_session=smoke'
+
+# upload <chemin> [option curl...] : envoie un fichier de 5 Mo, affiche le corps
 # reçu puis son statut.
-head -c 5000000 /dev/zero > "$work/answer.wav"
-answer() {
-  curl -s -m 30 -w ' %{http_code}' -F index=0 -F "audio=@$work/answer.wav;type=audio/wav" \
-    "$@" "$base/api/mock-interviews/0/answer"
+head -c 5000000 /dev/zero > "$work/file"
+upload() {
+  curl -s -m 30 -w ' %{http_code}' -F "file=@$work/file" "${@:2}" "$base$1"
 }
-# answers_received : nombre de réponses orales arrivées jusqu'à l'API.
-answers_received() {
-  docker logs "$name-api" 2> /dev/null | grep -c 'POST /api/mock-interviews/0/answer' || true
+# received <chemin> : nombre d'envois arrivés jusqu'à l'API.
+received() {
+  docker logs "$name-api" 2> /dev/null | grep -c "POST $1" || true
 }
 # error_code <réponse> : le code d'erreur du contrat.
 error_code() {
   sed -n 's/.*"code":"\([A-Z_]*\)".*/\1/p' <<< "$1"
 }
 
-refused="$(answer)"
-expect "réponse orale sans session" 401 "${refused##* }"
-expect "ce refus suit le format du contrat" UNAUTHENTICATED "$(error_code "$refused")"
-expect "l'API n'a rien reçu" 0 "$(answers_received)"
+# Deux fichiers dépassent les 6 Mio d'un CV : nginx refuse lui-même.
+heavy="$(upload "$cv" -H "$session" -F "again=@$work/file")"
+expect "$cv, trop lourd" 413 "${heavy##* }"
+expect "ce refus suit le format du contrat" PAYLOAD_TOO_LARGE "$(error_code "$heavy")"
 
-accepted="$(answer -H 'Cookie: hublot_session=smoke')"
-expect "réponse orale transmise sans être gardée" 200 "${accepted##* }"
+for path in "$answer" "$cv"; do
+  refused="$(upload "$path")"
+  expect "$path, sans session" 401 "${refused##* }"
+  expect "ce refus suit le format du contrat" UNAUTHENTICATED "$(error_code "$refused")"
+  expect "l'API n'a rien reçu" 0 "$(received "$path")"
+
+  accepted="$(upload "$path" -H "$session")"
+  expect "$path, transmis sans être gardé" 200 "${accepted##* }"
+done
 expect "adresse interne invisible des visiteurs" 404 "$(statuses GET 203.0.113.9 /_session)"
 
 docker stop -t 1 "$name-api" > /dev/null
-unavailable="$(answer -H 'Cookie: hublot_session=smoke')"
-expect "réponse orale quand l'API est arrêtée" 503 "${unavailable##* }"
-expect "cette erreur suit le format du contrat" INTERNAL "$(error_code "$unavailable")"
+for path in "$answer" "$cv"; do
+  unavailable="$(upload "$path" -H "$session")"
+  expect "$path, quand l'API est arrêtée" 503 "${unavailable##* }"
+  expect "cette erreur suit le format du contrat" INTERNAL "$(error_code "$unavailable")"
+done

@@ -209,13 +209,17 @@ function Conversation({
   const stickToBottom = useRef(true);
   const { messages, pending } = chat;
 
-  // Suit la réponse qui s'écrit, sauf si la personne est remontée lire plus haut.
+  const empty = messages.length === 0 && pending === null;
+
+  // L'accueil se lit depuis le début. Une conversation suit la réponse qui
+  // s'écrit, sauf si la personne est remontée lire plus haut.
   useEffect(() => {
     const element = scroller.current;
-    if (element && stickToBottom.current) element.scrollTop = element.scrollHeight;
-  }, [messages.length, pending?.answer, pending?.question, chat.phase]);
+    if (!element) return;
+    if (empty) element.scrollTop = 0;
+    else if (stickToBottom.current) element.scrollTop = element.scrollHeight;
+  }, [empty, messages.length, pending?.answer, pending?.question, chat.phase]);
 
-  const empty = messages.length === 0 && pending === null;
   // L'orbe de la conversation se tient au-dessus de la dernière réponse :
   // celle qui s'écrit, ou la dernière enregistrée.
   const lastAnswer = pending ? -1 : messages.findLastIndex((m) => m.role === 'assistant');

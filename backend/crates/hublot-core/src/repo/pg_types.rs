@@ -12,8 +12,9 @@ use sqlx::{Decode, Encode, Postgres, Type};
 
 use crate::domain::enums::{
     AiProviderKind, AnswerMode, ApplicationSource, ApplicationStatus, AssistantPage, AssistantRole,
-    ContractType, CriterionKey, ExperienceLevel, Language, MockDifficulty, MockKind, MockStatus,
-    NoteKind, RealInterviewKind, RealInterviewOutcome, RemotePolicy, Situation, SkillStatus,
+    CertificationSource, CertificationStatus, ContractType, CriterionKey, ExperienceLevel,
+    Language, MessageKind, MockDifficulty, MockKind, MockStatus, NoteKind, RealInterviewKind,
+    RealInterviewOutcome, RemotePolicy, Situation, SkillStatus,
 };
 
 /// Implémente `Type`, `Encode`, `Decode` (et les tableaux) pour des
@@ -75,4 +76,7 @@ pg_text_enum!(
     AssistantRole,
     AssistantPage,
     SkillStatus,
+    CertificationSource,
+    CertificationStatus,
+    MessageKind,
 );

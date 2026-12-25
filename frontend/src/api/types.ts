@@ -16,6 +16,11 @@ export type ApplicationStatus =
 export type ApplicationSource =
   'linkedin' | 'indeed' | 'welcome_to_the_jungle' | 'company_site' | 'referral' | 'other';
 export type RemotePolicy = 'onsite' | 'hybrid' | 'remote';
+/** Tri de `GET /api/applications` (contrat, section 4.5). */
+export type ApplicationSort =
+  'updated_desc' | 'created_desc' | 'applied_desc' | 'follow_up_asc' | 'score_desc' | 'company_asc';
+/** Filtre sur la relance : à faire, prévue, ou aucune date. */
+export type FollowUpFilter = 'due' | 'planned' | 'none';
 export type NoteKind = 'work_journal' | 'interview_prep' | 'application' | 'general';
 export type RealInterviewKind = 'hr' | 'technical' | 'manager' | 'case_study' | 'other';
 export type RealInterviewOutcome = 'pending' | 'next_round' | 'rejected' | 'offer';
@@ -93,9 +98,8 @@ export interface User {
 
 /**
  * Sous-objets du profil. Seuls `title` (expérience, emploi actuel) et
- * `degree` (formation) sont obligatoires côté API : les autres champs
- * peuvent valoir `null` (contrat, objet `Profile`), même si les formulaires
- * de Hublot les demandent.
+ * `degree` (formation) sont obligatoires : les autres champs peuvent valoir
+ * `null` (contrat, objet `Profile`).
  */
 export interface Experience {
   title: string;
@@ -663,8 +667,10 @@ export interface AssistantConversationDetail extends AssistantConversation {
 
 export interface AssistantPageRef {
   kind: AssistantPage;
-  /** Seulement pour une candidature ou les résultats d'un entretien. */
+  /** Une candidature, les résultats d'un entretien, ou la première annonce comparée. */
   id?: string;
+  /** Seconde annonce comparée. */
+  second_id?: string;
 }
 
 export interface AssistantMessageInput {

@@ -112,18 +112,21 @@ where
     type Rejection = ApiError;
 
     async fn from_request_parts(parts: &mut Parts, _state: &S) -> Result<Self, ApiError> {
-        let query = parts.uri.query().unwrap_or_default();
-        let deserializer =
-            serde_urlencoded::Deserializer::new(form_urlencoded::parse(query.as_bytes()));
-        serde_path_to_error::deserialize(deserializer)
-            .map(QueryParams)
-            .map_err(|err| {
-                ApiError(CoreError::field(
-                    &top_level_field(&err.path().to_string()),
-                    msg::INVALID_VALUE,
-                ))
-            })
+        parse_query(parts.uri.query().unwrap_or_default()).map(QueryParams)
     }
+}
+
+/// Désérialise des paramètres écrits comme dans une adresse, en indiquant le
+/// paramètre fautif dans `error.details`.
+pub fn parse_query<T: DeserializeOwned>(query: &str) -> Result<T, ApiError> {
+    let deserializer =
+        serde_urlencoded::Deserializer::new(form_urlencoded::parse(query.as_bytes()));
+    serde_path_to_error::deserialize(deserializer).map_err(|err| {
+        ApiError(CoreError::field(
+            &top_level_field(&err.path().to_string()),
+            msg::INVALID_VALUE,
+        ))
+    })
 }
 
 /// Identifiant de ressource dans le chemin : un UUID mal formé ne peut

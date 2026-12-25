@@ -1,0 +1,33 @@
+.status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  padding: 0 var(--space-3);
+  font-size: var(--step--1);
+}
+
+/* Barre du téléphone : à droite, contre le bouton « Menu ». */
+.status[data-compact] {
+  gap: var(--space-3);
+  margin-left: auto;
+  padding: 0 var(--space-3) 0 0;
+}
+
+.glyph {
+  color: var(--sea);
+}
+
+.queue {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  color: var(--ink-muted);
+}
+
+.queue span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

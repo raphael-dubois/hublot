@@ -2,16 +2,15 @@
  * Suivi des compétences du backend simulé (contrat, section 4.13). Les règles
  * sont celles du backend (`hublot-core`, `domain/skill.rs`).
  */
-import { http, type HttpHandler } from 'msw';
-import type { Application, Skill, SkillStatus, SkillsOverview } from '../../api/types';
-import { isOneOf, SKILL_STATUSES } from '../../lib/enums';
+import { http, HttpResponse, type HttpHandler } from 'msw';
+import type { Application, PlanStep, Skill, SkillStatus, SkillsOverview } from '../../api/types';
+import { isOneOf, OPEN_STATUSES, SKILL_STATUSES } from '../../lib/enums';
 import { db, defaultProfile, type StoredSkill } from '../db';
 import { skillKey } from '../skillKey';
 import { nowIso } from '../time';
-import { authed, errors, json, noContent, param, readJson } from '../toolkit';
+import { authed, consumeAi, errors, json, latency, noContent, param, readJson } from '../toolkit';
 import { Validator } from '../validation';
 
-const OPEN_STATUSES = ['wishlist', 'applied', 'interview', 'offer'] as const;
 const PROFILE_MAX_SKILLS = 50;
 
 function openApplications(userId: string): Application[] {
@@ -21,6 +20,25 @@ function openApplications(userId: string): Application[] {
 function trackedOf(userId: string) {
   const s = db();
   return (s.trackedSkills ??= []).filter((skill) => skill.user_id === userId);
+}
+
+/** Résumé des simulations terminées qui travaillaient chaque compétence. */
+function practiceOf(userId: string): Map<string, Skill['practice']> {
+  const practice = new Map<string, Skill['practice']>();
+  const finished = db()
+    .mockInterviews.filter((m) => m.user_id === userId && m.interview.ended_at !== null)
+    .sort((a, b) => (a.interview.ended_at ?? '').localeCompare(b.interview.ended_at ?? ''));
+  for (const { interview, evaluation } of finished)
+    for (const { name, score } of evaluation?.skills ?? []) {
+      const known = practice.get(skillKey(name));
+      practice.set(skillKey(name), {
+        count: (known?.count ?? 0) + 1,
+        last_score: score,
+        best_score: Math.max(known?.best_score ?? 0, score),
+        last_at: interview.ended_at ?? '',
+      });
+    }
+  return practice;
 }
 
 /** Rassemble le profil, les réalisations, les annonces et les choix de la personne. */
@@ -61,6 +79,7 @@ export function skillsOf(userId: string): Skill[] {
       if (asked.covered) skill.covered += 1;
     }
 
+  const practice = practiceOf(userId);
   const weight = (skill: Skill) => skill.offers.total + skill.offers.required;
   return [...found.values()]
     .map(({ covered, ...skill }): Skill => {
@@ -70,11 +89,15 @@ export function skillsOf(userId: string): Skill[] {
         ...skill,
         status: choice?.status ?? (acquired ? 'acquired' : 'to_learn'),
         tracked: Boolean(choice),
+        practice: practice.get(skill.key) ?? null,
         plan: choice?.plan ?? null,
         updated_at: choice?.updated_at ?? null,
       };
     })
-    .sort((a, b) => weight(b) - weight(a) || a.key.localeCompare(b.key));
+    .sort(
+      (a, b) =>
+        weight(b) - weight(a) || b.offers.total - a.offers.total || a.key.localeCompare(b.key),
+    );
 }
 
 /** Enregistre le choix de la personne ; une compétence acquise rejoint le profil. */
@@ -98,6 +121,40 @@ export function saveSkill(
   return skillsOf(userId).find((skill) => skill.key === key) as Skill;
 }
 
+/** Plan de démonstration, le même que celui du backend (`ai/skill_plan.rs`). */
+function demoPlan({ name, offers }: Skill, targetRole: string | null): PlanStep[] {
+  const expected =
+    offers.total === 0
+      ? 'ce que vous voulez savoir faire'
+      : offers.total === 1
+        ? 'ce que votre annonce en attend'
+        : `ce que vos ${offers.total} annonces en attendent`;
+  const role = targetRole ? `du poste de ${targetRole}` : 'du poste que vous visez';
+  const steps: [string, string][] = [
+    [
+      `Faire le point sur ${name}`,
+      `Écrivez ce que vous savez déjà, puis ${expected}. L'écart entre les deux listes est votre programme.`,
+    ],
+    [
+      'Apprendre les bases',
+      "Suivez un cours d'introduction ou la documentation officielle, une heure à la fois. C'est acquis quand vous pouvez l'expliquer sans vos notes.",
+    ],
+    [
+      'Pratiquer sur un petit cas',
+      `Choisissez une situation proche ${role} et traitez-la du début à la fin.`,
+    ],
+    [
+      'Faire relire votre travail',
+      `Demandez l'avis d'une personne qui utilise ${name} au quotidien, puis corrigez.`,
+    ],
+    [
+      'En garder une preuve',
+      "Racontez ce cas au format STAR dans votre Mémoire de carrière : il sera prêt pour l'entretien.",
+    ],
+  ];
+  return steps.map(([title, detail]) => ({ title, detail, done: false }));
+}
+
 export const skillHandlers: HttpHandler[] = [
   http.get(
     '/api/skills',
@@ -112,6 +169,20 @@ export const skillHandlers: HttpHandler[] = [
       };
       return json(overview);
     }),
+  ),
+
+  // Seul le vrai backend sait écrire un fichier Excel : ici, on n'en a que le nom.
+  http.get(
+    '/api/skills/export',
+    authed(
+      () =>
+        new HttpResponse('Fichier Excel simulé', {
+          headers: {
+            'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Disposition': 'attachment; filename="hublot-competences.xlsx"',
+          },
+        }),
+    ),
   ),
 
   http.post(
@@ -169,6 +240,26 @@ export const skillHandlers: HttpHandler[] = [
         (skill) => skill.user_id !== user.id || skill.key !== key,
       );
       return noContent();
+    }),
+  ),
+
+  http.post(
+    '/api/skills/:key/plan',
+    authed(async ({ params, user }) => {
+      const key = param(params, 'key');
+      const find = () => skillsOf(user.id).find((skill) => skill.key === key);
+      const skill = find();
+      if (!skill) return errors.notFound('Cette compétence');
+      const blocked = consumeAi(user.id);
+      if (blocked) return blocked;
+      await latency(1500);
+      // Le statut choisi pendant l'écriture l'emporte, comme dans le backend.
+      const now = find();
+      if (!now) return errors.notFound('Cette compétence');
+      const status = now.status === skill.status ? 'learning' : now.status;
+      const role = db().profiles[user.id]?.target_role ?? null;
+      const plan = { steps: demoPlan(skill, role), generated_at: nowIso() };
+      return json(saveSkill(user.id, skill.name, { status, plan }));
     }),
   ),
 ];

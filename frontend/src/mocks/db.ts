@@ -44,6 +44,9 @@ export type StoredSkill = Pick<Skill, 'key' | 'name' | 'status' | 'plan'> & {
   updated_at: string;
 };
 
+/** Avis sur deux candidatures, avec ce qu'il a lu (pour savoir s'il est périmé). */
+export type StoredComparison = Omit<OfferComparison, 'outdated'> & { read: string };
+
 export type Owned<T> = T & { user_id: string };
 
 export interface StoredMockInterview {
@@ -75,9 +78,11 @@ export interface MockDbState {
   /** Sprint P9 (absents d'un état enregistré plus ancien). */
   trackedSkills?: Owned<StoredSkill>[];
   certifications?: Owned<UserCertification>[];
+  /** Ce qui a servi aux derniers conseils de certifications, par personne. */
+  certificationAdvice?: Record<string, { basis: string; at: string }>;
   savedFilters?: Owned<SavedFilter>[];
   messages?: Owned<ApplicationMessage>[];
-  comparisons?: Owned<OfferComparison>[];
+  comparisons?: Owned<StoredComparison>[];
   /** Jeton de session → identifiant utilisateur. */
   sessions: Record<string, string>;
   /**

@@ -8,7 +8,8 @@
 //!   d'abord** (au plus 8, par simple recouvrement de compétences et de mots-clés) ;
 //! - les entretiens réels de la même candidature (tour, questions, ressenti) ;
 //! - les axes d'amélioration des 3 dernières évaluations ;
-//! - les notes **non privées** liées à la candidature.
+//! - les notes **non privées** liées à la candidature ;
+//! - les certifications obtenues.
 //!
 //! Règles de sécurité :
 //! - **une note `is_private` n'entre jamais dans le contexte** : elle est
@@ -26,6 +27,7 @@ use sqlx::PgPool;
 use uuid::Uuid;
 
 use crate::domain::application::Application;
+use crate::domain::interview::RealInterview;
 use crate::domain::note::Note;
 use crate::domain::profile::Profile;
 use crate::domain::story::CareerStory;
@@ -60,6 +62,21 @@ pub struct PastInterview {
     pub outcome: String,
 }
 
+impl From<RealInterview> for PastInterview {
+    fn from(interview: RealInterview) -> Self {
+        Self {
+            date: interview.date,
+            round_number: interview.round_number,
+            kind: interview.kind.as_str().to_owned(),
+            questions_asked: interview.questions_asked,
+            went_well: interview.went_well,
+            went_badly: interview.went_badly,
+            feeling: interview.feeling,
+            outcome: interview.outcome.as_str().to_owned(),
+        }
+    }
+}
+
 /// Toutes les sources possibles du contexte ; chaque action IA remplit ce
 /// dont elle a besoin.
 #[derive(Debug, Clone, Default)]
@@ -67,6 +84,9 @@ pub struct ContextSources {
     pub display_name: String,
     pub profile: Option<Profile>,
     pub application: Option<Application>,
+    /// Compétences visées par la simulation : une consigne les désigne par leur
+    /// numéro dans cette liste.
+    pub focus_skills: Vec<String>,
     pub stories: Vec<CareerStory>,
     pub past_interviews: Vec<PastInterview>,
     pub improvement_areas: Vec<String>,
@@ -74,6 +94,8 @@ pub struct ContextSources {
     /// Vrai quand `notes` contient les dernières notes du journal de bord
     /// (entretien annuel, négociation) plutôt que les notes d'une candidature.
     pub notes_are_recent_journal: bool,
+    /// Titres des certifications obtenues.
+    pub certifications: Vec<String>,
 }
 
 /// Charge les sources du contexte depuis la base pour un utilisateur et,
@@ -86,6 +108,7 @@ pub async fn load_sources(
 ) -> CoreResult<ContextSources> {
     let profile = repo::profiles::get(pool, user_id).await.ok();
     let stories = repo::stories::list_recent_for_ai(pool, user_id, 200).await?;
+    let certifications = repo::certifications::passed_titles(pool, user_id).await?;
     let (application, notes) = match application_id {
         Some(id) => (
             repo::applications::get(pool, user_id, id).await.ok(),
@@ -98,11 +121,13 @@ pub async fn load_sources(
         display_name: display_name.to_owned(),
         profile,
         application,
+        focus_skills: Vec::new(),
         stories,
         past_interviews: Vec::new(),
         improvement_areas: Vec::new(),
         notes,
         notes_are_recent_journal: false,
+        certifications,
     })
 }
 
@@ -123,16 +148,7 @@ pub async fn load_interview_sources(
             repo::real_interviews::list_for_application(pool, user_id, application_id)
                 .await?
                 .into_iter()
-                .map(|interview| PastInterview {
-                    date: interview.date,
-                    round_number: interview.round_number,
-                    kind: interview.kind.as_str().to_owned(),
-                    questions_asked: interview.questions_asked,
-                    went_well: interview.went_well,
-                    went_badly: interview.went_badly,
-                    feeling: interview.feeling,
-                    outcome: interview.outcome.as_str().to_owned(),
-                })
+                .map(PastInterview::from)
                 .collect();
     }
     sources.improvement_areas =
@@ -163,9 +179,11 @@ pub fn render_exchanges(exchanges: &[crate::ai::Exchange<'_>], language: Languag
 }
 
 impl ContextSources {
-    /// Mots-clés de la cible : poste et offre, poste visé et compétences du profil.
+    /// Mots-clés de la cible : compétences visées, poste et offre, poste visé et
+    /// compétences du profil.
     pub fn target_keywords(&self) -> HashSet<String> {
-        let mut text = String::new();
+        let mut text = self.focus_skills.join(" ");
+        text.push(' ');
         if let Some(application) = &self.application {
             text.push_str(&application.job_title);
             text.push(' ');
@@ -231,6 +249,14 @@ impl ContextSources {
         if let Some(profile) = &self.profile {
             render_profile(&mut out, profile, language);
         }
+        if !self.certifications.is_empty() {
+            let _ = writeln!(
+                out,
+                "- {} : {}",
+                t("Certifications obtenues", "Certifications held"),
+                self.certifications.join(" ; ")
+            );
+        }
 
         if let Some(application) = &self.application {
             let _ = writeln!(out, "\n## {}", t("Candidature visée", "Target application"));
@@ -264,6 +290,17 @@ impl ContextSources {
                     t("Texte de l'offre", "Job description"),
                     excerpt(offer, OFFER_EXCERPT_CHARS)
                 );
+            }
+        }
+
+        if !self.focus_skills.is_empty() {
+            let _ = writeln!(
+                out,
+                "\n## {}",
+                t("Compétences à travailler", "Skills to practise")
+            );
+            for (index, skill) in self.focus_skills.iter().enumerate() {
+                let _ = writeln!(out, "{}. {skill}", index + 1);
             }
         }
 
@@ -593,7 +630,8 @@ fn render_profile(out: &mut String, profile: &Profile, language: Language) {
     }
 }
 
-fn excerpt(text: &str, max_chars: usize) -> String {
+/// Début d'un texte, avec « […] » s'il est coupé.
+pub(crate) fn excerpt(text: &str, max_chars: usize) -> String {
     let mut out: String = text.chars().take(max_chars).collect();
     if text.chars().count() > max_chars {
         out.push_str(" […]");
@@ -716,6 +754,21 @@ mod tests {
         assert!(rendered.contains("Contenu partageable"));
         assert!(!rendered.contains("SECRET-CLIENT-42"));
         assert!(!rendered.contains("Confidentiel"));
+    }
+
+    #[test]
+    fn certifications_held_are_part_of_the_context() {
+        let sources = ContextSources {
+            certifications: vec!["TOEIC".to_owned(), "PSM I".to_owned()],
+            ..ContextSources::default()
+        };
+        assert!(
+            sources
+                .render(Language::Fr)
+                .contains("- Certifications obtenues : TOEIC ; PSM I")
+        );
+        let none = ContextSources::default().render(Language::En);
+        assert!(!none.contains("Certifications"));
     }
 
     #[test]

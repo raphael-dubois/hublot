@@ -61,6 +61,30 @@
   font-size: var(--step-0);
 }
 
+/* Compétences à travailler --------------------------------------------------- */
+
+.focus {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.focusHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.focusLabel {
+  font-weight: 700;
+  font-size: 0.9375rem;
+}
+
+.mention {
+  color: var(--ink-muted);
+  font-weight: 400;
+}
+
 /* Centre d'entraînement ------------------------------------------------------ */
 
 .section {
@@ -325,6 +349,35 @@
   letter-spacing: -0.015em;
 }
 
+/* Une compétence : sa note, ce qu'elle dit, le geste suivant. */
+.skillScores {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+
+.skillScore {
+  display: grid;
+  grid-template-columns: 7rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3) var(--space-5);
+  padding: var(--space-4) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.unscored {
+  color: var(--ink-muted);
+}
+
+.acquired {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--starboard);
+  font-weight: 700;
+}
+
 .lists {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -445,6 +498,26 @@
   gap: var(--space-3);
   padding-top: var(--space-5);
   border-top: 2px solid var(--ink);
+}
+
+@media (max-width: 40rem) {
+  .skillScore {
+    grid-template-columns: 6rem minmax(0, 1fr);
+    align-items: start;
+    gap: var(--space-3) var(--space-4);
+  }
+
+  .skillScore > :last-child:nth-child(3) {
+    grid-column: 2;
+    justify-self: start;
+  }
+}
+
+@media (pointer: coarse) {
+  .focus button[data-size='sm'],
+  .skillScore [data-size='sm'] {
+    min-height: 2.75rem;
+  }
 }
 
 @media (max-width: 56rem) {

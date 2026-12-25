@@ -1,4 +1,5 @@
-//! Candidatures (`Application` du contrat) : objet, création, PATCH et filtres.
+//! Candidatures (`Application` du contrat) : objet, création et PATCH. Les filtres
+//! de la liste sont dans `application_filter`.
 
 use chrono::{DateTime, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
@@ -7,7 +8,7 @@ use uuid::Uuid;
 use crate::domain::enums::{
     ApplicationSource, ApplicationStatus, ContractType, RemotePolicy, SkillImportance,
 };
-use crate::domain::serde_ext::{double_option, empty_as_none, utc_seconds};
+use crate::domain::serde_ext::{double_option, utc_seconds};
 use crate::domain::validate::{
     LONG_TEXT_MAX, MEDIUM_TEXT_MAX, SHORT_TEXT_MAX, optional_text, optional_url, required_text,
 };
@@ -38,6 +39,39 @@ pub struct Application {
     pub created_at: DateTime<Utc>,
     #[serde(serialize_with = "utc_seconds")]
     pub updated_at: DateTime<Utc>,
+}
+
+/// La même candidature dans une liste, sans ses textes longs (`view=summary`).
+#[derive(Debug, Clone, Serialize, sqlx::FromRow)]
+pub struct ApplicationSummary {
+    pub id: Uuid,
+    pub company: String,
+    pub job_title: String,
+    pub contract_type: Option<ContractType>,
+    pub source: Option<ApplicationSource>,
+    pub location: Option<String>,
+    pub remote_policy: Option<RemotePolicy>,
+    pub salary: Option<String>,
+    pub status: ApplicationStatus,
+    pub applied_at: Option<NaiveDate>,
+    pub follow_up_at: Option<NaiveDate>,
+    /// Compatibilité donnée par l'analyse, de 0 à 100.
+    pub score: Option<i32>,
+    pub has_offer_text: bool,
+    pub analysis_todo: bool,
+    #[serde(serialize_with = "utc_seconds")]
+    pub created_at: DateTime<Utc>,
+    #[serde(serialize_with = "utc_seconds")]
+    pub updated_at: DateTime<Utc>,
+}
+
+/// Ligne d'un tableau à exporter : la candidature sans ses textes longs, et
+/// l'adresse de l'annonce.
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct ApplicationRow {
+    #[sqlx(flatten)]
+    pub summary: ApplicationSummary,
+    pub offer_url: Option<String>,
 }
 
 /// Analyse IA d'une offre par rapport au profil (stockée en JSONB).
@@ -228,50 +262,6 @@ impl ApplicationPatch {
         v.finish()?;
         Ok(fields)
     }
-}
-
-/// Tri de la liste des candidatures (`?sort=`).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub enum ApplicationSort {
-    /// Dernières modifiées d'abord (défaut).
-    #[default]
-    UpdatedDesc,
-    /// Dernières créées d'abord.
-    CreatedDesc,
-    /// Relance la plus proche d'abord (sans date de relance à la fin).
-    FollowUpAsc,
-}
-
-impl std::str::FromStr for ApplicationSort {
-    type Err = String;
-
-    fn from_str(value: &str) -> Result<Self, Self::Err> {
-        match value {
-            "updated_desc" => Ok(Self::UpdatedDesc),
-            "created_desc" => Ok(Self::CreatedDesc),
-            "follow_up_asc" => Ok(Self::FollowUpAsc),
-            other => Err(format!("unknown sort `{other}`")),
-        }
-    }
-}
-
-/// Paramètres de `GET /api/applications`.
-#[derive(Debug, Default, Deserialize)]
-pub struct ApplicationQuery {
-    #[serde(default, deserialize_with = "empty_as_none")]
-    pub status: Option<ApplicationStatus>,
-    #[serde(default, deserialize_with = "empty_as_none")]
-    pub contract_type: Option<ContractType>,
-    #[serde(default, deserialize_with = "empty_as_none")]
-    pub q: Option<String>,
-    #[serde(default, deserialize_with = "empty_as_none")]
-    pub analysis_todo: Option<bool>,
-    #[serde(default, deserialize_with = "empty_as_none")]
-    pub sort: Option<ApplicationSort>,
-    #[serde(default, deserialize_with = "empty_as_none")]
-    pub limit: Option<i64>,
-    #[serde(default, deserialize_with = "empty_as_none")]
-    pub offset: Option<i64>,
 }
 
 #[cfg(test)]

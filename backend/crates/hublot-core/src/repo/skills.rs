@@ -1,16 +1,18 @@
 //! Suivi des compétences : table `tracked_skills`, et lecture de ce que le
-//! profil, les réalisations et les annonces en disent.
+//! profil, les réalisations, les annonces et les simulations en disent.
+
+use std::collections::HashMap;
 
 use sqlx::types::Json;
-use sqlx::{PgConnection, PgPool};
+use sqlx::{PgConnection, PgExecutor, PgPool};
 use uuid::Uuid;
 
 use crate::domain::SkillStatus;
 use crate::domain::application::OfferSkill;
 use crate::domain::profile::MAX_ITEMS as MAX_PROFILE_SKILLS;
 use crate::domain::skill::{
-    MAX_TRACKED_SKILLS, Skill, SkillPlan, SkillSources, SkillsOverview, TrackedSkill, build_skills,
-    skill_key,
+    MAX_TRACKED_SKILLS, PracticeScore, Skill, SkillPlan, SkillSources, SkillsOverview,
+    TrackedSkill, build_skills, skill_key,
 };
 use crate::error::{CoreError, CoreResult};
 use crate::messages::field as msg;
@@ -25,7 +27,7 @@ macro_rules! open_applications {
 
 /// Suivi complet (`GET /api/skills`), les compétences les plus demandées d'abord.
 pub async fn overview(pool: &PgPool, user_id: Uuid) -> CoreResult<SkillsOverview> {
-    let items = build_skills(sources(pool, user_id).await?);
+    let items = build_skills(sources(pool, user_id, Stories::All).await?);
     let (offers_analyzed, offers_todo): (i64, i64) = sqlx::query_as(concat!(
         "SELECT count(*) FILTER (WHERE match_analysis IS NOT NULL AND NOT analysis_todo), \
          count(*) FILTER (WHERE analysis_todo) FROM applications WHERE ",
@@ -44,13 +46,27 @@ pub async fn overview(pool: &PgPool, user_id: Uuid) -> CoreResult<SkillsOverview
 
 /// Une compétence du suivi, sinon `404 NOT_FOUND`.
 pub async fn get(pool: &PgPool, user_id: Uuid, key: &str) -> CoreResult<Skill> {
-    build_skills(sources(pool, user_id).await?)
+    build_skills(sources(pool, user_id, Stories::All).await?)
         .into_iter()
         .find(|skill| skill.key == key)
         .ok_or(CoreError::NotFound)
 }
 
-async fn sources(pool: &PgPool, user_id: Uuid) -> CoreResult<SkillSources> {
+/// Suivi à montrer à quelqu'un d'autre (export Excel) : les réalisations tirées
+/// d'une note devenue privée n'y comptent pas.
+pub async fn list_to_share(pool: &PgPool, user_id: Uuid) -> CoreResult<Vec<Skill>> {
+    let sources = sources(pool, user_id, Stories::WithoutPrivateNotes).await?;
+    Ok(build_skills(sources))
+}
+
+/// Réalisations lues pour établir un suivi.
+#[derive(PartialEq)]
+enum Stories {
+    All,
+    WithoutPrivateNotes,
+}
+
+async fn sources(pool: &PgPool, user_id: Uuid, stories: Stories) -> CoreResult<SkillSources> {
     let profile: Option<Vec<String>> =
         sqlx::query_scalar("SELECT skills FROM profiles WHERE user_id = $1")
             .bind(user_id)
@@ -58,9 +74,12 @@ async fn sources(pool: &PgPool, user_id: Uuid) -> CoreResult<SkillSources> {
             .await?;
     let stories = sqlx::query_scalar(
         "SELECT skills FROM career_stories WHERE user_id = $1 AND skills <> '{}' \
+         AND ($2 OR NOT EXISTS (SELECT 1 FROM notes \
+         WHERE notes.id = career_stories.source_note_id AND notes.is_private)) \
          ORDER BY updated_at DESC, id",
     )
     .bind(user_id)
+    .bind(stories == Stories::All)
     .fetch_all(pool)
     .await?;
     let offers: Vec<Json<Vec<OfferSkill>>> = sqlx::query_scalar(concat!(
@@ -76,7 +95,73 @@ async fn sources(pool: &PgPool, user_id: Uuid) -> CoreResult<SkillSources> {
         stories,
         offers: offers.into_iter().map(|Json(skills)| skills).collect(),
         tracked: list_tracked(pool, user_id).await?,
+        practice: practice_scores(pool, user_id).await?,
     })
+}
+
+/// Note de chaque compétence visée par une simulation terminée, de la plus
+/// ancienne à la plus récente. Un bilan sans note n'en donne aucune.
+async fn practice_scores(pool: &PgPool, user_id: Uuid) -> CoreResult<Vec<PracticeScore>> {
+    Ok(sqlx::query_as(
+        "SELECT skill ->> 'name' AS name, (skill ->> 'score')::integer AS score, ended_at \
+         FROM mock_interviews, jsonb_array_elements(evaluation -> 'skills') AS skill \
+         WHERE user_id = $1 AND status = 'completed' AND focus_skills <> '{}' \
+         ORDER BY ended_at, id",
+    )
+    .bind(user_id)
+    .fetch_all(pool)
+    .await?)
+}
+
+/// Annonce qui demande une compétence, telle que l'IA la lit pour écrire un plan.
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct AskingOffer {
+    pub job_title: String,
+    pub offer_text: Option<String>,
+    /// Vrai si l'annonce l'exige, faux si elle la présente comme un plus.
+    pub required: bool,
+}
+
+/// Annonces des candidatures en cours qui demandent la compétence : d'abord
+/// celles qui l'exigent, puis les plus récentes.
+pub async fn offers_asking(
+    pool: &PgPool,
+    user_id: Uuid,
+    key: &str,
+    limit: i64,
+) -> CoreResult<Vec<AskingOffer>> {
+    Ok(sqlx::query_as(concat!(
+        "SELECT job_title, offer_text, match_analysis -> 'skills' @> \
+         jsonb_build_array(jsonb_build_object('key', $2::text, 'importance', 'required')) \
+         AS required FROM applications WHERE ",
+        open_applications!(),
+        " AND match_analysis -> 'skills' @> \
+         jsonb_build_array(jsonb_build_object('key', $2::text)) \
+         ORDER BY required DESC, updated_at DESC, id LIMIT $3"
+    ))
+    .bind(user_id)
+    .bind(key)
+    .bind(limit)
+    .fetch_all(pool)
+    .await?)
+}
+
+/// Entreprises dont l'annonce demande chaque compétence, par clé et par ordre
+/// alphabétique (candidatures en cours).
+pub async fn companies_asking(
+    pool: &PgPool,
+    user_id: Uuid,
+) -> CoreResult<HashMap<String, Vec<String>>> {
+    let companies: Vec<(String, Vec<String>)> = sqlx::query_as(concat!(
+        "SELECT skill, array_agg(DISTINCT company) FROM applications, \
+         jsonb_object_keys(offer_skills) AS skill WHERE ",
+        open_applications!(),
+        " GROUP BY skill"
+    ))
+    .bind(user_id)
+    .fetch_all(pool)
+    .await?;
+    Ok(companies.into_iter().collect())
 }
 
 /// Compétences dont la personne a choisi le statut (aussi pour l'export RGPD).
@@ -90,6 +175,25 @@ pub async fn list_tracked(pool: &PgPool, user_id: Uuid) -> CoreResult<Vec<Tracke
     .await?)
 }
 
+/// Refuse une compétence de plus si la personne en suit déjà trop. À appeler
+/// aussi avant d'écrire un plan, pour ne pas dépenser un appel à l'IA pour rien.
+pub async fn ensure_can_track(
+    executor: impl PgExecutor<'_>,
+    user_id: Uuid,
+    key: &str,
+) -> CoreResult<()> {
+    let others: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM tracked_skills WHERE user_id = $1 AND key <> $2")
+            .bind(user_id)
+            .bind(key)
+            .fetch_one(executor)
+            .await?;
+    if others >= MAX_TRACKED_SKILLS {
+        return Err(CoreError::field("name", msg::TOO_MANY_ITEMS));
+    }
+    Ok(())
+}
+
 /// Enregistre le statut choisi par la personne, et le plan. Une compétence
 /// acquise rejoint le profil : les prochaines analyses en tiendront compte.
 pub async fn save(
@@ -101,15 +205,7 @@ pub async fn save(
 ) -> CoreResult<()> {
     let key = skill_key(name);
     let mut write = AccountWrite::begin(pool, user_id).await?;
-    let others: i64 =
-        sqlx::query_scalar("SELECT count(*) FROM tracked_skills WHERE user_id = $1 AND key <> $2")
-            .bind(user_id)
-            .bind(&key)
-            .fetch_one(&mut *write.tx)
-            .await?;
-    if others >= MAX_TRACKED_SKILLS {
-        return Err(CoreError::field("name", msg::TOO_MANY_ITEMS));
-    }
+    ensure_can_track(&mut *write.tx, user_id, &key).await?;
     sqlx::query(
         "INSERT INTO tracked_skills (user_id, key, name, status, plan) \
          VALUES ($1, $2, $3, $4, $5) \

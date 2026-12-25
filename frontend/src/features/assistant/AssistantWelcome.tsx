@@ -49,9 +49,7 @@ export function AssistantWelcome({
       )}
       <p className={styles.greeting}>{firstName ? `Bonjour ${firstName}.` : 'Bonjour.'}</p>
       <p className={styles.voice}>
-        {frenchSpacing(
-          'Je lis la page ouverte et vos données dans Hublot pour vous aider à avancer : une relance, une candidature, un entretien à préparer.',
-        )}
+        Je vous aide à postuler, à relancer et à préparer vos entretiens.
       </p>
       {suggestions.length > 0 && (
         <ul className={styles.suggestions} aria-label="Questions pour commencer">

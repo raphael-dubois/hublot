@@ -1,0 +1,344 @@
+/* Barre d'outils ---------------------------------------------------------- */
+
+.bar {
+  container-type: inline-size;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-4);
+}
+
+.tools {
+  display: flex;
+  flex: 1 1 30rem;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}
+
+.search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1 1 9rem;
+  max-width: 20rem;
+}
+
+.search svg {
+  position: absolute;
+  left: var(--space-3);
+  color: var(--ink-muted);
+  pointer-events: none;
+}
+
+.search input {
+  margin-top: 0;
+  padding-left: 2.5rem;
+}
+
+.sort {
+  flex: 0 1 12.5rem;
+}
+
+.sort select {
+  margin-top: 0;
+}
+
+/* Trop étroit pour une seule ligne : la recherche prend toute la suivante. */
+@container (max-width: 54rem) {
+  .tools {
+    display: contents;
+  }
+
+  .filtersButton {
+    margin-left: auto;
+  }
+
+  .search {
+    order: 1;
+    flex-basis: 100%;
+    max-width: none;
+  }
+}
+
+.filtersButton[aria-expanded='true'] {
+  background: var(--sky);
+}
+
+.activeCount {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  margin-left: var(--space-1);
+  padding: 0 0.25rem;
+  vertical-align: 0.0625rem;
+  border-radius: var(--radius-pill);
+  background: var(--sea);
+  color: var(--on-sea);
+  font-size: 0.75rem;
+}
+
+/* Filtres enregistrés ------------------------------------------------------ */
+
+.saved {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+
+.savedIcon {
+  flex: none;
+  color: var(--ink-muted);
+}
+
+.savedFilter {
+  flex: none;
+  min-height: 2.25rem;
+  padding: 0 var(--space-4);
+  border: 1.5px solid var(--control);
+  border-radius: var(--radius-pill);
+  background: var(--paper);
+  font-size: var(--step--1);
+  font-weight: 700;
+}
+
+.savedFilter:hover {
+  border-color: var(--ink);
+}
+
+.savedFilter[aria-pressed='true'] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+}
+
+/* Panneau ----------------------------------------------------------------- */
+
+.panel {
+  position: relative;
+  margin-bottom: var(--space-4);
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-surface);
+  background: var(--paper);
+  animation: unroll var(--dur-panel) var(--ease-tide);
+}
+
+.panelHelp {
+  position: absolute;
+  top: var(--space-4);
+  right: var(--space-4);
+}
+
+/* Le panneau se déroule vers le bas, depuis la barre d'outils. */
+@keyframes unroll {
+  from {
+    clip-path: inset(0 0 100% 0);
+  }
+}
+
+/* Les deux boutons tiennent sur une ligne de téléphone. */
+.drawerClear {
+  padding-inline: var(--space-3);
+}
+
+.rows {
+  display: grid;
+  gap: 0.625rem;
+}
+
+/* Une ligne par critère : son nom à gauche, ses choix à la suite. */
+.row {
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--space-2) var(--space-4);
+}
+
+.rowLabel {
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
+/* L'opacité le fait passer devant la case invisible : il lui laisse les clics. */
+.choiceCount {
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+.dates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+}
+
+.date {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.date input {
+  width: auto;
+  min-height: 2.25rem;
+  margin-top: 0;
+  padding-block: 0;
+}
+
+.quiet {
+  color: var(--ink-muted);
+}
+
+.linkButton {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2.25rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--sea);
+  font-size: var(--step--1);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+/* Résultats ---------------------------------------------------------------- */
+
+.results {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-2) var(--space-4);
+  margin-bottom: var(--space-4);
+}
+
+.total {
+  display: flex;
+  align-items: center;
+  font-weight: 700;
+}
+
+.total:not(:empty) {
+  min-height: 2.25rem;
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2.25rem;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--sky);
+  font-size: var(--step--1);
+  font-weight: 500;
+}
+
+.tag:hover {
+  background: var(--sky-deep);
+}
+
+.saving,
+.nameForm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-2) var(--space-4);
+}
+
+.nameField {
+  width: 15rem;
+}
+
+.nameField input {
+  min-height: 2.25rem;
+  margin-top: 0;
+  padding-block: 0;
+}
+
+/* La liste précédente reste lisible pendant que la nouvelle se charge ; elle ne
+   s'estompe que si l'attente se voit. */
+.content[data-stale] {
+  opacity: 0.55;
+  transition: opacity var(--dur-quick) linear 250ms;
+}
+
+.cut {
+  margin-bottom: var(--space-3);
+  color: var(--ink-muted);
+}
+
+@media (pointer: coarse) {
+  .total:not(:empty),
+  .savedFilter,
+  .tag,
+  .linkButton,
+  .date input,
+  .nameField input,
+  .nameForm button {
+    min-height: 2.75rem;
+  }
+}
+
+@media (max-width: 48rem) {
+  .tools {
+    display: flex;
+    justify-content: flex-start;
+  }
+
+  .search {
+    order: 0;
+  }
+
+  .filtersButton {
+    margin-left: 0;
+    padding-inline: var(--space-4);
+  }
+
+  .sort {
+    flex: 1 1 0;
+    min-width: 11rem;
+  }
+
+  /* Une seule ligne, qui défile au doigt. */
+  .saved {
+    flex-wrap: nowrap;
+    margin-inline: calc(-1 * var(--space-4));
+    padding: 0.25rem var(--space-4);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rows {
+    gap: var(--space-5);
+  }
+
+  .nameField {
+    width: 100%;
+  }
+}

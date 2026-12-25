@@ -19,6 +19,18 @@ describe('pageContextFor', () => {
     expect(pageContextFor('/app/interviews').ref).toEqual({ kind: 'interviews' });
   });
 
+  it('sends both offers of a comparison, or none', () => {
+    const other = ID.replace(/^./, '9');
+    const compare = (search: string) => pageContextFor('/app/applications/compare', search).ref;
+    expect(compare(`?first=${ID}&second=${other}`)).toEqual({
+      kind: 'comparison',
+      id: ID,
+      second_id: other,
+    });
+    expect(compare(`?first=${ID}`)).toEqual({ kind: 'comparison' });
+    expect(compare(`?first=${ID}&second=autre`)).toEqual({ kind: 'comparison' });
+  });
+
   it('drops an id that is not one', () => {
     expect(pageContextFor('/app/applications/nouvelle').ref).toEqual({ kind: 'application' });
     // La comparaison n'est pas une candidature.
