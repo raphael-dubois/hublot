@@ -318,6 +318,14 @@ Quand Hublot remplit un champ à la place de la personne, il le surligne en Cir�
 - **Le trait** se pose de gauche à droite, une seule fois (`--dur-panel`). Le pictogramme de l'IA, à côté du libellé, dit la même chose sans la couleur ; un lecteur d'écran entend « Rempli par Hublot ».
 - **Il s'efface** dès que la personne modifie la valeur : elle est à elle, et Hublot n'y touche plus. Un champ déjà rempli à la main n'est jamais remplacé.
 
+### Les messages (`<Messages>`)
+
+Un registre de trois lignes : la lettre, la relance, le remerciement. Celui qui a du sens maintenant passe en tête, sur le Ciel de ce qui vient, et Hublot dit pourquoi en Spectral : « Relance prévue hier : c'est le moment d'écrire. » Sans raison d'écrire, aucune ligne n'est mise en avant.
+
+- **On écrit sur la lettre.** Le message s'ouvre comme une feuille, en Spectral : c'est la voix de la personne. L'objet et le corps se corrigent sur place, et la feuille grandit avec le texte ; rien ne défile à l'intérieur. Elle est déjà là, vierge, pendant que Hublot écrit.
+- **Le bouton dit ce qui va se passer** : « Copier » devient « Copié », « Ouvrir dans ma messagerie » devient « Copier et ouvrir ma messagerie » quand le texte est trop long pour un lien.
+- **L'état se lit dans le panneau** (« Enregistré », « Copié »), jamais dans une notification, qui passerait derrière lui.
+
 ### Le logo, « La bulle »
 
 Une bulle de dialogue ronde, cerclée d'Encre, avec une petite queue arrondie en bas à gauche. Dans la bulle : un ciel Ciel, un soleil Ciré plus qu'à moitié levé sur un horizon droit, une mer en deux tons (Large, et un croissant Large profond à gauche qui donne la profondeur) et un reflet Papier allongé sous l'horizon, à droite. Le soleil levant dit « la suite de votre carrière », la bulle dit « on en parle » : Hublot est un lieu où l'on s'entraîne à parler.

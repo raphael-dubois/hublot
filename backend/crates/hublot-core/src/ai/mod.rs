@@ -19,6 +19,7 @@
 //! - [`certifications`] : conseils de certifications, choisies dans le catalogue ;
 //! - [`context`] : construction du contexte de personnalisation ;
 //! - [`cv_reading`] : lecture d'un CV en PDF, pour remplir le profil ;
+//! - [`message_writing`] : lettre de motivation, relance et remerciement ;
 //! - [`offer_reading`] : lecture d'une annonce collée ;
 //! - [`prompts`] : prompts système (fichiers `prompts/fr` et `prompts/en`) ;
 //! - [`reply_guard`] : filet de sécurité sur les réponses de l'assistant ;
@@ -36,6 +37,7 @@ pub mod context;
 pub mod cv_reading;
 pub mod gemini;
 pub mod http;
+pub mod message_writing;
 pub mod mock;
 pub mod offer_reading;
 pub mod prompts;
