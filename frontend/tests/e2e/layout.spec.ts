@@ -21,6 +21,17 @@ test('the board scrolls inside a phone screen, not the page', async ({ page }) =
   expect(width).toBe(390);
 });
 
+test('the bar of the interview room fits a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await openPage(page, '/app/interviews?kind=hr');
+  const prep = page.getByRole('dialog', { name: 'Préparer une simulation' });
+  await prep.getByRole('radio', { name: /Par écrit/ }).check();
+  await prep.getByRole('button', { name: 'Entrer dans la salle' }).click();
+  // Les noms complets restent lus par un lecteur d'écran.
+  for (const name of ["Arrêter l'entretien", 'Masquer les sous-titres'])
+    await expect(page.getByRole('button', { name })).toBeInViewport({ ratio: 0.99 });
+});
+
 test('adding a skill starts in its field', async ({ page }) => {
   await openPage(page, '/app/skills');
   await page.getByRole('button', { name: 'Ajouter une compétence' }).click();
