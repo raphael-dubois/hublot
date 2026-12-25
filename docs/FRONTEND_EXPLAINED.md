@@ -87,6 +87,7 @@ frontend/
 | `applicationFilter.ts` | filtres, tris et facettes des candidatures, avec les règles et les erreurs de l'API. |
 | `db.ts` | base en mémoire, persistée dans `sessionStorage`, avec le compte de démonstration. |
 | `demoAi.ts` | l'« IA de démo » : analyses d'offre, histoires STAR, questions et évaluations **déterministes**. `question_audio` vaut toujours `null`. |
+| `targetedPractice.ts` | les questions et les notes des compétences visées, avec les règles du backend. |
 | `validation.ts`, `time.ts` | validation des corps de requête et dates aux formats du contrat. |
 | `browser.ts` / `node.ts` | démarrage de MSW dans le navigateur ou dans les tests. |
 
@@ -98,7 +99,7 @@ frontend/
 - `components/Porthole.tsx` : **le hublot vivant**, composant signature. Un SVG dont l'horizon ondule quand le recruteur parle, entouré d'anneaux qui suivent le micro quand il écoute, avec un soleil qui glisse quand il réfléchit. L'animation modifie directement le SVG dans une boucle `requestAnimationFrame`, sans rendu React à chaque image.
 - `components/Orb.tsx` : **l'orbe**, le compagnon animé (section 13). `components/Logo.tsx` : le logo « La bulle », dont la géométrie (`logoArt.ts`) est partagée avec `assets/logo.svg`.
 - `components/AppShell.tsx` : la coque des pages connectées, avec la navigation groupée par les trois temps du produit (Chercher, Décrocher, Évoluer).
-- `components/ScoreLevel.tsx` : la compatibilité dans une liste ou face à face, en petit hublot dont la mer monte avec le score.
+- `components/ScoreLevel.tsx` : une note sur 100, en petit hublot dont la mer monte avec elle (compatibilité d'une candidature, note d'une compétence).
 - `components/ScoreRing.tsx`, `StatusBar.tsx`, `AiKeyStatus.tsx`, `AiErrorNotice.tsx` : jauge de score, répartition des candidatures, rappel « L'IA a besoin de votre clé Gemini », erreurs IA avec la bonne sortie (« Ajouter ma clé Gemini »…).
 - `components/AtWork.tsx` : « Hublot lit cette annonce… », ce que Hublot est en train de faire, avec le trait qui s'écrit.
 
@@ -114,7 +115,7 @@ frontend/
 | `journal/` | journal de bord, éditeur, note privée, extraction STAR |
 | `memory/` | mémoire de carrière (cartes STAR) |
 | `skills/` | suivi des compétences et certifications ([guide des conseils](ADVICE_EXPLAINED.md)) |
-| `interviews/` | préparation, salle d'entretien (`room/`), audio (`audio/`), résultats, progression, entretiens réels |
+| `interviews/` | préparation, salle d'entretien (`room/`), audio (`audio/`), résultats, progression, entretiens réels, compétences à travailler (`FocusSkills`) et leur note (`SkillScores`) ([guide des conseils](ADVICE_EXPLAINED.md)) |
 | `ai/` | clé Gemini (partagée par l'onboarding et les paramètres), lecture automatique des annonces et son réglage |
 | `settings/` | paramètres : profil, IA, compte, données |
 | `studio/` | le Studio (`/studio`), atelier interne présent seulement en développement : logo, orbe, variantes, et les emplacements de l'entretien, du chatbot et des micro-interactions |

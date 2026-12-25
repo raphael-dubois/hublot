@@ -181,7 +181,29 @@ Pièges rencontrés :
 
 ## 11. S'entraîner sur une compétence
 
-Livré par l'issue #89.
+Savoir faire ne suffit pas : il faut savoir en parler. Une simulation peut viser jusqu'à trois compétences, et sa note revient dans le suivi.
+
+```
+ fiche ──► « M'entraîner » ──► préparation ──► entretien ciblé ──► bilan : une note, un conseil
+   ▲                                                                 │ 70 ou plus : marquer acquise
+   └───────────── dernière note, meilleure note ◄────────────────────┘ moins : s'entraîner encore
+```
+
+**Qui choisit la question ?** Le serveur, pas l'IA (`focus_of`, `interview/mod.rs`). L'accueil puis une question sur quatre restent générales ; les autres, toujours majoritaires, passent d'une compétence à la suivante. Aucune n'est donc oubliée, et le mode démo suit le même déroulé. L'IA garde un droit : relancer une réponse vague.
+
+**Des noms qui restent des données.** Une compétence porte le nom que la personne, ou une annonce, lui a donné : il pourrait contenir une consigne. Il part donc numéroté dans le bloc de données (`context.rs`), et les consignes disent « la compétence n°2 ». L'évaluation répond aussi par numéro : le nom affiché est toujours celui qui a été choisi.
+
+**La note** (`Evaluation.skills`) vient des réponses, jamais du profil. Elle ne compte pas dans le score global, qui reste la moyenne des critères. `practice` la reprend dans le suivi : nombre de simulations terminées, dernière note, meilleure note. « K8s » et « Kubernetes » s'additionnent (`skill_key`).
+
+**Le geste suivant.** À partir de 70, le bilan propose de marquer la compétence acquise ; en dessous, de recommencer. C'est toujours la personne qui décide : une bonne note ne change aucun statut.
+
+Pièges et choix :
+
+- **Une compétence sans note.** L'entretien a pu s'arrêter avant elle, ou l'IA la laisser de côté. Elle n'en reçoit aucune, et le bilan le dit : un 50 par défaut s'afficherait dans le suivi comme un vrai résultat.
+- **Les simulations d'avant.** `focus_skills` y est vide et leur bilan n'a pas de `skills` : il se lit comme une liste vide. Une simulation commencée avant la mise à jour se termine normalement (testé en migrant une base déjà remplie).
+- **S'entraîner n'ajoute rien au suivi.** Une compétence y entre par une annonce, le profil, une réalisation ou un choix. Quand la candidature se ferme, sa compétence part avec elle ; ses notes restent dans les bilans.
+- **Entretien mixte par défaut**, plutôt que technique : le recruteur technique est un lead développeur, et une compétence peut être l'anglais ou la vente.
+- **Quatre questions au moins pour trois compétences** : l'accueil, puis une chacune. La préparation relève elle-même le minimum.
 
 ## 12. Certifications
 

@@ -84,6 +84,20 @@
   color: var(--ink-muted);
 }
 
+/* L'entraînement : la note, ce qu'elle dit de la progression, puis le bouton. */
+.practice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-5);
+}
+
+.practiceNote {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
 /* Le libellé d'un bouton sans cadre s'aligne sur le texte. */
 .flush {
   margin-left: calc(-1 * var(--space-4));
@@ -128,6 +142,14 @@
   color: var(--ink);
   font-weight: 700;
   text-decoration: none;
+}
+
+/* La dernière note en simulation suit le nom, quand il y en a une. */
+.nameCell {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-3);
 }
 
 .name::after {
