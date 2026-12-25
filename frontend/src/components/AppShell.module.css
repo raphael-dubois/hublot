@@ -206,6 +206,8 @@
 @media (max-width: 64rem) {
   .shell {
     grid-template-columns: minmax(0, 1fr);
+    /* Sur une page courte, la barre du haut ne s'étire pas. */
+    grid-template-rows: auto minmax(0, 1fr);
   }
 
   .rail {
