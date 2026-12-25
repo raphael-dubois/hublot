@@ -61,7 +61,8 @@ test('a follow-up that is due is written, corrected, copied and postponed', asyn
   await messages.getByRole('button', { name: 'Ouvrir ma relance' }).click();
   await expect(letter).toHaveValue(/^Bonjour Claire/);
   await page.goto('/app');
-  await expect(page.getByText('Aucune relance en attente : vous êtes à jour.')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Priorités du jour' })).toBeVisible();
+  await expect(page.getByText('Brume Studio')).toHaveCount(0);
 });
 
 test('a letter is written again on request, and the old one stays', async ({ page }) => {

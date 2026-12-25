@@ -88,6 +88,17 @@ describe('the priorities of the day', () => {
     await waitFor(() => expect(next.queryByText('Cap Horn')).not.toBeInTheDocument());
   });
 
+  it('drop a message once it is written, and keep the follow-up to postpone', async () => {
+    const brume = db().applications.find((a) => a.company === 'Brume Studio')!;
+    await api.post(`/applications/${brume.id}/messages`, { kind: 'follow_up' });
+    open();
+    expect((await sentences()).map((s) => s.textContent)).toEqual([
+      'Préparez votre entretien chez Océane Logistique.',
+    ]);
+    const next = within(screen.getByRole('region', { name: 'Ensuite' }));
+    expect(next.getByRole('link', { name: 'Brume Studio' })).toBeInTheDocument();
+  });
+
   it('show three follow-ups at most, and lead to the others', async () => {
     for (const company of ['A', 'B', 'C', 'D', 'E', 'F']) await dueApplication(company, 0);
     open();

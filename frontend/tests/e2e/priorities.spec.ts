@@ -1,7 +1,7 @@
 /**
  * Priorités du jour, contre l'API simulée : au clavier, le premier bouton ouvre
  * une simulation déjà réglée ; une fois terminée, l'entretien n'est plus une
- * priorité. Une relance faite disparaît aussi. Le tout tient sur un téléphone.
+ * priorité. Sur un téléphone, une relance s'écrit d'un geste, puis disparaît.
  */
 import { expect, type Page, test } from '@playwright/test';
 
@@ -55,7 +55,9 @@ test('an interview stays a priority until a simulation is finished', async ({ pa
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 360, height: 740 }, hasTouch: true });
 
-  test('a postponed follow-up leaves the priorities, until nothing is urgent', async ({ page }) => {
+  test('a follow-up is written from the dashboard, then leaves the priorities', async ({
+    page,
+  }) => {
     await loginAsDemo(page);
     const followUp = priorities(page).getByRole('listitem').filter({ hasText: 'Brume Studio' });
     await expect(followUp).toContainText('relance prévue hier');
@@ -64,16 +66,27 @@ test.describe('on a phone', () => {
     );
     expect(overflow).toBe(0);
 
-    await followUp.getByRole('link').tap();
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Brume Studio');
-    await page.getByRole('button', { name: 'Modifier', exact: true }).tap();
-    const drawer = page.getByRole('dialog', { name: 'Modifier la candidature' });
-    await drawer.getByLabel('Date de relance').fill('');
-    await drawer.getByRole('button', { name: 'Enregistrer' }).tap();
-    await expect(drawer).toBeHidden();
+    // Le bouton mène droit à la section, son titre sous la barre du haut.
+    await followUp.getByRole('link', { name: 'Écrire ma relance' }).tap();
+    const title = page.getByRole('heading', { name: 'Messages' });
+    await expect(title).toBeFocused();
+    const top = await title.evaluate((heading) => heading.getBoundingClientRect().top);
+    const bar = await page.getByRole('banner').boundingBox();
+    expect(top).toBeGreaterThan(bar!.y + bar!.height);
+    await expect(title).toBeInViewport();
 
+    const messages = page.getByRole('region', { name: 'Messages' });
+    await messages.getByRole('button', { name: 'Écrire ma relance' }).tap();
+    const drawer = page.getByRole('dialog', { name: 'Relance' });
+    await expect(drawer.getByRole('textbox', { name: 'Message' })).toHaveValue(/^Bonjour,/);
+    await drawer.getByRole('button', { name: 'Fermer le panneau' }).tap();
+
+    // Écrite, elle n'est plus une priorité ; la date se reporte juste en dessous.
     await page.goBack();
     await expect(priorities(page)).toBeVisible();
     await expect(priorities(page)).not.toContainText('Brume Studio');
+    const next = page.getByRole('region', { name: 'Ensuite' });
+    await next.getByRole('button', { name: "Reporter d'une semaine" }).tap();
+    await expect(next).toHaveCount(0);
   });
 });

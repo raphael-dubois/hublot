@@ -2,8 +2,10 @@
  * Section « Messages » d'une candidature : la lettre, la relance et le
  * remerciement. Celui qui a du sens maintenant vient en tête, avec sa raison ;
  * les autres restent à un clic. Rien ne s'écrit sans que la personne le demande.
+ * `?section=messages` mène droit ici, depuis les priorités du jour.
  */
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { useRealInterviews } from '../../../api/interviews';
 import { useLastWriting, useMessages, useWriteMessage } from '../../../api/messages';
 import type {
@@ -32,6 +34,13 @@ export function Messages({ application }: { application: Application }) {
   const messages = useMessages(application.id);
   const interviews = useRealInterviews(application.id, { forApplication: true });
   const [open, setOpen] = useState<MessageKind | null>(null);
+  const title = useRef<HTMLHeadingElement>(null);
+  const requested = useSearchParams()[0].get('section') === 'messages';
+  useEffect(() => {
+    if (!requested) return;
+    title.current?.scrollIntoView?.({ block: 'start' });
+    title.current?.focus({ preventScroll: true });
+  }, [requested]);
   const items = messages.data?.items ?? [];
   const meetings = interviews.data?.items ?? [];
   const next = nextMessage(application, meetings, items);
@@ -42,7 +51,12 @@ export function Messages({ application }: { application: Application }) {
   return (
     <section className={page.section} aria-labelledby="messages-title">
       <div className={styles.head}>
-        <h2 id="messages-title" className={page.sectionTitle}>
+        <h2
+          id="messages-title"
+          ref={title}
+          tabIndex={-1}
+          className={`${page.sectionTitle} ${styles.title}`}
+        >
           Messages
         </h2>
         <InfoTip label="Les messages">

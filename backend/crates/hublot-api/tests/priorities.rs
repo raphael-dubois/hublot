@@ -178,6 +178,52 @@ async fn dated_actions_have_the_contract_shape(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "hublot_core::repo::MIGRATOR")]
+async fn a_message_already_written_is_not_asked_again(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let client = setup(&app, "alex@example.com").await;
+    let met = create(
+        &client,
+        "/api/applications",
+        json!({ "company": "Acme", "job_title": "Dev", "status": "interview" }),
+    )
+    .await;
+    create(
+        &client,
+        "/api/real-interviews",
+        json!({ "application_id": met, "date": day(-1), "kind": "hr" }),
+    )
+    .await;
+    let silent = create(
+        &client,
+        "/api/applications",
+        json!({ "company": "Boréal", "job_title": "Dev", "status": "applied",
+                "follow_up_at": day(-1) }),
+    )
+    .await;
+    let kinds = |items: Vec<Value>| -> Vec<Value> {
+        items.into_iter().map(|item| item["kind"].clone()).collect()
+    };
+    assert_eq!(kinds(priorities(&client).await), ["thank_you", "follow_up"]);
+
+    // Une lettre pour la même candidature ne remplace pas le remerciement.
+    let write = async |id: &str, kind: &str| {
+        let path = format!("/api/applications/{id}/messages");
+        create(&client, &path, json!({ "kind": kind })).await
+    };
+    write(&met, "cover_letter").await;
+    let thanks = write(&met, "thank_you").await;
+    assert_eq!(kinds(priorities(&client).await), ["follow_up"]);
+    write(&silent, "follow_up").await;
+    assert!(priorities(&client).await.is_empty());
+
+    client
+        .delete(&format!("/api/messages/{thanks}"))
+        .await
+        .assert_status(StatusCode::NO_CONTENT);
+    assert_eq!(kinds(priorities(&client).await), ["thank_you"]);
+}
+
+#[sqlx::test(migrator = "hublot_core::repo::MIGRATOR")]
 async fn a_finished_simulation_for_the_same_offer_is_enough(pool: PgPool) {
     let app = TestApp::new(pool);
     let client = setup(&app, "alex@example.com").await;

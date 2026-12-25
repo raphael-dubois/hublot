@@ -7,7 +7,7 @@
 
 use std::collections::HashSet;
 
-use chrono::{DateTime, Datelike, NaiveDate, Utc};
+use chrono::{DateTime, Datelike, Duration, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -27,6 +27,9 @@ pub const THANKS_DAYS: i64 = 3;
 const REMINDER_DAYS: i64 = 3;
 /// Après un mois, une relance ou une annonce n'est plus d'actualité.
 const STALE_DAYS: i64 = 30;
+/// Une relance écrite un peu en avance compte pour la date prévue, comme dans la
+/// section « Messages » d'une candidature.
+const EARLY_DAYS: i64 = 2;
 /// Compatibilité à partir de laquelle une candidature mérite d'être envoyée.
 const HIGH_SCORE: i32 = 70;
 /// Une seule annonce ne suffit pas pour conseiller une compétence.
@@ -111,6 +114,8 @@ pub struct InterviewFacts {
     pub date: NaiveDate,
     /// Vrai si une simulation a été terminée depuis que l'entretien est déclaré.
     pub practiced: bool,
+    /// Dernier remerciement rédigé pour la même candidature.
+    pub thanked_at: Option<DateTime<Utc>>,
 }
 
 /// Candidature à relancer ou à envoyer.
@@ -120,6 +125,8 @@ pub struct ApplicationFacts {
     pub application: PriorityApplication,
     pub status: ApplicationStatus,
     pub follow_up_at: Option<NaiveDate>,
+    /// Dernière relance rédigée.
+    pub followed_up_at: Option<DateTime<Utc>>,
     pub score: Option<i32>,
     pub created_at: DateTime<Utc>,
 }
@@ -166,14 +173,20 @@ fn interviews_to_prepare(sources: &PrioritySources, today: NaiveDate) -> Vec<Pri
         .collect()
 }
 
-/// Entretiens passés depuis un à trois jours. Sans candidature liée, il n'y a pas
-/// de fiche où écrire le message : rien n'est proposé.
+/// Vrai si ce message est écrit depuis ce jour : l'action est faite.
+fn written_since(message: Option<DateTime<Utc>>, day: NaiveDate) -> bool {
+    message.is_some_and(|at| at.date_naive() >= day)
+}
+
+/// Entretiens passés depuis un à trois jours, sans remerciement rédigé. Sans
+/// candidature liée, il n'y a pas de fiche où l'écrire : rien n'est proposé.
 fn thank_yous(sources: &PrioritySources, today: NaiveDate) -> Vec<Priority> {
     sources
         .interviews
         .iter()
         .filter(|facts| (1..=THANKS_DAYS).contains(&(today - facts.date).num_days()))
         .filter(|facts| facts.application.is_some())
+        .filter(|facts| !written_since(facts.thanked_at, facts.date))
         .map(|facts| Priority {
             application: facts.application.clone(),
             real_interview: Some(facts.interview.clone()),
@@ -183,8 +196,8 @@ fn thank_yous(sources: &PrioritySources, today: NaiveDate) -> Vec<Priority> {
         .collect()
 }
 
-/// Relances dues, la plus en retard d'abord. Un entretien déclaré vaut réponse :
-/// il n'y a plus rien à relancer.
+/// Relances dues et pas encore rédigées, la plus en retard d'abord. Un entretien
+/// déclaré vaut réponse : il n'y a plus rien à relancer.
 fn follow_ups(sources: &PrioritySources, today: NaiveDate) -> Vec<Priority> {
     let answered = |id: Uuid| {
         let mut linked = sources.interviews.iter().flat_map(|i| &i.application);
@@ -194,9 +207,13 @@ fn follow_ups(sources: &PrioritySources, today: NaiveDate) -> Vec<Priority> {
         .applications
         .iter()
         .filter(|facts| facts.status == ApplicationStatus::Applied)
-        .filter_map(|facts| Some((facts.follow_up_at?, &facts.application)))
+        .filter(|facts| !answered(facts.application.id))
+        .filter_map(|facts| {
+            let date = facts.follow_up_at?;
+            let written = written_since(facts.followed_up_at, date - Duration::days(EARLY_DAYS));
+            (!written).then_some((date, &facts.application))
+        })
         .filter(|(date, _)| (0..=STALE_DAYS).contains(&(today - *date).num_days()))
-        .filter(|(_, application)| !answered(application.id))
         .collect();
     late.sort_by_key(|(date, _)| *date);
     late.into_iter()
@@ -274,7 +291,7 @@ fn skill_to_work_on(sources: &PrioritySources, today: NaiveDate) -> Option<Prior
 
 #[cfg(test)]
 mod tests {
-    use chrono::{Duration, NaiveTime};
+    use chrono::NaiveTime;
 
     use super::*;
     use crate::domain::skill::{SkillDemand, SkillPractice};
@@ -322,6 +339,7 @@ mod tests {
             application: Some(application(company)),
             date: day(days),
             practiced: false,
+            thanked_at: None,
         }
     }
 
@@ -331,6 +349,7 @@ mod tests {
             application: application(company),
             status: ApplicationStatus::Applied,
             follow_up_at: Some(day(follow_up)),
+            followed_up_at: None,
             score: None,
             created_at: moment(follow_up - 7),
         }
@@ -342,6 +361,7 @@ mod tests {
             application: application(company),
             status: ApplicationStatus::Wishlist,
             follow_up_at: None,
+            followed_up_at: None,
             score: Some(score),
             created_at: moment(created),
         }
@@ -473,6 +493,38 @@ mod tests {
             })
             .is_empty()
         );
+    }
+
+    #[test]
+    fn a_message_already_written_is_not_asked_again() {
+        // Le remerciement d'un tour précédent ne compte pas pour celui-ci.
+        let thanked = |days| {
+            let interviews = vec![InterviewFacts {
+                thanked_at: Some(moment(days)),
+                ..interview("Acme", -1)
+            }];
+            read(&PrioritySources {
+                interviews,
+                ..calm()
+            })
+            .is_empty()
+        };
+        assert!(thanked(0) && thanked(-1));
+        assert!(!thanked(-2));
+
+        let followed_up = |days| {
+            let applications = vec![ApplicationFacts {
+                followed_up_at: Some(moment(days)),
+                ..sent("Acme", -3)
+            }];
+            read(&PrioritySources {
+                applications,
+                ..calm()
+            })
+            .is_empty()
+        };
+        assert!(followed_up(-1) && followed_up(-5));
+        assert!(!followed_up(-6), "written for an earlier date");
     }
 
     #[test]

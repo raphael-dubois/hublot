@@ -6,6 +6,17 @@
   gap: var(--space-3);
 }
 
+/* Ouvert par l'adresse, le titre s'arrête sous la barre du haut. */
+.title {
+  scroll-margin-top: var(--space-5);
+}
+
+@media (max-width: 64rem) {
+  .title {
+    scroll-margin-top: 6rem;
+  }
+}
+
 .register {
   display: flex;
   flex-direction: column;

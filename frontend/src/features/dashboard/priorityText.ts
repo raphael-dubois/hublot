@@ -6,6 +6,7 @@ import type { MockKind, Priority, RealInterview, RealInterviewKind } from '../..
 import { formatRelativeDay } from '../../lib/dates';
 import { realInterviewKindInSentence } from '../../lib/labels';
 import { frenchSpacing } from '../../lib/typography';
+import { messagesPath, messageTexts } from '../applications/messages/messageRules';
 import { skillPath } from '../skills/skillText';
 
 export interface PriorityText {
@@ -34,8 +35,8 @@ export function priorityText(priority: Priority): PriorityText | null {
         application && {
           sentence: `Remerciez ${interview.company} pour l'entretien.`,
           reason: `${roundOf(interview)}, ${when}`,
-          button: 'Ouvrir la candidature',
-          to: `/app/applications/${application.id}`,
+          button: messageTexts.thank_you.write,
+          to: messagesPath(application.id),
         }
       );
     case 'follow_up':
@@ -43,8 +44,8 @@ export function priorityText(priority: Priority): PriorityText | null {
         application && {
           sentence: `Relancez ${application.company}.`,
           reason: `${application.job_title}, relance prévue ${when}`,
-          button: 'Ouvrir la candidature',
-          to: `/app/applications/${application.id}`,
+          button: messageTexts.follow_up.write,
+          to: messagesPath(application.id),
         }
       );
     case 'apply':

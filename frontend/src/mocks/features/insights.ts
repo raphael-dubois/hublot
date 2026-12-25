@@ -3,9 +3,16 @@
  * celles du backend (`hublot-core`, `domain/priority.rs`).
  */
 import { http, type HttpHandler } from 'msw';
-import type { Application, Priority, PriorityKind, RealInterview, Skill } from '../../api/types';
+import type {
+  Application,
+  MessageKind,
+  Priority,
+  PriorityKind,
+  RealInterview,
+  Skill,
+} from '../../api/types';
 import { db, defaultProfile } from '../db';
-import { todayIso } from '../time';
+import { addDays, todayIso } from '../time';
 import { authed, json } from '../toolkit';
 import { skillsOf } from './skills';
 
@@ -14,6 +21,7 @@ const PREP_DAYS = 7;
 const THANKS_DAYS = 3;
 const REMINDER_DAYS = 3;
 const STALE_DAYS = 30;
+const EARLY_DAYS = 2;
 const HIGH_SCORE = 70;
 const MIN_OFFERS = 2;
 
@@ -69,6 +77,15 @@ function prioritiesOf(userId: string, today: string): Priority[] {
         (application_id === null || interview.application_id === application_id),
     );
 
+  /** Vrai si un message de ce type est écrit depuis ce jour : l'action est faite. */
+  const written = (kind: MessageKind, applicationId: string, day: string) =>
+    (s.messages ?? []).some(
+      (message) =>
+        message.application_id === applicationId &&
+        message.kind === kind &&
+        daysBetween(day, message.created_at) >= 0,
+    );
+
   // Une simulation prépare tous les tours d'une candidature : le plus proche suffit.
   const preps = pending
     .filter(({ inDays, interview }) => inDays >= 0 && inDays <= PREP_DAYS && !practiced(interview))
@@ -78,11 +95,17 @@ function prioritiesOf(userId: string, today: string): Priority[] {
     )
     .map(aboutInterview('interview_prep'));
   const thanks = pending
-    .filter(({ inDays, application }) => inDays < 0 && application)
+    .filter(
+      ({ inDays, interview, application }) =>
+        inDays < 0 && application && !written('thank_you', application.id, interview.date),
+    )
     .map(aboutInterview('thank_you'));
 
   const followUps = applications
-    .filter((a) => a.status === 'applied' && a.follow_up_at)
+    .filter(
+      ({ id, status, follow_up_at: day }) =>
+        status === 'applied' && day && !written('follow_up', id, addDays(day, -EARLY_DAYS)),
+    )
     .filter((a) => !pending.some(({ application }) => application?.id === a.id))
     .map((a) => priority('follow_up', { application: cited(a), date: a.follow_up_at }))
     .map((item) => ({ item, late: daysBetween(item.date ?? today, today) }))

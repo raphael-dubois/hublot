@@ -41,8 +41,8 @@ describe('priorityText', () => {
     expect(alone?.reason).toMatch(/aujourd’hui$/);
   });
 
-  it('leads a thank-you, a follow-up and an application to the right page', () => {
-    const page = '/app/applications/a1';
+  it('leads a message to where it is written, and an application to its page', () => {
+    const messages = '/app/applications/a1?section=messages';
     expect(
       priorityText({
         ...nothing,
@@ -51,17 +51,22 @@ describe('priorityText', () => {
         application,
         date: inDays(-1),
       }),
-    ).toMatchObject({ sentence: "Remerciez Acme pour l'entretien.", to: page });
+    ).toMatchObject({
+      sentence: "Remerciez Acme pour l'entretien.",
+      button: 'Écrire mon remerciement',
+      to: messages,
+    });
     expect(
       priorityText({ ...nothing, kind: 'follow_up', application, date: inDays(-1) }),
     ).toMatchObject({
       sentence: 'Relancez Brume Studio.',
       reason: 'Développeur API, relance prévue hier',
-      to: page,
+      button: 'Écrire ma relance',
+      to: messages,
     });
     expect(priorityText({ ...nothing, kind: 'apply', application })).toMatchObject({
       sentence: 'Postulez chez Brume Studio.',
-      to: page,
+      to: '/app/applications/a1',
     });
   });
 

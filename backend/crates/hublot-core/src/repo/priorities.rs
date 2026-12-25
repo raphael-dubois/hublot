@@ -39,7 +39,10 @@ async fn pending_interviews(
              'id', a.id, 'company', a.company, 'job_title', a.job_title) END AS application, \
          EXISTS (SELECT 1 FROM mock_interviews m \
              WHERE m.user_id = $1 AND m.status = 'completed' AND m.ended_at >= r.created_at \
-             AND (r.application_id IS NULL OR m.application_id = r.application_id)) AS practiced \
+             AND (r.application_id IS NULL OR m.application_id = r.application_id)) AS practiced, \
+         (SELECT max(t.created_at) FROM application_messages t \
+             WHERE t.user_id = $1 AND t.application_id = r.application_id \
+             AND t.kind = 'thank_you') AS thanked_at \
          FROM real_interviews r LEFT JOIN applications a \
              ON a.id = r.application_id AND a.user_id = $1 \
          WHERE r.user_id = $1 AND r.date >= $2 AND r.outcome = 'pending' \
@@ -56,7 +59,10 @@ async fn pending_interviews(
 /// dont l'annonce a été analysée.
 async fn applications_to_act_on(pool: &PgPool, user_id: Uuid) -> CoreResult<Vec<ApplicationFacts>> {
     Ok(sqlx::query_as(
-        "SELECT id, company, job_title, status, follow_up_at, score, created_at \
+        "SELECT id, company, job_title, status, follow_up_at, score, created_at, \
+         (SELECT max(m.created_at) FROM application_messages m \
+             WHERE m.user_id = $1 AND m.application_id = applications.id \
+             AND m.kind = 'follow_up') AS followed_up_at \
          FROM applications WHERE user_id = $1 \
          AND ((status = 'applied' AND follow_up_at IS NOT NULL) \
              OR (status = 'wishlist' AND score IS NOT NULL)) \

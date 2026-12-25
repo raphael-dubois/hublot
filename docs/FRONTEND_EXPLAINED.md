@@ -234,7 +234,7 @@ Points clés :
   - annonce collée : champs remplis, doublon signalé ; sans clé Gemini, saisie à la main ;
   - note privée puis note normale, et extraction STAR ;
   - simulation écrite jusqu'aux résultats ;
-  - priorités du jour : un entretien préparé et une relance reportée disparaissent, sur ordinateur et sur téléphone ;
+  - priorités du jour : un entretien préparé et une relance écrite disparaissent, sur ordinateur et sur téléphone ;
   - réponse orale enregistrée avec le micro factice de Chromium ;
   - LinkedIn simulé, mot de passe, export et suppression du compte ;
   - le Studio : une orbe animée bouge, s'arrête hors écran, et reste immobile avec le mouvement réduit ;

@@ -241,8 +241,8 @@ En ouvrant Hublot, la personne doit savoir quoi faire dans l'heure : trois actio
 | Ordre | Action | Elle apparaît | Elle disparaît |
 |---|---|---|---|
 | 1 | préparer un entretien | pendant la semaine qui le précède | une fois une simulation terminée, pour la même candidature s'il en a une |
-| 2 | remercier | le lendemain de l'entretien | quand la réponse est connue, ou après trois jours |
-| 3 | relancer | à la date prévue, la plus en retard d'abord | une fois reportée, si un entretien est déclaré, ou après un mois |
+| 2 | remercier | le lendemain de l'entretien | message écrit, réponse connue, ou après trois jours |
+| 3 | relancer | à la date prévue, la plus en retard d'abord | message écrit, relance reportée, entretien déclaré, ou après un mois |
 | 4 | compléter un profil sans compétence | tout de suite, sauf pour une personne en poste | à la première compétence |
 | 5 | envoyer une candidature | compatibilité de 70 ou plus, trois jours après son ajout | une fois envoyée, ou après un mois |
 | 6 | travailler une compétence | demandée par deux annonces, ou commencée et sans progrès depuis trois jours | acquise, écartée, une étape cochée ou une simulation |
@@ -251,9 +251,9 @@ En ouvrant Hublot, la personne doit savoir quoi faire dans l'heure : trois actio
 
 **Jamais la même tous les jours sans raison.** Chaque ligne a une sortie, même si la personne ne fait rien : après un mois, une relance ou une annonce n'est plus d'actualité. Plusieurs candidatures à envoyer passent à tour de rôle, une par jour.
 
-**Les relances s'accumulent vite.** Une seule est sûre d'avoir sa place : les autres prennent celles que rien ne réclame, et restent dans la liste « Ensuite », juste en dessous.
+**Les relances s'accumulent vite.** Une seule est sûre d'avoir sa place : les autres prennent celles que rien ne réclame, et restent dans la liste « Ensuite », juste en dessous. Une relance écrite y descend aussi : il ne reste qu'à reporter sa date, en un clic.
 
-**À l'écran**, `features/dashboard/priorityText.ts` écrit la phrase, sa raison et l'adresse du bouton. Le tableau de bord ne dit rien deux fois : « Ensuite » ne montre que ce que les priorités n'ont pas dit. Une personne en poste voit les mêmes actions, puis son journal de bord : avant, Hublot lui cachait ses entretiens et ses relances.
+**À l'écran**, `features/dashboard/priorityText.ts` écrit la phrase, sa raison et l'adresse du bouton : la préparation déjà réglée, la section « Messages » de la candidature (`?section=messages`), la fiche de la compétence. Le tableau de bord ne dit rien deux fois : « Ensuite » ne montre que ce que les priorités n'ont pas dit. Une personne en poste voit les mêmes actions, puis son journal de bord : avant, Hublot lui cachait ses entretiens et ses relances.
 
 Pièges rencontrés :
 
