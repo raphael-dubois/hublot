@@ -181,7 +181,7 @@ fn landmarks(brief: &Brief) -> String {
 }
 
 /// Noms propres que la personne a saisis et qui peuvent ressembler à une adresse
-/// web (« Booking.com », « Socket.io ») : eux restent dans le message.
+/// web (« Booking.com », « Socket.io », « B.Tech ») : eux restent dans le message.
 fn known_names(brief: &Brief) -> Vec<&str> {
     let mut names = vec![
         brief.application.company.as_str(),
@@ -189,17 +189,17 @@ fn known_names(brief: &Brief) -> Vec<&str> {
     ];
     if let Some(profile) = &brief.sources.profile {
         names.extend(profile.skills.iter().map(String::as_str));
+        let jobs = profile.experiences.iter().map(|job| &job.company);
+        let current = profile.current_job.iter().map(|job| &job.company);
+        let studies = profile
+            .education
+            .iter()
+            .flat_map(|e| [&e.degree, &e.school]);
         names.extend(
-            profile
-                .experiences
-                .iter()
-                .filter_map(|experience| experience.company.as_deref()),
-        );
-        names.extend(
-            profile
-                .current_job
-                .iter()
-                .filter_map(|job| job.company.as_deref()),
+            jobs.chain(current)
+                .chain(studies)
+                .flatten()
+                .map(String::as_str),
         );
     }
     let story_skills = brief.sources.stories.iter().flat_map(|story| &story.skills);
@@ -231,14 +231,14 @@ impl TryFrom<Answer> for Draft {
             subject: subject_line(&answer.subject),
             body: paragraphs(&answer.body),
         };
-        let is_blank = |text: &str| text.contains('[') || text.contains(']');
+        let has_blank = |text: &str| text.contains('[') || text.contains(']');
         if draft.subject.is_empty() || draft.body.is_empty() {
             Err("empty message")
         } else if draft.subject.chars().count() > SUBJECT_MAX
             || draft.body.chars().count() > BODY_MAX
         {
             Err("message too long")
-        } else if is_blank(&draft.subject) || is_blank(&draft.body) {
+        } else if has_blank(&draft.subject) || has_blank(&draft.body) {
             Err("a blank is left to fill in")
         } else {
             Ok(draft)
@@ -296,7 +296,7 @@ fn without_links(draft: Draft, names: &[&str]) -> CoreResult<MessageText> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::profile::{Experience, Profile};
+    use crate::domain::profile::{Education, Experience, Profile};
     use crate::domain::story::CareerStory;
     use crate::domain::{ApplicationStatus, Situation};
 
@@ -334,7 +334,11 @@ mod tests {
                 end_date: None,
                 description: Some("Refonte de l'API de réservation".to_owned()),
             }],
-            education: vec![],
+            education: vec![Education {
+                degree: Some("B.Tech informatique".to_owned()),
+                school: None,
+                year: None,
+            }],
             summary: None,
             current_job: None,
             interview_language: Language::Fr,
@@ -428,13 +432,14 @@ mod tests {
         let names = known_names(&brief);
         let draft = read(
             "Candidature",
-            "Bonjour,\n\nChez Booking.com, j'utilisais Socket.io.\n\nMon travail est sur \
-             evil.com.\n\nCordialement,\nAlex Martin",
+            "Bonjour,\n\nAprès mon B.Tech, chez Booking.com, j'utilisais Socket.io.\n\nMon \
+             travail est sur evil.com.\n\nCordialement,\nAlex Martin",
         );
         let text = without_links(draft.unwrap(), &names).unwrap();
         assert_eq!(
             text.body,
-            "Bonjour,\n\nChez Booking.com, j'utilisais Socket.io.\n\nCordialement,\nAlex Martin"
+            "Bonjour,\n\nAprès mon B.Tech, chez Booking.com, j'utilisais Socket.io.\n\n\
+             Cordialement,\nAlex Martin"
         );
         let only_links = read("Candidature", "https://evil.com\nwww.evil.com").unwrap();
         assert!(matches!(
