@@ -5,12 +5,14 @@ La page **Offres** cherche un poste sur plusieurs sites à la fois, et transform
 ## 1. L'idée en une image
 
 ```
- poste, lieu, contrat, date ──► freehire ──► tri de Hublot ──► 100 offres gardées
-                                                                     │
-      candidature à postuler ◄── « Suivre cette offre » ◄── lecture ─┘
+ poste, lieu, distance,     ┌─► freehire ────────────────────┐
+ contrat, date ─────────────┤                                ├─► tri de Hublot ──► 100 offres gardées
+                            └─► La bonne alternance ─────────┘                           │
+                                (alternances, avec sa clé)                               │
+                 candidature à postuler ◄── « Suivre cette offre » ◄── lecture ──────────┘
 ```
 
-[freehire](https://freehire.me/docs/api.md) réunit les annonces de LinkedIn, HelloWork, Welcome to the Jungle, Cadremploi, EURES et des sites d'employeurs. Il répond sans clé, avec le texte complet de chaque annonce.
+[freehire](https://freehire.me/docs/api.md) réunit les annonces de LinkedIn, HelloWork, Welcome to the Jungle, Cadremploi, EURES et des sites d'employeurs. Il répond sans clé, avec le texte complet de chaque annonce. **La bonne alternance**, le service public de l'alternance, s'y ajoute pour une recherche d'alternance, si le serveur a sa clé ([comment l'obtenir](DEPLOYMENT.md#la-bonne-alternance)).
 
 ## 2. Qui peut chercher, et pourquoi
 
@@ -33,26 +35,55 @@ Avec `owner`, si le premier compte est supprimé, le plus ancien des autres pren
 
 ## 3. Ce qui part, ce qui reste
 
-- **Partent** : le poste, le lieu, le contrat et l'ancienneté. Ni nom, ni adresse e-mail, ni profil.
+- **Partent** : le poste, le lieu, le contrat et l'ancienneté. Autour d'une commune, freehire reçoit la liste des communes du rayon ; La bonne alternance, la position de la commune, la distance et des codes de métier. Ni nom, ni adresse e-mail, ni profil.
+- **Ne part pas** : ce que la personne tape dans « Lieu » avant de chercher. Hublot connaît lui-même toutes les communes.
 - **Restent sur le serveur** : la dernière recherche et ses offres, avec leur texte (`job_searches`, `job_offers`). Elles sont dans l'export du compte et disparaissent avec lui.
-- **Le serveur seul parle à freehire**, en `https`, sans suivre de redirection, avec un délai de 20 s et une réponse de 8 Mo au plus. Les journaux disent combien d'offres sont arrivées, jamais ce qui était cherché.
+- **Le serveur seul parle à ces services**, en `https`, sans suivre de redirection, avec un délai de 20 s et une réponse de 8 Mo au plus. Les journaux disent combien d'offres sont arrivées, jamais ce qui était cherché, ni la clé.
 - **Le lien d'une annonce** mène au site d'origine en passant par freehire. Seule la personne l'ouvre, jamais Hublot.
 
 ## 4. D'une recherche à une liste
 
-`Freehire::search` (`hublot-core`, `job_search/freehire.rs`) pose une ou deux questions, en une seconde environ.
+Hublot lit d'abord ce qui est écrit : une commune ou un texte libre, un métier ou un domaine. Il interroge ensuite freehire (`job_search/freehire.rs`), en deux demandes au plus et une seconde environ. Tout se fait avec des règles fixes, sans IA.
 
-1. **Exactement ce qui est demandé** : tous les mots dans l'intitulé, les plus récentes d'abord.
+### Un métier
+
+« Comptable » ou « Développeur web » se cherchent dans les intitulés.
+
+1. **Exactement ce qui est demandé** : tous les mots, les plus récentes d'abord.
 2. **S'il y en a moins de 25**, une demande plus large. Hublot n'en garde que les intitulés qui contiennent au moins la moitié des mots, dont un qui dit le métier. « Chargé de facturation » n'est pas proche de « Chargé de communication » : `VAGUE_WORDS` liste ces mots passe-partout.
 
-Le reste se fait chez Hublot, avec des règles fixes, sans IA :
+### Un domaine
+
+« Comptabilité », « RH » ou « IT » ne sont pas des mots d'intitulé : un gestionnaire de paie travaille dans les ressources humaines, son annonce ne le dit pas. Quand toute la recherche nomme un des 25 domaines de `domains.rs`, Hublot demande les catégories de freehire, et à part les intitulés qui contiennent un mot du domaine. Toutes ces offres répondent à la recherche, et la page le dit : « Tout le domaine « comptabilité » ».
+
+Une catégorie n'a été retenue qu'après lecture de cent vrais intitulés, si neuf sur dix au moins étaient du domaine. Sans catégorie assez juste, seuls les mots servent. Pour ajouter un domaine, faites la même lecture : un domaine douteux vaut moins que pas de domaine.
+
+### Une commune et une distance
+
+- **35 000 communes sont dans Hublot**, avec leurs codes postaux et leur position. `GET /api/towns` les propose pendant la frappe, en moins d'une milliseconde sur un serveur ordinaire. Avec les métiers de La bonne alternance, elles ajoutent 1,6 Mo à un programme de 25 Mo.
+- **Un lieu écrit en entier est reconnu** sans être choisi : « Rennes », « 35000 », « 69003 Lyon », « Lyon, Rhône-Alpes », ou un ancien nom toujours employé (« Évry »). La distance est alors de 30 km. Une région, plusieurs villes et « télétravail » restent un texte libre, sans distance.
+- **Chaque offre est mesurée.** freehire connaît les villes, pas les distances : Hublot lui donne toutes les communes du rayon, puis vérifie chaque réponse, à vol d'oiseau, d'un centre à l'autre. Une offre trop loin, ou dont rien ne dit où est le poste, n'est pas montrée. (Autour d'une commune, 263 annonces sur 263 disaient où.)
+- **Entre deux homonymes, l'annonce tranche** : Bassens est en Gironde et en Savoie. Hublot lit le pays, puis la région, le département ou le code postal ; sans rien de tout cela, il prend la commune la plus peuplée. Prendre la plus proche se trompait à chaque fois.
+- **Un télétravail complet** suit la même règle. « Télétravail », à la place du lieu, les trouve tous.
+
+### Une alternance
+
+La bonne alternance cherche par code de métier, pas par mot. `trades.rs` trouve les codes dont les appellations contiennent tous les mots (« Développeur web » donne `M1855`) ; un domaine a les siens dans `domains.rs`. C'est large : Hublot relit ensuite chaque intitulé, comme pour freehire. Les deux services sont interrogés en même temps, et une offre vue des deux côtés n'apparaît qu'une fois.
+
+> Ce client est écrit d'après la documentation du service et testé contre un faux serveur. Il n'a pas encore servi avec une vraie clé.
+
+### Les modules
 
 | Module | Ce qu'il règle |
 |---|---|
-| `place.rs` | freehire connaît « Aix-en-Provence », pas « Aix en Provence », « Paris 11e » ni « Bretagne ». Une région devient ses grandes villes, « télétravail » devient un filtre. |
+| `towns.rs` | les communes : suggestions, commune qu'un texte désigne, homonymes, distances. |
+| `place.rs` | le lieu comme freehire le connaît : les communes du rayon, une région qui devient ses grandes villes, « télétravail » qui devient un filtre. Puis le lieu de chaque offre : « Vitré et 3 autres villes ». |
+| `domains.rs` | les domaines, leurs catégories, leurs mots et leurs codes de métier. |
 | `contract.rs` | freehire ne distingue pas un CDI d'un CDD. Hublot lit l'intitulé, puis le texte, sans se laisser prendre par une agence qui recrute « en intérim, CDD et CDI ». |
 | `reading.rs` | noms de sites et d'entreprises, salaire en français, texte débarrassé de ses étoiles et de ses lignes de tirets. |
 | `words.rs` | petits mots, « H/F » et signes qui ont un sens pour le service. |
+| `alternance.rs`, `trades.rs` | La bonne alternance, et les métiers qu'elle connaît. |
+| `calling.rs` | l'appel d'un service : `https`, délai, taille, et des erreurs qui ne disent jamais ce qui était cherché. |
 | `mod.rs` | un même poste vu sur deux sites n'apparaît qu'une fois, avec la meilleure adresse : celle de l'employeur, puis un site connu. |
 
 Les compétences du profil que l'annonce cite sont retrouvées en mots entiers (`cited_skills`). L'interface les surligne et peut trier par leur nombre.
@@ -63,18 +94,33 @@ Rien ne tourne en arrière-plan sur le serveur. Quand la personne revient et que
 
 La même recherche relancée dans la minute ne dérange pas freehire, et deux recherches au plus lui parlent en même temps.
 
-## 6. Quand freehire ne répond pas
+## 6. Quand un service ne répond pas
 
-Le service est jeune : environ 88 % de disponibilité sur trois mois. Les dernières offres restent lisibles, la page dit ce qui se passe et de quand elles datent. L'API répond `503 JOB_SEARCH_UNAVAILABLE` ; dans les journaux de `hublot-api`, la ligne `job search failed` donne la raison.
+freehire est jeune : environ 88 % de disponibilité sur trois mois. Les dernières offres restent lisibles, la page dit ce qui se passe et de quand elles datent. L'API répond `503 JOB_SEARCH_UNAVAILABLE` ; dans les journaux de `hublot-api`, la ligne `job search failed` donne la raison.
+
+**Si une partie seulement a répondu**, Hublot montre ce qu'il a, et les journaux disent `one of the job services failed`. Il n'efface alors aucune offre déjà trouvée : elle reviendrait « nouvelle » à la recherche suivante.
 
 **Changer de service** : écrire un autre `OfferSource` (`job_search/mod.rs`) et le brancher dans `AppState::new`. Ni la base, ni les routes, ni l'écran ne changent.
 
 ## 7. En développement
 
-`JOB_SEARCH_DEMO=true` (le défaut, refusé en production) invente des offres : ni les tests ni la CI ne contactent freehire. Pour essayer le vrai service, `JOB_SEARCH_DEMO=false` dans `backend/.env`.
+`JOB_SEARCH_DEMO=true` (le défaut, refusé en production) invente des offres : ni les tests ni la CI ne contactent freehire. Autour d'une commune, elles sont dans de vraies communes voisines, et la distance les trie comme en vrai. Pour essayer les vrais services, `JOB_SEARCH_DEMO=false` dans `backend/.env`.
+
+**Mettre à jour les listes embarquées**, si l'on veut les dernières communes fusionnées (chaque 1er janvier) ou les derniers métiers :
+
+```bash
+cd backend
+cargo run --release -p hublot-core --example refresh_towns    # geo.api.gouv.fr
+cargo run --release -p hublot-core --example refresh_trades   # France Travail (ROME)
+```
+
+Les deux sont sous Licence Ouverte. Une liste ancienne ne casse rien : une commune disparue redevient un texte libre.
 
 ## 8. Pièges rencontrés
 
+- **Revel est aussi Tallinn.** freehire range Cassel avec Kassel, et La Haye aux Pays-Bas : autour d'une grande ville, le tiers des annonces venait d'Estonie. `NAMESAKES` écarte les dix pays en cause.
+- **Une adresse trop longue est refusée.** Cent kilomètres autour de Paris font trois mille communes : Hublot nomme les plus peuplées, puis ajoute les cinq plus grandes agglomérations.
+- **`is_tech` n'est pas l'informatique** : freehire y range la haute tension et les dispositifs médicaux.
 - **Le canton de Fribourg s'écrit « FR »** : des annonces suisses passaient pour françaises. Leurs deux sites sont écartés.
 - **Trois postes au même intitulé dans la même agence** ne sont pas des doublons : sur un même site, seul un texte identique les confond.
 - **« Offre écartée. Annuler » prend la place de l'offre** au lieu de disparaître dans une notification : la liste ne bouge pas, et un clic de trop se rattrape sans se presser.

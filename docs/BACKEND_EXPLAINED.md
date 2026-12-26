@@ -79,7 +79,9 @@ Les migrations sont **embarquées dans le binaire** et appliquées **automatique
 | Fichier | Rôle |
 |---|---|
 | `data/*.csv` | Les certifications embarquées dans le binaire : le registre national et la liste mondiale de Hublot. |
+| `data/communes.csv`, `departements.csv`, `metiers.csv` | Les communes, les départements et les métiers du ROME, embarqués aussi ([guide des offres](JOB_SEARCH_EXPLAINED.md)). |
 | `examples/refresh_certifications.rs` | Le petit outil qui régénère l'extrait du registre. |
+| `examples/refresh_towns.rs`, `refresh_trades.rs` | Les mêmes, pour les communes et pour les métiers. |
 
 ### `crates/hublot-core/src/` — le métier
 
@@ -162,8 +164,8 @@ qui peuvent agrandir un compte passent en plus par `storage.rs`, qui les annule 
 | `certifications.rs` | Conseils de certifications, choisies dans le catalogue. |
 | `http.rs` | Client HTTPS partagé (rustls). |
 
-**`job_search/`** : les offres d'emploi, demandées à un service extérieur derrière le trait `OfferSource`
-([guide des offres](JOB_SEARCH_EXPLAINED.md)).
+**`job_search/`** : les offres d'emploi, demandées à des services extérieurs derrière le trait `OfferSource`, et les
+communes où les chercher ([guide des offres](JOB_SEARCH_EXPLAINED.md), section 4 : le rôle de chaque fichier).
 
 **`registry/`** : le catalogue des certifications, que le serveur tient à jour lui-même
 ([guide des conseils](ADVICE_EXPLAINED.md), section 12).
@@ -212,7 +214,7 @@ qui peuvent agrandir un compte passent en plus par `storage.rs`, qui les annule 
 | `session.rs` | Le cookie `hublot_session` (`HttpOnly`, `SameSite=Lax`, `Path=/`, `Secure` en production, 30 jours). |
 | `linkedin.rs` | Client OpenID Connect de LinkedIn (URL d'autorisation, échange du code, `id_token`, `userinfo`). |
 | `routes/mod.rs` | **La table de routage** : chaque URL du contrat et son handler ; limites de taille (1 Mo, 12 Mo pour l'audio, 6 Mo pour un CV), CORS, traces. |
-| `routes/*.rs` | Un fichier par groupe de routes : `system`, `auth`, `profile`, `profile_import`, `account`, `linkedin`, `ai_settings`, `applications`, `notes`, `stories`, `real_interviews`, `mock_interviews`, `dashboard`, `stats`, `skills`, `certifications`, `saved_filters`, `offer_reading`, `offer_comparison`, `application_messages`, `job_search`. |
+| `routes/*.rs` | Un fichier par groupe de routes : `system`, `auth`, `profile`, `profile_import`, `account`, `linkedin`, `ai_settings`, `applications`, `notes`, `stories`, `real_interviews`, `mock_interviews`, `dashboard`, `stats`, `skills`, `certifications`, `saved_filters`, `offer_reading`, `offer_comparison`, `application_messages`, `job_search`, `towns`. |
 
 ### `crates/hublot-api/tests/` — les tests d'intégration
 

@@ -298,6 +298,9 @@ Quand Hublot travaille sans qu'on le lui demande, il le dit une fois, là où la
 
 La recherche sur le Ciel, la réponse en dessous, dans la voix de Hublot : « 12 offres répondent à votre recherche, 26 s'en approchent. » La première fois, il pose la question : « Que cherchez-vous ? »
 
+- **Le lieu est un seul champ, en deux segments** : la commune, puis sa distance. La distance n'apparaît qu'avec une commune et prend sa place dans le champ, pas à côté : aucun autre ne bouge. Sur la ligne du libellé, Hublot dit ce qu'il a compris : « Ille-et-Vilaine », ou « texte libre » pour une région ou du télétravail. Rien n'est refusé.
+- **Les communes proposées** se lisent en registre : le nom, puis le code postal et le département, alignés d'une ligne à l'autre. Au téléphone, l'un sous l'autre. La liste flotte (ombre portée) et ne pousse rien. Le focus reste dans le champ.
+- **Un domaine se dit en une ligne** sous la réponse, sans encadré : « Tout le domaine « comptabilité » », et l'infobulle dit comment viser un métier.
 - **Le surligneur.** Les compétences de la personne sont surlignées dans l'annonce, comme sur une annonce de papier : on voit en deux secondes si elle est pour soi. C'est le seul Ciré de la page. Le feutre est du Ciré transparent, pour garder sa lumière de nuit. La légende, au-dessus du texte, dit la même chose en mots.
 - **L'horizon** sépare ce que la personne cherche, au-dessus, de ce qui s'en approche, en dessous. C'est le seul trait appuyé.
 - **La liste et la lecture côte à côte** à partir de 1200 px : l'annonce reste à l'écran et défile seule. Plus étroit, elle s'ouvre dans un panneau. Au clavier, le focus suit la lecture, et « Revenir à la liste » le ramène.
