@@ -187,6 +187,6 @@
 @media (max-width: 48rem) {
   .compare {
     /* L'orbe de Hublot garde sa place, à droite. */
-    max-width: calc(100% - var(--assistant-orb) - var(--space-3));
+    max-width: calc(100% - var(--assistant-launcher) - var(--space-3));
   }
 }

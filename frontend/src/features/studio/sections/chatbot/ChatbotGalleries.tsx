@@ -10,7 +10,7 @@ import { AssistantLauncher } from '../../../assistant/AssistantLauncher';
 import { AssistantPanel } from '../../../assistant/AssistantPanel';
 import { AssistantView } from '../../../assistant/AssistantView';
 import { AssistantWelcome } from '../../../assistant/AssistantWelcome';
-import { LiveOrb } from '../../../assistant/LiveOrb';
+import { LiveMark } from '../../../assistant/LiveMark';
 import {
   ANSWER_STREAMS,
   APP_MOTION,
@@ -47,8 +47,8 @@ const LAUNCHER_CASES: readonly {
   hover?: AssistantMotion['hover'];
   readySignal?: AssistantMotion['ready'];
 }[] = [
-  { label: 'Repos : le soleil sur l’horizon' },
-  { label: 'Survol : le soleil se lève (application)', preview: 'hover', hover: 'wake' },
+  { label: 'Repos : trois lignes' },
+  { label: 'Survol : les lignes s’allongent (application)', preview: 'hover', hover: 'wake' },
   { label: 'Survol : écoute', preview: 'hover', hover: 'listen' },
   { label: 'Survol : envol', preview: 'hover', hover: 'lift' },
   { label: 'Focus clavier', preview: 'focus' },
@@ -62,7 +62,7 @@ const LAUNCHER_CASES: readonly {
 
 export function LauncherGallery() {
   return (
-    <ul className={styles.row} aria-label="Orbe repliée">
+    <ul className={styles.row} aria-label="Bulle repliée">
       {LAUNCHER_CASES.map(({ label, state = 'idle', busy = false, ready = false, ...rest }) => (
         <li key={label}>
           <span className={styles.launcherCell}>
@@ -129,7 +129,7 @@ export function TransitionGallery() {
   return (
     <>
       <p className={styles.note}>
-        Cliquez sur l'orbe de chaque scène pour ouvrir la fenêtre, puis sur « Fermer Hublot » (ou
+        Cliquez sur la bulle de chaque scène pour ouvrir la fenêtre, puis sur « Fermer Hublot » (ou
         Échap) pour la refermer.
       </p>
       <div className={styles.row}>
@@ -234,7 +234,7 @@ export function ThinkingGallery() {
       {THINKING_LABELS.map(({ id, label }) => (
         <li key={id}>
           <span className={styles.liveCell}>
-            <LiveOrb state="thinking" label={id} />
+            <LiveMark state="thinking" label={id} />
           </span>
           <span className={styles.caption}>
             {label}

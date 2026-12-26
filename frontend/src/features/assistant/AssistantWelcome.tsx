@@ -1,15 +1,15 @@
 /**
  * L'accueil de Hublot, avant le premier message. Une fois par ouverture
  * (`animate`), c'est la seule séquence orchestrée du panneau (DESIGN.md,
- * section 7) : la lumière dessine le cadre, le soleil sort de l'eau, puis la
+ * section 7) : la lumière dessine la bulle, le texte y arrive, puis la
  * salutation apparaît, puis les questions pour commencer, une à une.
  * Sinon (colonne déjà ouverte au chargement, mouvement réduit), tout est là.
  *
- * Variantes (Studio) : `orb` (salut de l'orbe, celle de l'application),
+ * Variantes (Studio) : `orb` (Hublot se présente, celle de l'application),
  * `bubble` (le soleil se lève dans le logo), `still` (fixe).
  */
 import { LogoMark } from '../../components/Logo';
-import { Orb } from '../../components/Orb';
+import { SpeechMark } from '../../components/SpeechMark';
 import { frenchSpacing } from '../../lib/typography';
 import styles from './Assistant.module.css';
 import type { WelcomeStyle } from './motionOptions';
@@ -33,18 +33,12 @@ export function AssistantWelcome({
   return (
     <div className={styles.welcome} data-welcome={style} data-animate={moving || undefined}>
       {style === 'bubble' ? (
-        <span className={styles.welcomeLogo} data-panel-orb="">
+        <span className={styles.welcomeLogo} data-panel-mark="">
           <LogoMark size={56} />
         </span>
       ) : (
-        <span className={styles.welcomeOrb} data-panel-orb="">
-          <Orb
-            state="idle"
-            variant={moving ? 'hello' : 'hublot'}
-            tone="day"
-            size={72}
-            fit="tight"
-          />
+        <span className={styles.welcomeMark} data-panel-mark="">
+          <SpeechMark greets={moving} size={72} />
         </span>
       )}
       <p className={styles.greeting}>{firstName ? `Bonjour ${firstName}.` : 'Bonjour.'}</p>

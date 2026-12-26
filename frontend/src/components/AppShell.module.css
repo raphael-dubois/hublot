@@ -15,7 +15,7 @@
  */
 .shell[data-assistant='launcher'] .content {
   padding-bottom: calc(
-    var(--assistant-orb) + 2 * var(--space-5) + env(safe-area-inset-bottom, 0px)
+    var(--assistant-launcher) + 2 * var(--space-5) + env(safe-area-inset-bottom, 0px)
   );
 }
 

@@ -116,7 +116,7 @@
   --shell-rail: 15.5rem;
   --content-max: 76rem;
   --assistant-column: 24rem;
-  --assistant-orb: 4rem;
+  --assistant-launcher: 4rem;
   /* Téléphone et tablette : la barre du haut et la barre d'onglets. */
   --shell-bar: 4rem;
   --shell-tabs: 3.75rem;
@@ -173,7 +173,7 @@
 /* Téléphone et tablette : Hublot replié tient dans la barre du haut. */
 @media (max-width: 64rem) {
   :root {
-    --assistant-orb: 2.75rem;
+    --assistant-launcher: 2.75rem;
   }
 }
 
