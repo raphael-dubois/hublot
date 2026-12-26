@@ -38,6 +38,13 @@
   text-decoration: none;
 }
 
+.railHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 2.25rem;
+}
+
 .nav {
   display: flex;
   flex-direction: column;
@@ -157,6 +164,12 @@
 
 .topbar {
   display: none;
+}
+
+.topTools {
+  display: flex;
+  align-items: center;
+  margin: 0 var(--space-2) 0 auto;
 }
 
 .main {
