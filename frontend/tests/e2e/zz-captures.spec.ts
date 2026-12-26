@@ -50,13 +50,31 @@ for (const scheme of ['light', 'dark'] as const)
       await login(page);
       await page.goto('/app/offers');
       const search = page.getByRole('button', { name: 'Chercher', exact: true });
+      await search.waitFor({ timeout: 8000 }).catch(() => {});
       if (await search.isVisible().catch(() => false)) await search.click();
-      await page.waitForTimeout(1200);
+      await page.waitForTimeout(2500);
+      await shot('offres-resultats');
+      await page.getByRole('link', { name: 'Candidatures' }).first().click();
+      await page.waitForTimeout(700);
+      await shot('menu-nombres');
       for (const [name, url] of PAGES) {
         await page.goto(url);
         await page.waitForTimeout(700);
         await shot(name);
       }
+      if (device === 'tel') {
+        await page.setViewportSize({ width: 360, height: 740 });
+        await page.goto('/app/applications');
+        await page.waitForTimeout(500);
+        await shot('petit');
+        await page.setViewportSize(viewport);
+      }
+      await page.goto('/app/applications?view=list');
+      const ticks = page.getByRole('checkbox', { name: /^Comparer/ });
+      await ticks.first().check({ force: true }).catch(() => {});
+      await ticks.nth(1).check({ force: true }).catch(() => {});
+      await page.waitForTimeout(400);
+      await shot('liste-cochee');
       await page.goto('/app/settings?section=appearance');
       await page.waitForTimeout(500);
       await shot('parametres-apparence');
