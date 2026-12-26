@@ -13,6 +13,7 @@ pub mod job_search;
 pub mod linkedin;
 pub mod mock_interviews;
 pub mod notes;
+pub mod notifications;
 pub mod offer_comparison;
 pub mod offer_reading;
 pub mod profile;
@@ -161,8 +162,9 @@ pub fn router(state: AppState) -> Router {
         .merge(certifications::routes())
         .merge(saved_filters::routes())
         .merge(application_messages::routes())
-        // Offres d'emploi (sprint P10)
+        // Offres d'emploi (sprint P10), et ce que Hublot en annonce (sprint P11)
         .merge(job_search::routes())
+        .merge(notifications::routes())
         .layer(DefaultBodyLimit::max(DEFAULT_BODY_LIMIT))
         .layer(RequestBodyLimitLayer::new(DEFAULT_BODY_LIMIT));
 
