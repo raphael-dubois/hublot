@@ -95,7 +95,6 @@
   align-items: center;
   gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
-  border-left: 4px solid var(--starboard);
   border-radius: var(--radius-surface);
   background: var(--night-raised);
   color: var(--night-text);

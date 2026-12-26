@@ -4,7 +4,7 @@
  */
 import { isRouteErrorResponse, Link, useRouteError } from 'react-router';
 import { Button } from '../design/components/Button';
-import { Porthole } from './Porthole';
+import { LogoScene } from './LogoScene';
 import styles from './FullPageStates.module.css';
 
 export function RouteError() {
@@ -14,8 +14,8 @@ export function RouteError() {
 
   return (
     <main className={styles.screen}>
-      <div className={styles.porthole}>
-        <Porthole hour="dusk" />
+      <div className={styles.scene}>
+        <LogoScene sun={0} />
       </div>
       <h1 className={styles.title}>
         {notFound ? 'Cette page est introuvable.' : "Cette page n'a pas pu s'afficher."}

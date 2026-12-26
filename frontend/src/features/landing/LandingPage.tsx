@@ -1,13 +1,13 @@
 /**
  * Page d'accueil publique (`/`) : la promesse, les trois temps du produit
  * (Chercher, Décrocher, Évoluer), un aperçu de la salle d'entretien et
- * l'appel à l'action. Le hublot du héros est une démonstration vivante :
- * il lit une vraie question à voix haute.
+ * l'appel à l'action. L'orbe du héros est une démonstration vivante :
+ * elle lit une vraie question à voix haute.
  */
 import { Link } from 'react-router';
 import { useMe } from '../../api/auth';
 import { Logo } from '../../components/Logo';
-import { Porthole, type PortholeHour } from '../../components/Porthole';
+import { LogoScene } from '../../components/LogoScene';
 import { ButtonLink } from '../../design/components/Button';
 import { useDocumentTitle } from '../../lib/useDocumentTitle';
 import { HeroDemo } from './HeroDemo';
@@ -18,24 +18,24 @@ interface Stage {
   title: string;
   text: string;
   /** Le soleil monte d'un temps à l'autre : la progression se lit sans numéro. */
-  hour: PortholeHour;
+  sun: number;
 }
 
 const STAGES: Stage[] = [
   {
     title: 'Chercher',
     text: "Suivez chaque candidature, du premier repérage à l'offre. L'IA compare l'offre à votre profil et vous dit ce qu'on attendra de vous.",
-    hour: 'morning',
+    sun: 0.2,
   },
   {
     title: 'Décrocher',
     text: 'Répétez vos entretiens à voix haute face à un recruteur IA. Il écoute, relance, puis vous note critère par critère.',
-    hour: 'afternoon',
+    sun: 0.6,
   },
   {
     title: 'Évoluer',
     text: "En poste, notez vos réussites dans le journal de bord. Hublot en tire des réalisations prêtes pour l'entretien annuel ou une négociation de salaire.",
-    hour: 'noon',
+    sun: 1,
   },
 ];
 
@@ -103,7 +103,7 @@ export function LandingPage() {
           <ol className={styles.stageList}>
             {STAGES.map((stage) => (
               <li key={stage.title} className={styles.stage}>
-                <Porthole hour={stage.hour} className={styles.stagePorthole} />
+                <LogoScene sun={stage.sun} className={styles.stageScene} />
                 <h3 className={styles.stageTitle}>{stage.title}</h3>
                 <p>{stage.text}</p>
               </li>

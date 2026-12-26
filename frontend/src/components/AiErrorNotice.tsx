@@ -5,6 +5,7 @@
  */
 import { isApiError } from '../api/client';
 import { Button, ButtonLink, type ButtonVariant } from '../design/components/Button';
+import { AlertIcon } from '../design/components/icons';
 import { errorMessage } from '../lib/errors';
 import styles from './AiErrorNotice.module.css';
 import { SETTINGS_AI } from './AiKeyStatus';
@@ -47,7 +48,10 @@ export function AiErrorNotice({ error, onRetry, onOpenKey }: AiErrorNoticeProps)
   }
   return (
     <div className={styles.notice} role="alert">
-      <p>{message}</p>
+      <div className={styles.message}>
+        <AlertIcon size={20} />
+        <p>{message}</p>
+      </div>
       {action}
     </div>
   );

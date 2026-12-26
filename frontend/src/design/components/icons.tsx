@@ -87,6 +87,29 @@ export const MenuIcon = (p: IconProps) => (
   </Icon>
 );
 
+/** Un point d'exclamation dans un cercle : quelque chose n'a pas marché. */
+export const AlertIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <circle cx="12" cy="12" r="8.75" />
+    <path d="M12 7.5v5.25M12 16.25h.01" />
+  </Icon>
+);
+
+/** Un « i » dans un cercle : bon à savoir. */
+export const InfoIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <circle cx="12" cy="12" r="8.75" />
+    <path d="M12 11.25v5.25M12 7.75h.01" />
+  </Icon>
+);
+
+/** Trois points : la suite des pages. */
+export const MoreIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path strokeWidth="2.75" d="M5.5 12h.01M12 12h.01M18.5 12h.01" />
+  </Icon>
+);
+
 export const TrashIcon = (p: IconProps) => (
   <Icon {...p}>
     <path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 12.5h9l1-12.5" />

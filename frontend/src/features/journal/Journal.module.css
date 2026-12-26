@@ -62,7 +62,7 @@
   display: flex;
   flex-direction: column;
   padding: var(--space-4) 0;
-  border-right: 2px solid var(--ink);
+  border-right: 1px solid var(--line);
   font-variant-numeric: lining-nums tabular-nums;
 }
 
@@ -159,7 +159,7 @@
 
 .editor[data-private] {
   padding-left: var(--space-4);
-  border-left: 4px solid var(--ink);
+  border-left: 1px solid var(--horizon-line);
 }
 
 .content {
@@ -239,8 +239,8 @@
 
 .extractResult {
   padding: var(--space-3) var(--space-4);
-  border-left: 4px solid var(--starboard);
-  background: var(--paper);
+  border-radius: var(--radius-surface);
+  background: var(--starboard-soft);
 }
 
 .extractResult ul {
