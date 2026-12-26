@@ -9,6 +9,8 @@ CREATE TABLE job_searches (
         CHECK (contract_type IN ('cdi', 'cdd', 'internship', 'apprenticeship',
                                  'freelance', 'other')),
     posted_within_days integer NOT NULL CHECK (posted_within_days IN (1, 7, 30)),
+    -- Vrai si le service en connaît plus que Hublot n'en garde.
+    truncated          boolean NOT NULL,
     searched_at        timestamptz NOT NULL DEFAULT now()
 );
 

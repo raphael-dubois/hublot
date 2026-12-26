@@ -227,6 +227,7 @@ function view(userId: string): JobSearch {
     criteria: search?.criteria ?? null,
     searched_at: search?.searched_at ?? null,
     refresh_due: age >= REFRESH_HOURS * 3_600_000,
+    truncated: false,
     items,
     total: items.length,
   };

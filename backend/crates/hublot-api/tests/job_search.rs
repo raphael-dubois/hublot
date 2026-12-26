@@ -14,7 +14,7 @@ use common::{Client, TestApp, TestResponse, test_config};
 use hublot_api::AppState;
 use hublot_core::domain::job_search::JobCriteria;
 use hublot_core::domain::{ApplicationSource, ContractType, RemotePolicy};
-use hublot_core::job_search::{FoundOffer, OfferSource, SourceError};
+use hublot_core::job_search::{Found, FoundOffer, OfferSource, SourceError};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
@@ -28,12 +28,16 @@ struct Script {
 
 #[async_trait]
 impl OfferSource for Script {
-    async fn search(&self, criteria: &JobCriteria) -> Result<Vec<FoundOffer>, SourceError> {
+    async fn search(&self, criteria: &JobCriteria) -> Result<Found, SourceError> {
         self.asked.lock().unwrap().push(criteria.clone());
         let answer = self.answers.lock().unwrap().pop_front();
-        answer
+        let offers = answer
             .expect("the service is asked more often than expected")
-            .ok_or_else(|| SourceError("simulated outage".to_owned()))
+            .ok_or_else(|| SourceError("simulated outage".to_owned()))?;
+        Ok(Found {
+            truncated: offers.len() > 2,
+            offers,
+        })
     }
 }
 
@@ -132,7 +136,7 @@ async fn a_search_keeps_its_offers(pool: PgPool) {
     assert_eq!(
         client.get("/api/job-search").await.json(),
         json!({ "access": "open", "criteria": null, "searched_at": null, "refresh_due": false,
-                "items": [], "total": 0 })
+                "truncated": false, "items": [], "total": 0 })
     );
 
     let found = search(&client).await;
@@ -145,6 +149,7 @@ async fn a_search_keeps_its_offers(pool: PgPool) {
                 "posted_within_days": 30 })
     );
     assert_eq!(found["refresh_due"], false);
+    assert_eq!(found["truncated"], false);
     let id = id_of(&found, "Acme");
     let shown = json!({
         "id": id, "title": "Développeuse backend", "company": "Acme", "location": "Lyon",
@@ -224,6 +229,7 @@ async fn new_offers_are_announced_until_the_page_is_open(pool: PgPool) {
     let after = refresh(&app, &client).await.json();
     // « Boréal » n'est plus en ligne, « Acme » garde son identifiant.
     assert_eq!(companies(&after).len(), 3);
+    assert_eq!(after["truncated"], true, "the service said there are more");
     assert_eq!(id_of(&after, "Acme"), id_of(&before, "Acme"));
     let new: Vec<&str> = after["items"]
         .as_array()
@@ -383,7 +389,7 @@ async fn the_search_is_for_the_first_account_by_default(pool: PgPool) {
     assert_eq!(
         guest.get("/api/job-search").await.json(),
         json!({ "access": "reserved", "criteria": null, "searched_at": null,
-                "refresh_due": false, "items": [], "total": 0 })
+                "refresh_due": false, "truncated": false, "items": [], "total": 0 })
     );
     let refresh = guest.post_empty("/api/job-search/refresh").await;
     for refused in [search(&guest).await, refresh] {

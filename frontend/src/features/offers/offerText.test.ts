@@ -8,7 +8,6 @@ import {
   factsText,
   highlighted,
   inOrder,
-  openLabel,
   seenText,
   siteLinks,
 } from './offerText';
@@ -43,6 +42,10 @@ describe('answerText', () => {
   ])('counts %i exact and %i close offers', (exact, close, text) => {
     expect(answerText(exact, close)).toBe(text);
   });
+
+  it('does not pretend to show everything', () => {
+    expect(answerText(96, 0, true)).toBe('Voici les 96 offres les plus récentes.');
+  });
 });
 
 describe('the lines of an offer', () => {
@@ -68,7 +71,6 @@ describe('the lines of an offer', () => {
     expect(seenText(offer({ posted_on: null, site: "Site de l'employeur" }))).toBe(
       "Vue sur le site de l'employeur",
     );
-    expect(openLabel('HelloWork')).toBe('Voir sur HelloWork');
   });
 
   it('keeps the cited skills short', () => {

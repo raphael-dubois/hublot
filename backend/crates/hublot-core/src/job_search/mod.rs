@@ -34,7 +34,15 @@ use crate::repo;
 pub trait OfferSource: Send + Sync {
     /// Offres qui répondent à ces critères : les exactes d'abord, puis les
     /// proches, chaque fois de la plus récente à la plus ancienne.
-    async fn search(&self, criteria: &JobCriteria) -> Result<Vec<FoundOffer>, SourceError>;
+    async fn search(&self, criteria: &JobCriteria) -> Result<Found, SourceError>;
+}
+
+/// Réponse du service.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Found {
+    pub offers: Vec<FoundOffer>,
+    /// Vrai s'il connaît d'autres offres, plus anciennes.
+    pub truncated: bool,
 }
 
 /// Le service n'a pas répondu, ou sa réponse est illisible. Le détail va dans
@@ -167,20 +175,20 @@ pub async fn run(
         .search(criteria)
         .await
         .map_err(|err| CoreError::JobSearchUnavailable(err.0))?;
-    tracing::info!(offers = found.len(), "job search done");
+    tracing::info!(offers = found.offers.len(), "job search done");
     repo::job_search::save(pool, user_id, criteria, found, watched).await
 }
 
 /// La recherche de la personne et ses offres, sans rien demander au service.
 /// L'accès est vérifié par l'appelant.
 pub async fn overview(pool: &PgPool, user_id: Uuid) -> CoreResult<JobSearch> {
-    let Some((criteria, searched_at)) = repo::job_search::get(pool, user_id).await? else {
+    let Some(last) = repo::job_search::get(pool, user_id).await? else {
         return Ok(JobSearch::never_run());
     };
     let reader = Reader::load(pool, user_id).await?;
     let stored = repo::job_search::list_visible(pool, user_id).await?;
     let items = stored.iter().map(|offer| reader.read(offer)).collect();
-    Ok(JobSearch::new(criteria, searched_at, items))
+    Ok(JobSearch::new(last, items))
 }
 
 /// Une offre, avec son texte.
@@ -211,7 +219,7 @@ pub async fn track(pool: &PgPool, user_id: Uuid, id: Uuid) -> CoreResult<Trackin
 
 /// La recherche et ses offres, textes compris (export RGPD).
 pub async fn export(pool: &PgPool, user_id: Uuid) -> CoreResult<Option<JobSearchExport>> {
-    let Some((criteria, searched_at)) = repo::job_search::get(pool, user_id).await? else {
+    let Some(last) = repo::job_search::get(pool, user_id).await? else {
         return Ok(None);
     };
     let reader = Reader::load(pool, user_id).await?;
@@ -224,8 +232,8 @@ pub async fn export(pool: &PgPool, user_id: Uuid) -> CoreResult<Option<JobSearch
         })
         .collect();
     Ok(Some(JobSearchExport {
-        criteria,
-        searched_at,
+        criteria: last.criteria,
+        searched_at: last.searched_at,
         offers,
     }))
 }

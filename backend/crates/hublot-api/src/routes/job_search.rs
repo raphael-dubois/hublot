@@ -83,8 +83,8 @@ async fn search(
 async fn refresh(State(state): State<AppState>, auth_user: AuthUser) -> ApiResult<Json<JobSearch>> {
     ensure_open(&state, &auth_user.user).await?;
     let saved = repo::job_search::get(&state.pool, auth_user.id()).await?;
-    let (criteria, _) = saved.ok_or(CoreError::NotFound)?;
-    run(&state, &auth_user, criteria, false).await
+    let last = saved.ok_or(CoreError::NotFound)?;
+    run(&state, &auth_user, last.criteria, false).await
 }
 
 /// Cherche chez le service, sauf si la même recherche vient de répondre.
@@ -101,7 +101,7 @@ async fn run(
     let recent = Utc::now() - Duration::seconds(SAME_RESULT_SECONDS);
     let just_done = repo::job_search::get(pool, user_id)
         .await?
-        .is_some_and(|(last, at)| last == criteria && at > recent);
+        .is_some_and(|last| last.criteria == criteria && last.searched_at > recent);
     if !just_done {
         job_search::run(pool, state.job_offers.as_ref(), user_id, &criteria, watched).await?;
     }

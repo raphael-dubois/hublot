@@ -67,7 +67,12 @@ function OfferGroup({
           offer.hidden ? (
             <li key={offer.id} className={styles.hidden}>
               Offre écartée.
-              <Button variant="ghost" size="sm" onClick={() => onRestore(offer)}>
+              <Button
+                id={offerButtonId(offer.id)}
+                variant="ghost"
+                size="sm"
+                onClick={() => onRestore(offer)}
+              >
                 Annuler
                 <span className="visually-hidden"> et garder {offer.title}</span>
               </Button>

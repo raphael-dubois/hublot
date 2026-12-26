@@ -13,14 +13,7 @@ import { ErrorState, LoadingState } from '../../design/components/States';
 import { useToast } from '../../design/components/toastContext';
 import { errorMessage } from '../../lib/errors';
 import styles from './Offers.module.css';
-import {
-  advertBlocks,
-  factsText,
-  highlighted,
-  offerButtonId,
-  openLabel,
-  seenText,
-} from './offerText';
+import { advertBlocks, factsText, highlighted, offerButtonId, onSite, seenText } from './offerText';
 
 interface OfferReadingProps {
   offer: JobOffer;
@@ -139,8 +132,7 @@ function Actions({ offer, onHidden }: OfferReadingProps) {
         variant="secondary"
         icon={<ExternalIcon />}
       >
-        {openLabel(offer.site)}
-        <span className="visually-hidden"> (nouvel onglet)</span>
+        Voir l'annonce <span className="visually-hidden">{onSite(offer.site)} (nouvel onglet)</span>
       </ButtonLink>
       <Button
         variant="ghost"

@@ -584,6 +584,8 @@ export interface JobSearch {
   searched_at: string | null;
   /** Il est temps de chercher de nouveau. */
   refresh_due: boolean;
+  /** Il existe d'autres offres, plus anciennes, que Hublot ne garde pas. */
+  truncated: boolean;
   items: JobOffer[];
   total: number;
 }

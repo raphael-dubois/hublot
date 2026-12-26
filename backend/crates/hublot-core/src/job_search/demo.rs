@@ -8,7 +8,7 @@ use crate::domain::enums::{ApplicationSource, ContractType, RemotePolicy};
 use crate::domain::job_search::JobCriteria;
 use crate::domain::skill::skill_key;
 use crate::job_search::place::Place;
-use crate::job_search::{FoundOffer, OfferSource, SourceError, arrange, reading};
+use crate::job_search::{Found, FoundOffer, OfferSource, SourceError, arrange, reading};
 
 /// Service de démonstration.
 pub struct DemoOffers;
@@ -105,7 +105,7 @@ const MODELS: &[Model] = &[
 
 #[async_trait]
 impl OfferSource for DemoOffers {
-    async fn search(&self, criteria: &JobCriteria) -> Result<Vec<FoundOffer>, SourceError> {
+    async fn search(&self, criteria: &JobCriteria) -> Result<Found, SourceError> {
         let today = Utc::now().date_naive();
         let town = Place::new(criteria.place.as_deref())
             .towns()
@@ -146,7 +146,10 @@ impl OfferSource for DemoOffers {
                 }
             })
             .collect();
-        Ok(arrange(offers))
+        Ok(Found {
+            offers: arrange(offers),
+            truncated: false,
+        })
     }
 }
 
@@ -181,31 +184,23 @@ mod tests {
 
     #[tokio::test]
     async fn the_demo_answers_like_the_real_service() {
-        let all = DemoOffers
-            .search(&criteria("développeur backend"))
-            .await
-            .unwrap();
+        let search = async |criteria| DemoOffers.search(&criteria).await.unwrap().offers;
+        let all = search(criteria("développeur backend")).await;
         assert_eq!(all.len(), MODELS.len());
         assert_eq!(all[0].title, "Développeur backend (H/F)");
         assert_eq!(all[0].location.as_deref(), Some("Lyon"));
         assert!(!all.last().unwrap().exact, "close offers come last");
-        assert_eq!(
-            all,
-            DemoOffers
-                .search(&criteria("développeur backend"))
-                .await
-                .unwrap()
-        );
+        assert_eq!(all, search(criteria("développeur backend")).await);
 
         let recent = JobCriteria {
             posted_within_days: 1,
             ..criteria("comptable")
         };
-        assert_eq!(DemoOffers.search(&recent).await.unwrap().len(), 2);
+        assert_eq!(search(recent).await.len(), 2);
         let apprentices = JobCriteria {
             contract_type: Some(ContractType::Apprenticeship),
             ..criteria("comptable")
         };
-        assert_eq!(DemoOffers.search(&apprentices).await.unwrap().len(), 1);
+        assert_eq!(search(apprentices).await.len(), 1);
     }
 }

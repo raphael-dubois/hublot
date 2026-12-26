@@ -103,10 +103,9 @@ describe('reading an offer', () => {
       const marks = panel.getAllByText(skill);
       expect(marks.map((mark) => mark.tagName)).toEqual(['MARK', 'MARK']);
     }
-    expect(panel.getByRole('link', { name: /^Voir sur LinkedIn/ })).toHaveAttribute(
-      'rel',
-      'noopener noreferrer',
-    );
+    expect(
+      panel.getByRole('link', { name: "Voir l'annonce sur LinkedIn (nouvel onglet)" }),
+    ).toHaveAttribute('rel', 'noopener noreferrer');
   });
 
   it('follows an offer in one click', async () => {
@@ -133,6 +132,7 @@ describe('reading an offer', () => {
 
     expect(await screen.findByText('Offre écartée.')).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Annuler/ })).toHaveFocus());
     expect(screen.getByText(/^4 offres répondent/)).toBeInTheDocument();
     expect((await api.get<JobSearch>('/job-search')).total).toBe(5);
 

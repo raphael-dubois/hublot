@@ -48,8 +48,13 @@ export const offerButtonId = (id: string) => `offre-${id}`;
 
 const plural = (count: number, one: string, many: string) => (count === 1 ? one : many);
 
-/** Réponse à la recherche : « 12 offres répondent à votre recherche, 26 s'en approchent. » */
-export function answerText(exact: number, close: number): string {
+/**
+ * Réponse à la recherche : « 12 offres répondent à votre recherche, 26 s'en
+ * approchent. » S'il en existe d'autres (`truncated`), elle ne prétend pas le
+ * contraire.
+ */
+export function answerText(exact: number, close: number, truncated = false): string {
+  if (truncated && exact > 1) return `Voici les ${exact} offres les plus récentes.`;
   const approach = `${close} ${plural(close, "s'en approche", "s'en approchent")}`;
   if (exact === 0) return `Aucune offre exacte, mais ${approach}.`;
   const answer = plural(
@@ -75,7 +80,8 @@ export function factsText({ contract_type, remote_policy, salary }: JobOffer): s
 
 const EMPLOYER = "Site de l'employeur";
 
-function onSite(site: string): string {
+/** « sur LinkedIn ». */
+export function onSite(site: string): string {
   return site === EMPLOYER ? "sur le site de l'employeur" : `sur ${site}`;
 }
 
@@ -85,11 +91,6 @@ export function seenText({ posted_on, site }: Pick<JobOffer, 'posted_on' | 'site
   // Une annonce de cette nuit peut porter la date de demain, vue des Antilles.
   const day = formatRelativeDay(daysFromToday(posted_on) > 0 ? todayValue() : posted_on);
   return `${day.charAt(0).toUpperCase()}${day.slice(1)} ${onSite(site)}`;
-}
-
-/** Bouton qui ouvre l'annonce là où elle a été vue. */
-export function openLabel(site: string): string {
-  return `Voir ${onSite(site)}`;
 }
 
 /** « Cite Rust, Docker et 2 autres ». */

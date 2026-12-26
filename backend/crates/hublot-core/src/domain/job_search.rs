@@ -36,6 +36,16 @@ pub struct JobCriteria {
     pub posted_within_days: i32,
 }
 
+/// Dernière recherche de la personne.
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct LastSearch {
+    #[sqlx(flatten)]
+    pub criteria: JobCriteria,
+    /// Vrai si le service en connaît plus que Hublot n'en garde.
+    pub truncated: bool,
+    pub searched_at: DateTime<Utc>,
+}
+
 /// Corps de `PUT /api/job-search`.
 #[derive(Debug, Deserialize)]
 pub struct JobCriteriaInput {
@@ -124,17 +134,20 @@ pub struct JobSearch {
     pub searched_at: Option<DateTime<Utc>>,
     /// Vrai quand il est temps de chercher de nouveau.
     pub refresh_due: bool,
+    /// Vrai s'il existe d'autres offres, plus anciennes, que Hublot ne garde pas.
+    pub truncated: bool,
     pub items: Vec<JobOffer>,
     pub total: usize,
 }
 
 impl JobSearch {
-    pub fn new(criteria: JobCriteria, searched_at: DateTime<Utc>, items: Vec<JobOffer>) -> Self {
+    pub fn new(last: LastSearch, items: Vec<JobOffer>) -> Self {
         Self {
             access: JobSearchAccess::Open,
-            criteria: Some(criteria),
-            searched_at: Some(searched_at),
-            refresh_due: is_stale(searched_at, Utc::now()),
+            criteria: Some(last.criteria),
+            searched_at: Some(last.searched_at),
+            refresh_due: is_stale(last.searched_at, Utc::now()),
+            truncated: last.truncated,
             total: items.len(),
             items,
         }
@@ -152,6 +165,7 @@ impl JobSearch {
             criteria: None,
             searched_at: None,
             refresh_due: false,
+            truncated: false,
             items: Vec::new(),
             total: 0,
         }

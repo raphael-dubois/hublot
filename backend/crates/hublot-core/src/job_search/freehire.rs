@@ -18,7 +18,7 @@ use crate::domain::validate::{SHORT_TEXT_MAX, URL_MAX};
 use crate::job_search::place::Place;
 use crate::job_search::reading::{self, Salary};
 use crate::job_search::words::Words;
-use crate::job_search::{FoundOffer, OfferSource, SourceError, arrange, contract};
+use crate::job_search::{Found, FoundOffer, OfferSource, SourceError, arrange, contract};
 
 const ADDRESS: &str = "https://freehire.me/api/v1/agent/jobs/search";
 /// Offres demandées d'un coup : le maximum du service.
@@ -56,8 +56,9 @@ impl Freehire {
         }
     }
 
-    /// Une page d'offres. La taille est bornée pendant la réception.
-    async fn ask(&self, parameters: &[(&str, String)]) -> Result<Vec<Ad>, SourceError> {
+    /// Une page d'offres, et leur nombre total chez le service. La taille est bornée
+    /// pendant la réception.
+    async fn ask(&self, parameters: &[(&str, String)]) -> Result<(Vec<Ad>, usize), SourceError> {
         let request = self.client.get(self.address.clone()).query(parameters);
         let mut response = request
             .send()
@@ -74,11 +75,12 @@ impl Freehire {
         let page: Page = serde_json::from_slice(&body)
             .map_err(|err| SourceError(format!("unreadable answer: {err}")))?;
         // Une annonce illisible n'empêche pas de lire les autres.
-        Ok(page
+        let ads = page
             .data
             .into_iter()
             .filter_map(|ad| serde_json::from_value(ad).ok())
-            .collect())
+            .collect();
+        Ok((ads, page.meta.total))
     }
 }
 
@@ -100,7 +102,7 @@ fn failed(err: reqwest::Error) -> SourceError {
 impl OfferSource for Freehire {
     /// Demande d'abord les offres dont l'intitulé contient tous les mots. S'il y
     /// en a peu, une seconde demande ajoute les offres proches.
-    async fn search(&self, criteria: &JobCriteria) -> Result<Vec<FoundOffer>, SourceError> {
+    async fn search(&self, criteria: &JobCriteria) -> Result<Found, SourceError> {
         let words = Words::new(&criteria.query, criteria.contract_type);
         let place = Place::new(criteria.place.as_deref());
         let common = [
@@ -125,23 +127,35 @@ impl OfferSource for Freehire {
 
         let mut exact = parameters(words.exact());
         exact.push(("sort", "posted_at".to_owned()));
-        let mut offers = read(self.ask(&exact).await?);
+        let (ads, total) = self.ask(&exact).await?;
+        let mut offers = read(ads);
         if offers.iter().filter(|offer| offer.exact).count() < ENOUGH
             && let Some(wider) = words.wider()
         {
             match self.ask(&parameters(wider)).await {
-                Ok(ads) => offers.extend(read(ads).into_iter().take(MAX_CLOSE)),
+                Ok((ads, _)) => offers.extend(read(ads).into_iter().take(MAX_CLOSE)),
                 // Les offres exactes suffisent à répondre.
                 Err(err) => tracing::warn!(error = %err, "the wider job search failed"),
             }
         }
-        Ok(arrange(offers))
+        Ok(Found {
+            offers: arrange(offers),
+            truncated: total > PAGE,
+        })
     }
 }
 
 #[derive(Deserialize)]
 struct Page {
     data: Vec<serde_json::Value>,
+    #[serde(default)]
+    meta: Meta,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct Meta {
+    total: usize,
 }
 
 /// Annonce, telle que le service l'écrit. Seul ce que Hublot utilise est lu.
@@ -315,7 +329,8 @@ mod tests {
     }
 
     fn page(ads: &[Value]) -> (&'static str, String) {
-        ("200 OK", json!({ "data": ads, "meta": {} }).to_string())
+        let meta = json!({ "total": ads.len(), "limit": 100, "offset": 0 });
+        ("200 OK", json!({ "data": ads, "meta": meta }).to_string())
     }
 
     fn criteria(contract_type: Option<ContractType>) -> JobCriteria {
@@ -341,7 +356,9 @@ mod tests {
                 ad("autre", "Comptable"),
             ]),
         ]);
-        let offers = freehire.search(&criteria(None)).await.unwrap();
+        let found = freehire.search(&criteria(None)).await.unwrap();
+        assert!(!found.truncated);
+        let offers = found.offers;
         assert_eq!(slugs(&offers), ["exacte", "proche"]);
         assert_eq!(
             offers[0],
@@ -384,9 +401,11 @@ mod tests {
             .map(|i| ad(&format!("offre-{i}"), "Développeur backend"))
             .collect();
         // Une seconde demande n'aurait pas de réponse.
-        let (freehire, _requests) = service(vec![page(&ads)]);
-        let offers = freehire.search(&criteria(None)).await.unwrap();
-        assert_eq!(offers.len(), ENOUGH);
+        let body = json!({ "data": ads, "meta": { "total": 3722 } }).to_string();
+        let (freehire, _requests) = service(vec![("200 OK", body)]);
+        let found = freehire.search(&criteria(None)).await.unwrap();
+        assert_eq!(found.offers.len(), ENOUGH);
+        assert!(found.truncated, "the service knows more of them");
     }
 
     #[tokio::test]
@@ -415,7 +434,8 @@ mod tests {
         let offers = freehire
             .search(&criteria(Some(ContractType::Cdi)))
             .await
-            .unwrap();
+            .unwrap()
+            .offers;
         assert_eq!(
             slugs(&offers),
             ["contrat-inconnu", "lien-douteux", "adzuna"]
@@ -448,7 +468,7 @@ mod tests {
             page(&[ad("exacte", "Développeur backend")]),
             ("500 Internal Server Error", String::new()),
         ]);
-        let offers = freehire.search(&criteria(None)).await.unwrap();
+        let offers = freehire.search(&criteria(None)).await.unwrap().offers;
         assert_eq!(slugs(&offers), ["exacte"]);
     }
 

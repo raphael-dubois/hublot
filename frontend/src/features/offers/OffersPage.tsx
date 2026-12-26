@@ -32,7 +32,14 @@ import { OfferDrawer, OfferPane } from './OfferReading';
 import { OfferList } from './OfferList';
 import { OfferSearchForm } from './OfferSearchForm';
 import styles from './Offers.module.css';
-import { answerText, criteriaText, inOrder, OFFER_ORDERS, type OfferOrder } from './offerText';
+import {
+  answerText,
+  criteriaText,
+  inOrder,
+  OFFER_ORDERS,
+  offerButtonId,
+  type OfferOrder,
+} from './offerText';
 import { ReservedSearch } from './ReservedSearch';
 import { SiteLinks } from './SiteLinks';
 
@@ -122,7 +129,7 @@ function useNewOffers(offers: readonly JobOffer[]) {
 }
 
 function Results({
-  search: { criteria, searched_at, items },
+  search: { criteria, searched_at, truncated, items },
   searching,
   onRefresh,
 }: {
@@ -146,7 +153,8 @@ function Results({
         else current.delete(name);
         return current;
       },
-      { replace: true },
+      // Sans attendre : l'ordre choisi se coche aussitôt.
+      { replace: true, flushSync: true },
     );
 
   const shown = inOrder(items, order);
@@ -160,9 +168,16 @@ function Results({
     setChosen(offer !== undefined);
     setParam('offer', offer?.id ?? null);
   };
+  /** Le focus passe à l'offre suivante ou, le panneau fermé, à « Annuler ». */
   const afterHiding = () => {
-    const next = open && readable[readable.indexOf(open) + 1];
-    read(wide ? next : undefined);
+    if (!open) return;
+    if (wide) {
+      read(readable[readable.indexOf(open) + 1]);
+      setChosen(true);
+    } else {
+      read(undefined);
+      window.setTimeout(() => document.getElementById(offerButtonId(open.id))?.focus());
+    }
   };
 
   const working = <AtWork>Hublot cherche vos offres…</AtWork>;
@@ -210,10 +225,11 @@ function Results({
             <>
               <p className={styles.sentence}>
                 {readable.length > 0
-                  ? answerText(exact, readable.length - exact)
+                  ? answerText(exact, readable.length - exact, truncated)
                   : 'Vous avez tout écarté.'}
               </p>
               <p className={styles.quiet}>
+                {truncated && 'Précisez le poste ou le lieu pour voir les autres. '}
                 {fresh > 0 && `${fresh} ${fresh === 1 ? 'nouvelle' : 'nouvelles'}. `}
                 Recherche faite {formatSince(searched_at)}.{' '}
                 <button type="button" className={styles.linkButton} onClick={onRefresh}>

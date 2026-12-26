@@ -1,13 +1,12 @@
 //! Tables `job_searches` et `job_offers` : la recherche de la personne et les
 //! offres trouvées, toujours filtrées par `user_id`.
 
-use chrono::{DateTime, Utc};
 use sqlx::PgPool;
 use uuid::Uuid;
 
-use crate::domain::job_search::JobCriteria;
+use crate::domain::job_search::{JobCriteria, LastSearch};
 use crate::error::{CoreError, CoreResult};
-use crate::job_search::{FoundOffer, StoredOffer, compare_with_known};
+use crate::job_search::{Found, StoredOffer, compare_with_known};
 
 /// Une offre écartée est oubliée après deux mois : l'annonce n'est plus en ligne.
 const HIDDEN_DAYS: i32 = 60;
@@ -20,22 +19,15 @@ macro_rules! select_offers {
     };
 }
 
-/// Critères de la recherche et date de la dernière.
-pub async fn get(pool: &PgPool, user_id: Uuid) -> CoreResult<Option<(JobCriteria, DateTime<Utc>)>> {
-    #[derive(sqlx::FromRow)]
-    struct Row {
-        #[sqlx(flatten)]
-        criteria: JobCriteria,
-        searched_at: DateTime<Utc>,
-    }
-    let row: Option<Row> = sqlx::query_as(
-        "SELECT query, place, contract_type, posted_within_days, searched_at \
+/// Dernière recherche de la personne, si elle a déjà cherché.
+pub async fn get(pool: &PgPool, user_id: Uuid) -> CoreResult<Option<LastSearch>> {
+    Ok(sqlx::query_as(
+        "SELECT query, place, contract_type, posted_within_days, truncated, searched_at \
          FROM job_searches WHERE user_id = $1",
     )
     .bind(user_id)
     .fetch_optional(pool)
-    .await?;
-    Ok(row.map(|row| (row.criteria, row.searched_at)))
+    .await?)
 }
 
 /// Offres à montrer : les exactes d'abord, les plus récentes en tête.
@@ -101,24 +93,27 @@ pub async fn save(
     pool: &PgPool,
     user_id: Uuid,
     criteria: &JobCriteria,
-    found: Vec<FoundOffer>,
+    found: Found,
     watched: bool,
 ) -> CoreResult<()> {
     let mut tx = pool.begin().await?;
     // Cette ligne reste verrouillée jusqu'à la fin : deux recherches lancées
     // ensemble s'enregistrent l'une après l'autre.
     sqlx::query(
-        "INSERT INTO job_searches (user_id, query, place, contract_type, posted_within_days) \
-         VALUES ($1, $2, $3, $4, $5) \
+        "INSERT INTO job_searches \
+         (user_id, query, place, contract_type, posted_within_days, truncated) \
+         VALUES ($1, $2, $3, $4, $5, $6) \
          ON CONFLICT (user_id) DO UPDATE SET query = EXCLUDED.query, place = EXCLUDED.place, \
          contract_type = EXCLUDED.contract_type, \
-         posted_within_days = EXCLUDED.posted_within_days, searched_at = now()",
+         posted_within_days = EXCLUDED.posted_within_days, \
+         truncated = EXCLUDED.truncated, searched_at = now()",
     )
     .bind(user_id)
     .bind(&criteria.query)
     .bind(&criteria.place)
     .bind(criteria.contract_type)
     .bind(criteria.posted_within_days)
+    .bind(found.truncated)
     .execute(&mut *tx)
     .await?;
 
@@ -126,7 +121,7 @@ pub async fn save(
         .bind(user_id)
         .fetch_all(&mut *tx)
         .await?;
-    let kept = compare_with_known(found, &known);
+    let kept = compare_with_known(found.offers, &known);
 
     let ids: Vec<&str> = kept.iter().map(|(o, _)| o.external_id.as_str()).collect();
     sqlx::query(

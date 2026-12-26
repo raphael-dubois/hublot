@@ -412,11 +412,12 @@ Un objet non concerné vaut `null`. Quand chaque action apparaît, et ce qui la 
   "criteria": { "query": "Développeur backend", "place": "Lyon", "contract_type": null, "posted_within_days": 30 },
   "searched_at": "...",
   "refresh_due": false,
+  "truncated": false,
   "items": [ "JobOffer" ],
   "total": 42
 }
 ```
-`access` vaut `reserved` si la recherche n'est pas ouverte à ce compte, `off` si le serveur ne la propose à personne. Dans ces deux cas, et avant une première recherche, `criteria` et `searched_at` valent `null` et la liste est vide. `refresh_due` vaut `true` quand la dernière recherche a plus de 12 heures.
+`access` vaut `reserved` si la recherche n'est pas ouverte à ce compte, `off` si le serveur ne la propose à personne. Dans ces deux cas, et avant une première recherche, `criteria` et `searched_at` valent `null` et la liste est vide. `refresh_due` vaut `true` quand la dernière recherche a plus de 12 heures, `truncated` quand il existe d'autres offres, plus anciennes, que Hublot ne garde pas.
 
 ### SearchReview (bilan de la recherche)
 ```json
