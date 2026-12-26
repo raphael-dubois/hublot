@@ -1,0 +1,208 @@
+/*
+ * Les recherches enregistrées, sur le Ciel. En ouvrir une referme l'autre : elles ont la
+ * forme d'un contrôle segmenté, sur deux lignes.
+ */
+.searches {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.search {
+  display: flex;
+  align-items: center;
+  border-radius: var(--radius-surface);
+}
+
+.link,
+.add {
+  min-height: 3.75rem;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-surface);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.link {
+  flex: 1;
+  min-width: 0;
+}
+
+.search:not([data-open]):hover,
+.add:hover {
+  background: var(--sky-deep);
+}
+
+.link:hover {
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.search[data-open],
+.add[aria-current] {
+  background: var(--paper);
+  box-shadow: 0 0 0 1.5px var(--ink);
+}
+
+/* Un instrument, donc un cercle. */
+.edit {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin-right: var(--space-1);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--sea);
+}
+
+.edit:hover {
+  background: var(--sky);
+  color: var(--sea-deep);
+}
+
+.add {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--sea);
+  font-size: var(--step--1);
+  font-weight: 700;
+}
+
+.add:hover {
+  color: var(--sea-deep);
+  text-decoration: none;
+}
+
+.full {
+  padding: var(--space-3) var(--space-4);
+  color: var(--ink-muted);
+  font-size: var(--step--1);
+}
+
+.line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--space-2);
+}
+
+.name,
+.criteria {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.name {
+  font-weight: 700;
+}
+
+.criteria {
+  grid-column: 1 / -1;
+  color: var(--ink-muted);
+  font-size: var(--step--1);
+}
+
+/* Nouvelles offres : le même compteur que sur un bouton de filtres. */
+.fresh {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  padding: 0 0.3125rem;
+  border-radius: var(--radius-pill);
+  background: var(--sea);
+  color: var(--on-sea);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+/* La recherche ouverte, repliée au téléphone : la toucher montre les autres. */
+.bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+
+.bar > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.bar svg {
+  flex: none;
+}
+
+.bar[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+
+/* Sous les champs : le nom d'une recherche enregistrée, puis ce que l'on peut faire. */
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  align-items: end;
+  gap: var(--space-3);
+}
+
+.nameField {
+  flex: 0 1 17rem;
+  margin-right: var(--space-1);
+}
+
+.delete {
+  margin-left: auto;
+}
+
+/* Sites --------------------------------------------------------------------- */
+
+.sitesButton[aria-expanded='true'] {
+  background: var(--sky);
+}
+
+.sites {
+  flex: 1 0 100%;
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-surface);
+  background: var(--paper);
+  animation: unroll var(--dur-panel) var(--ease-tide);
+}
+
+.sitesHelp {
+  align-self: center;
+  margin-left: var(--space-1);
+}
+
+@keyframes unroll {
+  from {
+    clip-path: inset(0 0 100% 0);
+  }
+}
+
+@container (max-width: 26rem) {
+  .nameField {
+    flex-basis: 100%;
+    margin-right: 0;
+  }
+}
+
+@media (max-width: 48rem) {
+  .sites {
+    padding: var(--space-4);
+  }
+}

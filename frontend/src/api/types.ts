@@ -542,7 +542,7 @@ export interface Priority {
 // Recherche d'offres (contrat, section 4.15)
 // ---------------------------------------------------------------------------
 
-/** Corps de `PUT /api/job-search`. */
+/** Sites d'emploi que l'on peut choisir. */
 export type JobSite =
   | 'linkedin'
   | 'hellowork'
@@ -604,21 +604,72 @@ export interface JobOfferDetail extends JobOffer {
   text: string;
 }
 
+/** Recherche enregistrée. */
 export interface JobSearch {
-  access: JobSearchAccess;
-  criteria: JobCriteria | null;
+  id: string;
+  /** Nom choisi par la personne, sinon les mots cherchés. */
+  name: string;
+  criteria: JobCriteria;
   /**
-   * Domaine reconnu dans les mots cherchés (« IT » : l'informatique). Toutes ses
+   * Domaine reconnu dans les mots cherchés (« compta » : la comptabilité). Toutes ses
    * offres répondent alors à la recherche, quel que soit leur intitulé.
    */
   domain: string | null;
-  searched_at: string | null;
+  /** Hublot la relance deux fois par jour et prévient des nouvelles offres. */
+  alerts: boolean;
+  /** Offres exactes arrivées depuis la dernière visite. */
+  new_offers: number;
+  searched_at: string;
   /** Il est temps de chercher de nouveau. */
   refresh_due: boolean;
   /** Il existe d'autres offres, plus anciennes, que Hublot ne garde pas. */
   truncated: boolean;
-  items: JobOffer[];
-  total: number;
+  created_at: string;
+}
+
+export interface JobSearchDetail extends JobSearch {
+  /** Les exactes d'abord, puis les plus récentes. */
+  offers: JobOffer[];
+}
+
+/** Réponse de `GET /api/job-searches`, de la plus ancienne à la plus récente. */
+export interface JobSearchesOverview extends Paginated<JobSearch> {
+  access: JobSearchAccess;
+  /** Le serveur interroge aussi La bonne alternance. */
+  la_bonne_alternance: boolean;
+}
+
+/** Corps de `POST /api/job-searches`. */
+export interface JobSearchCreate extends JobCriteria {
+  name?: string | null;
+  alerts?: boolean;
+}
+
+/** Corps de `PATCH /api/job-searches/{id}` : seulement ce qui change. */
+export type JobSearchPatch = Partial<JobSearchCreate>;
+
+// ---------------------------------------------------------------------------
+// Notifications (contrat, section 4.16)
+// ---------------------------------------------------------------------------
+
+export type NotificationKind = 'new_offers';
+
+/** Écrite par le serveur, prête à afficher. */
+export interface Notification {
+  id: string;
+  kind: NotificationKind;
+  title: string;
+  body: string;
+  /** Page à ouvrir dans Hublot, qui commence par `/app/`. */
+  link: string;
+  created_at: string;
+  read_at: string | null;
+}
+
+/** Les trente dernières, et le nombre total de non lues. */
+export interface NotificationsOverview {
+  items: Notification[];
+  unread: number;
 }
 
 // ---------------------------------------------------------------------------

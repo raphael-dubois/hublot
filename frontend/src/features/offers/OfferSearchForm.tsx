@@ -1,16 +1,17 @@
 /**
- * Ce que la personne cherche : un poste, un lieu, un contrat et une date. Les
- * champs partent de sa dernière recherche, sinon de son profil.
+ * Ce que la personne cherche : un poste, un lieu, un contrat et une date. Une recherche
+ * déjà enregistrée a aussi un nom, et peut être supprimée.
  */
 import { type FormEvent, useState } from 'react';
-import type { ContractType, JobCriteria, Profile } from '../../api/types';
+import type { ContractType, JobCriteria } from '../../api/types';
 import { Button } from '../../design/components/Button';
 import { Field, Select, TextInput } from '../../design/components/Field';
-import { SearchIcon } from '../../design/components/icons';
+import { SearchIcon, TrashIcon } from '../../design/components/icons';
 import { CONTRACT_TYPES } from '../../lib/enums';
 import styles from './Offers.module.css';
-import { criteriaFrom, offerContractLabels } from './offerText';
+import { offerContractLabels } from './offerText';
 import { PlaceField } from './PlaceField';
+import searches from './Searches.module.css';
 
 const PERIODS: readonly [days: number, label: string][] = [
   [1, '24 heures'],
@@ -19,36 +20,54 @@ const PERIODS: readonly [days: number, label: string][] = [
 ];
 
 interface OfferSearchFormProps {
-  criteria: JobCriteria | null;
-  profile: Profile;
+  /** Critères de départ. */
+  criteria: JobCriteria;
+  /** Recherche déjà enregistrée : elle a un nom, et peut être supprimée. */
+  saved?: { name: string; onDelete: () => void };
   searching: boolean;
   /** Erreurs du serveur, par champ. */
   errors: Record<string, string> | null;
-  onSearch: (criteria: JobCriteria) => void;
+  /** `name` : le nom choisi, `null` si la recherche porte ses mots. */
+  onSearch: (criteria: JobCriteria, name: string | null) => void;
+  /**
+   * Renoncer. Absent pour la toute première recherche, où le bouton suit les champs ;
+   * ailleurs, les boutons sont ensemble, en dessous.
+   */
+  onCancel?: () => void;
 }
 
 export function OfferSearchForm({
   criteria,
-  profile,
+  saved,
   searching,
   errors,
   onSearch,
+  onCancel,
 }: OfferSearchFormProps) {
-  const [draft, setDraft] = useState(() => criteria ?? criteriaFrom(profile));
+  const [draft, setDraft] = useState(criteria);
+  const [name, setName] = useState(saved && saved.name !== criteria.query ? saved.name : '');
   const change = (part: Partial<JobCriteria>) => setDraft({ ...draft, ...part });
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    onSearch({ ...draft, place: draft.place?.trim() || null });
+    onSearch({ ...draft, place: draft.place?.trim() || null }, name.trim() || null);
   };
-
   return (
-    <form role="search" aria-label="Offres" noValidate className={styles.form} onSubmit={submit}>
+    <form
+      role="search"
+      aria-label={saved ? 'Modifier la recherche' : 'Offres'}
+      noValidate
+      className={styles.form}
+      data-footed={onCancel ? true : undefined}
+      onSubmit={submit}
+    >
       <Field label="Poste" error={errors?.query} className={styles.query}>
         {(control) => (
           <TextInput
             {...control}
             type="search"
             enterKeyHint="search"
+            // La personne vient de demander ce formulaire.
+            autoFocus={Boolean(onCancel)}
             maxLength={120}
             placeholder="Développeur backend"
             value={draft.query}
@@ -90,9 +109,43 @@ export function OfferSearchForm({
           </Select>
         )}
       </Field>
-      <Button type="submit" icon={<SearchIcon />} loading={searching} className={styles.submit}>
-        Chercher
-      </Button>
+      {onCancel ? (
+        <div className={searches.foot}>
+          {saved && (
+            <Field label="Nom" optional error={errors?.name} className={searches.nameField}>
+              {(control) => (
+                <TextInput
+                  {...control}
+                  maxLength={60}
+                  placeholder={draft.query || 'Les mots cherchés'}
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                />
+              )}
+            </Field>
+          )}
+          <Button type="submit" icon={!saved && <SearchIcon />} loading={searching}>
+            {saved ? 'Enregistrer' : 'Chercher'}
+          </Button>
+          <Button variant="ghost" onClick={onCancel}>
+            Annuler
+          </Button>
+          {saved && (
+            <Button
+              variant="ghost"
+              icon={<TrashIcon />}
+              className={searches.delete}
+              onClick={saved.onDelete}
+            >
+              Supprimer
+            </Button>
+          )}
+        </div>
+      ) : (
+        <Button type="submit" icon={<SearchIcon />} loading={searching} className={styles.submit}>
+          Chercher
+        </Button>
+      )}
     </form>
   );
 }

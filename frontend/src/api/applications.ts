@@ -108,7 +108,7 @@ export function invalidateApplications(queryClient: QueryClient) {
   void queryClient.invalidateQueries({ queryKey: queryKeys.applications.all });
   void queryClient.invalidateQueries({ queryKey: queryKeys.dashboard });
   // Une offre dit quelle candidature la suit.
-  void queryClient.invalidateQueries({ queryKey: queryKeys.jobSearch });
+  void queryClient.invalidateQueries({ queryKey: queryKeys.jobSearches.all });
   invalidateInsights(queryClient);
 }
 

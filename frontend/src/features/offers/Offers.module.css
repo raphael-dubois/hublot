@@ -33,10 +33,20 @@
 }
 
 .form {
+  /* La dernière colonne : le bouton, quand il suit les champs. */
+  --button: auto;
+
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+  grid-template-columns:
+    minmax(0, 2fr) minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr)
+    var(--button);
   align-items: start;
   gap: var(--space-4);
+}
+
+/* Les boutons sont ensemble, sous les champs. */
+.form[data-footed] {
+  --button: ;
 }
 
 /* À la hauteur des champs, sous une ligne de libellé. */
@@ -67,15 +77,6 @@
   }
 }
 
-/* La recherche en une ligne, au téléphone. */
-.summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
-  font-weight: 700;
-}
-
 /* Répondre ------------------------------------------------------------------ */
 
 .answer {
@@ -86,6 +87,30 @@
   gap: var(--space-3) var(--space-5);
   /* La phrase et sa ligne gardent leur place pendant une recherche. */
   min-height: 3.5rem;
+}
+
+.tools {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.tools > * {
+  flex: none;
+}
+
+@media (max-width: 48rem) {
+  .search {
+    padding: var(--space-4);
+  }
+
+  /* Une seule ligne, qui défile au doigt. */
+  .tools {
+    margin-inline: calc(-1 * var(--space-4));
+    padding: 0.25rem var(--space-4);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
 }
 
 .linkButton {
