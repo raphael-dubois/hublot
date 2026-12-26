@@ -11,6 +11,7 @@
 mod calling;
 mod contract;
 pub mod demo;
+pub mod domains;
 pub mod freehire;
 mod place;
 mod reading;
@@ -48,6 +49,9 @@ pub struct Found {
     pub offers: Vec<FoundOffer>,
     /// Vrai s'il connaît d'autres offres, plus anciennes.
     pub truncated: bool,
+    /// Vrai si une partie n'a pas répondu : il manque peut-être des offres. Relancer la
+    /// même recherche n'efface alors aucune de celles déjà trouvées.
+    pub partial: bool,
 }
 
 /// Le service n'a pas répondu, ou sa réponse est illisible. Le détail va dans

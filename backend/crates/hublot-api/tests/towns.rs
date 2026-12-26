@@ -1,4 +1,5 @@
-//! Les communes : proposées pendant la frappe, et reconnues dans une recherche.
+//! Les communes : proposées pendant la frappe, et reconnues dans une recherche. Une
+//! réponse incomplète des services n'efface aucune offre.
 
 mod common;
 
@@ -39,7 +40,7 @@ fn app(pool: PgPool, answers: Vec<Found>) -> (TestApp, Arc<Script>) {
     (TestApp::from_state(state, pool), script)
 }
 
-fn found(companies: &[&str]) -> Found {
+fn found(companies: &[&str], partial: bool) -> Found {
     let offer = |company: &&str| FoundOffer {
         external_id: (*company).to_owned(),
         title: "Comptable".to_owned(),
@@ -59,6 +60,7 @@ fn found(companies: &[&str]) -> Found {
     };
     Found {
         offers: companies.iter().map(offer).collect(),
+        partial,
         ..Found::default()
     }
 }
@@ -77,6 +79,13 @@ async fn refresh(app: &TestApp, client: &Client) -> Value {
     let refreshed = client.post_empty("/api/job-search/refresh").await;
     refreshed.assert_status(StatusCode::OK);
     refreshed.json()
+}
+
+fn companies(search: &Value) -> Vec<&str> {
+    let items = search["items"].as_array().unwrap().iter();
+    let mut companies: Vec<&str> = items.filter_map(|item| item["company"].as_str()).collect();
+    companies.sort_unstable();
+    companies
 }
 
 #[sqlx::test(migrator = "hublot_core::repo::MIGRATOR")]
@@ -114,7 +123,7 @@ async fn towns_are_suggested_to_anyone_signed_in(pool: PgPool) {
 
 #[sqlx::test(migrator = "hublot_core::repo::MIGRATOR")]
 async fn a_search_saved_before_the_towns_finds_its_own(pool: PgPool) {
-    let answers = vec![found(&["Acme"]), found(&["Acme"])];
+    let answers = vec![found(&["Acme"], false), found(&["Acme"], false)];
     let (app, script) = app(pool, answers);
     let client = app.client();
     client.register("alex@example.com").await;
@@ -132,4 +141,26 @@ async fn a_search_saved_before_the_towns_finds_its_own(pool: PgPool) {
         *script.places.lock().unwrap(),
         [around_rennes.clone(), around_rennes]
     );
+}
+
+#[sqlx::test(migrator = "hublot_core::repo::MIGRATOR")]
+async fn an_incomplete_answer_keeps_the_offers_already_found(pool: PgPool) {
+    let answers = vec![
+        found(&["Acme", "Boréal"], false),
+        // Un des services n'a pas répondu.
+        found(&["Cirrus"], true),
+        found(&["Acme"], false),
+        found(&["Delta"], true),
+    ];
+    let (app, _) = app(pool, answers);
+    let client = app.client();
+    client.register("alex@example.com").await;
+    search(&client, "Rennes")
+        .await
+        .assert_status(StatusCode::OK);
+    let refreshed = refresh(&app, &client).await;
+    assert_eq!(companies(&refreshed), ["Acme", "Boréal", "Cirrus"]);
+    assert_eq!(companies(&refresh(&app, &client).await), ["Acme"]);
+    // Une autre recherche : les offres d'avant n'y répondent pas.
+    assert_eq!(companies(&search(&client, "Brest").await.json()), ["Delta"]);
 }

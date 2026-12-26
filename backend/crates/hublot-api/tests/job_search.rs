@@ -37,6 +37,7 @@ impl OfferSource for Script {
         Ok(Found {
             truncated: offers.len() > 2,
             offers,
+            ..Found::default()
         })
     }
 }

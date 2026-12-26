@@ -12,7 +12,7 @@ use crate::domain::serde_ext::{utc_seconds, utc_seconds_opt};
 use crate::domain::skill::unaccented;
 use crate::domain::validate::{optional_text, required_text};
 use crate::error::{CoreResult, Validator};
-use crate::job_search::towns;
+use crate::job_search::{domains, towns};
 use crate::messages::field as msg;
 
 /// Offres gardées au plus pour une personne : au-delà, personne ne les lit.
@@ -200,7 +200,7 @@ impl JobSearch {
     pub fn new(last: LastSearch, items: Vec<JobOffer>) -> Self {
         Self {
             access: JobSearchAccess::Open,
-            domain: None,
+            domain: domains::name(&last.criteria.query),
             criteria: Some(last.criteria),
             searched_at: Some(last.searched_at),
             refresh_due: is_stale(last.searched_at, Utc::now()),

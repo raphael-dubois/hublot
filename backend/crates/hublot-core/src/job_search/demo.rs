@@ -12,7 +12,9 @@ use crate::domain::job_search::JobCriteria;
 use crate::domain::skill::skill_key;
 use crate::job_search::place::Place;
 use crate::job_search::towns::{self, Town};
-use crate::job_search::{Found, FoundOffer, OfferSource, SourceError, arrange, reading, sites};
+use crate::job_search::{
+    Found, FoundOffer, OfferSource, SourceError, arrange, domains, reading, sites,
+};
 
 /// Service de démonstration.
 pub struct DemoOffers;
@@ -127,10 +129,15 @@ impl OfferSource for DemoOffers {
     async fn search(&self, criteria: &JobCriteria) -> Result<Found, SourceError> {
         let today = Utc::now().date_naive();
         let place = Place::new(criteria);
-        let job = reading::capitalized(&reading::line(&criteria.query, 100));
+        // Dans un domaine, un intitulé ne reprend pas le mot cherché.
+        let domain = domains::name(&criteria.query);
+        let job = match &domain {
+            Some(domain) => format!("Chargé de mission {domain}"),
+            None => reading::capitalized(&reading::line(&criteria.query, 100)),
+        };
         // Une offre proche ne reprend que le premier mot du métier.
         let first_word = job.split_whitespace().next().unwrap_or_default();
-        let only_exact = first_word == job;
+        let only_exact = domain.is_some() || first_word == job;
         let offers = MODELS
             .iter()
             .enumerate()
@@ -266,6 +273,10 @@ mod tests {
             .filter_map(|o| o.location.clone())
             .collect();
         assert!(places.contains(&"Lyon".to_owned()) && places.contains(&"Villeurbanne".to_owned()));
+        // Dans un domaine, toutes les offres répondent, quel que soit leur intitulé.
+        let domain = search(criteria("Sécurité informatique")).await;
+        assert_eq!(domain[0].title, "Chargé de mission cybersécurité (H/F)");
+        assert!(domain.len() == 5 && domain.iter().all(|offer| offer.exact));
         let linkedin = JobCriteria {
             sites: vec![JobSite::Linkedin],
             ..criteria("développeur backend")

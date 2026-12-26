@@ -10,13 +10,14 @@ use chrono::{DateTime, Utc};
 use reqwest::{Client, Url};
 use serde::Deserialize;
 
-use crate::domain::enums::RemotePolicy;
+use crate::domain::enums::{ContractType, RemotePolicy};
 use crate::domain::job_search::{JobCriteria, OFFER_TEXT_MAX};
 use crate::domain::validate::SHORT_TEXT_MAX;
+use crate::job_search::domains::{self, Domain};
 use crate::job_search::place::Place;
 use crate::job_search::reading::{self, Salary};
 use crate::job_search::towns::Whereabouts;
-use crate::job_search::words::Words;
+use crate::job_search::words::{self, Words};
 use crate::job_search::{
     Found, FoundOffer, OfferSource, SourceError, arrange, calling, contract, sites,
 };
@@ -28,6 +29,8 @@ const PAGE: usize = 100;
 const ENOUGH: usize = 25;
 /// Offres proches gardées : les premières que le service juge utiles.
 const MAX_CLOSE: usize = 40;
+/// Possibilités que le service accepte dans une demande, séparées par `OR`.
+const MAX_ALTERNATIVES: usize = 5;
 /// Sites suisses : le service prend le canton de Fribourg, « FR », pour la France.
 const SWISS_SITES: &[&str] = &["jobroom", "jobsch"];
 
@@ -109,19 +112,91 @@ impl Freehire {
         let exact = search.parameters(vec![("q", words.exact()), newest_first()]);
         let (ads, total) = self.ask(exact).await?;
         let mut offers = read(ads);
+        let mut partial = false;
         if offers.iter().filter(|offer| offer.exact).count() < ENOUGH
             && let Some(wider) = words.wider()
         {
             match self.ask(search.parameters(vec![("q", wider)])).await {
                 Ok((ads, _)) => offers.extend(read(ads).into_iter().take(MAX_CLOSE)),
                 // Les offres exactes suffisent à répondre.
-                Err(err) => tracing::warn!(error = %err, "the wider job search failed"),
+                Err(err) => {
+                    tracing::warn!(error = %err, "the wider job search failed");
+                    partial = true;
+                }
             }
         }
         Ok(Found {
             offers: arrange(offers),
             truncated: total > PAGE,
+            partial,
         })
+    }
+
+    /// Un domaine : les offres que le service y range, et celles dont l'intitulé
+    /// contient un de ses mots. Toutes répondent à la recherche.
+    async fn by_domain(&self, search: &Search, domains: &[&Domain]) -> Result<Found, SourceError> {
+        let contract = search.criteria.contract_type;
+        let categories: Vec<&str> = domains.iter().flat_map(|d| d.categories).copied().collect();
+        let words = domains.iter().flat_map(|domain| domain.words);
+        let titles: Vec<String> = words
+            .take(MAX_ALTERNATIVES)
+            .map(|word| words::in_title(word, None))
+            .collect();
+        // Le contrat ne tient pas avec les mots, cinq possibilités au plus : le service
+        // donne son genre, et Hublot ne garde que les offres dont il l'a lu.
+        let kind = match contract {
+            Some(ContractType::Apprenticeship | ContractType::Internship) => "internship",
+            _ => "",
+        };
+        let is_sure = |offer: &FoundOffer| match contract {
+            None | Some(ContractType::Cdi) => true,
+            wanted => offer.contract_type == wanted,
+        };
+
+        let by_category = async {
+            if categories.is_empty() {
+                return Ok((Vec::new(), 0));
+            }
+            let own = vec![
+                ("category", categories.join(",")),
+                ("q", words::in_title("", contract)),
+                newest_first(),
+            ];
+            self.ask(search.parameters(own)).await
+        };
+        let own = vec![
+            ("q", titles.join(" OR ")),
+            ("employment_type", kind.to_owned()),
+            newest_first(),
+        ];
+        let (by_category, by_title) = tokio::join!(by_category, self.ask(search.parameters(own)));
+
+        let mut found = Found::default();
+        match by_category {
+            Ok((ads, total)) => {
+                found.offers.extend(search.read(ads));
+                found.truncated = total > PAGE;
+            }
+            // Une demande sur deux suffit à répondre.
+            Err(err) if by_title.is_err() => return Err(err),
+            Err(err) => {
+                tracing::warn!(error = %err, "the job search by category failed");
+                found.partial = true;
+            }
+        }
+        match by_title {
+            Ok((ads, total)) => {
+                found.offers.extend(search.read(ads).filter(is_sure));
+                found.truncated |= total > PAGE;
+            }
+            Err(err) if categories.is_empty() => return Err(err),
+            Err(err) => {
+                tracing::warn!(error = %err, "the job search by title failed");
+                found.partial = true;
+            }
+        }
+        found.offers = arrange(found.offers);
+        Ok(found)
     }
 }
 
@@ -141,12 +216,22 @@ impl OfferSource for Freehire {
         let Some(sites) = sites::parameters(&criteria.sites) else {
             return Ok(Found::default());
         };
+        // « Alternance en informatique » dit aussi le contrat.
+        let named = contract::named(&criteria.query);
         let search = Search {
             place: Place::new(criteria),
-            criteria: criteria.clone(),
+            criteria: JobCriteria {
+                contract_type: criteria.contract_type.or(named),
+                ..criteria.clone()
+            },
             sites,
         };
-        self.by_title(&search).await
+        let domains = domains::read(&criteria.query);
+        if domains.is_empty() {
+            self.by_title(&search).await
+        } else {
+            self.by_domain(&search, &domains).await
+        }
     }
 }
 
@@ -282,7 +367,7 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::*;
-    use crate::domain::enums::{ApplicationSource, ContractType, JobSite};
+    use crate::domain::enums::{ApplicationSource, JobSite};
     use crate::job_search::calling::fake;
 
     /// Faux service qui donne ces réponses l'une après l'autre.
@@ -504,6 +589,7 @@ mod tests {
         ]);
         let found = freehire.search(&criteria(None)).await.unwrap();
         assert_eq!(slugs(&found.offers), ["exacte"]);
+        assert!(found.partial);
     }
 
     #[test]
@@ -563,5 +649,84 @@ mod tests {
                 && asked["cities"].contains("Voiron")
         );
         assert!(asked["countries_exclude"].contains("EE"));
+    }
+
+    #[tokio::test]
+    async fn a_domain_is_searched_whatever_the_titles_say() {
+        let (freehire, requests) = service(vec![
+            page(&[
+                ad("a", "Administrateur systèmes"),
+                ad("b", "Technicien support"),
+            ]),
+            page(&[
+                ad("a", "Administrateur systèmes"),
+                ad("c", "Vendeur informatique"),
+            ]),
+        ]);
+        let search = JobCriteria {
+            query: "IT".to_owned(),
+            ..criteria(None)
+        };
+        let mut offers = freehire.search(&search).await.unwrap().offers;
+        offers.sort_by(|a, b| a.external_id.cmp(&b.external_id));
+        assert_eq!(slugs(&offers), ["a", "b", "c"]);
+        assert!(offers.iter().all(|offer| offer.exact));
+
+        let mut asked = [requests.recv().unwrap(), requests.recv().unwrap()].map(|r| asked(&r));
+        asked.sort_by_key(|parameters| parameters.contains_key("q"));
+        let [by_category, by_title] = &asked;
+        assert!(by_category["category"].contains("system_administration,it_support"));
+        assert_eq!(by_title["q"], "title:\"informatique\" OR title:\"it\"");
+        assert!(!by_title.contains_key("category") && !by_title.contains_key("employment_type"));
+    }
+
+    #[tokio::test]
+    async fn an_apprenticeship_in_a_domain_is_read_from_the_advert() {
+        let (freehire, requests) = service(vec![
+            page(&[ad("a", "Alternance - Community manager")]),
+            page(&[
+                ad("b", "Alternant marketing"),
+                ad("c", "Stagiaire marketing"),
+                ad("d", "Responsable marketing"),
+            ]),
+        ]);
+        // Le contrat est dans les mots, ou choisi à part : la même recherche.
+        let search = JobCriteria {
+            query: "Alternance marketing".to_owned(),
+            ..criteria(None)
+        };
+        let mut offers = freehire.search(&search).await.unwrap().offers;
+        offers.sort_by(|a, b| a.external_id.cmp(&b.external_id));
+        assert_eq!(slugs(&offers), ["a", "b"]);
+
+        let asked = [requests.recv().unwrap(), requests.recv().unwrap()].map(|r| asked(&r));
+        let by_category = asked.iter().find(|p| p.contains_key("category")).unwrap();
+        assert!(by_category["q"].starts_with("title:\"alternance\" OR title:\"alternant\""));
+        let by_title = asked.iter().find(|p| !p.contains_key("category")).unwrap();
+        assert_eq!(by_title["employment_type"], "internship");
+    }
+
+    #[tokio::test]
+    async fn one_answer_out_of_two_is_enough_for_a_domain() {
+        let failure = || ("500 Internal Server Error", String::new());
+        let search = JobCriteria {
+            query: "IT".to_owned(),
+            ..criteria(None)
+        };
+        let answers = vec![page(&[ad("a", "Développeur")]), failure()];
+        let (freehire, _requests) = service(answers);
+        let found = freehire.search(&search).await.unwrap();
+        assert_eq!(found.offers.len(), 1);
+        assert!(found.partial, "the offers already known must stay");
+
+        let (freehire, _requests) = service(vec![failure(), failure()]);
+        assert!(freehire.search(&search).await.is_err());
+        // Un domaine sans catégorie ne pose qu'une question.
+        let (freehire, _requests) = service(vec![failure()]);
+        let search = JobCriteria {
+            query: "Compta".to_owned(),
+            ..criteria(None)
+        };
+        assert!(freehire.search(&search).await.is_err());
     }
 }
