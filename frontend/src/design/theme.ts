@@ -1,5 +1,5 @@
 /**
- * Thème clair ou sombre (DESIGN.md, section 2, « Quart de nuit »).
+ * Thème clair ou sombre (DESIGN.md, section 2, « Pleine mer »).
  *
  * La préférence vit dans le navigateur, comme le repli de l'assistant :
  * `auto` (par défaut) suit le réglage de l'appareil, `light` et `dark` le
