@@ -389,11 +389,11 @@ Un objet non concerné vaut `null`. Quand chaque action apparaît, et ce qui la 
 ### Town (commune)
 ```json
 {
-  "code": "38185",
-  "name": "Grenoble",
-  "postal_codes": ["38000", "38100"],
-  "department": "Isère",
-  "department_code": "38"
+  "code": "35238",
+  "name": "Rennes",
+  "postal_codes": ["35000", "35200", "35700"],
+  "department": "Ille-et-Vilaine",
+  "department_code": "35"
 }
 ```
 `code` : code INSEE. Une commune a parfois plusieurs codes postaux, et un code postal plusieurs communes. Paris, Lyon et Marseille existent aussi par arrondissement.
@@ -401,11 +401,11 @@ Un objet non concerné vaut `null`. Quand chaque action apparaît, et ce qui la 
 ### JobCriteria (ce que la personne cherche)
 ```json
 {
-  "query": "Cybersécurité",
-  "place": "Grenoble",
-  "town_code": "38185",
-  "radius_km": 50,
-  "contract_type": "apprenticeship",
+  "query": "Comptabilité",
+  "place": "Rennes",
+  "town_code": "35238",
+  "radius_km": 20,
+  "contract_type": "cdi",
   "posted_within_days": 30,
   "sites": ["linkedin", "hellowork"]
 }
@@ -423,8 +423,8 @@ Un objet non concerné vaut `null`. Quand chaque action apparaît, et ce qui la 
   "id": "uuid",
   "title": "Développeur backend (H/F)",
   "company": "Acme",
-  "location": "Voiron",
-  "distance_km": 22,
+  "location": "Betton",
+  "distance_km": 9,
   "contract_type": "cdi",
   "remote_policy": "hybrid",
   "salary": "42 000 à 50 000 € par an",
@@ -445,9 +445,9 @@ Un objet non concerné vaut `null`. Quand chaque action apparaît, et ce qui la 
 ```json
 {
   "id": "uuid",
-  "name": "Cybersécurité",
+  "name": "Comptabilité",
   "criteria": { "JobCriteria": "..." },
-  "domain": "cybersécurité",
+  "domain": "comptabilité",
   "alerts": true,
   "new_offers": 3,
   "searched_at": "...",
@@ -465,8 +465,8 @@ Un objet non concerné vaut `null`. Quand chaque action apparaît, et ce qui la 
 {
   "id": "uuid",
   "kind": "new_offers",
-  "title": "3 nouvelles offres pour « Cybersécurité »",
-  "body": "Administrateur réseau chez Acme, à 12 km, et 2 autres.",
+  "title": "3 nouvelles offres pour « Comptabilité »",
+  "body": "Comptable général chez Acme, à 9 km, et 2 autres.",
   "link": "/app/offers?search=uuid",
   "created_at": "...",
   "read_at": null
