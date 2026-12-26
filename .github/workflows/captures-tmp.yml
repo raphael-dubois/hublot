@@ -3,7 +3,7 @@ on:
   push:
     branches: [design/interface-refresh-captures]
 permissions:
-  contents: read
+  contents: write
 concurrency:
   group: captures-tmp
   cancel-in-progress: true
@@ -21,14 +21,14 @@ jobs:
       - name: Captures
         run: npx playwright test zz-captures
         continue-on-error: true
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with: { name: captures, path: frontend/captures/, retention-days: 3 }
       - name: Tests de bout en bout
-        run: npx playwright test --grep-invert "captures (light|dark) "
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with: { name: readme, path: assets/, retention-days: 3 }
-      - uses: actions/upload-artifact@v7
-        if: failure()
-        with: { name: rapport, path: frontend/playwright-report/, retention-days: 3 }
+        id: e2e
+        continue-on-error: true
+        run: npx playwright test --grep-invert "captures (light|dark) " --reporter=list 2>&1 | tee captures/e2e.txt
+      # Les images vont sur une branche jetable, pour pouvoir les relire.
+      - name: Images
+        run: |
+          mkdir -p /tmp/out/readme && cp -r captures/* /tmp/out/ && cp ../assets/screenshot-*.png /tmp/out/readme/
+          for f in test-results/*/test-failed-1.png; do [ -f "$f" ] && cp "$f" "/tmp/out/echec-$(basename "$(dirname "$f")").png"; done || true
+          cd /tmp/out && git init -q -b images && git add . && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm images
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" images:design/interface-refresh-captures-images
