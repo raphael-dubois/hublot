@@ -176,6 +176,7 @@ Alignement à gauche partout (texte en drapeau). Seule la salle d'entretien et l
 
 - La navigation est **groupée par les trois temps du produit** : Chercher (Offres, Candidatures), Décrocher (Entretiens), Évoluer (Journal de bord, Mémoire de carrière, Compétences). Les groupes portent une information réelle : ils ne servent pas de décor.
 - L'élément actif est marqué par un trait Ciré à gauche, comme un feu de position.
+- **La cloche** est en face du logo, dans le rail comme dans la barre du téléphone (voir « La cloche »).
 - Sous 1024 px, le menu devient une barre supérieure avec un panneau de navigation ; à 360 px, tout tient sur une colonne.
 - Contenu : largeur maximale de 1120 px, marges de `--space-7`, ramenées à `--space-4` sur mobile.
 
@@ -296,14 +297,26 @@ Quand Hublot travaille sans qu'on le lui demande, il le dit une fois, là où la
 
 ### Les offres d'emploi (`features/offers/`)
 
-La recherche sur le Ciel, la réponse en dessous, dans la voix de Hublot : « 12 offres répondent à votre recherche, 26 s'en approchent. » La première fois, il pose la question : « Que cherchez-vous ? »
+Les recherches sur le Ciel, la réponse en dessous, dans la voix de Hublot : « 12 offres répondent à votre recherche, 26 s'en approchent. » La première fois, il pose la question : « Que cherchez-vous ? »
 
-- **Le surligneur.** Les compétences de la personne sont surlignées dans l'annonce, comme sur une annonce de papier : on voit en deux secondes si elle est pour soi. C'est le seul Ciré de la page. Le feutre est du Ciré transparent, pour garder sa lumière de nuit. La légende, au-dessus du texte, dit la même chose en mots.
+- **Toutes les recherches sont visibles**, à un clic, avec leurs critères en une ligne et le nombre de leurs nouvelles offres. En ouvrir une referme l'autre : elles ont la forme d'un contrôle segmenté, sur deux lignes, et ne changent jamais de place. Celle qui est ouverte porte un crayon ; le formulaire se déplie sous elle.
+- **On ne demande pas de nom** : une recherche porte les mots cherchés, tant que la personne n'en choisit pas un.
+- **Les sites** sont des puces, comme les filtres des candidatures, derrière un bouton qui dit le choix : « Tous les sites », « LinkedIn », « 2 sites ». La liste suit tout de suite, la recherche un instant plus tard.
+- **Le surligneur.** Les compétences de la personne sont surlignées dans l'annonce, comme sur une annonce de papier : on voit en deux secondes si elle est pour soi. C'est, avec l'interrupteur de l'alerte, le seul Ciré de la page. Le feutre est du Ciré transparent, pour garder sa lumière de nuit. La légende, au-dessus du texte, dit la même chose en mots.
 - **L'horizon** sépare ce que la personne cherche, au-dessus, de ce qui s'en approche, en dessous. C'est le seul trait appuyé.
 - **La liste et la lecture côte à côte** à partir de 1200 px : l'annonce reste à l'écran et défile seule. Plus étroit, elle s'ouvre dans un panneau. Au clavier, le focus suit la lecture, et « Revenir à la liste » le ramène.
 - **Trois gestes** : « Suivre cette offre » (le seul bouton plein), « Voir l'annonce », « Écarter ». Une offre écartée laisse à sa place « Offre écartée. Annuler » : la liste ne saute pas.
-- **Au téléphone**, la recherche faite se replie en une ligne : les offres arrivent d'abord.
+- **Au téléphone**, les recherches se replient sur celle qui est ouverte, en une ligne : les offres arrivent d'abord. Les sites et l'ordre tiennent sur une ligne qui défile au doigt.
 - **Un compte sans accès** lit pourquoi en deux phrases, et trouve deux sorties : freehire, ou son propre Hublot. Rien n'est grisé.
+
+### La cloche (`<NotificationBell>`)
+
+Ce que Hublot a trouvé pendant que la personne était ailleurs. Un instrument, donc un cercle, avec le nombre de nouvelles non lues dans le même compteur Large que les filtres.
+
+- **C'est Hublot qui parle** : chaque nouvelle est une phrase en Spectral, son détail en Atkinson. Ce sont les textes que recevrait un téléphone : ils se comprennent seuls.
+- **La liste flotte** à côté du rail, sous la barre au téléphone, sans voile : la page reste utilisable. Un clic ailleurs ou Échap la referme.
+- **Une non lue** a un point Large et l'Encre ; une fois lue, elle passe en retrait et reste dans la liste. En ouvrir une mène à sa page.
+- **Aucun mouvement** quand une nouvelle arrive : le nombre change, et un lecteur d'écran l'entend.
 
 ### Les filtres des candidatures (`<FilterPanel>`)
 

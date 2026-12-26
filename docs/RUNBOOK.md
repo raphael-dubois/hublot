@@ -53,7 +53,21 @@ sudo docker logs --tail 100 cloudflared
 
 Une ligne `certification registry not updated` dans `hublot-api` n'appelle aucune action : le registre des certifications (data.gouv.fr) n'a pas répondu comme prévu, Hublot garde le sien et réessaie le lendemain. Si elle revient pendant des semaines, le format du registre a sans doute changé : voir [`ADVICE_EXPLAINED.md`](ADVICE_EXPLAINED.md), section 12.
 
-Une ligne `job search failed` non plus : le service d'offres d'emploi n'a pas répondu, et les dernières offres trouvées restent affichées. Si elle revient pendant des jours, voir [`JOB_SEARCH_EXPLAINED.md`](JOB_SEARCH_EXPLAINED.md), section 6.
+Une ligne `job search failed` non plus : le service d'offres d'emploi n'a pas répondu, et les dernières offres trouvées restent affichées. Si elle revient pendant des jours, voir [`JOB_SEARCH_EXPLAINED.md`](JOB_SEARCH_EXPLAINED.md), section 7.
+
+### Les alertes sur les offres
+
+Le serveur relance deux fois par jour les recherches enregistrées, entre 7 h et 21 h. Chaque passage qui a cherché laisse une ligne `job alerts done`, avec le nombre de recherches et de notifications, jamais ce qui est cherché. Rien dans la journée ? Regardez quand les recherches ont tourné :
+
+```bash
+sudo docker logs --since 24h hublot-api-1 2>&1 | grep -E "job alerts|job search failed"
+sudo docker exec hublot-db-1 psql -U hublot -d hublot -c \
+  "SELECT count(*) AS alertes, min(searched_at) AS plus_ancienne, max(searched_at) AS plus_recente FROM job_searches WHERE alerts;"
+```
+
+Une alerte attend normalement la nuit, une recherche faite il y a moins de douze heures, ou le retour d'une personne absente depuis plus de trente jours.
+
+**Les arrêter pour tout le serveur** : dans Portainer (**Stacks → hublot → Environment variables**), mettez `JOB_SEARCH_ACCESS` à `off`, puis **Update the stack**. La page Offres se ferme aussi ; les recherches et leurs offres restent en base, et reviennent avec l'ancienne valeur. Pour une seule recherche, l'interrupteur de la page Offres suffit.
 
 ---
 
