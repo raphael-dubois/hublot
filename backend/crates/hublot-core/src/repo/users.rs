@@ -76,6 +76,16 @@ pub async fn find_by_id(pool: &PgPool, user_id: Uuid) -> CoreResult<Option<User>
     .await?)
 }
 
+/// Vrai si ce compte est le premier créé sur ce serveur : celui de la personne qui
+/// a installé Hublot.
+pub async fn is_first(pool: &PgPool, user_id: Uuid) -> CoreResult<bool> {
+    let first: Option<Uuid> =
+        sqlx::query_scalar("SELECT id FROM users ORDER BY created_at, id LIMIT 1")
+            .fetch_optional(pool)
+            .await?;
+    Ok(first == Some(user_id))
+}
+
 /// Identifiant et hash du mot de passe pour un e-mail (déjà normalisé).
 pub async fn find_credentials_by_email(
     pool: &PgPool,

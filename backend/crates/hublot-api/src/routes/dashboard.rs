@@ -3,13 +3,14 @@
 use axum::Json;
 use axum::extract::State;
 use chrono::{Datelike, Duration, NaiveTime, Utc};
-use hublot_core::domain::ApplicationStatus;
 use hublot_core::domain::dashboard::{ApplicationsByStatus, Dashboard};
 use hublot_core::domain::priority::{self, Priorities};
+use hublot_core::domain::{ApplicationStatus, JobSearchAccess};
 use hublot_core::repo;
 
 use crate::error::ApiResult;
 use crate::extract::AuthUser;
+use crate::routes::job_search;
 use crate::state::AppState;
 
 /// `GET /api/dashboard` : synthèse de l'activité de l'utilisateur.
@@ -54,7 +55,8 @@ pub async fn priorities(
     auth_user: AuthUser,
 ) -> ApiResult<Json<Priorities>> {
     let today = Utc::now().date_naive();
-    let sources = repo::priorities::sources(&state.pool, auth_user.id(), today).await?;
+    let open = job_search::access(&state, &auth_user.user).await? == JobSearchAccess::Open;
+    let sources = repo::priorities::sources(&state.pool, auth_user.id(), today, open).await?;
     Ok(Json(Priorities {
         items: priority::choose(&sources, today),
     }))

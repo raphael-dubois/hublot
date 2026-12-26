@@ -33,12 +33,14 @@ use crate::domain::assistant::{
     AssistantAsk, AssistantConversation, AssistantMessage, conversation_title,
 };
 use crate::domain::interview::MockInterviewDetail;
+use crate::domain::job_search::JobSearch;
 use crate::domain::offer_comparison::OfferPair;
 use crate::domain::skill::Skill;
 use crate::domain::user::User;
 use crate::domain::{ApplicationStatus, AssistantPage, AssistantRole, Language, SkillStatus};
 use crate::error::{CoreError, CoreResult};
 use crate::interview::engine;
+use crate::job_search;
 use crate::repo;
 
 /// Nombre de messages récents envoyés à l'IA comme mémoire de la conversation.
@@ -47,6 +49,8 @@ pub const HISTORY_LIMIT: i64 = 20;
 const PIPELINE_LIMIT: usize = 40;
 /// Nombre maximal de compétences citées : en cours, puis à développer.
 const SKILLS_LIMIT: usize = 10;
+/// Nombre maximal d'offres citées, dans l'ordre de la page.
+const OFFERS_LIMIT: usize = 30;
 
 /// Message enregistré, prêt à recevoir sa réponse.
 pub struct PreparedTurn {
@@ -221,6 +225,9 @@ async fn system_prompt(pool: &PgPool, user: &User, ask: &AssistantAsk) -> CoreRe
             let applications = repo::applications::list_all(pool, user.id).await?;
             render_pipeline(&mut data, &applications);
         }
+        (AssistantPage::Offers, _) => {
+            render_offers(&mut data, &job_search::overview(pool, user.id).await?);
+        }
         (AssistantPage::InterviewResults, Some(id)) => {
             // Une simulation d'un autre compte, ou supprimée, est ignorée.
             if let Ok(detail) = engine::detail(pool, user.id, id).await {
@@ -252,6 +259,7 @@ async fn system_prompt(pool: &PgPool, user: &User, ask: &AssistantAsk) -> CoreRe
 fn page_label(page: AssistantPage, has_application: bool) -> &'static str {
     match page {
         AssistantPage::Dashboard => "le tableau de bord",
+        AssistantPage::Offers => "la recherche d'offres d'emploi",
         AssistantPage::Applications => "la liste des candidatures",
         AssistantPage::Application if has_application => {
             "la fiche d'une candidature (la « Candidature visée » des données)"
@@ -303,6 +311,43 @@ fn render_pipeline(out: &mut String, applications: &[Application]) {
         }
         if let Some(follow_up_at) = application.follow_up_at {
             let _ = write!(out, ", relance prévue le {follow_up_at}");
+        }
+        let _ = writeln!(out);
+    }
+}
+
+/// Offres trouvées, sans leur texte : de quoi conseiller lesquelles lire.
+fn render_offers(out: &mut String, search: &JobSearch) {
+    let Some(criteria) = &search.criteria else {
+        let _ = writeln!(
+            out,
+            "\n## Offres d'emploi\n- Aucune recherche pour l'instant."
+        );
+        return;
+    };
+    let place = criteria.place.as_deref().unwrap_or("toute la France");
+    let _ = writeln!(
+        out,
+        "\n## Offres d'emploi trouvées pour « {} », {place} ({})",
+        criteria.query, search.total
+    );
+    for offer in search.items.iter().take(OFFERS_LIMIT) {
+        let _ = write!(out, "- {} : {}", offer.company, offer.title);
+        let known = [&offer.location, &offer.salary];
+        for detail in known.into_iter().flatten() {
+            let _ = write!(out, ", {detail}");
+        }
+        if let Some(contract) = offer.contract_type {
+            let _ = write!(out, ", {}", context::contract_label(contract, Language::Fr));
+        }
+        if let Some(posted_on) = offer.posted_on {
+            let _ = write!(out, ", publiée le {posted_on}");
+        }
+        if !offer.skills.is_empty() {
+            let _ = write!(out, ", cite dans le profil : {}", offer.skills.join(", "));
+        }
+        if offer.application_id.is_some() {
+            let _ = write!(out, ", déjà dans les candidatures");
         }
         let _ = writeln!(out);
     }

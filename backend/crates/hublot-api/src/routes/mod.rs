@@ -9,6 +9,7 @@ pub mod assistant;
 pub mod auth;
 pub mod certifications;
 pub mod dashboard;
+pub mod job_search;
 pub mod linkedin;
 pub mod mock_interviews;
 pub mod notes;
@@ -160,6 +161,8 @@ pub fn router(state: AppState) -> Router {
         .merge(certifications::routes())
         .merge(saved_filters::routes())
         .merge(application_messages::routes())
+        // Offres d'emploi (sprint P10)
+        .merge(job_search::routes())
         .layer(DefaultBodyLimit::max(DEFAULT_BODY_LIMIT))
         .layer(RequestBodyLimitLayer::new(DEFAULT_BODY_LIMIT));
 

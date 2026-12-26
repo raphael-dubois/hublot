@@ -54,6 +54,15 @@ test('captures the skills to work on', async ({ page }) => {
   await captureForReadme(page, 'screenshot-skills.png');
 });
 
+test('captures the job offers', async ({ page }) => {
+  await loginAsDemo(page);
+  await page.goto('/app/offers');
+  await page.getByRole('button', { name: 'Chercher', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Vos missions' })).toBeVisible();
+  await page.mouse.move(0, 0);
+  await captureForReadme(page, 'screenshot-offers.png');
+});
+
 test('captures the comparison of two offers', async ({ page }) => {
   await loginAsDemo(page);
   await page.goto('/app/applications?view=list');

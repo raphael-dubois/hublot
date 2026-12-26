@@ -53,13 +53,15 @@ pub fn status_for(err: &CoreError) -> StatusCode {
         | CoreError::InterviewFinished
         | CoreError::LinkedinAlreadyLinked
         | CoreError::CannotUnlinkOnlyLogin => StatusCode::CONFLICT,
-        CoreError::NotePrivate => StatusCode::FORBIDDEN,
+        CoreError::NotePrivate | CoreError::JobSearchReserved => StatusCode::FORBIDDEN,
         CoreError::LocalAiDesktopOnly | CoreError::AiKeyInvalid => StatusCode::BAD_REQUEST,
         // 409 : l'action est possible dès que la personne a ajouté sa clé.
         CoreError::AiNotConfigured => StatusCode::CONFLICT,
         // 503 et pas 502 : Cloudflare remplace les 502 de l'origine par sa
         // propre page HTML, et le message JSON n'arrivait plus au navigateur.
-        CoreError::AiProvider(_) => StatusCode::SERVICE_UNAVAILABLE,
+        CoreError::AiProvider(_) | CoreError::JobSearchUnavailable(_) => {
+            StatusCode::SERVICE_UNAVAILABLE
+        }
         CoreError::PayloadTooLarge => StatusCode::PAYLOAD_TOO_LARGE,
         CoreError::RateLimited => StatusCode::TOO_MANY_REQUESTS,
         CoreError::UnsupportedMedia => StatusCode::UNSUPPORTED_MEDIA_TYPE,
@@ -77,6 +79,9 @@ impl IntoResponse for ApiError {
             }
             CoreError::AiProvider(_) => {
                 tracing::warn!(error = %err, "ai provider call failed");
+            }
+            CoreError::JobSearchUnavailable(_) => {
+                tracing::warn!(error = %err, "job search failed");
             }
             _ => {}
         }

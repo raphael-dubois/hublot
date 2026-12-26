@@ -871,6 +871,9 @@ fn demo_assistant_answer(page: AssistantPage, display_name: &str) -> String {
         AssistantPage::Dashboard | AssistantPage::Applications => {
             "Commencez par les relances dues : un message court, qui rappelle le poste et une réalisation précise, suffit souvent.\n\n- Relancez les candidatures envoyées il y a plus d'une semaine.\n- Notez la date de relance dans chaque candidature."
         }
+        AssistantPage::Offers => {
+            "Commencez par les offres qui citent le plus de vos compétences, publiées cette semaine : une réponse rapide passe souvent avant les autres."
+        }
         AssistantPage::Comparison => {
             "Regardez d'abord ce qui ne se négocie pas pour vous : le lieu, le contrat, le salaire. Ensuite, comparez les compétences que chaque poste vous ferait gagner."
         }

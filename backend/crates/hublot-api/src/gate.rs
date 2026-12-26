@@ -24,6 +24,10 @@ pub const EXPORT_PLACES: usize = 2;
 /// 160 Mo. C'est assez pour une classe entière : une lecture dure de 5 à 30 s, et
 /// chacun commence quand sa clé est prête.
 pub const CV_PLACES: usize = 8;
+/// Recherches d'offres menées en même temps, chacune en une ou deux demandes d'une
+/// seconde : le serveur reste sous les 300 demandes par minute du service, et une
+/// réponse occupe rarement plus de 1 Mo.
+pub const JOB_SEARCH_PLACES: usize = 2;
 /// Attente maximale d'une place, avant `429 RATE_LIMITED`.
 pub const MAX_WAIT: Duration = Duration::from_secs(10);
 

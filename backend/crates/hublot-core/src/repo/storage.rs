@@ -21,7 +21,8 @@ pub const MAX_ACCOUNT_BYTES: i64 = 10 * 1024 * 1024;
 /// comptées à leur taille sur le disque. Le profil et l'empreinte des conseils de
 /// certifications n'y figurent pas : une seule ligne par compte, déjà bornée. Les
 /// colonnes que PostgreSQL calcule pour la recherche non plus : la personne n'y
-/// peut rien.
+/// peut rien. Les offres trouvées par la recherche d'emploi non plus : Hublot les
+/// remplace lui-même, et n'en garde que cent.
 const USED_BYTES: &str = "\
 SELECT \
   (SELECT coalesce(sum(512 + octet_length(title) + octet_length(content) \

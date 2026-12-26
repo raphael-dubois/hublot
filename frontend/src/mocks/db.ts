@@ -10,10 +10,13 @@ import type {
   AiProvider,
   Application,
   ApplicationMessage,
+  ApplicationSource,
   AssistantConversation,
   AssistantMessage,
   CareerStory,
   Evaluation,
+  JobCriteria,
+  JobOfferDetail,
   MockInterview,
   Note,
   OfferComparison,
@@ -46,6 +49,17 @@ export type StoredSkill = Pick<Skill, 'key' | 'name' | 'status' | 'plan'> & {
 
 /** Avis sur deux candidatures, avec ce qu'il a lu (pour savoir s'il est périmé). */
 export type StoredComparison = Omit<OfferComparison, 'outdated'> & { read: string };
+
+/** Offre gardée : ce qui la relie à la personne se calcule à la lecture. */
+export type StoredJobOffer = Omit<JobOfferDetail, 'skills' | 'application_id'> & {
+  source: ApplicationSource;
+};
+
+export interface StoredJobSearch {
+  criteria: JobCriteria;
+  searched_at: string;
+  offers: StoredJobOffer[];
+}
 
 export type Owned<T> = T & { user_id: string };
 
@@ -83,6 +97,8 @@ export interface MockDbState {
   savedFilters?: Owned<SavedFilter>[];
   messages?: Owned<ApplicationMessage>[];
   comparisons?: Owned<StoredComparison>[];
+  /** Recherche d'offres de chaque personne (absente d'un état plus ancien). */
+  jobSearches?: Record<string, StoredJobSearch>;
   /** Jeton de session → identifiant utilisateur. */
   sessions: Record<string, string>;
   /**

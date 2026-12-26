@@ -54,3 +54,22 @@ pub async fn find(
         items,
     })
 }
+
+/// Ce qui identifie chaque candidature, les plus récentes d'abord : pour
+/// reconnaître une offre déjà suivie.
+pub async fn identities(pool: &PgPool, user_id: Uuid) -> CoreResult<Vec<(Uuid, OfferIdentity)>> {
+    let rows: Vec<(Uuid, String, String, Option<String>)> = sqlx::query_as(
+        "SELECT id, company, job_title, offer_url FROM applications \
+         WHERE user_id = $1 ORDER BY updated_at DESC, id",
+    )
+    .bind(user_id)
+    .fetch_all(pool)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|(id, company, title, url)| {
+            let url = url.unwrap_or_default();
+            (id, OfferIdentity::new(&company, &title, &url))
+        })
+        .collect())
+}

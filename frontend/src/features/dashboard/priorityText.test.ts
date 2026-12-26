@@ -11,6 +11,7 @@ const nothing: Omit<Priority, 'kind'> = {
   real_interview: null,
   skill: null,
   date: null,
+  new_offers: null,
 };
 const application = { id: 'a1', company: 'Brume Studio', job_title: 'Développeur API' };
 const interview = { id: 'i1', company: 'Acme', kind: 'manager' as const, round_number: 1 };
@@ -91,5 +92,14 @@ describe('priorityText', () => {
 
   it('opens the profile when it is empty', () => {
     expect(priorityText({ ...nothing, kind: 'profile' })?.to).toBe('/app/settings?section=profile');
+  });
+
+  it('counts the job offers that arrived', () => {
+    const offers = (new_offers: number) => priorityText({ ...nothing, kind: 'offers', new_offers });
+    expect(offers(3)).toMatchObject({
+      sentence: '3 nouvelles offres vous attendent.',
+      to: '/app/offers',
+    });
+    expect(offers(1)?.sentence).toBe('Une nouvelle offre vous attend.');
   });
 });

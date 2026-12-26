@@ -48,6 +48,14 @@ impl OfferIdentity {
         let same_company = !self.company.is_empty() && self.company == other.company;
         same_address || (same_company && close(&self.title, &other.title))
     }
+
+    /// Plus strict : la même adresse, ou la même entreprise et les mêmes mots.
+    /// « Développeur » et « Développeur senior » sont deux postes.
+    pub fn is_same_posting(&self, other: &Self) -> bool {
+        let same_address = self.address.is_some() && self.address == other.address;
+        let same_company = !self.company.is_empty() && self.company == other.company;
+        same_address || (same_company && !self.title.is_empty() && self.title == other.title)
+    }
 }
 
 /// Intitulés proches : les mêmes mots, ou tous les mots de l'un dans l'autre.
@@ -121,7 +129,7 @@ const IGNORED: &[&str] = &[
 ];
 
 /// Mots qui décrivent le poste, sans ordre ni genre.
-fn title_words(job_title: &str) -> BTreeSet<String> {
+pub(crate) fn title_words(job_title: &str) -> BTreeSet<String> {
     let mut title = plain_words(job_title);
     for (apart, joined) in SPELLINGS {
         title = title.replace(apart, joined);
@@ -153,7 +161,7 @@ fn root(word: &str) -> String {
 
 /// Mots séparés par une espace : minuscules, sans accent ni ponctuation. « C++ »
 /// et « C# » restent distincts.
-fn plain_words(text: &str) -> String {
+pub(crate) fn plain_words(text: &str) -> String {
     let mut plain = String::with_capacity(text.len());
     for c in text.chars().flat_map(char::to_lowercase) {
         match unaccented(c) {

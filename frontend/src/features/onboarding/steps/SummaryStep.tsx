@@ -12,6 +12,7 @@ import {
   languageLabels,
   situationLabels,
 } from '../../../lib/labels';
+import { JobSearchInvitation } from '../../offers/JobSearchInvitation';
 import type { OnboardingValues, StepId } from '../schema';
 import styles from '../Onboarding.module.css';
 
@@ -133,6 +134,8 @@ export function SummaryStep({ onEdit }: SummaryStepProps) {
           <Row label="Clé Gemini" value={aiLabel} />
         </dl>
       </section>
+
+      <JobSearchInvitation />
     </div>
   );
 }

@@ -414,6 +414,40 @@ async fn the_ai_sees_both_offers_of_a_comparison(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "hublot_core::repo::MIGRATOR")]
+async fn the_ai_sees_the_offers_found_without_their_text(pool: PgPool) {
+    let provider = Arc::new(CapturingProvider::default());
+    let app = TestApp::with_key_provider(pool, test_config(&[]), provider.clone());
+    let client = app.client();
+    client.register("alex@example.com").await;
+    client.add_gemini_key().await;
+    client
+        .put("/api/profile", json!({ "skills": ["Docker"] }))
+        .await;
+    let question = json!({ "text": "Laquelle regarder ?", "page": { "kind": "offers" } });
+    ask(&client, question.clone()).await;
+    client
+        .put(
+            "/api/job-search",
+            json!({ "query": "comptable", "place": "Lyon" }),
+        )
+        .await
+        .assert_status(StatusCode::OK);
+    ask(&client, question).await;
+
+    let seen = provider.seen.lock().unwrap();
+    assert!(seen[0].0.contains("la recherche d'offres d'emploi"));
+    assert!(seen[0].0.contains("Aucune recherche pour l'instant."));
+    let system = &seen[1].0;
+    assert!(system.contains("## Offres d'emploi trouvées pour « comptable », Lyon"));
+    let offer = system
+        .lines()
+        .find(|line| line.starts_with("- Atelier Nova : Comptable (H/F), Lyon"))
+        .expect("the offer is listed");
+    assert!(offer.contains("cite dans le profil : Docker"), "{offer}");
+    assert!(!system.contains("Vos missions"), "the text stays out");
+}
+
+#[sqlx::test(migrator = "hublot_core::repo::MIGRATOR")]
 async fn the_ai_sees_the_open_page_but_never_a_private_note(pool: PgPool) {
     let provider = Arc::new(CapturingProvider::default());
     let app = TestApp::with_key_provider(pool, test_config(&[]), provider.clone());

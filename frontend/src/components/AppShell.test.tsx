@@ -59,3 +59,30 @@ describe('AppShell automatic reading', () => {
     expect(setting).toHaveAttribute('href', '/app/settings?section=ai');
   });
 });
+
+describe('AppShell job search', () => {
+  const lastSearch = () => db().jobSearches![db().users[0]!.id]!;
+  const searchHoursAgo = async (hours: number) => {
+    await api.put('/job-search', { query: 'Comptable', place: 'Lyon' });
+    const at = new Date(Date.now() - hours * 3_600_000).toISOString();
+    lastSearch().searched_at = at;
+    return at;
+  };
+
+  it('looks for new offers when the person comes back', async () => {
+    const before = await searchHoursAgo(13);
+    renderWithProviders(<AppShell />, { route: '/app' });
+    await waitFor(() => expect(lastSearch().searched_at).not.toBe(before));
+    expect(lastSearch().offers.filter((offer) => offer.is_new)).toHaveLength(1);
+  });
+
+  it('leaves a recent search alone', async () => {
+    const before = await searchHoursAgo(11);
+    const { queryClient } = renderWithProviders(<AppShell />, { route: '/app' });
+    await waitFor(() =>
+      expect(queryClient.getQueryState(queryKeys.jobSearch)?.status).toBe('success'),
+    );
+    expect(queryClient.isMutating()).toBe(0);
+    expect(lastSearch().searched_at).toBe(before);
+  });
+});
