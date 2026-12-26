@@ -10,13 +10,18 @@
 }
 
 /*
- * L'orbe repliée flotte en bas à droite : le contenu lui réserve sa place,
- * pour que la fin d'une page (un lien, un bouton) ne passe jamais dessous.
+ * La bulle repliée flotte en bas à droite : le contenu lui laisse une colonne,
+ * pour qu'elle ne recouvre jamais rien, même au milieu d'une page. Sur un écran
+ * assez large, elle tient déjà dans l'espace libre à droite du contenu.
  */
-.shell[data-assistant='launcher'] .content {
-  padding-bottom: calc(
-    var(--assistant-launcher) + 2 * var(--space-5) + env(safe-area-inset-bottom, 0px)
-  );
+@media (min-width: 64.01rem) {
+  .shell[data-assistant='launcher'] .content {
+    padding-right: max(
+      var(--space-7),
+      var(--assistant-launcher) + var(--space-5) + var(--space-4) -
+        max(0px, 100% - var(--content-max))
+    );
+  }
 }
 
 .rail {
@@ -38,121 +43,12 @@
   text-decoration: none;
 }
 
-.nav {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-5);
-}
-
-.group ul {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.groupTitle {
-  margin-bottom: var(--space-1);
-  padding: 0 var(--space-3);
-  color: var(--ink-muted);
-  font-size: var(--step--1);
-}
-
-.link {
-  position: relative;
-  display: flex;
-  align-items: center;
-  min-height: 2.5rem;
-  padding: 0 var(--space-3);
-  border-radius: var(--radius-surface);
-  color: var(--ink);
-  font-weight: 500;
-  text-decoration: none;
-}
-
-.link:hover {
-  background: var(--sky);
-  color: var(--ink);
-  text-decoration: none;
-}
-
-/* Feu de position : le repère Ciré marque la page courante. */
-.link[aria-current='page'] {
-  background: var(--sky);
-  font-weight: 700;
-}
-
-.link[aria-current='page']::before {
-  content: '';
-  position: absolute;
-  inset: 0.5rem auto 0.5rem 0;
-  width: 4px;
-  border-radius: 2px;
-  background: var(--cire);
-  box-shadow: var(--shadow-position-light);
-}
-
 /* Bas du rail : ce que fait Hublot, puis la personne. */
 .railFoot {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
   margin-top: auto;
-}
-
-.user {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--line);
-}
-
-.identity {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: 0 var(--space-3);
-}
-
-.avatar {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 2.25rem;
-  height: 2.25rem;
-  border-radius: 50%;
-  background: var(--solid);
-  color: var(--on-solid);
-  font-size: var(--step--1);
-  font-weight: 700;
-  object-fit: cover;
-}
-
-.identityText {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.name {
-  overflow: hidden;
-  font-weight: 700;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.logout {
-  align-self: flex-start;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--sea);
-  font-size: var(--step--1);
-  text-decoration: underline;
-  text-underline-offset: 0.18em;
 }
 
 .topbar {
@@ -185,24 +81,6 @@
   padding: var(--space-7) var(--space-7) var(--space-9);
 }
 
-.drawerNav {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-6);
-}
-
-.menuButton {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: 2.75rem;
-  padding: 0 var(--space-4);
-  border: 1.5px solid var(--control);
-  border-radius: var(--radius-pill);
-  background: var(--paper);
-  font-weight: 700;
-}
-
 @media (max-width: 64rem) {
   .shell {
     grid-template-columns: minmax(0, 1fr);
@@ -220,10 +98,30 @@
     z-index: 10;
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    padding: var(--space-3) var(--space-4);
+    gap: var(--space-2);
+    height: var(--shell-bar);
+    /* À droite, la place de Hublot replié, puis le compte. */
+    padding: 0 var(--space-4) 0 var(--space-1);
     border-bottom: 1px solid var(--line);
     background: var(--paper);
+  }
+
+  .topbar .brand {
+    display: grid;
+    margin-right: auto;
+  }
+
+  .you {
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 50%;
+    text-decoration: none;
+  }
+
+  .shell[data-assistant='launcher'] .you {
+    margin-left: calc(var(--assistant-launcher) + var(--space-2));
   }
 
   .demo {
@@ -231,6 +129,7 @@
   }
 
   .content {
-    padding: var(--space-5) var(--space-4) var(--space-8);
+    padding: var(--space-5) var(--space-4)
+      calc(var(--shell-tabs) + var(--space-7) + env(safe-area-inset-bottom, 0px));
   }
 }

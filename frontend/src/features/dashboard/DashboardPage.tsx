@@ -89,7 +89,7 @@ export function DashboardPage() {
 
           <section aria-labelledby="track-title">
             <h2 id="track-title" className={styles.sectionTitle}>
-              Votre parcours
+              Où vous en êtes
             </h2>
             <div className={styles.grid3}>
               {employed ? (

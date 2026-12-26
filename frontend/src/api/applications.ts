@@ -37,6 +37,19 @@ export function useApplications(filters: ApplicationFilters = {}) {
   });
 }
 
+/** Nombre de relances à faire aujourd'hui ou en retard (la navigation l'affiche). */
+export function useFollowUpsDue() {
+  return useQuery({
+    queryKey: queryKeys.applications.followUpsDue,
+    queryFn: ({ signal }) =>
+      api.get<Paginated<ApplicationSummary>>('/applications', {
+        signal,
+        query: { follow_up: 'due', view: 'summary', limit: 1 },
+      }),
+    select: ({ total }) => total,
+  });
+}
+
 /**
  * Candidatures proposées dans un menu : les 200 dernières modifiées, et celle
  * déjà choisie, même plus ancienne.
