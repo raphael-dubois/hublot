@@ -5,8 +5,8 @@
  */
 import { http, type HttpHandler } from 'msw';
 import type { JobCriteria, Town } from '../../api/types';
+import { plainTownName } from '../../lib/townName';
 import { authed, json } from '../toolkit';
-import { searchable } from '../validation';
 
 const MAX_SUGGESTIONS = 8;
 const DEFAULT_RADIUS = 30;
@@ -14,7 +14,7 @@ const DEFAULT_RADIUS = 30;
 interface KnownTown extends Town {
   latitude: number;
   longitude: number;
-  /** Nom sans accent ni trait d'union, « st » écrit « saint ». */
+  /** Son nom, tel que `plainTownName` l'écrit. */
   key: string;
 }
 
@@ -73,6 +73,7 @@ const TOWNS: readonly KnownTown[] = `
 38337;Rives;38140;45361;5485;6549;Isère;38
 69010;L'Arbresle;69210;45835;4610;6537;Rhône;69
 35253;Saint-Aubin-du-Cormier;35140;48256;-1424;4203;Ille-et-Vilaine;35
+90019;Bretagne;90130;47591;6997;319;Territoire de Belfort;90
 `
   .trim()
   .split('\n')
@@ -87,27 +88,15 @@ const TOWNS: readonly KnownTown[] = `
       department_code: area,
       latitude: Number(latitude) / 1000,
       longitude: Number(longitude) / 1000,
-      key: keyOf(name),
+      key: plainTownName(name),
     };
   });
-
-/** « Paris 11e arrondissement » et « Paris 11 » : la même clé. */
-function keyOf(text: string): string {
-  return searchable(text)
-    .replace(/œ/g, 'oe')
-    .split(/[^a-z0-9]+/)
-    .filter((word) => word && word !== 'arrondissement' && word !== 'cedex')
-    .map(
-      (word) => ({ st: 'saint', ste: 'sainte' })[word] ?? word.replace(/^(\d+)(er|e|eme)$/, '$1'),
-    )
-    .join(' ');
-}
 
 const letters = (text: string) => text.replaceAll(' ', '');
 
 /** Un nom, un début de code postal, ou les deux : « 69003 Lyon ». */
 function read(text: string): { name: string; digits: string } {
-  const words = keyOf(text).split(' ');
+  const words = plainTownName(text).split(' ');
   const isCode = (word: string) =>
     /^\d{3,}$/.test(word) || (words.length === 1 && /^\d+$/.test(word));
   return {
@@ -146,12 +135,24 @@ const REGION = /rhone alpes|bretagne|ile de france|provence|occitanie|^france$/;
 
 /** Commune que ce texte désigne, s'il n'en nomme qu'une : « Lyon, Rhône-Alpes ». */
 function designated(text: string): KnownTown | undefined {
-  const parts = text.split(/[,;/]|\s(?:ou|et)\s/).filter((part) => !REGION.test(keyOf(part)));
-  const best = parts.length === 1 && keyOf(parts[0]!) ? find(parts[0]!)[0] : undefined;
+  const parts = text
+    .split(/[,;/]|\s(?:ou|et)\s/)
+    .filter((part) => !REGION.test(plainTownName(part)));
+  const best = parts.length === 1 && plainTownName(parts[0]!) ? find(parts[0]!)[0] : undefined;
   return best?.rank === 0 ? best.town : undefined;
 }
 
 export const isTown = (code: string) => TOWNS.some((town) => town.code === code);
+
+/** Communes proposées pour ce texte, huit au plus. */
+function suggest(text: string): KnownTown[] {
+  if (letters(plainTownName(text)).length < 2) return [];
+  const found = find(text);
+  if (found.length > 0) return found.slice(0, MAX_SUGGESTIONS).map(({ town }) => town);
+  // « Lyon, Rhône-Alpes », le lieu d'un profil : la commune qu'il désigne.
+  const town = designated(text);
+  return town ? [town] : [];
+}
 
 /** Complète le lieu d'une recherche : la commune choisie, ou celle que le texte désigne. */
 export function locate(
@@ -191,13 +192,10 @@ export const townHandlers: HttpHandler[] = [
     '/api/towns',
     authed(({ request }) => {
       const text = new URL(request.url).searchParams.get('q') ?? '';
-      const items = letters(keyOf(text)).length < 2 ? [] : find(text).slice(0, MAX_SUGGESTIONS);
-      return json({
-        items: items.map(
-          ({ town: { latitude: _latitude, longitude: _longitude, key: _key, ...town } }): Town =>
-            town,
-        ),
-      });
+      const items = suggest(text).map(
+        ({ latitude: _latitude, longitude: _longitude, key: _key, ...town }): Town => town,
+      );
+      return json({ items });
     }),
   ),
 ];

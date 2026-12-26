@@ -11,6 +11,7 @@ import { Field, Select } from '../../design/components/Field';
 import { InfoTip } from '../../design/components/InfoTip';
 import { DEFAULT_RADIUS_KM, RADII_KM } from '../../lib/enums';
 import { radiusLabel } from '../../lib/labels';
+import { plainTownName } from '../../lib/townName';
 import styles from './Offers.module.css';
 import { TownInput } from './TownInput';
 
@@ -22,33 +23,27 @@ interface PlaceFieldProps {
   onChange: (place: SearchPlace) => void;
 }
 
-const isSame = (a: string, b: string) =>
-  a.localeCompare(b, 'fr', { sensitivity: 'base', ignorePunctuation: true }) === 0;
-
 /**
  * De petites communes portent le nom d'une région ou d'un département. Écrit en entier,
  * il désigne plutôt celui-ci, comme pour le serveur ; elles se choisissent dans la liste.
  */
-const WIDER_PLACES = [
-  'Bretagne',
-  'La Réunion',
-  'Allier',
-  'Aube',
-  'Corrèze',
-  'Creuse',
-  'Doubs',
-  'Indre',
-  'Landes',
-  'Loire',
-  'Vaucluse',
-];
+const WIDER_PLACE =
+  /^(bretagne|la reunion|allier|aube|correze|creuse|doubs|indre|landes|loire|vaucluse)$/;
 
-/** Commune écrite en entier, par son nom ou son code postal. */
+/**
+ * Commune écrite en entier, avec ou sans son code postal, comme le serveur la
+ * reconnaîtrait : « st malo », « 69003 Lyon », « Lyon, Rhône-Alpes ».
+ */
 function writtenTown(text: string, towns: readonly Town[] | null): Town | undefined {
-  const typed = text.trim();
   const best = towns?.[0];
-  if (!best || WIDER_PLACES.some((place) => isSame(place, typed))) return undefined;
-  return isSame(best.name, typed) || best.postal_codes.includes(typed) ? best : undefined;
+  if (!best || WIDER_PLACE.test(plainTownName(text))) return undefined;
+  const code = /\b\d{5}\b/.exec(text)?.[0] ?? '';
+  const typed = plainTownName(text.replace(code, ''));
+  const name = plainTownName(best.name);
+  // Un code postal suffit, ou précise l'arrondissement de la ville.
+  const city = code && name.replace(/ \d+$/, '');
+  const isWritten = typed ? [name, city].includes(typed) || typed.startsWith(`${name} `) : code;
+  return isWritten ? best : undefined;
 }
 
 export function PlaceField({ value, error, onChange }: PlaceFieldProps) {

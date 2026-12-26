@@ -113,15 +113,23 @@ describe('the distance', () => {
 });
 
 describe('a text that was not chosen in the list', () => {
-  it('becomes its town when it is one: from the profile, or when leaving the field', async () => {
-    const { user, value } = open({ place: 'lyon' });
-    await waitFor(() => expect(value()).toMatchObject({ place: 'Lyon', town_code: '69123' }));
-    await user.clear(field());
+  it.each([
+    ['Lyon, Rhône-Alpes', 'Lyon'],
+    ['69003 lyon', 'Lyon 3e'],
+    ['Paris 11', 'Paris 11e'],
+    ['st malo', 'Saint-Malo'],
+  ])('is read as its town when the profile says %s', async (written, name) => {
+    const { value } = open({ place: written });
+    await waitFor(() => expect(value()).toMatchObject({ place: name, radius_km: 30 }));
+    expect(distance()).toHaveAccessibleName(`Distance autour de ${name}`);
+  });
+
+  it('becomes its town when leaving the field', async () => {
+    const { user, value } = open();
     await user.type(field(), 'cesson sevigne');
     expect(value().town_code).toBeNull();
     await user.tab();
     await waitFor(() => expect(value().place).toBe('Cesson-Sévigné'));
-    expect(distance()).toHaveAccessibleName('Distance autour de Cesson-Sévigné');
   });
 
   it('stays a free text otherwise, and says so', async () => {
@@ -129,6 +137,14 @@ describe('a text that was not chosen in the list', () => {
     expect(await screen.findByText('texte libre')).toBeInTheDocument();
     expect(field()).toHaveAccessibleDescription('texte libre');
     expect(distance()).not.toBeInTheDocument();
+
+    // Un village porte aussi ce nom : il se choisit dans la liste.
+    await user.clear(field());
+    await user.type(field(), 'Bretagne');
+    expect(await options()).toEqual(['Bretagne90130, Territoire de Belfort']);
+    await user.tab();
+    expect(await screen.findByText('texte libre')).toBeInTheDocument();
+    expect(value()).toMatchObject({ place: 'Bretagne', town_code: null });
 
     await user.clear(field());
     expect(screen.queryByText('texte libre')).not.toBeInTheDocument();
