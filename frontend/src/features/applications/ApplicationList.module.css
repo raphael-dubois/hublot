@@ -85,6 +85,13 @@
   z-index: 5;
 }
 
+/* Au-dessus de la barre d'onglets. */
+@media (max-width: 64rem) {
+  .compareRegion {
+    bottom: calc(var(--shell-tabs) + var(--space-3) + env(safe-area-inset-bottom, 0px));
+  }
+}
+
 .compare {
   display: flex;
   flex-wrap: wrap;
@@ -177,12 +184,5 @@
   .followUp:has([data-due])::before {
     color: var(--cire-ink);
     font-weight: 700;
-  }
-}
-
-@media (max-width: 48rem) {
-  .compare {
-    /* L'orbe de Hublot garde sa place, à droite. */
-    max-width: calc(100% - var(--assistant-launcher) - var(--space-3));
   }
 }

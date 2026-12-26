@@ -52,11 +52,12 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  scroll-margin-top: var(--space-5);
 }
 
+/* Ouvert par l'adresse ou le sommaire, un titre garde de l'air au-dessus de lui. */
 .sectionTitle {
   padding-bottom: var(--space-2);
+  scroll-margin-top: var(--space-5);
   background: var(--horizon) bottom / 100% 1px no-repeat;
   font-family: var(--font-voice);
   font-size: var(--step-3);

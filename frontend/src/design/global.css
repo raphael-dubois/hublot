@@ -25,6 +25,17 @@ html {
   color-scheme: light;
 }
 
+/*
+ * Téléphone et tablette : ce qu'on ouvre par un lien ou au clavier s'arrête sous la
+ * barre du haut et au-dessus de la barre d'onglets, jamais derrière.
+ */
+@media (max-width: 64rem) {
+  html {
+    scroll-padding-block: var(--shell-bar)
+      calc(var(--shell-tabs) + var(--space-3) + env(safe-area-inset-bottom, 0px));
+  }
+}
+
 /* Contrôles natifs (barres de défilement, calendriers, listes) assortis au thème. */
 html[data-theme='dark'] {
   color-scheme: dark;

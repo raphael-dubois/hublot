@@ -260,10 +260,7 @@
 
 /* Lire ---------------------------------------------------------------------- */
 
-/*
- * La colonne suit la liste et défile seule. Elle s'arrête au-dessus de l'orbe de
- * Hublot, posée en bas de l'écran.
- */
+/* La colonne suit la liste et défile seule. La bulle de Hublot se tient à côté. */
 .pane,
 .reading {
   display: flex;
@@ -274,7 +271,7 @@
 .pane {
   position: sticky;
   top: var(--space-5);
-  max-height: calc(100dvh - var(--assistant-launcher) - 4 * var(--space-5));
+  max-height: calc(100dvh - 2 * var(--space-5));
   padding: var(--space-6);
   overflow-y: auto;
   border-radius: var(--radius-surface);

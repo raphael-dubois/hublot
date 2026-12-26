@@ -21,6 +21,36 @@ test('the board scrolls inside a phone screen, not the page', async ({ page }) =
   expect(width).toBe(390);
 });
 
+test('the six columns of the board fit beside the menu on a laptop', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openPage(page, '/app/applications');
+  const board = page.getByRole('region', { name: 'Acceptées' }).locator('xpath=..');
+  await expect(board).toBeVisible();
+  expect(await board.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+});
+
+test('on a phone, nothing hides behind the bars', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openPage(page, '/app/applications?view=list');
+  const ticks = page.getByRole('checkbox', { name: /^Comparer / });
+  await ticks.nth(0).check();
+  await ticks.nth(1).check();
+  const compare = (await page.getByRole('group', { name: 'Comparaison' }).boundingBox())!;
+  const tabs = (await page.getByRole('navigation', { name: 'Pages du quotidien' }).boundingBox())!;
+  expect(compare.y + compare.height).toBeLessThanOrEqual(tabs.y);
+
+  // Une section ouverte par son adresse s'arrête sous la barre du haut.
+  await page.goto('/app/settings?section=appearance');
+  const title = page.getByRole('heading', { name: 'Apparence', exact: true });
+  await expect(title).toBeInViewport();
+  const top = (await page.getByRole('banner').boundingBox())!;
+  await expect(async () => {
+    const box = (await title.boundingBox())!;
+    expect(box.y).toBeGreaterThanOrEqual(top.y + top.height);
+  }).toPass();
+});
+
 test('the bar of the interview room fits a phone', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await openPage(page, '/app/interviews?kind=hr');

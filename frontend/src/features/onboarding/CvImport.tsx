@@ -25,7 +25,7 @@ type Step = 'no_key' | 'idle' | 'reading' | 'done';
 
 const MESSAGES: Record<Exclude<Step, 'done'>, string> = {
   no_key: 'Gemini pourra le lire dès que vous aurez ajouté votre clé.',
-  idle: "Gemini le lit et complète votre profil ; vous relisez avant d'enregistrer.",
+  idle: "Gemini le lit et complète votre profil\u00a0; vous relisez avant d'enregistrer.",
   reading: 'Lecture de votre CV… Comptez 5 à 30 secondes.',
 };
 
