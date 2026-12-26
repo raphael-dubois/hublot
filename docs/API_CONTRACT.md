@@ -83,6 +83,8 @@ Ce nom est celui du champ **de premier niveau** du corps. Une erreur dans un él
 | `AI_NOT_CONFIGURED` | 409 | Aucune clé Gemini enregistrée (hors mode démo) |
 | `AI_KEY_INVALID` | 400 | Clé Gemini personnelle refusée par Google |
 | `AI_PROVIDER_ERROR` | 503 | Erreur ou réponse inexploitable de Gemini, sur tous les modèles essayés (503 et pas 502 : Cloudflare remplace les 502 par sa propre page) |
+| `JOB_SEARCH_RESERVED` | 403 | Recherche d'offres fermée à ce compte (`JOB_SEARCH_ACCESS`) |
+| `JOB_SEARCH_UNAVAILABLE` | 503 | Le service d'offres ne répond pas. Les offres déjà trouvées restent |
 | `PAYLOAD_TOO_LARGE` | 413 | Audio trop lourd |
 | `UNSUPPORTED_MEDIA` | 415 | Audio dans un autre format que WAV |
 | `RATE_LIMITED` | 429 | Trop de tentatives de connexion, d'inscription ou de changement de mot de passe en peu de temps, ou trop d'exports demandés en même temps. Rien n'est enregistré : réessayer un peu plus tard |
@@ -109,14 +111,15 @@ Ce nom est celui du champ **de premier niveau** du corps. Une erreur dans un él
 | `ai_provider` | `own_key`, `local` (`local` est réservé à la future app desktop : refusé sur le web) |
 | `language` | `fr`, `en` |
 | `criterion_key` | `structure`, `relevance`, `concrete_examples`, `clarity`, `technical_depth`, `motivation_fit`, `negotiation` |
-| `assistant_page` | `dashboard`, `applications`, `application`, `comparison`, `journal`, `memory`, `skills`, `interviews`, `interview_results`, `settings`, `other` |
+| `assistant_page` | `dashboard`, `offers`, `applications`, `application`, `comparison`, `journal`, `memory`, `skills`, `interviews`, `interview_results`, `settings`, `other` |
 | `assistant_role` | `user`, `assistant` |
 | `skill_status` | `to_learn`, `learning`, `acquired`, `ignored` |
 | `skill_importance` | `required`, `nice_to_have` |
 | `certification_source` | `france_competences`, `hublot` |
 | `certification_status` | `suggested`, `planned`, `passed`, `dismissed` |
 | `message_kind` | `cover_letter`, `follow_up`, `thank_you` |
-| `priority_kind` | `follow_up`, `interview_prep`, `thank_you`, `skill`, `apply`, `profile` |
+| `priority_kind` | `follow_up`, `interview_prep`, `thank_you`, `skill`, `apply`, `offers`, `profile` |
+| `job_search_access` | `open`, `reserved`, `off` |
 
 ---
 
@@ -364,7 +367,8 @@ Une certification vient du catalogue de Hublot, jamais de l'IA : le Répertoire 
   "application": { "id": "uuid", "company": "Acme", "job_title": "Développeur backend" },
   "real_interview": null,
   "skill": null,
-  "date": "2026-12-20"
+  "date": "2026-12-20",
+  "new_offers": null
 }
 ```
 | `kind` | Rempli | `date` |
@@ -374,9 +378,45 @@ Une certification vient du catalogue de Hublot, jamais de l'IA : le Répertoire 
 | `thank_you` | `real_interview` et `application` : sans candidature liée, rien n'est proposé | jour de l'entretien |
 | `skill` | `skill` `{ "key", "name", "status", "offers" }` (`offers` : nombre d'annonces) | `null` |
 | `apply` | `application` | `null` |
+| `offers` | `new_offers` : nombre d'offres d'emploi arrivées depuis la dernière visite | `null` |
 | `profile` | rien : le profil n'a pas encore de compétence | `null` |
 
 Un objet non concerné vaut `null`. Quand chaque action apparaît, et ce qui la fait disparaître : `docs/ADVICE_EXPLAINED.md`, section 14.
+
+### JobOffer (offre d'emploi trouvée)
+```json
+{
+  "id": "uuid",
+  "title": "Développeur backend (H/F)",
+  "company": "Acme",
+  "location": "Lyon et 2 autres villes",
+  "contract_type": "cdi",
+  "remote_policy": "hybrid",
+  "salary": "42 000 à 50 000 € par an",
+  "site": "LinkedIn",
+  "url": "https://...",
+  "posted_on": "2026-12-22",
+  "exact": true,
+  "is_new": true,
+  "hidden": false,
+  "skills": ["Rust", "SQL"],
+  "application_id": null
+}
+```
+`location`, `contract_type`, `remote_policy`, `salary` et `posted_on` valent `null` quand l'annonce ne le dit pas. `site` : où l'annonce a été vue, prêt à afficher. `exact` vaut `false` pour une offre proche, dont l'intitulé ne contient pas tous les mots cherchés. `is_new` : arrivée depuis la dernière visite de la page. `skills` : compétences du profil citées par l'annonce. `application_id` : candidature qui la suit déjà.
+
+### JobSearch (recherche d'offres)
+```json
+{
+  "access": "open",
+  "criteria": { "query": "Développeur backend", "place": "Lyon", "contract_type": null, "posted_within_days": 30 },
+  "searched_at": "...",
+  "refresh_due": false,
+  "items": [ "JobOffer" ],
+  "total": 42
+}
+```
+`access` vaut `reserved` si la recherche n'est pas ouverte à ce compte, `off` si le serveur ne la propose à personne. Dans ces deux cas, et avant une première recherche, `criteria` et `searched_at` valent `null` et la liste est vide. `refresh_due` vaut `true` quand la dernière recherche a plus de 12 heures.
 
 ### SearchReview (bilan de la recherche)
 ```json
@@ -750,7 +790,7 @@ L'audio des réponses **n'est jamais stocké** : seules les transcriptions le so
 
 L'export contient aussi `assistant_conversations` : les conversations avec Hublot (`AssistantConversation` avec leurs `messages: AssistantMessage[]`), de la plus ancienne à la plus récente. La suppression du compte efface ces conversations et leurs messages.
 
-Il contient enfin `tracked_skills` (compétences dont la personne a choisi le statut, avec leur plan), `certifications` (`UserCertification[]`), `saved_filters`, `application_messages` et `offer_comparisons`.
+Il contient enfin `tracked_skills` (compétences dont la personne a choisi le statut, avec leur plan), `certifications` (`UserCertification[]`), `saved_filters`, `application_messages`, `offer_comparisons` et `job_search` (critères et offres gardées, avec leur texte ; `null` si rien n'a été cherché).
 
 ### 4.12 Assistant (Hublot, dans la colonne de droite)
 | Méthode | Route | Corps / paramètres | Réponse |
@@ -796,6 +836,23 @@ Une compétence qui passe à `acquired` est ajoutée au profil, si elle n'y est 
 | DELETE | `/api/certifications/{id}` | – | `204` : retirée de la liste de la personne |
 
 `outdated` vaut `true` si rien n'a encore été recommandé, si les compétences à développer ou le poste visé ont changé depuis, ou après 30 jours. L'IA reçoit une présélection du catalogue et ne peut répondre que par des identifiants de cette liste.
+
+### 4.15 Recherche d'offres
+| Méthode | Route | Corps | Réponse |
+|---|---|---|---|
+| GET | `/api/job-search` | – | `200 JobSearch` : les offres gardées, exactes d'abord, puis les plus récentes. Ne contacte jamais le service d'offres |
+| PUT | `/api/job-search` | `{ "query", "place"?, "contract_type"?, "posted_within_days"? }` | `200 JobSearch`, après une recherche avec ces critères. Rien n'y est marqué nouveau |
+| POST | `/api/job-search/refresh` | – | `200 JobSearch`, après une recherche avec les mêmes critères : ce qui vient d'arriver a `is_new: true`. `404` si rien n'a encore été cherché |
+| POST | `/api/job-search/seen` | – | `204` : la page a été ouverte, plus rien n'est nouveau |
+| GET | `/api/job-offers/{id}` | – | `200 JobOffer & { "text": string }` : l'annonce complète |
+| PATCH | `/api/job-offers/{id}` | `{ "hidden": bool }` | `200 JobOffer`. Une offre écartée quitte la liste et ne revient pas à la recherche suivante, même par un autre site |
+| POST | `/api/job-offers/{id}/application` | – | `201 Application` au statut `wishlist`, remplie avec l'offre et son texte. `200` avec la candidature existante si l'offre est déjà suivie |
+
+- `query` (obligatoire) : 120 caractères au plus. `place` : une ville, plusieurs (« Rennes ou Brest »), une région ou « télétravail », 80 caractères au plus ; vide, toute la France. `posted_within_days` : `1`, `7` ou `30` (par défaut).
+- `PUT` et `refresh` renvoient `403 JOB_SEARCH_RESERVED` si la recherche est fermée à ce compte, et `503 JOB_SEARCH_UNAVAILABLE` si le service ne répond pas : la dernière recherche et ses offres restent alors telles quelles. La même recherche relancée dans la minute renvoie le résultat gardé.
+- Seuls ces critères partent vers le service d'offres. Hublot garde 100 offres au plus par compte, hors de la place accordée au compte.
+- `JOB_SEARCH_ACCESS` (serveur) dit qui peut chercher : `owner` par défaut (le premier compte créé), `everyone`, `off`, ou des adresses e-mail. Les conditions du service d'offres réservent l'usage gratuit à sa propre recherche : voir `docs/JOB_SEARCH_EXPLAINED.md`.
+- Avec `JOB_SEARCH_DEMO=true` (le défaut en développement, refusé en production), les offres sont inventées et le service n'est jamais contacté.
 
 ---
 
