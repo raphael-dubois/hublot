@@ -403,7 +403,7 @@ Un objet non concerné vaut `null`. Quand chaque action apparaît, et ce qui la 
   "application_id": null
 }
 ```
-`location`, `contract_type`, `remote_policy`, `salary` et `posted_on` valent `null` quand l'annonce ne le dit pas. `site` : où l'annonce a été vue, prêt à afficher. `exact` vaut `false` pour une offre proche, dont l'intitulé ne contient pas tous les mots cherchés. `is_new` : arrivée depuis la dernière visite de la page. `skills` : compétences du profil citées par l'annonce. `application_id` : candidature qui la suit déjà.
+`location`, `contract_type`, `remote_policy`, `salary` et `posted_on` valent `null` quand l'annonce ne le dit pas ; `contract_type` vaut `other` pour l'intérim. `site` : où l'annonce a été vue, prêt à afficher. `exact` vaut `false` pour une offre proche, dont l'intitulé ne contient pas tous les mots cherchés. `is_new` : arrivée depuis la dernière visite de la page. `skills` : compétences du profil citées par l'annonce. `application_id` : candidature qui la suit déjà.
 
 ### JobSearch (recherche d'offres)
 ```json

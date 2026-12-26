@@ -84,7 +84,8 @@ impl Words {
             // Le contrat est rarement dans l'intitulé : il est cherché partout.
             Some(ContractType::Cdd) => format!("\"{words} cdd\""),
             Some(ContractType::Freelance) => format!("\"{words} freelance\""),
-            Some(ContractType::Cdi | ContractType::Other) | None => format!("title:\"{words}\""),
+            Some(ContractType::Other) => format!("\"{words} intérim\""),
+            Some(ContractType::Cdi) | None => format!("title:\"{words}\""),
         }
     }
 
@@ -97,7 +98,8 @@ impl Words {
             Some(ContractType::Apprenticeship) => "alternance ",
             Some(ContractType::Cdd) => "cdd ",
             Some(ContractType::Freelance) => "freelance ",
-            _ => "",
+            Some(ContractType::Other) => "intérim ",
+            Some(ContractType::Cdi) | None => "",
         };
         let vague = |word: &&String| title_words(word).is_disjoint(&self.telling);
         let (last, first): (Vec<&String>, Vec<&String>) = self.kept.iter().partition(vague);
@@ -171,6 +173,7 @@ mod tests {
             "cinq possibilités au plus"
         );
         assert_eq!(ask(ContractType::Cdd), "\"marketing digital cdd\"");
+        assert_eq!(ask(ContractType::Other), "\"marketing digital intérim\"");
         assert_eq!(ask(ContractType::Cdi), "title:\"marketing digital\"");
     }
 

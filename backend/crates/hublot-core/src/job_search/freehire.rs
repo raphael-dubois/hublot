@@ -152,6 +152,8 @@ struct Ad {
     source: String,
     source_type: String,
     apply_url: Option<String>,
+    /// Lien d'origine : seulement pour les sites qui l'exigent, comme Adzuna.
+    url: Option<String>,
     title: String,
     company: String,
     location: Option<String>,
@@ -228,7 +230,7 @@ impl Ad {
                     &countries,
                 )
                 .map(|label| reading::shorten(&label, SHORT_TEXT_MAX)),
-            url: address(self.apply_url, &self.public_slug)?,
+            url: address(&[self.apply_url, self.url], &self.public_slug)?,
             posted_on: self.posted_at.map(|at| at.date_naive()),
             external_id: self.public_slug,
             title,
@@ -240,9 +242,9 @@ impl Ad {
     }
 }
 
-/// Adresse à ouvrir : celle qui mène au site de l'annonce, sinon sa page chez
-/// freehire. Elle finit dans un lien : rien d'autre que `https` n'est accepté.
-fn address(apply_url: Option<String>, slug: &str) -> Option<String> {
+/// Adresse à ouvrir : la première qui mène au site de l'annonce, sinon sa page
+/// chez freehire. Elle finit dans un lien : rien d'autre que `https` n'est accepté.
+fn address(known: &[Option<String>], slug: &str) -> Option<String> {
     let safe = |text: &str| {
         Url::parse(text)
             .ok()
@@ -250,9 +252,10 @@ fn address(apply_url: Option<String>, slug: &str) -> Option<String> {
             .map(String::from)
             .filter(|url| url.len() <= URL_MAX)
     };
-    apply_url
-        .as_deref()
-        .and_then(safe)
+    known
+        .iter()
+        .flatten()
+        .find_map(|url| safe(url))
         .or_else(|| safe(&format!("https://freehire.me/jobs/{slug}")))
 }
 
@@ -393,6 +396,8 @@ mod tests {
             ad[field] = value;
             ad
         };
+        let mut without_redirection = with("adzuna", "url", json!("https://adzuna.example/1"));
+        without_redirection["apply_url"] = Value::Null;
         let (freehire, _requests) = service(vec![
             page(&[
                 with("fermee", "closed_at", json!("2026-12-21T08:00:00Z")),
@@ -403,6 +408,7 @@ mod tests {
                 with("illisible", "title", json!(12)),
                 with("contrat-inconnu", "description", json!("Rejoignez-nous.")),
                 with("lien-douteux", "apply_url", json!("javascript:alert(1)")),
+                without_redirection,
             ]),
             page(&[]),
         ]);
@@ -410,8 +416,12 @@ mod tests {
             .search(&criteria(Some(ContractType::Cdi)))
             .await
             .unwrap();
-        assert_eq!(slugs(&offers), ["contrat-inconnu", "lien-douteux"]);
+        assert_eq!(
+            slugs(&offers),
+            ["contrat-inconnu", "lien-douteux", "adzuna"]
+        );
         assert_eq!(offers[1].url, "https://freehire.me/jobs/lien-douteux");
+        assert_eq!(offers[2].url, "https://adzuna.example/1");
     }
 
     #[tokio::test]

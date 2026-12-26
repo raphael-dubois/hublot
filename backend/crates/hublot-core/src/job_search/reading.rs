@@ -111,6 +111,7 @@ const SITES: &[(&str, &str, ApplicationSource)] = &[
         ApplicationSource::Other,
     ),
     ("taleez", EMPLOYER, ApplicationSource::CompanySite),
+    ("adzuna", "Adzuna", ApplicationSource::Other),
     ("whatjobs", "WhatJobs", ApplicationSource::Other),
     ("whatjobs-fr", "WhatJobs", ApplicationSource::Other),
     ("jobgether", "Jobgether", ApplicationSource::Other),
@@ -120,7 +121,7 @@ const SITES: &[(&str, &str, ApplicationSource)] = &[
 const EMPLOYER: &str = "Site de l'employeur";
 
 /// Sites qui recopient les annonces des autres : le lien direct est meilleur.
-const COPIES: &[&str] = &["WhatJobs", "Jobgether", "EURES"];
+const COPIES: &[&str] = &["Adzuna", "WhatJobs", "Jobgether", "EURES"];
 
 /// Site où l'annonce a été vue.
 pub fn site(source: &str, kind: &str) -> (String, ApplicationSource) {
