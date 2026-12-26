@@ -99,7 +99,7 @@
   text-align: center;
 }
 
-.demoPorthole {
+.demoOrb {
   width: 100%;
   margin-bottom: var(--space-2);
 }
@@ -126,10 +126,13 @@
   line-height: 1.35;
 }
 
-/* L'horizon : se trace une fois au chargement, de gauche à droite. */
+/*
+ * L'horizon : se trace une fois au chargement, de gauche à droite. D'un bord à
+ * l'autre de l'écran, il s'efface des deux côtés.
+ */
 .horizon {
-  height: 2px;
-  background: var(--ink);
+  height: 1px;
+  background: linear-gradient(to right, transparent, var(--horizon-line) 20% 80%, transparent);
   transform-origin: left center;
   animation: draw 900ms var(--ease-tide) both;
 }
@@ -174,7 +177,7 @@
   color: var(--ink-muted);
 }
 
-.stagePorthole {
+.stageScene {
   width: 5.5rem;
 }
 
@@ -363,7 +366,7 @@
     justify-self: center;
   }
 
-  .demoPorthole {
+  .demoOrb {
     max-width: 18rem;
   }
 
@@ -378,7 +381,7 @@
     column-gap: var(--space-4);
   }
 
-  .stagePorthole {
+  .stageScene {
     grid-row: span 2;
     width: 4.5rem;
   }

@@ -30,6 +30,18 @@ export const LOGO_PATHS = {
     'M43.5 311.5A230 230 0 1 1 214 470.5Q185.5 462 155.5 466L62 479Q26.5 483.5 33 448L48.5 369Q54 339.5 43.5 311.5ZM102 319.5A178 178 0 1 1 205 414Q192 409 178 410.5L99 421.5Q91 422.5 92.5 414.5L105.5 346Q108 332 102 319.5Z',
 } as const;
 
+/**
+ * Le même soleil, entier, pour la scène où il se lève (`LogoScene`) : à sa place
+ * d'origine, la mer cache sa partie basse et l'on retrouve le logo.
+ */
+export const LOGO_SUN = { cx: 264, cy: 228, r: 86 } as const;
+
+/** Décalage vertical du soleil pour une hauteur de 0 (il point) à 1 (posé sur l'eau). */
+export function sunOffset(height: number): number {
+  const bounded = Math.min(1, Math.max(0, height));
+  return Math.round((70 - 134 * bounded) * 10) / 10;
+}
+
 /** Reflet du soleil sur la mer, juste sous l'horizon. */
 export const LOGO_GLINT = { x: 287, y: 257, width: 78.5, height: 18, rx: 9 } as const;
 

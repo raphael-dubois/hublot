@@ -96,22 +96,21 @@ Règles propres au sombre :
 
 - **La marque ne change pas de couleur.** Le logo et l'orbe lisent les couleurs fixes `--brand-sky`, `--brand-sun`, `--brand-sea`, `--brand-sea-deep` et `--brand-glint`. Seul le cadre du logo suit l'Encre, donc devient clair, comme `assets/logo-on-dark.svg`. L'orbe garde partout son soleil Ciré ; ses traits fins, qui disparaîtraient sur un fond sombre, passent du Large au bleu clair de la nuit (`--night-sea`), salle d'entretien comprise.
 - **L'accueil descend sur l'Écume** au lieu du Papier : la bande de la salle d'entretien, plus claire, s'en détache, comme dans l'application.
-- **Le hublot** garde ses heures du jour : la scène est une fenêtre sur dehors, pas une surface de l'interface. Son cadre suit l'Encre.
 - **Le Ciré n'est pas éclairci** : il est déjà la lumière. Il reste rare, un par écran au maximum.
 
-### Les heures du hublot
+### Les heures du jour
 
-Chaque recruteur fictif est une **heure du jour vue par le hublot** (dégradé du ciel, position et couleur du soleil). L'heure dépend du `kind` de l'entretien et ne représente jamais une personne réelle.
+Chaque recruteur fictif est une **heure du jour**. Elle dépend du `kind` de l'entretien, donne sa couleur et sa hauteur au soleil de l'orbe, et ne représente jamais une personne réelle.
 
-| `kind` | Heure | Ciel (haut → horizon) | Mer (horizon → bas) | Soleil |
-|---|---|---|---|---|
-| `hr` | Matin | `#F6D7A7` → `#FCEBD2` | `#3D7A92` → `#1F4F66` | `#FFC933`, bas |
-| `technical` | Midi | `#B9DCE8` → `#E8F4F7` | `#1B6E8A` → `#0E465C` | `#FFE68A`, haut |
-| `mixed` | Après-midi | `#CFE0EA` → `#F2E6CF` | `#2D6E7E` → `#164859` | `#FFD45C`, mi-hauteur |
-| `annual_review` | Fin de journée | `#F1C59B` → `#F8E0C1` | `#2F5F78` → `#183D52` | `#FFB547`, bas |
-| `salary_negotiation` | Crépuscule | `#B9A2C8` → `#F3C9A4` | `#26405F` → `#152842` | `#FF9F5A`, au ras de l'eau |
+| `kind` | Heure | Soleil |
+|---|---|---|
+| `hr` | Matin | `#FFC933`, bas |
+| `technical` | Midi | `#FFE68A`, haut |
+| `mixed` | Après-midi | `#FFD45C`, mi-hauteur |
+| `annual_review` | Fin de journée | `#FFB547`, bas |
+| `salary_negotiation` | Crépuscule | `#FF9F5A`, au ras de l'eau |
 
-Ces dégradés n'existent **qu'à l'intérieur** du hublot.
+Les états vides reprennent ces hauteurs, dans la bulle, avec le Ciré de la marque.
 
 ## 3. Typographie
 
@@ -195,7 +194,7 @@ Hublot répond aux questions de la personne, à côté de la page qu'elle regard
 
 ### L'horizon comme structure
 
-Sur le tableau de bord, un seul filet horizontal (l'horizon) sépare **ce qui vient** (priorités du jour, entretiens et relances, invitation à noter sa semaine) de **ce qui est acquis** (candidatures par statut, scores, mémoire de carrière). Ce filet est le seul séparateur appuyé de l'écran.
+Sur le tableau de bord, un seul filet horizontal (l'horizon) sépare **ce qui vient** (priorités du jour, entretiens et relances, invitation à noter sa semaine) de **ce qui est acquis** (candidatures par statut, scores, mémoire de carrière). Ce filet est fin comme un cheveu (`--horizon`) : il part de la gauche et se perd vers la droite, comme un horizon. Il n'est **jamais de la couleur de l'Encre**, qui en ferait une barre blanche de nuit et une barre noire de jour. Là où une ligne doit rester pleine (en-tête de tableau, feuille posée dessus), elle prend `--horizon-line`.
 
 ### Salle d'entretien
 
@@ -222,20 +221,15 @@ Sur le tableau de bord, un seul filet horizontal (l'horizon) sépare **ce qui vi
 
 ## 6. Composants signature
 
-### Le hublot (`<Porthole>`)
+### La bulle, en grand (`<LogoScene>`)
 
-Un cercle cerclé d'Encre (ou de `--night-raised` en mode nuit), découpé par une ligne d'horizon légèrement sous le centre. Ciel et mer prennent les couleurs de l'heure du recruteur. Le hublot a trois états animés, toujours doublés d'un texte annoncé via `aria-live` :
+Là où Hublot accueille, attend ou raconte une progression (page d'accueil, connexion, premiers pas, états vides, compétence en cours, pages d'erreur), c'est son logo qui s'ouvre en grand : même dessin que `LogoMark`, avec un soleil entier qui se lève derrière la mer. Un seul logo, partout.
 
-| État | Animation | Annonce |
-|---|---|---|
-| `speaking` | l'horizon ondule selon l'amplitude de la voix (analyseur Web Audio pour l'audio du backend, onde synthétique pour `speechSynthesis`) | « Claire parle » |
-| `listening` | l'horizon se calme ; des rides concentriques suivent le volume du micro de la personne | « Claire vous écoute » |
-| `thinking` | le soleil glisse lentement le long de l'horizon, comme une marée | « Claire réfléchit » |
-| `idle` | immobile | aucune |
+- **La hauteur du soleil dit où on en est** (`sun`, de 0 à 1) : au ras de l'eau quand rien n'est fait, levé quand tout l'est. Sur la page d'accueil, il monte d'un temps à l'autre, sans numéro.
+- **`sunrise`** : il se lève une fois, à l'inscription et à la connexion. **`busy`** : il respire au-dessus de l'eau pendant que Hublot travaille.
+- Décorative (`aria-hidden`), sans `id` ni masque. Avec `prefers-reduced-motion`, le soleil change de hauteur sans glisser.
 
-Avec `prefers-reduced-motion`, l'horizon reste droit : seule l'intensité du soleil change, et le texte d'état porte l'information.
-
-Depuis le sprint P7, la salle d'entretien montre l'orbe du recruteur à la place du hublot (voir « L'orbe dans la salle d'entretien »). Le hublot reste l'image de la page d'accueil, de l'inscription et des pages d'erreur.
+L'image des recruteurs et de la page d'accueil qui parle, c'est l'orbe (voir « L'orbe dans la salle d'entretien »).
 
 ### La jauge des résultats
 
@@ -276,7 +270,7 @@ Sur le Ciel, en tête du tableau de bord, Hublot dit quoi faire maintenant : tro
 
 La page reprend l'horizon du tableau de bord : ce qui vient au-dessus, ce qui est acquis en dessous.
 
-- **Une seule réponse en tête**, dans la voix de Hublot : « À travailler d'abord : Kubernetes », sa raison en une phrase, trois gestes. Dans le hublot, **le soleil se lève** à mesure que les étapes du plan sont cochées. C'est le seul Ciré de la page.
+- **Une seule réponse en tête**, dans la voix de Hublot : « À travailler d'abord : Kubernetes », sa raison en une phrase, trois gestes. Dans la bulle, **le soleil se lève** à mesure que les étapes du plan sont cochées. C'est le seul Ciré de la page.
 - **Le plan est une route** : des repères ronds, qui sont les cases à cocher, reliés par un filet. Seule l'étape en cours montre son détail.
 - **Une étiquette pleine est acquise, une étiquette cerclée reste à remplir**, sur cette page comme dans l'analyse d'une annonce. La précision (« un plus », « en cours ») est toujours écrite.
 - **Cinq lignes, le reste à la demande.** La barre donne la part des annonces qui demandent la compétence, en Large celles qui l'exigent ; le texte voisin dit la même chose.
@@ -299,7 +293,7 @@ Quand Hublot travaille sans qu'on le lui demande, il le dit une fois, là où la
 La recherche sur le Ciel, la réponse en dessous, dans la voix de Hublot : « 12 offres répondent à votre recherche, 26 s'en approchent. » La première fois, il pose la question : « Que cherchez-vous ? »
 
 - **Le surligneur.** Les compétences de la personne sont surlignées dans l'annonce, comme sur une annonce de papier : on voit en deux secondes si elle est pour soi. C'est le seul Ciré de la page. Le feutre est du Ciré transparent, pour garder sa lumière de nuit. La légende, au-dessus du texte, dit la même chose en mots.
-- **L'horizon** sépare ce que la personne cherche, au-dessus, de ce qui s'en approche, en dessous. C'est le seul trait appuyé.
+- **L'horizon** sépare ce que la personne cherche, au-dessus, de ce qui s'en approche, en dessous.
 - **La liste et la lecture côte à côte** à partir de 1200 px : l'annonce reste à l'écran et défile seule. Plus étroit, elle s'ouvre dans un panneau. Au clavier, le focus suit la lecture, et « Revenir à la liste » le ramène.
 - **Trois gestes** : « Suivre cette offre » (le seul bouton plein), « Voir l'annonce », « Écarter ». Une offre écartée laisse à sa place « Offre écartée. Annuler » : la liste ne saute pas.
 - **Au téléphone**, la recherche faite se replie en une ligne : les offres arrivent d'abord.
@@ -323,7 +317,7 @@ Une note sur 100 : un hublot de 20 px où la mer monte avec elle, suivi du nombr
 
 Une seule grille pour toute la page : l'intitulé, une annonce, l'autre. **Là où les deux annonces disent la même chose, les deux colonnes n'en font plus qu'une**, en retrait et en dessous. Ce qui les sépare reste en tête, en gras, face à face. Ni cartes, ni « VS », ni couleur de jugement.
 
-- **Le soleil se lève du côté que Hublot conseille.** Le trait sous les noms est l'horizon, le seul trait appuyé de la page. Un demi-soleil s'y lève une fois (`--dur-signature`), avec « Conseil de Hublot » écrit à côté. C'est le seul Ciré de la page. Si rien ne se détache, ou si l'avis est périmé, il ne se lève pas ; sa place est réservée, son lever ne déplace rien.
+- **Le soleil se lève du côté que Hublot conseille.** Le trait sous les noms est l'horizon (`--horizon-line`). Un demi-soleil s'y lève une fois (`--dur-signature`), avec « Conseil de Hublot » écrit à côté. C'est le seul Ciré de la page. Si rien ne se détache, ou si l'avis est périmé, il ne se lève pas ; sa place est réservée, son lever ne déplace rien.
 - **L'avis suit les mêmes colonnes** : chaque critère se range sous l'annonce qu'il avantage, ceux qui ne tranchent pas occupent les deux.
 - **Le nom de l'entreprise est la liste déroulante** qui en choisit une autre. Il peut tenir sur deux lignes au lieu d'être coupé.
 - **Au téléphone**, l'intitulé passe au-dessus et les deux valeurs restent face à face.
@@ -392,14 +386,14 @@ Le compagnon animé de Hublot s'appelle **L'Aube** : la scène du hublot réduit
 - **Humeurs de l'orbe repliée** : `folded` (le soleil dort sur l'horizon), `awake` (survol et focus : il se lève), `ready` (une réponse attend : la lumière bat sur le cadre et le reflet s'allume). Elles ne servent qu'au bouton de Hublot.
 - **Fonds** : `tone="day"` (la coque) : traits Large, soleil Ciré ; entre les deux, le cadre passe par le blanc, car mélangés ils donneraient un olive hors palette. `tone="night"` (salle d'entretien) et la coque en thème sombre : traits `--night-sea`, soleil qui luit un peu. Les couleurs passent par des variables CSS : `--orb-line`, `--orb-sun`, `--orb-warn`.
 - **Variantes** (`motion/orb/variants.ts`) : `hublot` (l'assistant), `hello` (« Bonjour », son accueil : la lumière dessine le cadre, puis le soleil sort de l'eau), et une par heure du jour pour les recruteurs. Une variante ne redessine rien : elle règle la hauteur du soleil, la place de la lumière sur le cadre, l'allure et la houle.
-- **Accessibilité** : l'orbe est décorative (`aria-hidden`) ; l'appelant annonce l'état en texte dans une région `aria-live`, comme pour le hublot. Avec `prefers-reduced-motion`, chaque état a une pose fixe et lisible.
+- **Accessibilité** : l'orbe est décorative (`aria-hidden`) ; l'appelant annonce l'état en texte dans une région `aria-live`. Avec `prefers-reduced-motion`, chaque état a une pose fixe et lisible.
 - **Taille** : de 16 px à plusieurs centaines. Plus l'orbe est grande, plus le trait est fin ; il garde au moins 1,15 px à l'écran, et le reflet perd des lignes quand la place manque (7, 5, 3 ou 2). `fit="tight"` : le cadre remplit la boîte (bouton, en-tête, conversation) ; `fit="stage"` : de l'air autour, pour la salle.
 
 Le Studio (`/studio`, en développement seulement) montre chaque variante dans chaque état, avec des commandes.
 
 ### L'orbe dans la salle d'entretien
 
-L'orbe incarne le recruteur, sur fond Nuit, à la place du hublot. Son état suit le vrai déroulé de la salle (`roomOrbView`, dans `features/interviews/room/roomOrb.ts`) :
+L'orbe incarne le recruteur, sur fond Nuit. Son état suit le vrai déroulé de la salle (`roomOrbView`, dans `features/interviews/room/roomOrb.ts`) :
 
 | Étape de la salle | État de l'orbe | Ligne sous l'orbe | Annonce (`aria-live`) |
 |---|---|---|---|

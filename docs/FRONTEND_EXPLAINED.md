@@ -54,7 +54,7 @@ frontend/
 │   ├── api/               client HTTP, types du contrat, hooks par ressource
 │   ├── mocks/             backend simulé (MSW) : base en mémoire, IA de démo
 │   ├── design/            jetons CSS, styles globaux, polices, composants de base
-│   ├── components/        composants partagés : hublot, orbe, logo, coque, jauges
+│   ├── components/        composants partagés : orbe, logo, coque, jauges
 │   ├── motion/            le mouvement : fonctions pures, moteur et variantes de l'orbe
 │   ├── features/          une page ou un parcours par dossier (studio/ : en développement seulement)
 │   ├── lib/               utilitaires : dates, libellés, typographie, formulaires
@@ -96,7 +96,7 @@ frontend/
 - `design/tokens.css` : toutes les couleurs, tailles, espacements et durées (les « jetons »), en clair puis en sombre (`:root[data-theme='dark']`, le thème « Quart de nuit »). `global.css` : remise à zéro, focus visible, réduction des animations.
 - `design/theme.ts` : le thème clair ou sombre. La préférence (`auto`, `light` ou `dark`) est gardée dans le navigateur ; le thème résolu est posé sur `<html>` (`data-theme`) et suit le réglage de l'appareil en mode automatique. `public/theme-init.js`, chargé par `index.html`, applique la même règle avant le premier rendu, sans quoi un écran clair clignoterait avant le sombre.
 - `design/components/` : boutons, champs de formulaire, interrupteur, cartes de choix, saisie de tags, panneau latéral (`<dialog>` natif), infobulle « ? » (`InfoTip`, dans la couche supérieure du navigateur), confirmation, toasts, états de chargement, d'erreur et vides.
-- `components/Porthole.tsx` : **le hublot vivant**, composant signature. Un SVG dont l'horizon ondule quand le recruteur parle, entouré d'anneaux qui suivent le micro quand il écoute, avec un soleil qui glisse quand il réfléchit. L'animation modifie directement le SVG dans une boucle `requestAnimationFrame`, sans rendu React à chaque image.
+- `components/LogoScene.tsx` : **la bulle, en grand**. Le dessin du logo, avec un soleil dont la hauteur (`sun`, de 0 à 1) dit où en est la personne. La géométrie vient de `logoArt.ts`, partagée avec `LogoMark` et les fichiers `assets/logo*.svg` ; le mouvement est en CSS.
 - `components/Orb.tsx` : **l'orbe**, le compagnon animé (section 13). `components/Logo.tsx` : le logo « La bulle », dont la géométrie (`logoArt.ts`) est partagée avec `assets/logo.svg`.
 - `components/AppShell.tsx` : la coque des pages connectées, avec la navigation groupée par les trois temps du produit (Chercher, Décrocher, Évoluer).
 - `components/ScoreLevel.tsx` : une note sur 100, en petit hublot dont la mer monte avec elle (compatibilité d'une candidature, note d'une compétence).
@@ -107,7 +107,7 @@ frontend/
 
 | Dossier | Contenu |
 |---|---|
-| `landing/` | page d'accueil, avec un hublot qui lit une question à voix haute |
+| `landing/` | page d'accueil, avec l'orbe d'un recruteur qui lit une question à voix haute |
 | `auth/` | connexion, inscription, bouton LinkedIn, page de retour LinkedIn, gardes de navigation |
 | `onboarding/` | assistant en 5 étapes (`schema.ts` : schéma zod et conversion vers `PUT /api/profile`), import du CV (`CvImport.tsx`, `cvMerge.ts`), aussi utilisé par les paramètres ([guide des conseils](ADVICE_EXPLAINED.md)) |
 | `dashboard/` | tableau de bord selon la situation : priorités du jour (`Priorities.tsx`, `priorityText.ts`, [guide des conseils](ADVICE_EXPLAINED.md)), phrases personnalisées (`personalization.ts`) |
@@ -222,7 +222,7 @@ Points clés :
 - Le thème sombre suit l'appareil (`prefers-color-scheme`) ou le choix fait dans *Paramètres → Apparence*.
 - Le glisser-déposer du kanban a une alternative : le sélecteur de statut de chaque carte, utilisable au clavier et au doigt, avec une annonce du déplacement.
 - Panneaux et confirmations utilisent l'élément natif `<dialog>` : le focus y reste piégé, la touche Échap ferme, et le focus revient au déclencheur.
-- `prefers-reduced-motion` coupe les animations signature (hublot, jauge, lever de soleil).
+- `prefers-reduced-motion` coupe les animations signature (orbe, jauge, lever de soleil).
 - La mise en page tient de 360 px de large jusqu'au grand écran.
 
 ## 11. Les tests
@@ -366,7 +366,7 @@ La salle (`features/interviews/room/`) affiche le recruteur avec `RecruiterOrb` 
 
 Le Studio montre les cinq recruteurs dans la section « Entretien », avec un entretien simulé (`/studio?recruiter=dusk#interview`) qui utilise la même `roomOrbView` que la salle. L'aperçu de la salle sur la page d'accueil (`RoomPreview`) montre l'orbe de Thomas qui écoute.
 
-Le composant `Porthole` reste utilisé par la page d'accueil, l'inscription, l'onboarding et les pages d'erreur ; il n'est plus dans la salle.
+Les autres écrans qui accueillent ou font patienter (connexion, premiers pas, états vides, pages d'erreur) montrent la bulle du logo, `LogoScene`.
 
 ## 14. Hublot, l'assistant
 

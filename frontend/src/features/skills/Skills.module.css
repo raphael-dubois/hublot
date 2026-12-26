@@ -53,7 +53,7 @@
   background: var(--sky);
 }
 
-.porthole {
+.scene {
   grid-row: 1 / span 2;
 }
 
@@ -200,10 +200,10 @@
 /* Sous l'horizon ----------------------------------------------------------- */
 
 .horizon {
-  height: 0;
+  height: 1px;
   margin: var(--space-2) 0 0;
   border: 0;
-  border-top: 2px solid var(--ink);
+  background: var(--horizon);
 }
 
 .acquired {
@@ -269,7 +269,7 @@
     padding: var(--space-4);
   }
 
-  .porthole {
+  .scene {
     grid-row: auto;
   }
 

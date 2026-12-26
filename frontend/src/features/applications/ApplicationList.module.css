@@ -11,7 +11,7 @@
 
 .table th {
   padding: var(--space-2) var(--space-3);
-  border-bottom: 2px solid var(--ink);
+  border-bottom: 1px solid var(--horizon-line);
   color: var(--ink-muted);
   font-size: var(--step--1);
   font-weight: 700;
@@ -187,6 +187,6 @@
 @media (max-width: 48rem) {
   .compare {
     /* L'orbe de Hublot garde sa place, à droite. */
-    max-width: calc(100% - var(--assistant-orb) - var(--space-3));
+    max-width: calc(100% - var(--assistant-launcher) - var(--space-3));
   }
 }

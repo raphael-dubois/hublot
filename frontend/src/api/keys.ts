@@ -32,6 +32,7 @@ export const queryKeys = {
       ['applications', 'pages', ...list] as const,
     detail: (id: string) => ['applications', 'detail', id] as const,
     toRead: ['applications', 'to-read'] as const,
+    followUpsDue: ['applications', 'follow-ups-due'] as const,
     asking: (skill: string) => ['applications', 'asking', skill] as const,
     facets: (query: string) => ['applications', 'facets', query] as const,
     similar: (offer: Record<string, string>) => ['applications', 'similar', offer] as const,

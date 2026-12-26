@@ -43,22 +43,45 @@ test('the assistant opens on its whole greeting', async ({ page }) => {
   await openPage(page, '/app');
   await page.getByRole('button', { name: "Ouvrir Hublot, l'assistant" }).click();
   // Ni l'orbe, en haut, ni la dernière question, en bas, ne sont coupées.
-  await expect(page.locator('[data-welcome] [data-panel-orb]')).toBeInViewport({ ratio: 0.99 });
+  await expect(page.locator('[data-welcome] [data-panel-mark]')).toBeInViewport({ ratio: 0.99 });
   await expect(
     page.getByRole('list', { name: 'Questions pour commencer' }).getByRole('button').last(),
   ).toBeInViewport({ ratio: 0.99 });
 });
 
-test('the water of the orb extends the horizon of a new application', async ({ page }) => {
+test('the bubble of Hublot rests on the horizon of a new application', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await openPage(page, '/app/applications?new=1');
   const drawer = page.getByRole('dialog', { name: 'Nouvelle candidature' });
   await expect(drawer.getByText("Collez l'annonce, Hublot remplit la suite.")).toBeVisible();
-  const gap = await drawer.locator('svg [data-part="water-0"]').evaluate((water) => {
-    const { top, height } = water.getBoundingClientRect();
-    // L'horizon est la bordure basse, de 2 px, de la bande où l'on colle l'annonce.
-    const band = water.closest('svg')?.parentElement?.parentElement;
-    return top + height / 2 - ((band?.getBoundingClientRect().bottom ?? 0) - 1);
+  const gap = await drawer.locator('svg [data-part="frame"]').evaluate((bubble) => {
+    // L'horizon est la bordure basse, d'un pixel, de la bande où l'on colle l'annonce.
+    const band = bubble.closest('svg')?.parentElement?.parentElement;
+    return bubble.getBoundingClientRect().bottom - (band?.getBoundingClientRect().bottom ?? 0);
   });
-  expect(Math.abs(gap)).toBeLessThan(1);
+  expect(Math.abs(gap)).toBeLessThan(1.5);
+});
+
+test('the folded chatbot never covers the page, on any screen', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openPage(page, '/app');
+  const bubble = page.getByRole('button', { name: "Ouvrir Hublot, l'assistant" });
+  for (const width of [1100, 1280, 1440, 1560]) {
+    await page.setViewportSize({ width, height: 800 });
+    const box = await bubble.boundingBox();
+    const right = await page.locator('#contenu').evaluate((main) => {
+      const content = main.lastElementChild!;
+      return (
+        content.getBoundingClientRect().right - parseFloat(getComputedStyle(content).paddingRight)
+      );
+    });
+    expect(box!.x, `à ${width} px`).toBeGreaterThanOrEqual(right);
+  }
+  // Téléphone et tablette : dans la barre du haut, à côté du compte.
+  for (const width of [390, 820]) {
+    await page.setViewportSize({ width, height: 844 });
+    const box = await bubble.boundingBox();
+    const top = await page.locator('#contenu').evaluate((main) => main.getBoundingClientRect().top);
+    expect(box!.y + box!.height, `à ${width} px`).toBeLessThanOrEqual(top);
+  }
 });

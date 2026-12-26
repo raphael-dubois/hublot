@@ -23,13 +23,21 @@
   display: block;
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-surface);
-  color: var(--ink);
-  font-weight: 700;
+  color: var(--ink-muted);
+  font-weight: 500;
   text-decoration: none;
 }
 
 .nav a:hover {
   background: var(--sky);
+  color: var(--ink);
+}
+
+/* La section que l'on lit. */
+.nav a[aria-current] {
+  background: var(--sky);
+  color: var(--ink);
+  font-weight: 700;
 }
 
 .sections {
@@ -49,7 +57,7 @@
 
 .sectionTitle {
   padding-bottom: var(--space-2);
-  border-bottom: 2px solid var(--ink);
+  background: var(--horizon) bottom / 100% 1px no-repeat;
   font-family: var(--font-voice);
   font-size: var(--step-3);
   font-weight: 500;
@@ -146,8 +154,7 @@
 
 .danger {
   padding: var(--space-4);
-  border-left: 4px solid var(--port);
-  border-radius: 0 var(--radius-surface) var(--radius-surface) 0;
+  border-radius: var(--radius-surface);
   background: var(--port-soft);
 }
 

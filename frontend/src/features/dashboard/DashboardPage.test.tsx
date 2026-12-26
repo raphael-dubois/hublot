@@ -132,7 +132,7 @@ describe('the priorities of the day', () => {
     const next = within(screen.getByRole('region', { name: 'Ensuite' }));
     expect(next.getByText('Océane Logistique')).toBeInTheDocument();
     expect(next.getByText('Brume Studio')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Votre parcours' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Où vous en êtes' })).toBeInTheDocument();
   });
 
   it('ask for the skills of an empty profile, once', async () => {
