@@ -149,8 +149,8 @@ describe('a text that was not chosen in the list', () => {
     await user.clear(field());
     expect(screen.queryByText('texte libre')).not.toBeInTheDocument();
     await user.type(field(), 'Télétravail');
-    expect(await screen.findByText(/sera cherché tel quel/)).toBeInTheDocument();
-    expect(screen.getByText('Aucune commune à ce nom.')).toHaveAttribute('role', 'status');
+    const unknown = await screen.findByText(/^Aucune commune à ce nom : ce texte sera cherché/);
+    expect(unknown).toHaveAttribute('role', 'status');
     await user.tab();
     expect(await screen.findByText('texte libre')).toBeInTheDocument();
     expect(value()).toMatchObject({ place: 'Télétravail', town_code: null });

@@ -29,7 +29,7 @@ function postalCode(codes: readonly string[], typed: string): string {
 }
 
 function countText(count: number, unknown: boolean): string {
-  if (unknown) return 'Aucune commune à ce nom.';
+  if (unknown) return 'Aucune commune à ce nom : ce texte sera cherché tel quel.';
   if (count === 0) return '';
   return count === 1 ? 'Une commune proposée.' : `${count} communes proposées.`;
 }
@@ -129,7 +129,7 @@ export function TownInput({
           aria-label="Communes"
           className={styles.towns}
           // Le focus reste dans le champ : un clic sur la liste ne le quitte pas.
-          onPointerDown={(event) => event.preventDefault()}
+          onMouseDown={(event) => event.preventDefault()}
         >
           {towns.map((town, index) => (
             <li
@@ -148,14 +148,10 @@ export function TownInput({
           ))}
         </ul>
       )}
-      {open && unknown && (
-        <p aria-hidden="true" className={styles.towns}>
-          Aucune commune à ce nom : ce texte sera cherché tel quel.
-        </p>
-      )}
-      <span role="status" className="visually-hidden">
+      {/* Le nombre de communes se voit : il n'est dit qu'à un lecteur d'écran. */}
+      <p role="status" className={open && unknown ? styles.towns : 'visually-hidden'}>
         {open && countText(towns.length, unknown)}
-      </span>
+      </p>
     </>
   );
 }

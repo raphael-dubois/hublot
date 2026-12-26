@@ -84,8 +84,10 @@
 
 .placeControl .distance {
   width: auto;
+  /* Aussi large que la distance choisie, là où le navigateur le sait : la commune a le reste. */
+  field-sizing: content;
   margin-left: -1.5px;
-  padding-right: var(--space-6);
+  padding-right: calc(var(--space-6) + var(--space-1));
   border-top-left-radius: 0;
   border-bottom-left-radius: 0;
 }
