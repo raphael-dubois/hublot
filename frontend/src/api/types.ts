@@ -44,7 +44,9 @@ export type CertificationSource = 'france_competences' | 'hublot';
 export type CertificationStatus = 'suggested' | 'planned' | 'passed' | 'dismissed';
 export type MessageKind = 'cover_letter' | 'follow_up' | 'thank_you';
 export type PriorityKind =
-  'follow_up' | 'interview_prep' | 'thank_you' | 'skill' | 'apply' | 'profile';
+  'follow_up' | 'interview_prep' | 'thank_you' | 'skill' | 'apply' | 'offers' | 'profile';
+/** Recherche d'offres : ouverte à ce compte, réservée à un autre, ou coupée. */
+export type JobSearchAccess = 'open' | 'reserved' | 'off';
 
 /** Codes d'erreur du contrat (section 1.2). */
 export type ErrorCode =
@@ -61,6 +63,8 @@ export type ErrorCode =
   | 'AI_NOT_CONFIGURED'
   | 'AI_KEY_INVALID'
   | 'AI_PROVIDER_ERROR'
+  | 'JOB_SEARCH_RESERVED'
+  | 'JOB_SEARCH_UNAVAILABLE'
   | 'PAYLOAD_TOO_LARGE'
   | 'UNSUPPORTED_MEDIA'
   | 'RATE_LIMITED'
@@ -530,6 +534,58 @@ export interface Priority {
   skill: { key: string; name: string; status: SkillStatus; offers: number } | null;
   /** Date seule, format `YYYY-MM-DD`. */
   date: string | null;
+  /** Offres d'emploi arrivées depuis la dernière visite. */
+  new_offers: number | null;
+}
+
+// ---------------------------------------------------------------------------
+// Recherche d'offres (contrat, section 4.15)
+// ---------------------------------------------------------------------------
+
+/** Corps de `PUT /api/job-search`. */
+export interface JobCriteria {
+  query: string;
+  /** Ville, région ou « télétravail » ; `null` : toute la France. */
+  place: string | null;
+  contract_type: ContractType | null;
+  posted_within_days: number;
+}
+
+export interface JobOffer {
+  id: string;
+  title: string;
+  company: string;
+  location: string | null;
+  contract_type: ContractType | null;
+  remote_policy: RemotePolicy | null;
+  salary: string | null;
+  /** Site où l'annonce a été vue, prêt à afficher. */
+  site: string;
+  url: string;
+  /** Date seule, format `YYYY-MM-DD`. */
+  posted_on: string | null;
+  /** Faux pour une offre proche de la recherche. */
+  exact: boolean;
+  is_new: boolean;
+  hidden: boolean;
+  /** Compétences du profil citées par l'annonce. */
+  skills: string[];
+  /** Candidature qui la suit déjà. */
+  application_id: string | null;
+}
+
+export interface JobOfferDetail extends JobOffer {
+  text: string;
+}
+
+export interface JobSearch {
+  access: JobSearchAccess;
+  criteria: JobCriteria | null;
+  searched_at: string | null;
+  /** Il est temps de chercher de nouveau. */
+  refresh_due: boolean;
+  items: JobOffer[];
+  total: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -632,6 +688,7 @@ export interface AccountPatch {
 /** Page ouverte quand la question est posée : Hublot la lit pour répondre. */
 export type AssistantPage =
   | 'dashboard'
+  | 'offers'
   | 'applications'
   | 'application'
   | 'comparison'

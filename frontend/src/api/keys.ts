@@ -44,6 +44,8 @@ export const queryKeys = {
   certifications: ['certifications'] as const,
   certificationSearch: (q: string) => ['certification-search', q] as const,
   priorities: ['priorities'] as const,
+  jobSearch: ['job-search'] as const,
+  jobOffer: (id: string) => ['job-offers', id] as const,
   searchReview: ['stats', 'search'] as const,
   notes: {
     all: ['notes'] as const,

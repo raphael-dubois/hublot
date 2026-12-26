@@ -1,0 +1,177 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { JobOffer } from '../../api/types';
+import {
+  advertBlocks,
+  answerText,
+  citedText,
+  criteriaText,
+  factsText,
+  highlighted,
+  inOrder,
+  openLabel,
+  seenText,
+  siteLinks,
+} from './offerText';
+
+function offer(change: Partial<JobOffer> = {}): JobOffer {
+  return {
+    id: '1',
+    title: 'Développeuse backend',
+    company: 'Acme',
+    location: 'Lyon',
+    contract_type: 'cdi',
+    remote_policy: 'hybrid',
+    salary: '42 000 à 50 000 € par an',
+    site: 'LinkedIn',
+    url: 'https://example.com',
+    posted_on: '2026-12-25',
+    exact: true,
+    is_new: false,
+    hidden: false,
+    skills: [],
+    application_id: null,
+    ...change,
+  };
+}
+
+describe('answerText', () => {
+  it.each([
+    [12, 26, "12 offres répondent à votre recherche, 26 s'en approchent."],
+    [1, 1, "Une offre répond à votre recherche, 1 s'en approche."],
+    [3, 0, '3 offres répondent à votre recherche.'],
+    [0, 8, "Aucune offre exacte, mais 8 s'en approchent."],
+  ])('counts %i exact and %i close offers', (exact, close, text) => {
+    expect(answerText(exact, close)).toBe(text);
+  });
+});
+
+describe('the lines of an offer', () => {
+  beforeEach(() => void vi.useFakeTimers({ now: new Date(2026, 11, 26, 10) }));
+  afterEach(() => void vi.useRealTimers());
+
+  it('only says what the advert says', () => {
+    expect(factsText(offer())).toBe('CDI, hybride, 42 000 à 50 000 € par an');
+    expect(factsText(offer({ contract_type: null, remote_policy: null }))).toBe(
+      '42 000 à 50 000 € par an',
+    );
+    expect(factsText(offer({ contract_type: 'other', remote_policy: null, salary: null }))).toBe(
+      'Intérim',
+    );
+    expect(factsText(offer({ salary: "Jusqu'à 45 000 € par an" }))).toBe(
+      "CDI, hybride, jusqu'à 45 000 € par an",
+    );
+  });
+
+  it('says when and where it was seen', () => {
+    expect(seenText(offer())).toBe('Hier sur LinkedIn');
+    expect(seenText(offer({ posted_on: '2026-12-27' }))).toBe('Aujourd’hui sur LinkedIn');
+    expect(seenText(offer({ posted_on: null, site: "Site de l'employeur" }))).toBe(
+      "Vue sur le site de l'employeur",
+    );
+    expect(openLabel('HelloWork')).toBe('Voir sur HelloWork');
+  });
+
+  it('keeps the cited skills short', () => {
+    expect(citedText(['Rust'])).toBe('Cite Rust');
+    expect(citedText(['Rust', 'SQL', 'Git'])).toBe('Cite Rust, SQL et Git');
+    expect(citedText(['Rust', 'SQL', 'Git', 'Docker'])).toBe('Cite Rust, SQL et 2 autres');
+  });
+});
+
+describe('criteriaText', () => {
+  it('sums a search up in one line', () => {
+    const criteria = {
+      query: 'Comptable',
+      place: 'Lyon',
+      contract_type: 'cdi',
+      posted_within_days: 7,
+    } as const;
+    expect(criteriaText(criteria)).toBe('Comptable, Lyon, CDI, depuis 7 jours');
+    expect(
+      criteriaText({ ...criteria, place: null, contract_type: null, posted_within_days: 30 }),
+    ).toBe('Comptable, toute la France');
+  });
+});
+
+describe('advertBlocks', () => {
+  it('finds the titles, the paragraphs and the lists of an advert', () => {
+    const text = [
+      'Acme recrute à Lyon.',
+      '',
+      'Vos missions',
+      '- Concevoir.',
+      '- Tester.',
+      '',
+      'Profil recherché :',
+      'Vous aimez le travail bien fait.',
+      '',
+      'Type de contrat : CDI',
+      '',
+      'Autonome',
+      'Curieuse ou curieux',
+    ].join('\n');
+    expect(advertBlocks(text)).toEqual([
+      { kind: 'paragraph', lines: ['Acme recrute à Lyon.'] },
+      { kind: 'title', text: 'Vos missions' },
+      { kind: 'list', items: ['Concevoir.', 'Tester.'] },
+      { kind: 'title', text: 'Profil recherché' },
+      { kind: 'paragraph', lines: ['Vous aimez le travail bien fait.'] },
+      { kind: 'paragraph', lines: ['Type de contrat : CDI'] },
+      { kind: 'paragraph', lines: ['Autonome', 'Curieuse ou curieux'] },
+    ]);
+  });
+});
+
+describe('inOrder', () => {
+  it('puts the offers that cite the most skills first, the most recent among equals', () => {
+    const offers = [
+      offer({ id: 'a' }),
+      offer({ id: 'b', skills: ['Rust'] }),
+      offer({ id: 'c', skills: ['Rust', 'SQL'] }),
+      offer({ id: 'd', skills: ['SQL'] }),
+    ];
+    const ids = (order: 'recent' | 'match') => inOrder(offers, order).map(({ id }) => id);
+    expect(ids('recent')).toEqual(['a', 'b', 'c', 'd']);
+    expect(ids('match')).toEqual(['c', 'b', 'd', 'a']);
+  });
+});
+
+describe('highlighted', () => {
+  const marks = (text: string, skills: string[]) =>
+    highlighted(text, skills)
+      .filter((piece) => piece.skill)
+      .map((piece) => piece.text);
+
+  it('marks whole words, whatever their case and accents', () => {
+    expect(
+      marks('RUST, Développement web et javascript.', ['rust', 'developpement', 'Java']),
+    ).toEqual(['RUST', 'Développement']);
+    expect(
+      marks('C++/C#, Node.js et gestion-de projet', ['C++', 'C#', 'Node.js', 'Gestion de projet']),
+    ).toEqual(['C++', 'C#', 'Node.js', 'gestion-de projet']);
+  });
+
+  it('never changes the text', () => {
+    const text = '🚀 Œuvrez en Rust, à Évry.\n\n- SQL ;\n- Rust.';
+    const pieces = highlighted(text, ['Rust', 'SQL', '(', ' ']);
+    expect(pieces.map((piece) => piece.text).join('')).toBe(text);
+    expect(pieces.filter((piece) => piece.skill)).toHaveLength(3);
+    expect(highlighted(text, [])).toEqual([{ text, skill: false }]);
+  });
+});
+
+describe('siteLinks', () => {
+  it('opens the same search elsewhere', () => {
+    const [linkedin, indeed, , , franceTravail] = siteLinks('Chargé de projet', 'Aix-en-Provence');
+    expect(linkedin?.url).toBe(
+      'https://www.linkedin.com/jobs/search/?keywords=Charg%C3%A9+de+projet&location=Aix-en-Provence',
+    );
+    expect(indeed?.url).toContain('l=Aix-en-Provence');
+    expect(franceTravail?.url).toContain('motsCles=Charg%C3%A9+de+projet+Aix-en-Provence');
+  });
+
+  it('searches the whole country for remote work', () => {
+    const [linkedin] = siteLinks('Comptable', 'Télétravail');
+    expect(linkedin?.url).toContain('keywords=Comptable+t%C3%A9l%C3%A9travail&location=France');
+  });
+});

@@ -3,7 +3,8 @@
  * temps du produit (Chercher, Décrocher, Évoluer), barre supérieure et menu
  * en panneau sur mobile, bandeau « Mode démo IA », zone de contenu et Hublot,
  * l'assistant, dans la colonne de droite (ou en orbe sur écran plus étroit).
- * C'est aussi elle qui fait lire les annonces toute seule (`AutoReading`).
+ * C'est aussi elle qui fait lire les annonces toute seule (`AutoReading`) et qui
+ * cherche les nouvelles offres (`useFreshOffers`).
  */
 import { useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router';
@@ -16,6 +17,7 @@ import { AutoReadingProvider } from '../features/ai/AutoReading';
 import { AutoReadingStatus } from '../features/ai/AutoReadingStatus';
 import { Assistant } from '../features/assistant/Assistant';
 import { useAssistantDock } from '../features/assistant/useAssistantDock';
+import { useFreshOffers } from '../features/offers/useFreshOffers';
 import styles from './AppShell.module.css';
 import { Logo } from './Logo';
 
@@ -33,7 +35,13 @@ interface NavGroup {
 
 const NAVIGATION: NavGroup[] = [
   { title: null, items: [{ to: '/app', label: "Aujourd'hui", end: true }] },
-  { title: 'Chercher', items: [{ to: '/app/applications', label: 'Candidatures' }] },
+  {
+    title: 'Chercher',
+    items: [
+      { to: '/app/offers', label: 'Offres' },
+      { to: '/app/applications', label: 'Candidatures' },
+    ],
+  },
   { title: 'Décrocher', items: [{ to: '/app/interviews', label: 'Entretiens' }] },
   {
     title: 'Évoluer',
@@ -118,6 +126,7 @@ export function AppShell() {
   // simulées.
   const { data: aiSettings } = useAiSettings();
   const [menuOpen, setMenuOpen] = useState(false);
+  useFreshOffers();
   // Hublot, l'assistant : colonne de droite sur grand écran, orbe ailleurs.
   const assistant = useAssistantDock();
   // Le menu mobile se referme dès qu'une page est choisie.

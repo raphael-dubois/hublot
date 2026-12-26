@@ -103,13 +103,18 @@ export function useApplication(id: string | undefined) {
   });
 }
 
+/** Une candidature change : ses listes, et tout ce qui se lit dans les candidatures. */
+export function invalidateApplications(queryClient: QueryClient) {
+  void queryClient.invalidateQueries({ queryKey: queryKeys.applications.all });
+  void queryClient.invalidateQueries({ queryKey: queryKeys.dashboard });
+  // Une offre dit quelle candidature la suit.
+  void queryClient.invalidateQueries({ queryKey: queryKeys.jobSearch });
+  invalidateInsights(queryClient);
+}
+
 function useInvalidateApplications() {
   const queryClient = useQueryClient();
-  return () => {
-    void queryClient.invalidateQueries({ queryKey: queryKeys.applications.all });
-    void queryClient.invalidateQueries({ queryKey: queryKeys.dashboard });
-    invalidateInsights(queryClient);
-  };
+  return () => invalidateApplications(queryClient);
 }
 
 /** Ce que Hublot déduit des candidatures : compétences, priorités et bilan. */

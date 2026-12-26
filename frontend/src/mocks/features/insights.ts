@@ -16,6 +16,7 @@ import { db, defaultProfile } from '../db';
 import { reviewOf } from '../searchReview';
 import { addDays, todayIso } from '../time';
 import { authed, json } from '../toolkit';
+import { newOffersOf } from './jobSearch';
 import { skillsOf } from './skills';
 
 const MAX_PRIORITIES = 3;
@@ -35,7 +36,15 @@ function daysBetween(from: string, to: string): number {
 }
 
 function priority(kind: PriorityKind, subject: Partial<Priority> = {}): Priority {
-  return { kind, application: null, real_interview: null, skill: null, date: null, ...subject };
+  return {
+    kind,
+    application: null,
+    real_interview: null,
+    skill: null,
+    date: null,
+    new_offers: null,
+    ...subject,
+  };
 }
 
 /** Choisit et classe les actions du jour. */
@@ -124,6 +133,7 @@ function prioritiesOf(userId: string, today: string): Priority[] {
     );
   });
   const toSend = ready[(Date.parse(today) / DAY_MS) % ready.length];
+  const newOffers = newOffersOf(userId);
   const skill = skillToWorkOn(skillsOf(userId), profile.skills.length > 0, today);
 
   const nextSteps = [
@@ -131,6 +141,7 @@ function prioritiesOf(userId: string, today: string): Priority[] {
       ? [priority('profile')]
       : []),
     ...(toSend ? [priority('apply', { application: cited(toSend) })] : []),
+    ...(newOffers > 0 ? [priority('offers', { new_offers: newOffers })] : []),
     ...(skill
       ? [
           priority('skill', {

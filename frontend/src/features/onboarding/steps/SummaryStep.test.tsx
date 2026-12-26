@@ -5,6 +5,7 @@
 import { screen } from '@testing-library/react';
 import { FormProvider, useForm } from 'react-hook-form';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { api } from '../../../api/client';
 import { loginAsDemo, renderWithProviders } from '../../../test/utils';
 import type { OnboardingValues } from '../schema';
 import { SummaryStep } from './SummaryStep';
@@ -45,6 +46,24 @@ beforeEach(async () => {
 });
 
 describe('SummaryStep', () => {
+  it('invites every new account to find out about the service that finds offers', async () => {
+    const invitation = () => screen.findByRole('link', { name: /^Me renseigner sur freehire/ });
+    const { unmount } = renderWithProviders(<Summary />);
+    expect(await invitation()).toHaveAttribute('href', 'https://freehire.me');
+    expect(screen.getByText(/Hublot les cherche pour vous/)).toBeInTheDocument();
+    unmount();
+
+    // Un compte suivant n'a pas la recherche : il sait quoi faire à la place.
+    await api.post('/auth/register', {
+      email: 'sam@example.com',
+      password: 'un-mot-de-passe',
+      display_name: 'Sam',
+    });
+    renderWithProviders(<Summary />);
+    expect(await invitation()).toBeInTheDocument();
+    expect(screen.getByText(/Collez-la dans Hublot/)).toBeInTheDocument();
+  });
+
   it('leaves out what is not known', () => {
     renderWithProviders(<Summary />);
     expect(screen.getByText('Fleuriste, depuis mai 2024')).toBeInTheDocument();

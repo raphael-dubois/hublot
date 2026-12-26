@@ -15,6 +15,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const LABELS: Record<AssistantPage, string> = {
   dashboard: "Aujourd'hui",
+  offers: 'Offres',
   applications: 'Candidatures',
   application: 'cette candidature',
   comparison: 'la comparaison de ces annonces',
@@ -50,6 +51,8 @@ export function pageContextFor(pathname: string, search = ''): AssistantPageCont
   switch (section) {
     case undefined:
       return context('dashboard');
+    case 'offers':
+      return context('offers');
     case 'applications':
       if (id === 'compare') return comparisonContext(search);
       return id ? context('application', id) : context('applications');
@@ -74,6 +77,8 @@ export function suggestionsFor(kind: AssistantPage): string[] {
   switch (kind) {
     case 'dashboard':
       return ["Par quoi commencer aujourd'hui ?", 'Quelles relances faire cette semaine ?'];
+    case 'offers':
+      return ["Quelles offres lire d'abord ?", 'Quel autre intitulé chercher ?'];
     case 'applications':
       return ['Quelles candidatures relancer ?', 'Où en est ma recherche ?'];
     case 'application':
