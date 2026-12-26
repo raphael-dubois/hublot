@@ -69,6 +69,7 @@ Le backend est un **workspace Cargo** avec deux « crates » (paquets Rust) :
 | `migrations/0010_offer_comparisons.sql` | Table `offer_comparisons` : l'avis de Hublot, une ligne par paire de candidatures. |
 | `migrations/0011_application_messages.sql` | Table `application_messages` : les messages prêts à envoyer. |
 | `migrations/0012_targeted_practice.sql` | Compétences visées par une simulation (`mock_interviews.focus_skills`), vides pour celles d'avant. |
+| `migrations/0013_job_search.sql` | Tables `job_searches` (une recherche par compte) et `job_offers` (les offres trouvées). |
 
 Les migrations sont **embarquées dans le binaire** et appliquées **automatiquement au démarrage** : rien à lancer
 à la main.
@@ -115,6 +116,7 @@ Les migrations sont **embarquées dans le binaire** et appliquées **automatique
 | `ai.rs` | Réglages IA renvoyés au frontend (fournisseur, fin de la clé, mode démo). |
 | `interview.rs` | Entretiens réels, simulations, tours, évaluation, progression. |
 | `dashboard.rs` | Forme de la réponse du tableau de bord. |
+| `job_search.rs` | Recherche d'offres : ce que la personne cherche, les offres gardées, et les compétences qu'elles citent ([guide des offres](JOB_SEARCH_EXPLAINED.md)). |
 | `priority.rs` | Priorités du jour : les règles qui choisissent et classent trois actions au plus ([guide des conseils](ADVICE_EXPLAINED.md)). |
 | `mod.rs` | `Page<T>` (`{ items, total }`) et la pagination (50 par défaut, 200 au plus). |
 
@@ -133,7 +135,8 @@ qui peuvent agrandir un compte passent en plus par `storage.rs`, qui les annule 
 | `saved_filters.rs` | Filtres enregistrés : 20 par compte, un seul par nom. |
 | `offer_comparisons.rs` | Avis sur deux candidatures. Savoir s'il est périmé se calcule à la lecture. |
 | `application_messages.rs` | Messages prêts à envoyer d'une candidature, versions précédentes comprises. |
-| `priorities.rs` | Ce qu'il faut lire pour choisir les priorités du jour : entretiens en attente, relances, candidatures à envoyer. |
+| `job_search.rs` | La recherche de la personne et ses offres, remplacées à chaque recherche sauf celles qu'elle a écartées. |
+| `priorities.rs` | Ce qu'il faut lire pour choisir les priorités du jour : entretiens en attente, relances, candidatures à envoyer, nouvelles offres. |
 | `ai_settings.rs` | Réglages IA et clé Gemini chiffrée. |
 | `real_interviews.rs`, `mock_interviews.rs` | Entretiens réels et simulations (avec leurs tours). |
 | `storage.rs` | La place occupée par un compte : 10 Mo de texte au plus. Au-delà, créer ou allonger répond `409 CONFLICT` ; lire, raccourcir, supprimer et exporter reste possible. |
@@ -158,6 +161,9 @@ qui peuvent agrandir un compte passent en plus par `storage.rs`, qui les annule 
 | `tasks.rs` | Les actions IA complètes : analyser une offre, extraire des histoires STAR. |
 | `certifications.rs` | Conseils de certifications, choisies dans le catalogue. |
 | `http.rs` | Client HTTPS partagé (rustls). |
+
+**`job_search/`** : les offres d'emploi, demandées à un service extérieur derrière le trait `OfferSource`
+([guide des offres](JOB_SEARCH_EXPLAINED.md)).
 
 **`registry/`** : le catalogue des certifications, que le serveur tient à jour lui-même
 ([guide des conseils](ADVICE_EXPLAINED.md), section 12).
@@ -206,7 +212,7 @@ qui peuvent agrandir un compte passent en plus par `storage.rs`, qui les annule 
 | `session.rs` | Le cookie `hublot_session` (`HttpOnly`, `SameSite=Lax`, `Path=/`, `Secure` en production, 30 jours). |
 | `linkedin.rs` | Client OpenID Connect de LinkedIn (URL d'autorisation, échange du code, `id_token`, `userinfo`). |
 | `routes/mod.rs` | **La table de routage** : chaque URL du contrat et son handler ; limites de taille (1 Mo, 12 Mo pour l'audio, 6 Mo pour un CV), CORS, traces. |
-| `routes/*.rs` | Un fichier par groupe de routes : `system`, `auth`, `profile`, `profile_import`, `account`, `linkedin`, `ai_settings`, `applications`, `notes`, `stories`, `real_interviews`, `mock_interviews`, `dashboard`, `stats`, `skills`, `certifications`, `saved_filters`, `offer_reading`, `offer_comparison`, `application_messages`. |
+| `routes/*.rs` | Un fichier par groupe de routes : `system`, `auth`, `profile`, `profile_import`, `account`, `linkedin`, `ai_settings`, `applications`, `notes`, `stories`, `real_interviews`, `mock_interviews`, `dashboard`, `stats`, `skills`, `certifications`, `saved_filters`, `offer_reading`, `offer_comparison`, `application_messages`, `job_search`. |
 
 ### `crates/hublot-api/tests/` — les tests d'intégration
 

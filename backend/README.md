@@ -58,6 +58,8 @@ Toutes sont documentées dans [`.env.example`](.env.example). Une variable vide 
 | `AI_DEMO_MODE` | `true` en développement, `false` en production | réponses IA simulées pour qui n'a pas de clé ; `true` est refusé en production |
 | `GEMINI_TEXT_MODEL` | Flash-Lite d'abord (voir `config.rs`) | modèles multimodaux (texte + audio), séparés par des virgules, dans l'ordre d'essai |
 | `GEMINI_TTS_MODEL` | Flash-Lite TTS d'abord (voir `config.rs`) | modèles de synthèse vocale, même principe |
+| `JOB_SEARCH_ACCESS` | `owner` | qui peut chercher des offres d'emploi : le premier compte, des adresses e-mail, `everyone` ou `off` ([guide](../docs/JOB_SEARCH_EXPLAINED.md)) |
+| `JOB_SEARCH_DEMO` | `true` en développement, `false` en production | offres inventées, sans contacter le service ; `true` est refusé en production |
 | `LINKEDIN_CLIENT_ID` / `_SECRET` / `_REDIRECT_URI` | vides | vide = LinkedIn désactivé ([guide](../docs/LINKEDIN_SETUP.md)) |
 
 ## Mode démo IA
@@ -199,6 +201,8 @@ backend/
 | `saved_filters` | filtres de candidatures enregistrés sous un nom, unique par compte | `user_id` → `users` (cascade) |
 | `offer_comparisons` | avis de Hublot sur deux candidatures, une ligne par paire (critères en JSONB) | `user_id` → `users`, `first_id` et `second_id` → `applications` (cascade) |
 | `application_messages` | lettres, relances et remerciements, une ligne par version | `user_id` → `users` (cascade), `application_id` → `applications` (cascade) |
+| `job_searches` | critères et date de la dernière recherche d'offres (1-1) | `user_id` → `users` (cascade) |
+| `job_offers` | offres trouvées, remplacées à chaque recherche ; les écartées restent deux mois, sans leur texte | `user_id` → `users` (cascade) |
 | `notes` | journal de bord (`is_private` : jamais envoyée à l'IA, tags `text[]`) | `user_id` → `users` (cascade), `application_id` → `applications` (mis à NULL) |
 | `ai_settings` | fournisseur IA, clé personnelle chiffrée (nonce + texte chiffré), 4 derniers caractères | `user_id` → `users` (cascade) |
 | `career_stories` | mémoire de carrière au format STAR | `user_id` → `users` (cascade), `source_note_id` → `notes` (mis à NULL) |
@@ -227,6 +231,7 @@ Les énumérations du contrat sont stockées en `text` avec une contrainte `CHEC
 | `tests/application_messages.rs` | écrire, corriger, supprimer ; ce que l'IA lit (rien de privé, le dernier entretien, la version précédente) ; réponse à trous redemandée une fois ; compte plein, export, suppression avec la candidature ou le compte, isolation, `409` sans clé |
 | `tests/offer_reading.rs` | annonce collée lue sans rien enregistrer, texte refusé avant tout appel à l'IA, `409` sans clé ; candidatures semblables (forme exacte du contrat, isolation, cinq au plus) |
 | `tests/offer_comparison.rs` | un avis par paire, dans les deux sens ; aucune préférence entre deux annonces jumelles ; périmé après une modification, même pendant l'appel ; ce que l'IA lit ; `422`, `404` et `409` sans rien enregistrer ; compte plein, export, suppression, isolation |
+| `tests/job_search.rs` | recherche gardée et rejouée sans redemander, nouvelles offres jusqu'à la visite, panne sans perte, offre écartée qui ne revient pas, candidature créée une seule fois ; accès selon `JOB_SEARCH_ACCESS`, export, suppression, isolation |
 | `tests/notes.rs` | CRUD, valeurs par défaut, filtres, tri, lien interdit vers la candidature d'un autre utilisateur |
 | `tests/certifications.rs` | recherche, conseils tirés du seul catalogue, choix définitifs, isolation, export et suppression, compte plein, `409` sans clé, mise à jour du registre tout ou rien |
 | `tests/storage_limit.rs` | compte plein : `409` à la création et à l'ajout de texte, même avec des requêtes simultanées ; raccourcir, supprimer et exporter reste possible ; aucun appel à l'IA |
