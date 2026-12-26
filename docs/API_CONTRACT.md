@@ -120,6 +120,8 @@ Ce nom est celui du champ **de premier niveau** du corps. Une erreur dans un él
 | `message_kind` | `cover_letter`, `follow_up`, `thank_you` |
 | `priority_kind` | `follow_up`, `interview_prep`, `thank_you`, `skill`, `apply`, `offers`, `profile` |
 | `job_search_access` | `open`, `reserved`, `off` |
+| `job_site` | `linkedin`, `hellowork`, `welcome_to_the_jungle`, `cadremploi`, `jobteaser`, `free_work`, `public_service`, `eures`, `la_bonne_alternance`, `company_site`, `other` |
+| `notification_kind` | `new_offers` |
 
 ---
 
@@ -383,17 +385,50 @@ Une certification vient du catalogue de Hublot, jamais de l'IA : le Répertoire 
 
 Un objet non concerné vaut `null`. Quand chaque action apparaît, et ce qui la fait disparaître : `docs/ADVICE_EXPLAINED.md`, section 14.
 
+### Town (commune)
+```json
+{
+  "code": "38185",
+  "name": "Grenoble",
+  "postal_codes": ["38000", "38100"],
+  "department": "Isère",
+  "department_code": "38"
+}
+```
+`code` : code INSEE. Une commune a parfois plusieurs codes postaux, et un code postal plusieurs communes. Paris, Lyon et Marseille existent aussi par arrondissement.
+
+### JobCriteria (ce que la personne cherche)
+```json
+{
+  "query": "Cybersécurité",
+  "place": "Grenoble",
+  "town_code": "38185",
+  "radius_km": 50,
+  "contract_type": "apprenticeship",
+  "posted_within_days": 30,
+  "sites": ["linkedin", "hellowork"]
+}
+```
+- `query` (obligatoire) : un métier (« Développeur backend ») ou un domaine (« IT », « cybersécurité »), 120 caractères au plus.
+- `place` : le lieu tel qu'il s'affiche, 80 caractères au plus ; `null`, toute la France. Avec `town_code`, le nom de la commune. Sans lui, un texte libre : une région, plusieurs villes (« Rennes ou Brest »), « télétravail ».
+- `town_code` : commune autour de laquelle chercher. Si `place` est exactement le nom ou le code postal d'une commune, le serveur la trouve lui-même ; entre deux homonymes, la plus peuplée.
+- `radius_km` : `0` (la commune seulement), `10`, `20`, `30` (par défaut), `50` ou `100` ; `null` sans commune.
+- `posted_within_days` : `1`, `7` ou `30` (par défaut).
+- `sites` : `job_site` choisis ; liste vide, tous les sites.
+
 ### JobOffer (offre d'emploi trouvée)
 ```json
 {
   "id": "uuid",
   "title": "Développeur backend (H/F)",
   "company": "Acme",
-  "location": "Lyon et 2 autres villes",
+  "location": "Voiron",
+  "distance_km": 22,
   "contract_type": "cdi",
   "remote_policy": "hybrid",
   "salary": "42 000 à 50 000 € par an",
   "site": "LinkedIn",
+  "site_key": "linkedin",
   "url": "https://...",
   "posted_on": "2026-12-22",
   "exact": true,
@@ -403,21 +438,40 @@ Un objet non concerné vaut `null`. Quand chaque action apparaît, et ce qui la 
   "application_id": null
 }
 ```
-`location`, `contract_type`, `remote_policy`, `salary` et `posted_on` valent `null` quand l'annonce ne le dit pas ; `contract_type` vaut `other` pour l'intérim. `site` : où l'annonce a été vue, prêt à afficher. `exact` vaut `false` pour une offre proche, dont l'intitulé ne contient pas tous les mots cherchés. `is_new` : arrivée depuis la dernière visite de la page. `skills` : compétences du profil citées par l'annonce. `application_id` : candidature qui la suit déjà.
+`location`, `contract_type`, `remote_policy`, `salary` et `posted_on` valent `null` quand l'annonce ne le dit pas ; `contract_type` vaut `other` pour l'intérim. `distance_km` : distance entre la commune cherchée et celle du poste, `null` sans commune ou si l'annonce ne dit pas où il est. `site` : où l'annonce a été vue, prêt à afficher ; `site_key` : le même site, parmi les `job_site`. `exact` vaut `false` pour une offre proche, dont l'intitulé ne contient pas tous les mots cherchés. `is_new` : arrivée depuis la dernière visite. `skills` : compétences du profil citées par l'annonce. `application_id` : candidature qui la suit déjà.
 
-### JobSearch (recherche d'offres)
+### JobSearch (recherche enregistrée)
 ```json
 {
-  "access": "open",
-  "criteria": { "query": "Développeur backend", "place": "Lyon", "contract_type": null, "posted_within_days": 30 },
+  "id": "uuid",
+  "name": "Cybersécurité",
+  "criteria": { "JobCriteria": "..." },
+  "domain": "cybersécurité",
+  "alerts": true,
+  "new_offers": 3,
   "searched_at": "...",
   "refresh_due": false,
   "truncated": false,
-  "items": [ "JobOffer" ],
-  "total": 42
+  "created_at": "..."
 }
 ```
-`access` vaut `reserved` si la recherche n'est pas ouverte à ce compte, `off` si le serveur ne la propose à personne. Dans ces deux cas, et avant une première recherche, `criteria` et `searched_at` valent `null` et la liste est vide. `refresh_due` vaut `true` quand la dernière recherche a plus de 12 heures, `truncated` quand il existe d'autres offres, plus anciennes, que Hublot ne garde pas.
+`domain` : domaine reconnu dans `query`, prêt à placer dans une phrase ; toutes ses offres répondent alors à la recherche, quel que soit leur intitulé. `null` pour un métier. `new_offers` : offres exactes arrivées depuis la dernière visite, sans celles que la personne a écartées. `refresh_due` vaut `true` quand la dernière recherche a plus de 12 heures, `truncated` quand il existe d'autres offres, plus anciennes, que Hublot ne garde pas.
+
+`JobSearchDetail` = `JobSearch & { "offers": JobOffer[] }` : les exactes d'abord, puis les plus récentes.
+
+### Notification
+```json
+{
+  "id": "uuid",
+  "kind": "new_offers",
+  "title": "3 nouvelles offres pour « Cybersécurité »",
+  "body": "Administrateur réseau chez Acme, à 12 km, et 2 autres.",
+  "link": "/app/offers?search=uuid",
+  "created_at": "...",
+  "read_at": null
+}
+```
+Écrite par le serveur, prête à afficher partout : dans Hublot, sur un téléphone ou dans une future application. `link` : page à ouvrir dans Hublot, toujours un chemin qui commence par `/app/`. Une notification disparaît après 60 jours.
 
 ### SearchReview (bilan de la recherche)
 ```json
@@ -791,7 +845,7 @@ L'audio des réponses **n'est jamais stocké** : seules les transcriptions le so
 
 L'export contient aussi `assistant_conversations` : les conversations avec Hublot (`AssistantConversation` avec leurs `messages: AssistantMessage[]`), de la plus ancienne à la plus récente. La suppression du compte efface ces conversations et leurs messages.
 
-Il contient enfin `tracked_skills` (compétences dont la personne a choisi le statut, avec leur plan), `certifications` (`UserCertification[]`), `saved_filters`, `application_messages`, `offer_comparisons` et `job_search` (critères et offres gardées, avec leur texte ; `null` si rien n'a été cherché).
+Il contient enfin `tracked_skills` (compétences dont la personne a choisi le statut, avec leur plan), `certifications` (`UserCertification[]`), `saved_filters`, `application_messages`, `offer_comparisons`, `job_searches` (`JobSearchDetail[]`, avec le texte de chaque offre) et `notifications`.
 
 ### 4.12 Assistant (Hublot, dans la colonne de droite)
 | Méthode | Route | Corps / paramètres | Réponse |
@@ -839,21 +893,36 @@ Une compétence qui passe à `acquired` est ajoutée au profil, si elle n'y est 
 `outdated` vaut `true` si rien n'a encore été recommandé, si les compétences à développer ou le poste visé ont changé depuis, ou après 30 jours. L'IA reçoit une présélection du catalogue et ne peut répondre que par des identifiants de cette liste.
 
 ### 4.15 Recherche d'offres
-| Méthode | Route | Corps | Réponse |
+| Méthode | Route | Corps / paramètres | Réponse |
 |---|---|---|---|
-| GET | `/api/job-search` | – | `200 JobSearch` : les offres gardées, exactes d'abord, puis les plus récentes. Ne contacte jamais le service d'offres |
-| PUT | `/api/job-search` | `{ "query", "place"?, "contract_type"?, "posted_within_days"? }` | `200 JobSearch`, après une recherche avec ces critères. Rien n'y est marqué nouveau |
-| POST | `/api/job-search/refresh` | – | `200 JobSearch`, après une recherche avec les mêmes critères : ce qui vient d'arriver a `is_new: true`. `404` si rien n'a encore été cherché |
-| POST | `/api/job-search/seen` | – | `204` : la page a été ouverte, plus rien n'est nouveau |
+| GET | `/api/towns` | `?q=` (nom ou début de code postal) | `200 { "items": Town[] }`, 8 au plus, les plus peuplées d'abord. Liste vide sous 2 caractères. Ne contacte aucun service |
+| GET | `/api/job-searches` | – | `200 { "access": job_search_access, "la_bonne_alternance": bool, "items": JobSearch[], "total" }`, de la plus ancienne à la plus récente. Ne contacte jamais un service d'offres |
+| POST | `/api/job-searches` | `{ "query", "name"?, "alerts"?, ...JobCriteria }` | `201 JobSearchDetail`, après une première recherche. Rien n'y est marqué nouveau |
+| GET | `/api/job-searches/{id}` | – | `200 JobSearchDetail` : les offres gardées, sans contacter de service |
+| PATCH | `/api/job-searches/{id}` | `{ "name"?, "alerts"?, ...JobCriteria }`, tout est facultatif | `200 JobSearchDetail`. Des critères différents relancent la recherche ; un nom ou une alerte, non |
+| DELETE | `/api/job-searches/{id}` | – | `204`. Les offres qu'aucune autre recherche n'a trouvées partent avec elle |
+| POST | `/api/job-searches/{id}/refresh` | – | `200 JobSearchDetail`, après une recherche avec les mêmes critères : ce qui vient d'arriver a `is_new: true` |
+| POST | `/api/job-searches/{id}/seen` | – | `204` : la personne a vu ses offres, plus rien n'y est nouveau |
 | GET | `/api/job-offers/{id}` | – | `200 JobOffer & { "text": string }` : l'annonce complète |
-| PATCH | `/api/job-offers/{id}` | `{ "hidden": bool }` | `200 JobOffer`. Une offre écartée quitte la liste et ne revient pas à la recherche suivante, même par un autre site |
+| PATCH | `/api/job-offers/{id}` | `{ "hidden": bool }` | `200 JobOffer`. Une offre écartée quitte toutes les recherches et ne revient pas, même par un autre site |
 | POST | `/api/job-offers/{id}/application` | – | `201 Application` au statut `wishlist`, remplie avec l'offre et son texte. `200` avec la candidature existante si l'offre est déjà suivie |
 
-- `query` (obligatoire) : 120 caractères au plus. `place` : une ville, plusieurs (« Rennes ou Brest »), une région ou « télétravail », 80 caractères au plus ; vide, toute la France. `posted_within_days` : `1`, `7` ou `30` (par défaut).
-- `PUT` et `refresh` renvoient `403 JOB_SEARCH_RESERVED` si la recherche est fermée à ce compte, et `503 JOB_SEARCH_UNAVAILABLE` si le service ne répond pas : la dernière recherche et ses offres restent alors telles quelles. La même recherche relancée dans la minute renvoie le résultat gardé.
-- Seuls ces critères partent vers le service d'offres. Hublot garde 100 offres au plus par compte, hors de la place accordée au compte.
-- `JOB_SEARCH_ACCESS` (serveur) dit qui peut chercher : `owner` par défaut (le premier compte créé), `everyone`, `off`, ou des adresses e-mail. Les conditions du service d'offres réservent l'usage gratuit à sa propre recherche : voir `docs/JOB_SEARCH_EXPLAINED.md`.
-- Avec `JOB_SEARCH_DEMO=true` (le défaut en développement, refusé en production), les offres sont inventées et le service n'est jamais contacté.
+- `name` : 60 caractères au plus ; sans nom, celui de `query`. `alerts` : `true` par défaut. Dix recherches au plus par compte (`422` sur `name` au-delà).
+- `place`, `town_code` et `radius_km` vont ensemble : en envoyer un remplace les trois.
+- `POST`, `PATCH` et `refresh` renvoient `403 JOB_SEARCH_RESERVED` si la recherche est fermée à ce compte, et `503 JOB_SEARCH_UNAVAILABLE` si aucun service ne répond : rien n'est alors enregistré ni modifié. La même recherche relancée dans la minute renvoie le résultat gardé.
+- Une offre trouvée par deux recherches n'est gardée qu'une fois : vue, écartée ou suivie dans l'une, elle l'est dans l'autre. Hublot garde 100 offres au plus par recherche, hors de la place accordée au compte.
+- **Alertes** : le serveur relance deux fois par jour, entre 7 h et 21 h (heure de Paris), chaque recherche dont `alerts` vaut `true`, même quand Hublot est fermé. Les offres exactes qui arrivent donnent une seule notification par recherche. Après 30 jours sans visite, les alertes attendent le retour de la personne.
+- Seuls les critères partent vers les services d'offres. Avec `contract_type: "apprenticeship"` et si le serveur en a la clé (`la_bonne_alternance: true`), Hublot interroge aussi La bonne alternance, le service public de l'alternance.
+- `JOB_SEARCH_ACCESS` (serveur) dit qui peut chercher : `owner` par défaut (le premier compte créé), `everyone`, `off`, ou des adresses e-mail. Les conditions de freehire réservent l'usage gratuit à sa propre recherche : voir `docs/JOB_SEARCH_EXPLAINED.md`.
+- Avec `JOB_SEARCH_DEMO=true` (le défaut en développement, refusé en production), les offres sont inventées et aucun service n'est contacté.
+
+### 4.16 Notifications
+| Méthode | Route | Corps | Réponse |
+|---|---|---|---|
+| GET | `/api/notifications` | – | `200 { "items": Notification[], "unread": <int> }` : les 30 dernières, la plus récente d'abord |
+| POST | `/api/notifications/read` | `{ "ids"?: uuid[] }` | `204`. Sans `ids`, toutes sont lues |
+
+Ouvrir une recherche (`seen`) lit aussi ses notifications.
 
 ---
 
@@ -868,5 +937,6 @@ Une compétence qui passe à `acquired` est ajoutée au profil, si elle n'y est 
 | **P4 Compte et LinkedIn** | Connexion LinkedIn (désactivée si non configurée), mot de passe, export et suppression du compte, finitions | Bouton LinkedIn, paramètres du compte, RGPD, tests de bout en bout, captures d'écran, README final |
 | **P5 Intégration et déploiement** | Lecture complète d'un audio trop lourd avant le `413`, message d'année explicite, images Docker de production | Contrôle de taille audio, erreurs du profil visibles, messages LinkedIn, types nullables, mocks réalignés, suite de bout en bout contre le vrai backend ; DevOps : stack derrière Cloudflare Tunnel, GHCR, déploiement par runner |
 | **P9 Conseils** | Compétences, certifications, filtres, comparaison, messages, import du CV, export Excel, priorités et bilan | Les mêmes, avec des textes courts et une infobulle « ? » pour les explications |
+| **P11 Offres** | Communes et rayon, domaines, La bonne alternance, recherches enregistrées, alertes et notifications | Lieu complété en tapant, filtre par site, recherches et alertes |
 
 À la fin de **P1**, tout ce que le barème du TP exige est fonctionnel : CRUD, persistance, branches et PR.
