@@ -8,7 +8,7 @@
 
 /*
  * De nuit, l'accueil descend sur l'Écume, comme l'application : la bande de la
- * salle d'entretien, plus claire, s'en détache et reste un lieu à part.
+ * salle d'entretien, plus profonde, s'en détache et reste un lieu à part.
  */
 :global(:root[data-theme='dark']) .page {
   background: var(--foam);

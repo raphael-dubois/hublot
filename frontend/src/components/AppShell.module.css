@@ -107,6 +107,7 @@
   }
 
   .topbar .brand {
+    display: grid;
     margin-right: auto;
   }
 
@@ -116,6 +117,7 @@
     width: 2.75rem;
     height: 2.75rem;
     border-radius: 50%;
+    text-decoration: none;
   }
 
   .shell[data-assistant='launcher'] .you {

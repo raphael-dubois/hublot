@@ -6,6 +6,8 @@
   display: block;
   overflow: visible;
   flex: none;
+  /* La bulle repliée est un peu plus petite que son signe : rien ne le rogne. */
+  max-width: none;
   --mark-light: var(--brand-sun);
 }
 

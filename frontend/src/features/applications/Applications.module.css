@@ -139,10 +139,12 @@
 .moveSelect {
   width: 100%;
   min-height: 2rem;
-  padding: 0 var(--space-2);
+  padding: 0 1.625rem 0 var(--space-3);
   border: 1px solid var(--line);
   border-radius: var(--radius-pill);
-  background: var(--foam);
+  appearance: none;
+  background: var(--sky) var(--chevron) right 0.5rem center / 0.875rem no-repeat;
+  text-overflow: ellipsis;
   font-size: 0.8125rem;
   cursor: pointer;
 }

@@ -8,9 +8,9 @@ describe('the section being read', () => {
     expect(currentSection(at(400, 1200, 2000), 900, false)).toBe('s0');
   });
 
-  it('is the last one whose title went past the upper third', () => {
+  it('is the last one whose title went past the top fifth', () => {
     expect(currentSection(at(-800, 120, 900), 900, false)).toBe('s1');
-    expect(currentSection(at(-800, 320, 900), 900, false)).toBe('s0');
+    expect(currentSection(at(-800, 220, 900), 900, false)).toBe('s0');
   });
 
   it('is the last one at the end of the page', () => {

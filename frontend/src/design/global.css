@@ -63,6 +63,38 @@ select {
   color: inherit;
 }
 
+/*
+ * Cases à cocher de Hublot : celles du navigateur deviennent grises et ternes en
+ * thème sombre. `:where` : un composant qui dessine les siennes garde la main.
+ */
+:where(input[type='checkbox']) {
+  flex: none;
+  appearance: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0;
+  border: 1.5px solid var(--control);
+  border-radius: 5px;
+  background: var(--paper);
+  cursor: pointer;
+}
+
+:where(input[type='checkbox']:checked) {
+  border-color: var(--sea);
+  background: var(--sea) var(--check) center / 85% no-repeat;
+}
+
+:where(input[type='checkbox']:disabled) {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+@media (forced-colors: active) {
+  :where(input[type='checkbox']) {
+    appearance: auto;
+  }
+}
+
 button {
   cursor: pointer;
 }
