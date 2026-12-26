@@ -1,0 +1,377 @@
+/*
+ * La recherche sur le Ciel ; en dessous, la réponse. Un seul trait appuyé sur la
+ * page : l'horizon, entre les offres exactes et les offres proches. Une seule
+ * lumière : le surligneur, sur les compétences de la personne.
+ */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.quiet {
+  color: var(--ink-muted);
+}
+
+.sentence {
+  font-family: var(--font-voice);
+  font-size: var(--step-3);
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+/* Chercher ----------------------------------------------------------------- */
+
+.search {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  border-radius: var(--radius-surface);
+  background: var(--sky);
+}
+
+.form {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-4);
+}
+
+/* À la hauteur des champs, sous une ligne de libellé. */
+.submit {
+  margin-top: calc(0.9375rem * 1.55 + var(--space-2));
+}
+
+@container (max-width: 52rem) {
+  .form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .submit {
+    grid-column: 1 / -1;
+    justify-self: start;
+    margin-top: 0;
+  }
+}
+
+@container (max-width: 26rem) {
+  .query,
+  .place {
+    grid-column: 1 / -1;
+  }
+
+  .submit {
+    justify-self: stretch;
+  }
+}
+
+/* La recherche en une ligne, au téléphone. */
+.summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  font-weight: 700;
+}
+
+/* Répondre ------------------------------------------------------------------ */
+
+.answer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-5);
+  /* La phrase et sa ligne gardent leur place pendant une recherche. */
+  min-height: 3.5rem;
+}
+
+.linkButton {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--sea);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.linkButton:hover {
+  color: var(--sea-deep);
+}
+
+.results {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-6);
+  transition: opacity var(--dur-quick) var(--ease-tide);
+}
+
+/* Les offres d'avant restent lisibles, en retrait, pendant qu'il cherche. */
+.results[data-searching] {
+  opacity: 0.6;
+}
+
+@media (min-width: 75rem) {
+  .results {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    align-items: start;
+  }
+}
+
+.column,
+.lists {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  min-width: 0;
+}
+
+/* L'horizon : ce que la personne cherche au-dessus, ce qui s'en approche dessous. */
+.below {
+  padding-top: var(--space-5);
+  border-top: 2px solid var(--ink);
+}
+
+.groupHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.groupTitle {
+  font-size: var(--step-1);
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list + button {
+  margin-top: var(--space-4);
+}
+
+.row {
+  position: relative;
+  padding: var(--space-4) var(--space-3);
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.row:last-child {
+  border-bottom: 0;
+}
+
+.row:hover {
+  background: var(--sky);
+}
+
+.row[data-open] {
+  border-radius: var(--radius-surface);
+  border-color: transparent;
+  background: var(--sky);
+}
+
+.rowTitle {
+  font-size: var(--step-0);
+  line-height: 1.4;
+}
+
+/* L'intitulé ouvre l'offre, et toute la ligne avec lui. */
+.rowButton {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-weight: 700;
+  text-align: left;
+}
+
+.rowButton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-surface);
+}
+
+.row:hover .rowButton {
+  color: var(--sea-deep);
+}
+
+.rowButton:focus-visible {
+  outline: none;
+}
+
+.rowButton:focus-visible::after {
+  outline: var(--focus-ring);
+  outline-offset: calc(-1 * var(--space-1));
+}
+
+.rowDetail,
+.rowFoot {
+  color: var(--ink-muted);
+  font-size: var(--step--1);
+}
+
+.rowFoot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-3);
+}
+
+.new,
+.tracked {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-weight: 700;
+}
+
+.new {
+  color: var(--sea);
+}
+
+.tracked {
+  color: var(--starboard);
+}
+
+.hidden {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--line);
+  color: var(--ink-muted);
+}
+
+.elsewhere {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  max-width: var(--measure);
+}
+
+/* Lire ---------------------------------------------------------------------- */
+
+/*
+ * La colonne suit la liste et défile seule. Elle s'arrête au-dessus de l'orbe de
+ * Hublot, posée en bas de l'écran.
+ */
+.pane,
+.reading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.pane {
+  position: sticky;
+  top: var(--space-5);
+  max-height: calc(100dvh - var(--assistant-orb) - 4 * var(--space-5));
+  padding: var(--space-6);
+  overflow-y: auto;
+  border-radius: var(--radius-surface);
+  background: var(--paper);
+  overflow-wrap: anywhere;
+}
+
+.paneTitle {
+  font-size: var(--step-2);
+  line-height: 1.3;
+  outline: none;
+}
+
+/* Pour le clavier : visible seulement quand le focus y passe. */
+.back:not(:focus-visible) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  clip-path: inset(50%);
+}
+
+.facts {
+  display: flex;
+  flex-direction: column;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+
+/*
+ * Le surligneur : un trait de feutre, un peu plus bas que le haut des lettres. Le
+ * Ciré transparent garde sa lumière sur le papier comme de nuit.
+ */
+.mark {
+  --felt: color-mix(in srgb, var(--cire) 32%, transparent);
+
+  padding: 0 0.15em;
+  border-radius: 2px;
+  background: linear-gradient(transparent 12%, var(--felt) 12% 92%, transparent 92%);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.advert {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-width: 70ch;
+}
+
+.advert h3 {
+  margin-top: var(--space-3);
+  font-size: var(--step-0);
+}
+
+.advert ul {
+  margin: 0;
+  padding-left: var(--space-5);
+}
+
+.advert li + li {
+  margin-top: var(--space-1);
+}
+
+/* Inviter ------------------------------------------------------------------- */
+
+.invitation {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+  padding: var(--space-6);
+  border-radius: var(--radius-surface);
+  background: var(--sky);
+}
+
+.invitation > p {
+  max-width: var(--measure);
+}
+
+.external {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-weight: 700;
+}

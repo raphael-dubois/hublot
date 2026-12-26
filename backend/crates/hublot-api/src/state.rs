@@ -13,11 +13,14 @@ use hublot_core::ai::gemini::{GeminiModels, GeminiProvider};
 use hublot_core::ai::http::build_client;
 use hublot_core::ai::service::{AiService, KeyedProviderFactory};
 use hublot_core::crypto::SecretBox;
+use hublot_core::job_search::OfferSource;
+use hublot_core::job_search::demo::DemoOffers;
+use hublot_core::job_search::freehire::Freehire;
 use sha2::{Digest, Sha512};
 use sqlx::PgPool;
 
 use crate::config::Config;
-use crate::gate::{CV_PLACES, EXPORT_PLACES, Gate, MAX_WAIT, PASSWORD_PLACES};
+use crate::gate::{CV_PLACES, EXPORT_PLACES, Gate, JOB_SEARCH_PLACES, MAX_WAIT, PASSWORD_PLACES};
 use crate::linkedin::{LinkedInClient, OidcClient};
 
 /// État de l'application injecté dans les handlers via `State<AppState>`.
@@ -30,6 +33,8 @@ pub struct AppState {
     pub http: reqwest::Client,
     /// Client LinkedIn ; `None` quand LinkedIn n'est pas configuré.
     pub linkedin: Option<Arc<dyn OidcClient>>,
+    /// Service qui connaît les offres d'emploi.
+    pub job_offers: Arc<dyn OfferSource>,
     /// Clé de signature du cookie temporaire `state`/`nonce` de LinkedIn.
     pub cookie_key: Key,
     /// Calculs Argon2 en cours (inscription, connexion, changement de mot de passe).
@@ -38,6 +43,8 @@ pub struct AppState {
     pub export_gate: Gate,
     /// CV en cours de lecture par Gemini.
     pub cv_gate: Gate,
+    /// Recherches d'offres en cours.
+    pub job_search_gate: Gate,
 }
 
 impl AppState {
@@ -71,6 +78,11 @@ impl AppState {
         let linkedin = config.linkedin.clone().map(|linkedin| {
             Arc::new(LinkedInClient::new(http.clone(), linkedin)) as Arc<dyn OidcClient>
         });
+        let job_offers: Arc<dyn OfferSource> = if config.job_search_demo {
+            Arc::new(DemoOffers)
+        } else {
+            Arc::new(Freehire::new())
+        };
         let cookie_key = derive_cookie_key(&config.encryption_key);
         Self {
             pool,
@@ -78,16 +90,24 @@ impl AppState {
             ai: Arc::new(ai),
             http,
             linkedin,
+            job_offers,
             cookie_key,
             password_gate: Gate::new(PASSWORD_PLACES, MAX_WAIT),
             export_gate: Gate::new(EXPORT_PLACES, MAX_WAIT),
             cv_gate: Gate::new(CV_PLACES, MAX_WAIT),
+            job_search_gate: Gate::new(JOB_SEARCH_PLACES, MAX_WAIT),
         }
     }
 
     /// Remplace le client LinkedIn (tests : faux fournisseur OpenID Connect).
     pub fn with_linkedin_client(mut self, client: Arc<dyn OidcClient>) -> Self {
         self.linkedin = Some(client);
+        self
+    }
+
+    /// Remplace le service d'offres (tests : réponses choisies, panne simulée).
+    pub fn with_offer_source(mut self, source: Arc<dyn OfferSource>) -> Self {
+        self.job_offers = source;
         self
     }
 }

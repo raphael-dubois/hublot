@@ -9,6 +9,7 @@ use std::net::{IpAddr, Ipv4Addr};
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as BASE64;
+use hublot_core::domain::validate::is_valid_email;
 
 /// Modèles texte multimodaux (acceptent l'audio), dans l'ordre d'essai :
 /// les Flash-Lite d'abord, rapides et au quota gratuit le plus large, puis le
@@ -41,6 +42,22 @@ pub struct LinkedInConfig {
     pub redirect_uri: String,
 }
 
+/// Comptes qui peuvent chercher des offres d'emploi (`JOB_SEARCH_ACCESS`).
+///
+/// Le service d'offres n'est gratuit que pour sa propre recherche : par défaut,
+/// seule la personne qui a installé Hublot s'en sert.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum JobSearchAudience {
+    /// Le premier compte créé sur ce serveur.
+    Owner,
+    /// Les comptes qui ont une de ces adresses e-mail, en minuscules.
+    Emails(Vec<String>),
+    /// Tous les comptes : un forfait ou un accord écrit du service est nécessaire.
+    Everyone,
+    /// Personne : le serveur ne contacte jamais le service.
+    Nobody,
+}
+
 /// Configuration complète de l'API.
 #[derive(Clone)]
 pub struct Config {
@@ -62,6 +79,10 @@ pub struct Config {
     /// Modèles de synthèse vocale, dans l'ordre d'essai (jamais vide).
     pub gemini_tts_model: Vec<String>,
     pub linkedin: Option<LinkedInConfig>,
+    pub job_search_audience: JobSearchAudience,
+    /// Offres d'emploi inventées (`JOB_SEARCH_DEMO`). Développement et tests
+    /// uniquement : ils ne contactent jamais le vrai service.
+    pub job_search_demo: bool,
 }
 
 /// Variable absente ou invalide : l'API refuse de démarrer.
@@ -137,6 +158,18 @@ impl Config {
             });
         }
 
+        let job_search_demo = parse_or(
+            "JOB_SEARCH_DEMO",
+            get("JOB_SEARCH_DEMO"),
+            app_env == AppEnv::Development,
+        )?;
+        if job_search_demo && app_env == AppEnv::Production {
+            return Err(ConfigError::Invalid {
+                name: "JOB_SEARCH_DEMO",
+                reason: "simulated job offers are not allowed in production".to_owned(),
+            });
+        }
+
         let linkedin = match get("LINKEDIN_CLIENT_ID") {
             None => None,
             Some(client_id) => Some(LinkedInConfig {
@@ -161,6 +194,8 @@ impl Config {
             gemini_text_model: model_list(get("GEMINI_TEXT_MODEL"), DEFAULT_GEMINI_TEXT_MODEL),
             gemini_tts_model: model_list(get("GEMINI_TTS_MODEL"), DEFAULT_GEMINI_TTS_MODEL),
             linkedin,
+            job_search_audience: job_search_audience(get("JOB_SEARCH_ACCESS"))?,
+            job_search_demo,
         })
     }
 
@@ -173,6 +208,32 @@ impl Config {
     pub fn ai_mock_mode(&self) -> bool {
         self.ai_demo_mode
     }
+}
+
+/// Lit `JOB_SEARCH_ACCESS` : `owner`, `everyone`, `off`, ou des adresses e-mail
+/// séparées par des virgules.
+fn job_search_audience(value: Option<String>) -> Result<JobSearchAudience, ConfigError> {
+    let value = value.unwrap_or_default().to_lowercase();
+    Ok(match value.as_str() {
+        "" | "owner" => JobSearchAudience::Owner,
+        "everyone" => JobSearchAudience::Everyone,
+        "off" => JobSearchAudience::Nobody,
+        list => {
+            let emails: Vec<String> = list
+                .split(',')
+                .map(str::trim)
+                .filter(|email| !email.is_empty())
+                .map(str::to_owned)
+                .collect();
+            if emails.is_empty() || !emails.iter().all(|email| is_valid_email(email)) {
+                return Err(ConfigError::Invalid {
+                    name: "JOB_SEARCH_ACCESS",
+                    reason: "expected owner, everyone, off or e-mail addresses".to_owned(),
+                });
+            }
+            JobSearchAudience::Emails(emails)
+        }
+    })
 }
 
 /// Lit une liste de modèles séparés par des virgules (« a, b ,c »), sans
@@ -215,6 +276,7 @@ impl fmt::Debug for Config {
             .field("gemini_text_model", &self.gemini_text_model)
             .field("gemini_tts_model", &self.gemini_tts_model)
             .field("linkedin_enabled", &self.linkedin.is_some())
+            .field("job_search_demo", &self.job_search_demo)
             .finish_non_exhaustive()
     }
 }
@@ -355,6 +417,66 @@ mod tests {
                 ..
             }
         ));
+    }
+
+    #[test]
+    fn the_job_search_is_for_the_owner_unless_told_otherwise() {
+        let audience = |value: &str| {
+            config_from(&[
+                ("DATABASE_URL", "postgres://localhost/hublot"),
+                ("JOB_SEARCH_ACCESS", value),
+            ])
+            .map(|config| config.job_search_audience)
+        };
+        assert_eq!(audience("").unwrap(), JobSearchAudience::Owner);
+        assert_eq!(audience("owner").unwrap(), JobSearchAudience::Owner);
+        assert_eq!(audience("Everyone").unwrap(), JobSearchAudience::Everyone);
+        assert_eq!(audience("off").unwrap(), JobSearchAudience::Nobody);
+        assert_eq!(
+            audience("Alex@Example.com, sam@example.com,").unwrap(),
+            JobSearchAudience::Emails(vec![
+                "alex@example.com".to_owned(),
+                "sam@example.com".to_owned()
+            ])
+        );
+        // Une faute de frappe n'ouvre ni ne ferme rien en silence.
+        for wrong in ["all", "alex", ","] {
+            assert!(
+                matches!(
+                    audience(wrong),
+                    Err(ConfigError::Invalid {
+                        name: "JOB_SEARCH_ACCESS",
+                        ..
+                    })
+                ),
+                "{wrong}"
+            );
+        }
+    }
+
+    #[test]
+    fn production_refuses_simulated_job_offers() {
+        let production = |demo: &str| {
+            config_from(&[
+                ("APP_ENV", "production"),
+                ("DATABASE_URL", "postgres://localhost/hublot"),
+                (
+                    "ENCRYPTION_KEY",
+                    "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
+                ),
+                ("JOB_SEARCH_DEMO", demo),
+            ])
+        };
+        assert!(!production("").unwrap().job_search_demo);
+        assert!(matches!(
+            production("true"),
+            Err(ConfigError::Invalid {
+                name: "JOB_SEARCH_DEMO",
+                ..
+            })
+        ));
+        let dev = config_from(&[("DATABASE_URL", "postgres://localhost/hublot")]).unwrap();
+        assert!(dev.job_search_demo);
     }
 
     #[test]

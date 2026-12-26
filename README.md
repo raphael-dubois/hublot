@@ -8,7 +8,7 @@
 
 Hublot accompagne votre vie professionnelle, quel que soit votre contrat (CDI, CDD, stage, alternance, freelance), à chaque étape :
 
-1. **Chercher** : suivez vos candidatures sur un tableau, du premier repérage à l'offre. Collez une annonce : Hublot remplit la fiche et la compare à votre profil (score de compatibilité, forces, manques, questions probables, conseils). Filtrez vos candidatures, comparez deux offres côte à côte, faites écrire une lettre, une relance ou un remerciement, et voyez lesquelles obtiennent un entretien.
+1. **Chercher** : la page *Offres* réunit les annonces de plusieurs sites, surligne vos compétences dans chacune et guette les nouvelles. Suivez vos candidatures sur un tableau, du premier repérage à la réponse. Collez une annonce trouvée ailleurs : Hublot remplit la fiche et la compare à votre profil (score de compatibilité, forces, manques, questions probables, conseils). Filtrez vos candidatures, comparez deux offres côte à côte, faites écrire une lettre, une relance ou un remerciement, et voyez lesquelles obtiennent un entretien.
 2. **Décrocher** : entraînez-vous à l'oral face à un recruteur IA (RH, technique, mixte). Il vous pose ses questions à voix haute, vous répondez au micro, puis il vous note critère par critère, avec une réponse suggérée pour chaque question. Vous pouvez viser les compétences qui vous manquent, et déclarer vos vrais entretiens pour que la simulation suivante vise le bon tour.
 3. **Progresser** : la page *Compétences* relève ce que vos annonces demandent et ce que vous avez déjà. Hublot propose un plan pour chaque compétence à développer, et des certifications réelles, tirées du répertoire officiel de France compétences. Un fichier Excel réunit le tout, à montrer à un conseiller.
 4. **Évoluer** : en poste, notez vos réussites dans le journal de bord. Hublot en tire des réalisations au format STAR (la *mémoire de carrière*), réutilisées pour l'entretien annuel ou une négociation de salaire. Une note marquée privée n'est **jamais** envoyée à l'IA.
@@ -16,6 +16,8 @@ Hublot accompagne votre vie professionnelle, quel que soit votre contrat (CDI, C
 L'expérience est personnalisée : votre CV remplit votre profil, le tableau de bord s'ouvre sur trois priorités au plus et change selon votre situation (en recherche, en études, en poste, en reconversion), le recruteur connaît votre cap et vos expériences, et votre progression est suivie d'un entretien à l'autre.
 
 L'IA travaille sans qu'on le lui demande : une annonce ajoutée est lue et comparée à votre profil aussitôt. *Paramètres → IA* permet de couper cet automatisme.
+
+La recherche d'offres passe par [freehire](https://freehire.me), gratuit pour sa propre recherche : elle est réservée à la personne qui installe Hublot, sauf réglage contraire ([explications](docs/JOB_SEARCH_EXPLAINED.md)).
 
 Hublot suit le thème clair ou sombre de votre appareil ; *Paramètres → Apparence* permet de choisir l'un ou l'autre. Le thème sombre, « Quart de nuit », est décrit dans [`frontend/DESIGN.md`](frontend/DESIGN.md).
 
@@ -28,6 +30,8 @@ Hublot suit le thème clair ou sombre de votre appareil ; *Paramètres → Appar
 | ![Compétences demandées par les annonces, la plus utile à travailler en tête](assets/screenshot-skills.png) | ![Deux annonces côte à côte, avec l'avis de Hublot](assets/screenshot-comparison.png) |
 | **Thème sombre « Quart de nuit »** | **Paramètres** |
 | ![Tableau de bord en thème sombre](assets/screenshot-dashboard-dark.png) | ![Paramètres du compte, avec la section Apparence dans la navigation](assets/screenshot-settings.png) |
+| **Offres d'emploi** | |
+| ![Offres trouvées, et une annonce où les compétences du profil sont surlignées](assets/screenshot-offers.png) | |
 
 ## Installation et lancement
 
@@ -135,6 +139,7 @@ flowchart LR
   Proxy --> API["API Rust / Axum<br/>(localhost:8080)"]
   API --> DB[("PostgreSQL<br/>volume hublot_pgdata")]
   API -. "clé Gemini de chaque utilisateur" .-> Gemini[("Google Gemini<br/>texte, voix, évaluation")]
+  API -. "poste et lieu cherchés" .-> Offres[("freehire<br/>offres d'emploi")]
   API -. "une visite par semaine" .-> Registre[("data.gouv.fr<br/>certifications officielles")]
   SPA -. "mode simulé" .-> MSW
 ```
@@ -153,6 +158,7 @@ flowchart LR
 | `profiles` | profil professionnel : situation, cap, expériences, formations, compétences |
 | `applications` | candidatures, avec l'analyse IA de l'offre |
 | `offer_comparisons`, `application_messages`, `saved_filters` | avis sur deux offres, messages prêts à envoyer, filtres enregistrés |
+| `job_searches`, `job_offers` | dernière recherche d'offres et ses résultats, cent au plus |
 | `notes` | journal de bord (`is_private` : jamais envoyée à l'IA) |
 | `career_stories` | mémoire de carrière au format STAR, liée à la note d'origine |
 | `real_interviews` | entretiens réels déclarés (tour, questions posées, ressenti, issue) |
@@ -197,6 +203,7 @@ Chaque table est rattachée à `users` (suppression en cascade), sauf le catalog
 | P7 Identité animée et assistant | Routes et garde-fous de l'assistant ([#60](https://github.com/raphael-dubois/hublot/pull/60), [#63](https://github.com/raphael-dubois/hublot/pull/63)) | Orbe, salle d'entretien, assistant et thème sombre ([#54](https://github.com/raphael-dubois/hublot/pull/54), [#57](https://github.com/raphael-dubois/hublot/pull/57), [#58](https://github.com/raphael-dubois/hublot/pull/58), [#61](https://github.com/raphael-dubois/hublot/pull/61), [#64](https://github.com/raphael-dubois/hublot/pull/64)) |
 | P8 Sécurité | Limites de débit et de place, connexion LinkedIn, dépendances ([#67](https://github.com/raphael-dubois/hublot/pull/67) à [#77](https://github.com/raphael-dubois/hublot/pull/77)) | – |
 | P9 Compétences et recherche | Jalon [Sprint P9](https://github.com/raphael-dubois/hublot/milestone/4?closed=1), une Issue et une PR par sujet vers `sprint/p9` | |
+| P10 Offres d'emploi | Recherche, tri et accès réservé ([#122](https://github.com/raphael-dubois/hublot/issues/122)) | Page *Offres*, annonce surlignée, nouvelles offres ([#122](https://github.com/raphael-dubois/hublot/issues/122)) |
 
 > **À relire et personnaliser par le binôme** : précisez ici qui a relu et fusionné chaque PR, et ajoutez les éventuels échanges ou ajustements faits à la main.
 

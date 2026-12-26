@@ -53,6 +53,8 @@ sudo docker logs --tail 100 cloudflared
 
 Une ligne `certification registry not updated` dans `hublot-api` n'appelle aucune action : le registre des certifications (data.gouv.fr) n'a pas répondu comme prévu, Hublot garde le sien et réessaie le lendemain. Si elle revient pendant des semaines, le format du registre a sans doute changé : voir [`ADVICE_EXPLAINED.md`](ADVICE_EXPLAINED.md), section 12.
 
+Une ligne `job search failed` non plus : le service d'offres d'emploi n'a pas répondu, et les dernières offres trouvées restent affichées. Si elle revient pendant des jours, voir [`JOB_SEARCH_EXPLAINED.md`](JOB_SEARCH_EXPLAINED.md), section 6.
+
 ---
 
 ## 3. Revenir à une version précédente (Rollback)

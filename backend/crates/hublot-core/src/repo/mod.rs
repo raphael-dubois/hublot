@@ -18,6 +18,7 @@ pub mod applications;
 pub mod assistant;
 pub mod catalogue;
 pub mod certifications;
+pub mod job_search;
 pub mod mock_interviews;
 pub mod notes;
 pub mod offer_comparisons;

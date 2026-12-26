@@ -162,19 +162,19 @@ Alignement à gauche partout (texte en drapeau). Seule la salle d'entretien et l
 │ Aujourd'hui   │                                                  │
 │               │  Priorités du jour (?)                           │
 │ Chercher      │   Préparez votre entretien…       ( M'entraîner )│
-│  Candidatures │  Ensuite                                         │
-│ Décrocher     │ ─────────────────── horizon ──────────────────── │
-│  Entretiens   │                                                  │
-│ Évoluer       │  Votre parcours                                  │
-│  Journal      │   Candidatures par statut   Dernier score  (◐72) │
+│  Offres       │  Ensuite                                         │
+│  Candidatures │ ─────────────────── horizon ──────────────────── │
+│ Décrocher     │                                                  │
+│  Entretiens   │  Votre parcours                                  │
+│ Évoluer       │   Candidatures par statut   Dernier score  (◐72) │
+│  Journal      │                                                  │
 │  Mémoire      │                                                  │
 │  Compétences  │                                                  │
-│               │                                                  │
 │ Paramètres    │                                                  │
 └───────────────┴──────────────────────────────────────────────────┘
 ```
 
-- La navigation est **groupée par les trois temps du produit** : Chercher (Candidatures), Décrocher (Entretiens), Évoluer (Journal de bord, Mémoire de carrière, Compétences). Les groupes portent une information réelle : ils ne servent pas de décor.
+- La navigation est **groupée par les trois temps du produit** : Chercher (Offres, Candidatures), Décrocher (Entretiens), Évoluer (Journal de bord, Mémoire de carrière, Compétences). Les groupes portent une information réelle : ils ne servent pas de décor.
 - L'élément actif est marqué par un trait Ciré à gauche, comme un feu de position.
 - Sous 1024 px, le menu devient une barre supérieure avec un panneau de navigation ; à 360 px, tout tient sur une colonne.
 - Contenu : largeur maximale de 1120 px, marges de `--space-7`, ramenées à `--space-4` sur mobile.
@@ -293,6 +293,17 @@ Le même petit hublot suit la compétence partout : dans le bilan qui la note, p
 ### Hublot au travail (`<AtWork>`)
 
 Quand Hublot travaille sans qu'on le lui demande, il le dit une fois, là où la personne regarde : le trait qui s'écrit, puis « Hublot lit cette annonce… ». Dans la coque, une ligne au bas du rail (sur téléphone, le trait seul, avec son « ? ») mène au réglage. Rien ne s'affiche quand il n'a rien à faire, et l'arrivée du résultat ne déplace jamais le focus.
+
+### Les offres d'emploi (`features/offers/`)
+
+La recherche sur le Ciel, la réponse en dessous, dans la voix de Hublot : « 12 offres répondent à votre recherche, 26 s'en approchent. » La première fois, il pose la question : « Que cherchez-vous ? »
+
+- **Le surligneur.** Les compétences de la personne sont surlignées dans l'annonce, comme sur une annonce de papier : on voit en deux secondes si elle est pour soi. C'est le seul Ciré de la page. Le feutre est du Ciré transparent, pour garder sa lumière de nuit. La légende, au-dessus du texte, dit la même chose en mots.
+- **L'horizon** sépare ce que la personne cherche, au-dessus, de ce qui s'en approche, en dessous. C'est le seul trait appuyé.
+- **La liste et la lecture côte à côte** à partir de 1200 px : l'annonce reste à l'écran et défile seule. Plus étroit, elle s'ouvre dans un panneau. Au clavier, le focus suit la lecture, et « Revenir à la liste » le ramène.
+- **Trois gestes** : « Suivre cette offre » (le seul bouton plein), « Voir l'annonce », « Écarter ». Une offre écartée laisse à sa place « Offre écartée. Annuler » : la liste ne saute pas.
+- **Au téléphone**, la recherche faite se replie en une ligne : les offres arrivent d'abord.
+- **Un compte sans accès** lit pourquoi en deux phrases, et trouve deux sorties : freehire, ou son propre Hublot. Rien n'est grisé.
 
 ### Les filtres des candidatures (`<FilterPanel>`)
 

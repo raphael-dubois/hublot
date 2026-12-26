@@ -43,6 +43,11 @@ pub enum CoreError {
     /// Le détail (anglais, technique) est journalisé mais jamais renvoyé au client.
     #[error("ai provider error: {0}")]
     AiProvider(String),
+    /// Comme [`Self::AiProvider`] : le détail reste dans les journaux.
+    #[error("job search service error: {0}")]
+    JobSearchUnavailable(String),
+    #[error("job search is not open to this account")]
+    JobSearchReserved,
     #[error("payload too large")]
     PayloadTooLarge,
     #[error("unsupported media type")]
@@ -79,6 +84,8 @@ impl CoreError {
             Self::AiNotConfigured => "AI_NOT_CONFIGURED",
             Self::AiKeyInvalid => "AI_KEY_INVALID",
             Self::AiProvider(_) => "AI_PROVIDER_ERROR",
+            Self::JobSearchUnavailable(_) => "JOB_SEARCH_UNAVAILABLE",
+            Self::JobSearchReserved => "JOB_SEARCH_RESERVED",
             Self::PayloadTooLarge => "PAYLOAD_TOO_LARGE",
             Self::UnsupportedMedia => "UNSUPPORTED_MEDIA",
             Self::RateLimited => "RATE_LIMITED",
@@ -104,6 +111,8 @@ impl CoreError {
             Self::AiNotConfigured => m::AI_NOT_CONFIGURED,
             Self::AiKeyInvalid => m::AI_KEY_INVALID,
             Self::AiProvider(_) => m::AI_PROVIDER_ERROR,
+            Self::JobSearchUnavailable(_) => m::JOB_SEARCH_UNAVAILABLE,
+            Self::JobSearchReserved => m::JOB_SEARCH_RESERVED,
             Self::PayloadTooLarge => m::PAYLOAD_TOO_LARGE,
             Self::UnsupportedMedia => m::UNSUPPORTED_MEDIA,
             Self::RateLimited => m::RATE_LIMITED,

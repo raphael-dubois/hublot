@@ -239,6 +239,7 @@ text_enum! {
     /// Page de l'application ouverte quand la personne écrit à Hublot.
     pub enum AssistantPage {
         Dashboard => "dashboard",
+        Offers => "offers",
         Applications => "applications",
         Application => "application",
         Comparison => "comparison",
@@ -305,7 +306,18 @@ text_enum! {
         ThankYou => "thank_you",
         Skill => "skill",
         Apply => "apply",
+        Offers => "offers",
         Profile => "profile",
+    }
+}
+
+text_enum! {
+    /// Recherche d'offres pour un compte. Le service utilisé n'est gratuit que
+    /// pour un usage personnel : elle est réservée à qui a installé Hublot.
+    pub enum JobSearchAccess {
+        Open => "open",
+        Reserved => "reserved",
+        Off => "off",
     }
 }
 

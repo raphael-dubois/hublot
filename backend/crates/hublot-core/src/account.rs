@@ -14,6 +14,7 @@ use crate::domain::application_message::ApplicationMessage;
 use crate::domain::assistant::AssistantConversationDetail;
 use crate::domain::certification::UserCertification;
 use crate::domain::interview::{MockInterviewDetail, RealInterview};
+use crate::domain::job_search::JobSearchExport;
 use crate::domain::note::Note;
 use crate::domain::offer_comparison::OfferComparison;
 use crate::domain::profile::Profile;
@@ -24,6 +25,7 @@ use crate::domain::story::CareerStory;
 use crate::domain::user::User;
 use crate::error::CoreResult;
 use crate::interview::engine;
+use crate::job_search;
 use crate::repo;
 
 /// Contenu du fichier `hublot-export.json`.
@@ -49,6 +51,8 @@ pub struct AccountExport {
     pub saved_filters: Vec<SavedFilter>,
     pub offer_comparisons: Vec<OfferComparison>,
     pub application_messages: Vec<ApplicationMessage>,
+    /// Recherche d'offres et offres gardées ; `null` si rien n'a été cherché.
+    pub job_search: Option<JobSearchExport>,
 }
 
 /// Réglages IA exportés : jamais la clé, même chiffrée.
@@ -87,5 +91,6 @@ pub async fn export(pool: &PgPool, user: &User) -> CoreResult<AccountExport> {
         saved_filters: repo::saved_filters::list(pool, user.id).await?,
         offer_comparisons: repo::offer_comparisons::list_all(pool, user.id).await?,
         application_messages: repo::application_messages::list_all(pool, user.id).await?,
+        job_search: job_search::export(pool, user.id).await?,
     })
 }

@@ -9,11 +9,13 @@ use crate::domain::priority::{ApplicationFacts, InterviewFacts, PrioritySources,
 use crate::error::CoreResult;
 use crate::repo;
 
-/// Données de la personne qui servent aux règles.
+/// Données de la personne qui servent aux règles. Les offres d'emploi ne comptent
+/// que si la recherche est ouverte à son compte.
 pub async fn sources(
     pool: &PgPool,
     user_id: Uuid,
     today: NaiveDate,
+    job_search_open: bool,
 ) -> CoreResult<PrioritySources> {
     let profile = repo::profiles::get(pool, user_id).await?;
     let oldest = today - Duration::days(THANKS_DAYS);
@@ -23,6 +25,11 @@ pub async fn sources(
         skills: repo::skills::overview(pool, user_id).await?.items,
         situation: profile.situation,
         has_profile_skills: !profile.skills.is_empty(),
+        new_offers: if job_search_open {
+            repo::job_search::count_new(pool, user_id).await?
+        } else {
+            0
+        },
     })
 }
 

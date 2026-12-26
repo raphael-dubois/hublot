@@ -83,7 +83,7 @@ async fn a_new_account_is_asked_for_its_skills_only_when_looking_for_a_job(pool:
         priorities(&client).await,
         [
             json!({ "kind": "profile", "application": null, "real_interview": null,
-                 "skill": null, "date": null })
+                 "skill": null, "date": null, "new_offers": null })
         ]
     );
 
@@ -142,16 +142,19 @@ async fn dated_actions_have_the_contract_shape(pool: PgPool) {
         [
             json!({
                 "kind": "interview_prep", "application": null, "skill": null, "date": day(4),
+                "new_offers": null,
                 "real_interview": { "id": next, "company": "Cap Nord", "kind": "technical",
                                     "round_number": 2 }
             }),
             json!({
                 "kind": "thank_you", "application": acme, "skill": null, "date": day(-1),
+                "new_offers": null,
                 "real_interview": { "id": past, "company": "Acme", "kind": "hr",
                                     "round_number": 1 }
             }),
             json!({
                 "kind": "follow_up", "real_interview": null, "skill": null, "date": day(-2),
+                "new_offers": null,
                 "application": { "id": boreal, "company": "Boréal", "job_title": "Dev Go" }
             }),
         ]
@@ -299,6 +302,7 @@ async fn offers_lead_to_an_application_to_send_and_a_skill(pool: PgPool) {
     assert_eq!(
         items[1],
         json!({ "kind": "skill", "application": null, "real_interview": null, "date": null,
+                "new_offers": null,
                 "skill": { "key": "kubernetes", "name": "Kubernetes", "status": "to_learn",
                            "offers": 2 } })
     );

@@ -71,6 +71,9 @@ export default defineConfig({
             FRONTEND_URL: `http://localhost:${WEB_PORT}`,
             // Réponses IA simulées tant qu'aucune clé Gemini n'est ajoutée.
             AI_DEMO_MODE: 'true',
+            // Offres d'emploi inventées, ouvertes aux comptes neufs de cette suite.
+            JOB_SEARCH_DEMO: 'true',
+            JOB_SEARCH_ACCESS: 'everyone',
             LINKEDIN_CLIENT_ID: 'integration-client-id',
             LINKEDIN_CLIENT_SECRET: 'integration-client-secret',
             LINKEDIN_REDIRECT_URI: `http://localhost:${WEB_PORT}/api/auth/linkedin/callback`,

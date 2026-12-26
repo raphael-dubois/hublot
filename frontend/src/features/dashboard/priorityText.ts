@@ -17,7 +17,14 @@ export interface PriorityText {
 }
 
 export function priorityText(priority: Priority): PriorityText | null {
-  const { kind, application, real_interview: interview, skill, date } = priority;
+  const {
+    kind,
+    application,
+    real_interview: interview,
+    skill,
+    date,
+    new_offers: offers,
+  } = priority;
   const when = date ? formatRelativeDay(date) : '';
   switch (kind) {
     case 'interview_prep':
@@ -72,6 +79,18 @@ export function priorityText(priority: Priority): PriorityText | null {
           to: skillPath(skill.key),
         }
       );
+    case 'offers':
+      return offers
+        ? {
+            sentence:
+              offers === 1
+                ? 'Une nouvelle offre vous attend.'
+                : `${offers} nouvelles offres vous attendent.`,
+            reason: 'Depuis votre dernière visite',
+            button: 'Lire les offres',
+            to: '/app/offers',
+          }
+        : null;
     case 'profile':
       return {
         sentence: 'Ajoutez vos compétences à votre profil.',

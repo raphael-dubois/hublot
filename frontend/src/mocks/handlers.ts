@@ -74,6 +74,7 @@ import { certificationHandlers } from './features/certifications';
 import { comparisonHandlers, comparisonsOf } from './features/comparison';
 import { cvImportHandlers } from './features/cvImport';
 import { insightHandlers } from './features/insights';
+import { jobSearchHandlers } from './features/jobSearch';
 import { messageHandlers } from './features/messages';
 import { offerReadingHandlers } from './features/offerReading';
 import { savedFilterHandlers } from './features/savedFilters';
@@ -449,6 +450,8 @@ function demoAssistantAnswer(page: AssistantPage, displayName: string): string {
       "Commencez par les relances dues : un message court, qui rappelle le poste et une réalisation précise, suffit souvent.\n\n- Relancez les candidatures envoyées il y a plus d'une semaine.\n- Notez la date de relance dans chaque candidature.",
     applications:
       "Commencez par les relances dues : un message court, qui rappelle le poste et une réalisation précise, suffit souvent.\n\n- Relancez les candidatures envoyées il y a plus d'une semaine.\n- Notez la date de relance dans chaque candidature.",
+    offers:
+      'Commencez par les offres qui citent le plus de vos compétences, publiées cette semaine : une réponse rapide passe souvent avant les autres.',
     application:
       "Pour cette candidature, relisez l'offre et choisissez deux réalisations de votre mémoire de carrière qui y répondent. Vous pourrez ensuite lancer une simulation d'entretien sur ce poste.",
     journal:
@@ -486,6 +489,7 @@ export const handlers = [
   ...skillHandlers,
   ...certificationHandlers,
   ...insightHandlers,
+  ...jobSearchHandlers,
 
   // --- Système -------------------------------------------------------------
   http.get('/api/health', () => json({ status: 'ok', database: 'ok' })),
@@ -1676,6 +1680,7 @@ export const handlers = [
         saved_filters: mine(s.savedFilters ?? []),
         application_messages: mine(s.messages ?? []),
         offer_comparisons: comparisonsOf(user.id),
+        job_search: s.jobSearches?.[user.id] ?? null,
       };
       return new HttpResponse(JSON.stringify(payload, null, 2), {
         status: 200,
@@ -1714,6 +1719,7 @@ export const handlers = [
       s.savedFilters = s.savedFilters?.filter((x) => x.user_id !== user.id);
       s.messages = s.messages?.filter((x) => x.user_id !== user.id);
       s.comparisons = s.comparisons?.filter((x) => x.user_id !== user.id);
+      delete s.jobSearches?.[user.id];
       for (const [token, userId] of Object.entries(s.sessions))
         if (userId === user.id) delete s.sessions[token];
       return noContent(headers);

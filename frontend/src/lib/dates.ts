@@ -69,6 +69,15 @@ export function formatRelativeDay(value: string, now: Date = new Date()): string
   return relativeFormat.format(Math.round(days / 365), 'year');
 }
 
+/** « à l'instant », « il y a 12 minutes », « il y a 3 heures », puis en jours. */
+export function formatSince(value: string, now: Date = new Date()): string {
+  const minutes = Math.floor((now.getTime() - parseDate(value).getTime()) / 60_000);
+  if (minutes < 1) return "à l'instant";
+  if (minutes < 60) return relativeFormat.format(-minutes, 'minute');
+  if (minutes < 24 * 60) return relativeFormat.format(-Math.floor(minutes / 60), 'hour');
+  return formatRelativeDay(value, now);
+}
+
 /** Date du jour au format `YYYY-MM-DD` (valeur des champs `<input type="date">`). */
 export function todayValue(now: Date = new Date()): string {
   const y = now.getFullYear();

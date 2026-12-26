@@ -67,7 +67,7 @@ services:
       # Change à chaque nouvelle version publiée sur refs/heads/production :
       # Docker Compose recrée alors db-backup et réalise une sauvegarde fraîche
       # avant d'autoriser le démarrage de la nouvelle API.
-      DEPLOYED_TAG: ${HUBLOT_TAG:-sha-b4b15a7}
+      DEPLOYED_TAG: ${HUBLOT_TAG:-sha-f2e7770}
     entrypoint:
       - /bin/bash
       - -ec
@@ -113,7 +113,7 @@ services:
     logging: *logging
 
   api:
-    image: ghcr.io/raphael-dubois/hublot-api:${HUBLOT_TAG:-sha-b4b15a7}
+    image: ghcr.io/raphael-dubois/hublot-api:${HUBLOT_TAG:-sha-f2e7770}
     pull_policy: always
     restart: unless-stopped
     environment:
@@ -127,6 +127,7 @@ services:
       SESSION_TTL_DAYS: ${SESSION_TTL_DAYS:-30}
       GEMINI_TEXT_MODEL: ${GEMINI_TEXT_MODEL:-}
       GEMINI_TTS_MODEL: ${GEMINI_TTS_MODEL:-}
+      JOB_SEARCH_ACCESS: ${JOB_SEARCH_ACCESS:-owner}
       LINKEDIN_CLIENT_ID: ${LINKEDIN_CLIENT_ID:-}
       LINKEDIN_CLIENT_SECRET: ${LINKEDIN_CLIENT_SECRET:-}
       LINKEDIN_REDIRECT_URI: ${PUBLIC_URL:-https://hublot.rdubois.eu}/api/auth/linkedin/callback
@@ -151,7 +152,7 @@ services:
     logging: *logging
 
   web:
-    image: ghcr.io/raphael-dubois/hublot-web:${HUBLOT_TAG:-sha-b4b15a7}
+    image: ghcr.io/raphael-dubois/hublot-web:${HUBLOT_TAG:-sha-f2e7770}
     pull_policy: always
     restart: unless-stopped
     depends_on:
