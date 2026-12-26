@@ -24,6 +24,14 @@
   --placeholder: #6f8794;
 
   /*
+   * L'horizon entre deux parties d'une page : un trait fin comme un cheveu, qui se
+   * perd au loin. Jamais la couleur de l'Encre, qui en ferait une barre blanche
+   * de nuit.
+   */
+  --horizon-line: color-mix(in srgb, var(--control) 50%, var(--line));
+  --horizon: linear-gradient(to right, var(--horizon-line) 45%, transparent);
+
+  /*
    * Jetons de rôle : ce qui se pose sur une couleur pleine. En clair, ils
    * reprennent la palette ; le thème sombre (plus bas) les redéfinit, parce que
    * l'Encre y devient claire et le Papier sombre.
@@ -39,6 +47,8 @@
   --scrim: rgb(16 41 58 / 0.4);
   /* Chevron des listes déroulantes, de la couleur de l'Encre. */
   --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%2310293a' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  /* Coche des cases, de la couleur du texte posé sur le Large. */
+  --check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 5 5L19 7.5'/%3E%3C/svg%3E");
 
   /* Couleurs de la marque : le logo et l'orbe ne changent jamais de couleur. */
   --brand-sky: #e4eef1;
@@ -89,10 +99,8 @@
 
   /* Profondeur : une seule ombre, réservée à ce qui flotte */
   --shadow-float: 0 18px 40px -18px rgb(16 41 58 / 0.45);
-  /* L'orbe repliée de Hublot, soulevée au survol. */
+  /* La bulle repliée de Hublot, soulevée au survol. */
   --shadow-lifted: 0 22px 44px -18px rgb(16 41 58 / 0.55);
-  /* Le liseré du feu de position (repère Ciré de la navigation). */
-  --shadow-position-light: 0 0 0 1px rgb(16 41 58 / 0.25);
 
   /* Mouvement */
   --ease-tide: cubic-bezier(0.2, 0.7, 0.2, 1);
@@ -109,54 +117,64 @@
   --content-max: 76rem;
   --assistant-column: 24rem;
   --assistant-orb: 4rem;
+  /* Téléphone et tablette : la barre du haut et la barre d'onglets. */
+  --shell-bar: 4rem;
+  --shell-tabs: 3.75rem;
 }
 
 /*
- * Thème sombre « Quart de nuit » (DESIGN.md, section 2) : la mer la nuit, vue
- * depuis la passerelle. Le fond descend sous l'Encre du logo, et l'Encre devient
- * le Papier des surfaces. Le Ciré reste la seule lumière chaude ; Bâbord et
- * Tribord s'allument comme des feux de navigation.
+ * Thème sombre « Pleine mer » (DESIGN.md, section 2) : le large par temps
+ * couvert, pas la nuit noire. Les fonds sont le bleu du logo, assez clairs pour
+ * que Spectral, une police fine, garde ses pleins et ses déliés ; ils montent
+ * de l'Écume au Papier par pas francs, comme en thème clair. L'Encre devient le
+ * texte clair. Le Ciré reste la seule lumière chaude.
  *
  * `data-theme` est posé sur <html> avant le premier rendu par
  * `public/theme-init.js`, puis tenu à jour par `src/design/theme.ts`.
  * Les jetons de la nuit, de la marque, de la typographie et de l'espace ne
- * changent pas.
+ * changent pas. Les contrastes sont vérifiés par `tokens.test.ts`.
  */
 :root[data-theme='dark'] {
-  --ink: #e8f0f2;
-  --ink-muted: #9db4c0;
-  --sea: #7cc4e0;
-  --sea-deep: #a9dcef;
-  --sky: #0b2130;
-  --sky-deep: #1b3d52;
-  --paper: #10293a;
-  --foam: #06131c;
+  --ink: #eef5f6;
+  --ink-muted: #b3c9d2;
+  --sea: #85d3ed;
+  --sea-deep: #b1e6f8;
+  --sky: #1d3b4b;
+  --sky-deep: #2e5568;
+  --paper: #234557;
+  --foam: #162f3e;
   --cire: #ffc933;
-  --cire-soft: #2b2714;
-  --cire-ink: #ffd46b;
-  --port: #ff8a7a;
-  --port-soft: #3a1c21;
-  --starboard: #5fd4a0;
-  --starboard-soft: #0f3326;
-  --line: #21425a;
-  --control: #6e90a2;
-  --placeholder: #7d97a4;
+  --cire-soft: #4b4334;
+  --cire-ink: #f8d376;
+  --port: #fc9d91;
+  --port-soft: #5e3333;
+  --starboard: #73e1ae;
+  --starboard-soft: #244d3f;
+  --line: #3b5b6b;
+  --control: #7c9eaf;
+  --placeholder: #9ab1bc;
 
-  --on-sea: #06131c;
+  --on-sea: #092230;
   --on-cire: #10293a;
-  --port-deep: #ffb0a5;
-  --on-port: #1f0b0d;
-  --solid: #1b3d52;
-  --on-solid: #e8f0f2;
-  --status-wishlist: #8fb0bd;
-  --status-rejected: #e5978d;
-  --scrim: rgb(2 10 15 / 0.6);
-  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%23e8f0f2' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --port-deep: #ffbfb6;
+  --on-port: #331415;
+  --solid: #325c73;
+  --on-solid: #f1f6f7;
+  --status-wishlist: #97afb9;
+  --status-rejected: #e59b91;
+  --scrim: rgb(6 16 24 / 0.55);
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%23eef5f6' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23092230' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 5 5L19 7.5'/%3E%3C/svg%3E");
 
-  --shadow-float: 0 18px 44px -16px rgb(0 0 0 / 0.7);
-  --shadow-lifted: 0 22px 44px -18px rgb(0 0 0 / 0.8);
-  /* De nuit, le feu de position luit un peu autour de lui. */
-  --shadow-position-light: 0 0 10px 1px rgb(255 201 51 / 0.35);
+  --shadow-float: 0 18px 44px -16px rgb(4 12 18 / 0.6);
+  --shadow-lifted: 0 22px 44px -18px rgb(4 12 18 / 0.7);
+}
+
+/* Téléphone et tablette : Hublot replié tient dans la barre du haut. */
+@media (max-width: 64rem) {
+  :root {
+    --assistant-orb: 2.75rem;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
