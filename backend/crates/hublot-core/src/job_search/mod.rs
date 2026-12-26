@@ -3,11 +3,13 @@
 //! Hublot ne dépend que du trait [`OfferSource`] : changer de service ne touche
 //! ni la base, ni les routes, ni l'écran.
 //! - [`freehire`] : le service utilisé, et la lecture de ses réponses ;
+//! - [`alternance`] : La bonne alternance, en plus pour une alternance ;
 //! - [`demo`] : des offres inventées, pour le développement et les tests.
 //!
 //! Seuls les critères de la recherche partent vers le service : jamais le nom,
 //! l'adresse e-mail ni le profil de la personne.
 
+pub mod alternance;
 mod calling;
 mod contract;
 pub mod demo;
@@ -17,6 +19,7 @@ mod place;
 mod reading;
 mod sites;
 pub mod towns;
+pub mod trades;
 mod words;
 
 use async_trait::async_trait;

@@ -104,6 +104,16 @@ impl Words {
         in_title(&self.kept.join(" "), self.contract)
     }
 
+    /// Mots cherchés, comparables à ceux d'un intitulé.
+    pub fn roots(&self) -> &BTreeSet<String> {
+        &self.roots
+    }
+
+    /// Parmi eux, ceux qui disent un métier.
+    pub fn telling(&self) -> &BTreeSet<String> {
+        &self.telling
+    }
+
     /// Demande plus large, quand la première donne peu. Avec un seul mot, il n'y a
     /// rien à élargir. Le contrat, puis le métier viennent en tête : le service
     /// peut abandonner les derniers mots, pas les premiers.

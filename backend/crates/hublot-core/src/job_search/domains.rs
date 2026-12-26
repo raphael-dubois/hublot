@@ -26,6 +26,8 @@ pub struct Domain {
     pub categories: &'static [&'static str],
     /// Mots cherchés en plus dans l'intitulé.
     pub words: &'static [&'static str],
+    /// Codes ROME, ou leur début, pour La bonne alternance.
+    pub romes: &'static [&'static str],
 }
 
 const DOMAINS: &[Domain] = &[
@@ -59,6 +61,9 @@ const DOMAINS: &[Domain] = &[
             "architecture",
         ],
         words: &["informatique", "it"],
+        romes: &[
+            "M1801", "M1802", "M1803", "M1805", "M1806", "M1810", "I1401",
+        ],
     },
     Domain {
         name: "développement informatique",
@@ -82,6 +87,7 @@ const DOMAINS: &[Domain] = &[
             "développement web",
             "développement logiciel",
         ],
+        romes: &["M1805"],
     },
     Domain {
         name: "cybersécurité",
@@ -96,6 +102,10 @@ const DOMAINS: &[Domain] = &[
         ],
         categories: &["security"],
         words: &["cybersécurité", "cyber", "sécurité informatique", "rssi"],
+        romes: &[
+            "M1812", "M1817", "M1819", "M1833", "M1846", "M1856", "M1863", "M1866", "M1882",
+            "M1883", "M1884",
+        ],
     },
     Domain {
         name: "réseaux et systèmes",
@@ -116,6 +126,9 @@ const DOMAINS: &[Domain] = &[
             "ingénieur réseau",
             "technicien réseau",
         ],
+        romes: &[
+            "M1801", "M1810", "M1829", "M1835", "M1839", "M1847", "M1854",
+        ],
     },
     Domain {
         name: "data",
@@ -129,6 +142,9 @@ const DOMAINS: &[Domain] = &[
         ],
         categories: &["data_engineering", "data_science", "data_analytics"],
         words: &["data"],
+        romes: &[
+            "M1405", "M1414", "M1419", "M1423", "M1811", "M1824", "M1851", "M1868", "M1872",
+        ],
     },
     Domain {
         name: "intelligence artificielle",
@@ -147,6 +163,7 @@ const DOMAINS: &[Domain] = &[
             "machine learning",
             "deep learning",
         ],
+        romes: &["M1405", "M1873", "M1889"],
     },
     Domain {
         name: "électronique et systèmes embarqués",
@@ -158,6 +175,9 @@ const DOMAINS: &[Domain] = &[
         ],
         categories: &["hardware", "embedded"],
         words: &["électronique", "embarqué"],
+        romes: &[
+            "H1202", "H1209", "H1504", "H2602", "H2603", "H2604", "H2605", "I1305", "M1892",
+        ],
     },
     Domain {
         name: "marketing et communication",
@@ -169,18 +189,23 @@ const DOMAINS: &[Domain] = &[
         ],
         categories: &["marketing"],
         words: &["marketing", "communication"],
+        romes: &[
+            "E1101", "E1103", "E1107", "E1401", "E1402", "M1702", "M1703", "M1705", "M1706",
+        ],
     },
     Domain {
         name: "ressources humaines",
         asked: &["rh", "ressources humaines"],
         categories: &["hr", "recruiting"],
         words: &["rh", "ressources humaines", "recrutement"],
+        romes: &["M1501", "M1502", "M1503"],
     },
     Domain {
         name: "recrutement",
         asked: &["recrutement"],
         categories: &["recruiting"],
         words: &["recrutement", "talent acquisition"],
+        romes: &["M1502"],
     },
     Domain {
         name: "comptabilité",
@@ -193,6 +218,7 @@ const DOMAINS: &[Domain] = &[
         // `finance` mêle les comptables à la banque et au patrimoine.
         categories: &[],
         words: &["comptable", "comptabilité", "compta"],
+        romes: &["M1202", "M1203", "M1206", "M1608"],
     },
     Domain {
         name: "finance et comptabilité",
@@ -204,12 +230,14 @@ const DOMAINS: &[Domain] = &[
         ],
         categories: &["finance"],
         words: &["finance", "financier", "comptable"],
+        romes: &["C12", "C13", "M12"],
     },
     Domain {
         name: "droit",
         asked: &["droit", "juridique"],
         categories: &["legal"],
         words: &["juriste", "juridique", "droit"],
+        romes: &["K1901", "K1902", "K1903", "K1904"],
     },
     Domain {
         name: "logistique et transport",
@@ -223,6 +251,7 @@ const DOMAINS: &[Domain] = &[
         ],
         categories: &["logistics"],
         words: &["logistique", "supply chain", "transport"],
+        romes: &["N1", "N41", "N42"],
     },
     Domain {
         name: "commerce et vente",
@@ -236,12 +265,16 @@ const DOMAINS: &[Domain] = &[
         ],
         categories: &["sales", "retail"],
         words: &["commerce", "vente"],
+        romes: &[
+            "D1106", "D1211", "D1212", "D1214", "D13", "D14", "D15", "M1704", "M1707",
+        ],
     },
     Domain {
         name: "santé",
         asked: &["sante", "medical", "paramedical", "soin", "soins"],
         categories: &["healthcare"],
         words: &["santé", "médical", "soignant"],
+        romes: &["J1"],
     },
     Domain {
         name: "action sociale",
@@ -259,12 +292,14 @@ const DOMAINS: &[Domain] = &[
             "action sociale",
             "assistant social",
         ],
+        romes: &["K12", "K1302"],
     },
     Domain {
         name: "éducation et petite enfance",
         asked: &["education", "petite enfance", "enseignement"],
         categories: &["education"],
         words: &["enseignant", "professeur", "petite enfance", "puériculture"],
+        romes: &["J1304", "J1507", "K1202", "K1303", "K21"],
     },
     Domain {
         name: "design",
@@ -280,6 +315,7 @@ const DOMAINS: &[Domain] = &[
         ],
         categories: &["design"],
         words: &["designer", "graphiste", "ux", "webdesigner"],
+        romes: &["E1104", "E1205", "H1204"],
     },
     Domain {
         name: "administration et secrétariat",
@@ -291,12 +327,14 @@ const DOMAINS: &[Domain] = &[
         ],
         categories: &["administration"],
         words: &["administratif", "secrétaire", "assistant direction"],
+        romes: &["M16"],
     },
     Domain {
         name: "industrie",
         asked: &["industrie", "production", "production industrielle"],
         categories: &["manufacturing", "industrial_engineering"],
         words: &["industrie", "industriel", "industrialisation"],
+        romes: &["H14", "H25", "H27", "H29", "H33", "I1102", "I1304", "I1310"],
     },
     Domain {
         name: "qualité, sécurité et environnement",
@@ -309,6 +347,7 @@ const DOMAINS: &[Domain] = &[
         ],
         categories: &["occupational_safety"],
         words: &["qhse", "hse", "qse"],
+        romes: &["F1204", "H1302", "H1303", "H1502"],
     },
     Domain {
         name: "gestion de projet",
@@ -320,6 +359,7 @@ const DOMAINS: &[Domain] = &[
         ],
         categories: &["project_management"],
         words: &["chef projet", "gestion projet"],
+        romes: &["E1107", "H1218", "M1402", "M1806", "M1853"],
     },
     Domain {
         name: "bâtiment et travaux publics",
@@ -334,6 +374,7 @@ const DOMAINS: &[Domain] = &[
         // `skilled_trades` compte autant de garages que de chantiers.
         categories: &[],
         words: &["btp", "chantier", "travaux", "bâtiment", "maçon"],
+        romes: &["F"],
     },
     Domain {
         name: "hôtellerie et restauration",
@@ -346,6 +387,7 @@ const DOMAINS: &[Domain] = &[
         ],
         categories: &[],
         words: &["cuisine", "cuisinier", "serveur", "restauration", "hôtel"],
+        romes: &["G14", "G15", "G16", "G17", "G18"],
     },
 ];
 
@@ -404,6 +446,7 @@ mod tests {
     use std::collections::HashSet;
 
     use super::*;
+    use crate::job_search::trades;
 
     #[test]
     fn a_domain_is_the_whole_search() {
@@ -463,6 +506,9 @@ mod tests {
             }
             // Le service accepte cinq possibilités, et les mots portent parfois seuls.
             assert!((1..=5).contains(&domain.words.len()), "{label}");
+            for rome in domain.romes {
+                assert!(!trades::codes_under(&[rome]).is_empty(), "{label}: {rome}");
+            }
         }
     }
 }

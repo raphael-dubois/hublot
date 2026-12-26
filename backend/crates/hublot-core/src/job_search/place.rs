@@ -384,6 +384,16 @@ impl Named {
         &self.towns
     }
 
+    /// Codes de pays où chercher, quand aucune ville n'est donnée.
+    pub fn countries(&self) -> &[&'static str] {
+        &self.countries
+    }
+
+    /// Vrai si la personne ne cherche que du télétravail.
+    pub fn is_remote(&self) -> bool {
+        self.remote
+    }
+
     /// Ville et agglomération ensemble : la première trouve les petites communes, la
     /// seconde ajoute la banlieue.
     fn parameters(&self) -> Vec<(&'static str, String)> {

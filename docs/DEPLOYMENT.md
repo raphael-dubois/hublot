@@ -188,6 +188,7 @@ sudo docker run -d \
    | `SESSION_TTL_DAYS` | `30` |
    | `BACKUP_RETENTION_DAYS` | `14` |
    | `JOB_SEARCH_ACCESS` | facultatif : qui peut chercher des offres d'emploi. `owner` par défaut, le premier compte créé ([explications](JOB_SEARCH_EXPLAINED.md)) |
+   | `LA_BONNE_ALTERNANCE_KEY` | facultatif : plus d'offres en alternance ([pas à pas](#la-bonne-alternance)) |
    | `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET` | facultatif (vide = bouton LinkedIn masqué) |
 
    > **Important :** ne définissez **pas** `HUBLOT_TAG` dans les variables Portainer. En la laissant absente, Portainer utilise automatiquement le tag immuable `${HUBLOT_TAG:-sha-xxxxxxx}` inscrit par le pipeline GitOps sur la branche `refs/heads/production`.
@@ -256,6 +257,17 @@ git show origin/production:deploy/docker-compose.yml | grep 'HUBLOT_TAG:-'
   - *Security → Security rules → Create rule → Rate limiting rules* : ajoutez une règle qui bloque pendant 10 secondes une adresse IP au-delà de 20 requêtes en 10 secondes (assez pour une classe qui se connecte depuis la même adresse), avec l'expression `http.request.uri.path in {"/api/auth/login" "/api/auth/register"}`. L'offre gratuite permet une règle. Elle arrête un afflux avant le Raspberry Pi ; nginx et l'API gardent leurs propres limites ;
   - *Security → Bot Fight Mode* : ajoutez une exception pour `/api/health` et `/version.json` si les vérifications automatiques depuis GitHub Actions reçoivent un défi Cloudflare.
 - **LinkedIn** : déclarez `https://hublot.rdubois.eu/api/auth/linkedin/callback` dans le portail développeur LinkedIn ([guide](LINKEDIN_SETUP.md)), puis ajoutez `LINKEDIN_CLIENT_ID` et `LINKEDIN_CLIENT_SECRET` dans les variables de la stack Portainer.
+
+### La bonne alternance
+
+Le service public de l'alternance réunit les offres de France Travail, de sites partenaires, d'entreprises et de CFA. Avec sa clé, Hublot l'interroge en plus de freehire, seulement pour une recherche d'alternance. Il est gratuit, pour les services gratuits pour les candidats.
+
+1. Ouvrez [votre compte](https://api.apprentissage.beta.gouv.fr/fr/compte/profil) sur l'espace développeurs de La bonne alternance. Une adresse e-mail suffit : un lien de connexion y arrive.
+2. Créez une clé de type **Production** (une clé « bac à sable » ne donne que des offres de test), puis copiez-la.
+3. Dans Portainer, **Stacks → hublot → Editor → Environment variables**, ajoutez `LA_BONNE_ALTERNANCE_KEY` avec cette clé, sans `Bearer`, puis **Update the stack**. En développement, elle va dans `backend/.env`, avec `JOB_SEARCH_DEMO=false`.
+4. Vérifiez : `sudo docker logs hublot-api-1 2>&1 | grep la_bonne_alternance` affiche `la_bonne_alternance: true`. La clé elle-même n'apparaît jamais.
+
+Une clé fausse ou expirée ne bloque rien : freehire répond seul, et les journaux disent `one of the job services failed` avec `401`. Il suffit alors d'en créer une autre.
 
 ---
 

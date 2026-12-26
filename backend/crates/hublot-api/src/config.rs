@@ -83,6 +83,9 @@ pub struct Config {
     /// Offres d'emploi inventées (`JOB_SEARCH_DEMO`). Développement et tests
     /// uniquement : ils ne contactent jamais le vrai service.
     pub job_search_demo: bool,
+    /// Clé de La bonne alternance (`LA_BONNE_ALTERNANCE_KEY`), le service public de
+    /// l'alternance. Facultative : sans elle, freehire cherche seul.
+    pub la_bonne_alternance_key: Option<String>,
 }
 
 /// Variable absente ou invalide : l'API refuse de démarrer.
@@ -170,6 +173,16 @@ impl Config {
             });
         }
 
+        let la_bonne_alternance_key = get("LA_BONNE_ALTERNANCE_KEY");
+        if let Some(key) = &la_bonne_alternance_key
+            && !key.bytes().all(|c| c.is_ascii_graphic())
+        {
+            return Err(ConfigError::Invalid {
+                name: "LA_BONNE_ALTERNANCE_KEY",
+                reason: "expected the key alone, without `Bearer` nor space".to_owned(),
+            });
+        }
+
         let linkedin = match get("LINKEDIN_CLIENT_ID") {
             None => None,
             Some(client_id) => Some(LinkedInConfig {
@@ -196,6 +209,7 @@ impl Config {
             linkedin,
             job_search_audience: job_search_audience(get("JOB_SEARCH_ACCESS"))?,
             job_search_demo,
+            la_bonne_alternance_key,
         })
     }
 
@@ -207,6 +221,11 @@ impl Config {
     /// Mode démo IA : réponses simulées pour qui n'a pas de clé personnelle.
     pub fn ai_mock_mode(&self) -> bool {
         self.ai_demo_mode
+    }
+
+    /// Vrai si La bonne alternance est interrogée, en plus, pour une alternance.
+    pub fn la_bonne_alternance(&self) -> bool {
+        self.la_bonne_alternance_key.is_some()
     }
 }
 
@@ -261,8 +280,8 @@ fn model_list(value: Option<String>, default: &str) -> Vec<String> {
     }
 }
 
-/// N'affiche jamais les secrets (clé de chiffrement, secret LinkedIn,
-/// mot de passe contenu dans `DATABASE_URL`).
+/// N'affiche jamais les secrets (clé de chiffrement, secret LinkedIn, clé de La bonne
+/// alternance, mot de passe contenu dans `DATABASE_URL`).
 impl fmt::Debug for Config {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Config")
@@ -277,6 +296,7 @@ impl fmt::Debug for Config {
             .field("gemini_tts_model", &self.gemini_tts_model)
             .field("linkedin_enabled", &self.linkedin.is_some())
             .field("job_search_demo", &self.job_search_demo)
+            .field("la_bonne_alternance", &self.la_bonne_alternance())
             .finish_non_exhaustive()
     }
 }
@@ -485,10 +505,26 @@ mod tests {
             ("DATABASE_URL", "postgres://user:secret@localhost/hublot"),
             ("LINKEDIN_CLIENT_ID", "client"),
             ("LINKEDIN_CLIENT_SECRET", "LinkedInSecretValue"),
+            ("LA_BONNE_ALTERNANCE_KEY", "ApprenticeshipSecretValue"),
         ])
         .unwrap();
         let printed = format!("{config:?}");
-        assert!(!printed.contains("LinkedInSecretValue"));
+        assert!(!printed.contains("SecretValue"));
         assert!(!printed.contains("secret@"));
+        assert!(printed.contains("la_bonne_alternance: true"));
+    }
+
+    #[test]
+    fn the_apprenticeship_key_is_optional() {
+        let read = |key: &str| {
+            config_from(&[
+                ("DATABASE_URL", "postgres://localhost/hublot"),
+                ("LA_BONNE_ALTERNANCE_KEY", key),
+            ])
+        };
+        assert!(!read("").unwrap().la_bonne_alternance());
+        assert!(read(" a-key ").unwrap().la_bonne_alternance());
+        let err = read("Bearer a-key").unwrap_err();
+        assert!(!err.to_string().contains("a-key"), "{err}");
     }
 }

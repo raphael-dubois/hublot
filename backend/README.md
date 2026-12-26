@@ -60,6 +60,7 @@ Toutes sont documentées dans [`.env.example`](.env.example). Une variable vide 
 | `GEMINI_TTS_MODEL` | Flash-Lite TTS d'abord (voir `config.rs`) | modèles de synthèse vocale, même principe |
 | `JOB_SEARCH_ACCESS` | `owner` | qui peut chercher des offres d'emploi : le premier compte, des adresses e-mail, `everyone` ou `off` ([guide](../docs/JOB_SEARCH_EXPLAINED.md)) |
 | `JOB_SEARCH_DEMO` | `true` en développement, `false` en production | offres inventées, sans contacter le service ; `true` est refusé en production |
+| `LA_BONNE_ALTERNANCE_KEY` | vide | clé de La bonne alternance, interrogée en plus pour une alternance ([pas à pas](../docs/DEPLOYMENT.md#la-bonne-alternance)) |
 | `LINKEDIN_CLIENT_ID` / `_SECRET` / `_REDIRECT_URI` | vides | vide = LinkedIn désactivé ([guide](../docs/LINKEDIN_SETUP.md)) |
 
 ## Mode démo IA
