@@ -7,7 +7,7 @@ use chrono::{DateTime, Duration, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::domain::enums::{ContractType, JobSearchAccess, RemotePolicy};
+use crate::domain::enums::{ContractType, JobSearchAccess, JobSite, RemotePolicy};
 use crate::domain::serde_ext::{utc_seconds, utc_seconds_opt};
 use crate::domain::skill::unaccented;
 use crate::domain::validate::{optional_text, required_text};
@@ -20,6 +20,11 @@ pub const MAX_OFFERS: usize = 100;
 pub const OFFER_TEXT_MAX: usize = 20_000;
 /// Ancienneté des offres, en jours : les choix proposés à l'écran.
 pub const POSTED_WITHIN_DAYS: [i32; 3] = [1, 7, 30];
+/// Distances autour d'une commune, en kilomètres : les choix proposés à l'écran.
+/// Zéro : la commune seulement.
+pub const RADII_KM: [i32; 6] = [0, 10, 20, 30, 50, 100];
+/// Distance prise quand la personne ne choisit qu'une commune.
+const DEFAULT_RADIUS_KM: i32 = 30;
 const QUERY_MAX: usize = 120;
 const PLACE_MAX: usize = 80;
 /// Après une demi-journée, Hublot cherche de nouveau quand la personne revient.
@@ -30,10 +35,17 @@ const FRESH_HOURS: i64 = 12;
 pub struct JobCriteria {
     /// Métier ou mots de l'intitulé.
     pub query: String,
-    /// Ville, région ou « télétravail » ; `None` : toute la France.
+    /// Lieu tel qu'il s'affiche ; `None` : toute la France. Sans `town_code`, un
+    /// texte libre : une région, plusieurs villes, « télétravail ».
     pub place: Option<String>,
+    /// Code INSEE de la commune autour de laquelle chercher.
+    pub town_code: Option<String>,
+    /// Distance autour d'elle ; `None` sans commune.
+    pub radius_km: Option<i32>,
     pub contract_type: Option<ContractType>,
     pub posted_within_days: i32,
+    /// Sites choisis ; aucun : tous les sites.
+    pub sites: Vec<JobSite>,
 }
 
 /// Dernière recherche de la personne.
@@ -53,9 +65,15 @@ pub struct JobCriteriaInput {
     #[serde(default)]
     pub place: Option<String>,
     #[serde(default)]
+    pub town_code: Option<String>,
+    #[serde(default)]
+    pub radius_km: Option<i32>,
+    #[serde(default)]
     pub contract_type: Option<ContractType>,
     #[serde(default)]
     pub posted_within_days: Option<i32>,
+    #[serde(default)]
+    pub sites: Vec<JobSite>,
 }
 
 impl JobCriteriaInput {
@@ -75,14 +93,50 @@ impl JobCriteriaInput {
             "posted_within_days",
             msg::INVALID_VALUE,
         );
+        let place = optional_text(&mut v, "place", self.place, PLACE_MAX);
+        // Une commune a toujours un nom : sans lieu, il n'y a plus de commune.
+        let town_code = self.town_code.filter(|_| place.is_some());
+        v.check(
+            town_code.as_deref().is_none_or(is_town_code),
+            "town_code",
+            msg::INVALID_VALUE,
+        );
+        let radius = self.radius_km.unwrap_or(DEFAULT_RADIUS_KM);
+        v.check(RADII_KM.contains(&radius), "radius_km", msg::INVALID_VALUE);
         let criteria = JobCriteria {
             query,
-            place: optional_text(&mut v, "place", self.place, PLACE_MAX),
+            place,
+            radius_km: town_code.is_some().then_some(radius),
+            town_code,
             contract_type: self.contract_type,
             posted_within_days: days,
+            sites: chosen_sites(&self.sites),
         };
         v.finish()?;
         Ok(criteria)
+    }
+}
+
+/// Vrai pour un code INSEE : « 38185 », « 2A004 ».
+fn is_town_code(code: &str) -> bool {
+    code.len() == 5
+        && code
+            .bytes()
+            .all(|c| c.is_ascii_digit() || matches!(c, b'A' | b'B'))
+}
+
+/// Sites choisis, sans doublon et toujours dans le même ordre : deux choix égaux
+/// donnent la même recherche. Tous cochés, c'est ne pas choisir.
+fn chosen_sites(sites: &[JobSite]) -> Vec<JobSite> {
+    let chosen: Vec<JobSite> = JobSite::ALL
+        .iter()
+        .copied()
+        .filter(|site| sites.contains(site))
+        .collect();
+    if chosen.len() == JobSite::ALL.len() {
+        Vec::new()
+    } else {
+        chosen
     }
 }
 
@@ -93,11 +147,15 @@ pub struct JobOffer {
     pub title: String,
     pub company: String,
     pub location: Option<String>,
+    /// Distance de la commune cherchée, quand l'annonce dit où est le poste.
+    pub distance_km: Option<i32>,
     pub contract_type: Option<ContractType>,
     pub remote_policy: Option<RemotePolicy>,
     pub salary: Option<String>,
     /// Site où l'offre a été vue, tel qu'on l'écrit : « LinkedIn ».
     pub site: String,
+    /// Le même site, parmi ceux que la personne peut choisir.
+    pub site_key: JobSite,
     pub url: String,
     pub posted_on: Option<NaiveDate>,
     /// Faux pour une offre proche, dont l'intitulé ne dit pas tous les mots.
@@ -130,6 +188,9 @@ pub struct JobOfferPatch {
 pub struct JobSearch {
     pub access: JobSearchAccess,
     pub criteria: Option<JobCriteria>,
+    /// Domaine reconnu dans les mots cherchés (« IT » : l'informatique). Toutes ses
+    /// offres répondent alors à la recherche, quel que soit leur intitulé.
+    pub domain: Option<String>,
     #[serde(serialize_with = "utc_seconds_opt")]
     pub searched_at: Option<DateTime<Utc>>,
     /// Vrai quand il est temps de chercher de nouveau.
@@ -144,6 +205,7 @@ impl JobSearch {
     pub fn new(last: LastSearch, items: Vec<JobOffer>) -> Self {
         Self {
             access: JobSearchAccess::Open,
+            domain: None,
             criteria: Some(last.criteria),
             searched_at: Some(last.searched_at),
             refresh_due: is_stale(last.searched_at, Utc::now()),
@@ -163,6 +225,7 @@ impl JobSearch {
         Self {
             access,
             criteria: None,
+            domain: None,
             searched_at: None,
             refresh_due: false,
             truncated: false,
@@ -239,6 +302,14 @@ mod tests {
         assert_eq!(criteria.posted_within_days, 30);
 
         for (body, field) in [
+            (
+                serde_json::json!({ "query": "dev", "place": "Lyon", "town_code": "Lyon!" }),
+                "town_code",
+            ),
+            (
+                serde_json::json!({ "query": "dev", "radius_km": 15 }),
+                "radius_km",
+            ),
             (serde_json::json!({}), "query"),
             (serde_json::json!({ "query": "???" }), "query"),
             (serde_json::json!({ "query": "a".repeat(121) }), "query"),
@@ -254,6 +325,50 @@ mod tests {
             let err = input(body).validate().unwrap_err();
             assert!(err.details().unwrap().contains_key(field), "{field}");
         }
+    }
+
+    #[test]
+    fn a_distance_needs_a_town() {
+        let read = |body| {
+            let criteria = input(body).validate().unwrap();
+            (criteria.town_code, criteria.radius_km)
+        };
+        let lyon = Some("69123".to_owned());
+        assert_eq!(
+            read(serde_json::json!({ "query": "dev", "place": "Lyon", "town_code": "69123" })),
+            (lyon.clone(), Some(30))
+        );
+        assert_eq!(
+            read(
+                serde_json::json!({ "query": "dev", "place": "Lyon", "town_code": "69123",
+                                    "radius_km": 0 })
+            ),
+            (lyon, Some(0))
+        );
+        // « Bretagne », ou un champ vidé : ni commune, ni distance.
+        assert_eq!(
+            read(serde_json::json!({ "query": "dev", "place": "Bretagne", "radius_km": 50 })),
+            (None, None)
+        );
+        assert_eq!(
+            read(serde_json::json!({ "query": "dev", "place": "", "town_code": "69123" })),
+            (None, None)
+        );
+    }
+
+    #[test]
+    fn the_same_sites_make_the_same_search() {
+        let read = |sites: Vec<&str>| {
+            let body = serde_json::json!({ "query": "dev", "sites": sites });
+            input(body).validate().unwrap().sites
+        };
+        assert_eq!(
+            read(vec!["hellowork", "linkedin", "hellowork"]),
+            [JobSite::Linkedin, JobSite::HelloWork]
+        );
+        // Tout cocher, c'est ne pas choisir.
+        let all = JobSite::ALL.iter().map(|site| site.as_str()).collect();
+        assert!(read(all).is_empty());
     }
 
     #[test]

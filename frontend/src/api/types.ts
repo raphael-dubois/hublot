@@ -543,12 +543,34 @@ export interface Priority {
 // ---------------------------------------------------------------------------
 
 /** Corps de `PUT /api/job-search`. */
+export type JobSite =
+  | 'linkedin'
+  | 'hellowork'
+  | 'welcome_to_the_jungle'
+  | 'cadremploi'
+  | 'jobteaser'
+  | 'free_work'
+  | 'public_service'
+  | 'eures'
+  | 'la_bonne_alternance'
+  | 'company_site'
+  | 'other';
+
 export interface JobCriteria {
   query: string;
-  /** Ville, région ou « télétravail » ; `null` : toute la France. */
+  /**
+   * Lieu tel qu'il s'affiche ; `null` : toute la France. Sans `town_code`, un
+   * texte libre : une région, plusieurs villes, « télétravail ».
+   */
   place: string | null;
+  /** Code INSEE de la commune autour de laquelle chercher. */
+  town_code: string | null;
+  /** Distance autour d'elle ; `null` sans commune. */
+  radius_km: number | null;
   contract_type: ContractType | null;
   posted_within_days: number;
+  /** Aucun : tous les sites. */
+  sites: JobSite[];
 }
 
 export interface JobOffer {
@@ -556,11 +578,15 @@ export interface JobOffer {
   title: string;
   company: string;
   location: string | null;
+  /** Distance de la commune cherchée, quand l'annonce dit où est le poste. */
+  distance_km: number | null;
   contract_type: ContractType | null;
   remote_policy: RemotePolicy | null;
   salary: string | null;
   /** Site où l'annonce a été vue, prêt à afficher. */
   site: string;
+  /** Le même site, parmi ceux que l'on peut choisir. */
+  site_key: JobSite;
   url: string;
   /** Date seule, format `YYYY-MM-DD`. */
   posted_on: string | null;
@@ -581,6 +607,11 @@ export interface JobOfferDetail extends JobOffer {
 export interface JobSearch {
   access: JobSearchAccess;
   criteria: JobCriteria | null;
+  /**
+   * Domaine reconnu dans les mots cherchés (« IT » : l'informatique). Toutes ses
+   * offres répondent alors à la recherche, quel que soit leur intitulé.
+   */
+  domain: string | null;
   searched_at: string | null;
   /** Il est temps de chercher de nouveau. */
   refresh_due: boolean;

@@ -4,11 +4,11 @@
 use async_trait::async_trait;
 use chrono::{Duration, Utc};
 
-use crate::domain::enums::{ApplicationSource, ContractType, RemotePolicy};
+use crate::domain::enums::{ApplicationSource, ContractType, JobSite, RemotePolicy};
 use crate::domain::job_search::JobCriteria;
 use crate::domain::skill::skill_key;
 use crate::job_search::place::Place;
-use crate::job_search::{Found, FoundOffer, OfferSource, SourceError, arrange, reading};
+use crate::job_search::{Found, FoundOffer, OfferSource, SourceError, arrange, reading, sites};
 
 /// Service de démonstration.
 pub struct DemoOffers;
@@ -19,12 +19,15 @@ struct Model {
     /// Suite de l'intitulé : « Comptable » donne « Comptable confirmé (H/F) ».
     title: &'static str,
     site: &'static str,
+    site_key: JobSite,
     source: ApplicationSource,
     contract: ContractType,
     remote: Option<RemotePolicy>,
     salary: Option<&'static str>,
     tools: &'static str,
     days: i64,
+    /// Distance de la commune cherchée, en kilomètres.
+    distance: i32,
     exact: bool,
 }
 
@@ -33,72 +36,84 @@ const MODELS: &[Model] = &[
         company: "Atelier Nova",
         title: "(H/F)",
         site: "LinkedIn",
+        site_key: JobSite::Linkedin,
         source: ApplicationSource::Linkedin,
         contract: ContractType::Cdi,
         remote: Some(RemotePolicy::Hybrid),
         salary: Some("42 000 à 50 000 € par an"),
         tools: "Rust, PostgreSQL et Docker",
         days: 0,
+        distance: 0,
         exact: true,
     },
     Model {
         company: "Banque Horizon",
         title: "confirmé (H/F)",
         site: "HelloWork",
+        site_key: JobSite::HelloWork,
         source: ApplicationSource::Other,
         contract: ContractType::Cdi,
         remote: None,
         salary: Some("38 000 à 44 000 € par an"),
         tools: "Java, SQL et la gestion de projet",
         days: 1,
+        distance: 8,
         exact: true,
     },
     Model {
         company: "Maison Colibri",
         title: "- Alternance",
         site: "Welcome to the Jungle",
+        site_key: JobSite::WelcomeToTheJungle,
         source: ApplicationSource::WelcomeToTheJungle,
         contract: ContractType::Apprenticeship,
         remote: Some(RemotePolicy::Onsite),
         salary: None,
         tools: "Python, Excel et Git",
         days: 3,
+        distance: 14,
         exact: true,
     },
     Model {
         company: "Studio Marée",
         title: "senior (H/F)",
         site: "Site de l'employeur",
+        site_key: JobSite::Employer,
         source: ApplicationSource::CompanySite,
         contract: ContractType::Cdi,
         remote: Some(RemotePolicy::Remote),
         salary: Some("55 000 à 65 000 € par an"),
         tools: "TypeScript, React et Kubernetes",
         days: 6,
+        distance: 27,
         exact: true,
     },
     Model {
         company: "Coopérative du Vallon",
         title: "en CDD (H/F)",
         site: "Cadremploi",
+        site_key: JobSite::Cadremploi,
         source: ApplicationSource::Other,
         contract: ContractType::Cdd,
         remote: None,
         salary: None,
         tools: "Excel et la relation client",
         days: 12,
+        distance: 22,
         exact: true,
     },
     Model {
         company: "Groupe Septentrion",
         title: "polyvalent (H/F)",
         site: "LinkedIn",
+        site_key: JobSite::Linkedin,
         source: ApplicationSource::Linkedin,
         contract: ContractType::Cdi,
         remote: Some(RemotePolicy::Hybrid),
         salary: None,
         tools: "Agile, Jira et Git",
         days: 2,
+        distance: 5,
         exact: false,
     },
 ];
@@ -121,6 +136,8 @@ impl OfferSource for DemoOffers {
             .enumerate()
             .filter(|(_, model)| model.days <= i64::from(criteria.posted_within_days))
             .filter(|(_, model)| criteria.contract_type.is_none_or(|c| c == model.contract))
+            .filter(|(_, model)| criteria.radius_km.is_none_or(|km| model.distance <= km))
+            .filter(|(_, model)| sites::wanted(&criteria.sites, model.site_key))
             .filter(|(_, model)| model.exact || !one_word)
             .map(|(i, model)| {
                 let job = if model.exact {
@@ -135,10 +152,12 @@ impl OfferSource for DemoOffers {
                     title,
                     company: model.company.to_owned(),
                     location: Some(town.clone()),
+                    distance_km: criteria.radius_km.map(|_| model.distance),
                     contract_type: Some(model.contract),
                     remote_policy: model.remote,
                     salary: model.salary.map(str::to_owned),
                     site: model.site.to_owned(),
+                    site_key: model.site_key,
                     source: model.source,
                     url: format!("https://example.com/offres/{i}"),
                     posted_on: Some(today - Duration::days(model.days)),
@@ -177,8 +196,11 @@ mod tests {
         JobCriteria {
             query: query.to_owned(),
             place: Some("69003 Lyon".to_owned()),
+            town_code: None,
+            radius_km: None,
             contract_type: None,
             posted_within_days: 30,
+            sites: Vec::new(),
         }
     }
 
@@ -202,5 +224,19 @@ mod tests {
             ..criteria("comptable")
         };
         assert_eq!(search(apprentices).await.len(), 1);
+
+        let near = JobCriteria {
+            town_code: Some("69123".to_owned()),
+            radius_km: Some(10),
+            ..criteria("développeur backend")
+        };
+        let near = search(near).await;
+        assert_eq!(near.len(), 3);
+        assert!(near.iter().all(|offer| offer.distance_km <= Some(10)));
+        let linkedin = JobCriteria {
+            sites: vec![JobSite::Linkedin],
+            ..criteria("développeur backend")
+        };
+        assert_eq!(search(linkedin).await.len(), 2);
     }
 }

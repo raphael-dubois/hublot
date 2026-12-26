@@ -13,6 +13,7 @@ pub mod demo;
 pub mod freehire;
 mod place;
 mod reading;
+mod sites;
 mod words;
 
 use async_trait::async_trait;
@@ -21,7 +22,9 @@ use sqlx::PgPool;
 use uuid::Uuid;
 
 use crate::domain::application::ApplicationFields;
-use crate::domain::enums::{ApplicationSource, ApplicationStatus, ContractType, RemotePolicy};
+use crate::domain::enums::{
+    ApplicationSource, ApplicationStatus, ContractType, JobSite, RemotePolicy,
+};
 use crate::domain::job_search::{
     JobCriteria, JobOffer, JobOfferDetail, JobSearch, JobSearchExport, MAX_OFFERS, cited_skills,
 };
@@ -59,11 +62,15 @@ pub struct FoundOffer {
     pub title: String,
     pub company: String,
     pub location: Option<String>,
+    /// Distance de la commune cherchée, en kilomètres.
+    pub distance_km: Option<i32>,
     pub contract_type: Option<ContractType>,
     pub remote_policy: Option<RemotePolicy>,
     pub salary: Option<String>,
     /// Site où l'offre a été vue, tel qu'on l'écrit.
     pub site: String,
+    /// Le même site, parmi ceux que la personne peut choisir.
+    pub site_key: JobSite,
     /// Le même site, pour la candidature.
     pub source: ApplicationSource,
     pub url: String,
@@ -94,7 +101,7 @@ impl FoundOffer {
     fn site_rank(&self) -> u8 {
         match self.source {
             ApplicationSource::CompanySite => 0,
-            _ if reading::copies_other_sites(&self.site) => 2,
+            _ if sites::copies_other_sites(&self.site) => 2,
             _ => 1,
         }
     }
@@ -268,10 +275,12 @@ impl Reader {
             title: found.title.clone(),
             company: found.company.clone(),
             location: found.location.clone(),
+            distance_km: found.distance_km,
             contract_type: found.contract_type,
             remote_policy: found.remote_policy,
             salary: found.salary.clone(),
             site: found.site.clone(),
+            site_key: found.site_key,
             url: found.url.clone(),
             posted_on: found.posted_on,
             exact: found.exact,
@@ -293,10 +302,12 @@ mod tests {
             title: "Développeur backend (H/F)".to_owned(),
             company: "Acme".to_owned(),
             location: Some("Lyon".to_owned()),
+            distance_km: None,
             contract_type: None,
             remote_policy: None,
             salary: None,
             site: site.to_owned(),
+            site_key: JobSite::Other,
             source,
             url: format!("https://example.com/{id}"),
             text: format!("Texte de {id}"),

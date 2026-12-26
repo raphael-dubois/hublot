@@ -13,7 +13,7 @@ use chrono::NaiveDate;
 use common::{Client, TestApp, TestResponse, test_config};
 use hublot_api::AppState;
 use hublot_core::domain::job_search::JobCriteria;
-use hublot_core::domain::{ApplicationSource, ContractType, RemotePolicy};
+use hublot_core::domain::{ApplicationSource, ContractType, JobSite, RemotePolicy};
 use hublot_core::job_search::{Found, FoundOffer, OfferSource, SourceError};
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -53,10 +53,12 @@ fn offer(id: &str, company: &str) -> FoundOffer {
         title: "Développeuse backend".to_owned(),
         company: company.to_owned(),
         location: Some("Lyon".to_owned()),
+        distance_km: Some(4),
         contract_type: Some(ContractType::Cdi),
         remote_policy: Some(RemotePolicy::Hybrid),
         salary: Some("45 000 € par an".to_owned()),
         site: "LinkedIn".to_owned(),
+        site_key: JobSite::Linkedin,
         source: ApplicationSource::Linkedin,
         url: format!("https://example.com/offres/{id}"),
         text: format!("{company} cherche une personne à l'aise avec Rust."),
@@ -135,8 +137,8 @@ async fn a_search_keeps_its_offers(pool: PgPool) {
     let client = owner(&app).await;
     assert_eq!(
         client.get("/api/job-search").await.json(),
-        json!({ "access": "open", "criteria": null, "searched_at": null, "refresh_due": false,
-                "truncated": false, "items": [], "total": 0 })
+        json!({ "access": "open", "criteria": null, "domain": null, "searched_at": null,
+                "refresh_due": false, "truncated": false, "items": [], "total": 0 })
     );
 
     let found = search(&client).await;
@@ -145,16 +147,17 @@ async fn a_search_keeps_its_offers(pool: PgPool) {
     assert_eq!(found["total"], 2);
     assert_eq!(
         found["criteria"],
-        json!({ "query": "Développeuse backend", "place": "Lyon", "contract_type": null,
-                "posted_within_days": 30 })
+        json!({ "query": "Développeuse backend", "place": "Lyon", "town_code": null,
+                "radius_km": null, "contract_type": null, "posted_within_days": 30, "sites": [] })
     );
     assert_eq!(found["refresh_due"], false);
     assert_eq!(found["truncated"], false);
     let id = id_of(&found, "Acme");
     let shown = json!({
         "id": id, "title": "Développeuse backend", "company": "Acme", "location": "Lyon",
-        "contract_type": "cdi", "remote_policy": "hybrid", "salary": "45 000 € par an",
-        "site": "LinkedIn", "url": "https://example.com/offres/1", "posted_on": "2026-12-20",
+        "distance_km": 4, "contract_type": "cdi", "remote_policy": "hybrid",
+        "salary": "45 000 € par an", "site": "LinkedIn", "site_key": "linkedin",
+        "url": "https://example.com/offres/1", "posted_on": "2026-12-20",
         "exact": true, "is_new": false, "hidden": false, "skills": ["Rust"],
         "application_id": null
     });
@@ -198,6 +201,7 @@ async fn criteria_are_checked_before_asking_the_service(pool: PgPool) {
             json!({ "query": "dev", "contract_type": "stage" }),
             "contract_type",
         ),
+        (json!({ "query": "dev", "radius_km": 15 }), "radius_km"),
     ] {
         let refused = client.put("/api/job-search", body).await;
         refused.assert_status(StatusCode::UNPROCESSABLE_ENTITY);
@@ -388,7 +392,7 @@ async fn the_search_is_for_the_first_account_by_default(pool: PgPool) {
 
     assert_eq!(
         guest.get("/api/job-search").await.json(),
-        json!({ "access": "reserved", "criteria": null, "searched_at": null,
+        json!({ "access": "reserved", "criteria": null, "domain": null, "searched_at": null,
                 "refresh_due": false, "truncated": false, "items": [], "total": 0 })
     );
     let refresh = guest.post_empty("/api/job-search/refresh").await;

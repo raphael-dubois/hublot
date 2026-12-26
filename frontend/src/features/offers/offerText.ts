@@ -16,7 +16,7 @@ export const offerContractLabels: Record<ContractType, string> = {
 };
 
 /** Ordres de la liste. Dans l'adresse, le premier est celui par défaut. */
-export const OFFER_ORDERS = ['recent', 'match'] as const;
+export const OFFER_ORDERS = ['recent', 'near', 'match'] as const;
 export type OfferOrder = (typeof OFFER_ORDERS)[number];
 
 /** Première recherche : le cap de la personne. Plusieurs contrats visés : tous. */
@@ -25,17 +25,20 @@ export function criteriaFrom(profile: Profile): JobCriteria {
   return {
     query: profile.target_role ?? '',
     place: profile.location,
+    town_code: null,
+    radius_km: null,
     contract_type: another ? null : contract,
     posted_within_days: 30,
+    sites: [],
   };
 }
 
-/** « Développeur backend, Lyon, CDI, depuis 7 jours » : la recherche en une ligne. */
+/** « Développeur backend, 30 km autour de Lyon, CDI » : la recherche en une ligne. */
 export function criteriaText(criteria: JobCriteria): string {
-  const { query, place, contract_type, posted_within_days: days } = criteria;
+  const { query, place, radius_km: radius, contract_type, posted_within_days: days } = criteria;
   return [
     query,
-    place ?? 'toute la France',
+    place && radius ? `${radius} km autour de ${place}` : (place ?? 'toute la France'),
     contract_type && offerContractLabels[contract_type],
     days === 1 ? 'depuis hier' : days < 30 && `depuis ${days} jours`,
   ]
@@ -63,6 +66,11 @@ export function answerText(exact: number, close: number, truncated = false): str
     `${exact} offres répondent à votre recherche`,
   );
   return close > 0 ? `${answer}, ${approach}.` : `${answer}.`;
+}
+
+/** « Acme, Voiron, à 22 km » : l'employeur, puis où est le poste. */
+export function whereText({ company, location, distance_km: distance }: JobOffer): string {
+  return [company, location, distance && `à ${distance} km`].filter(Boolean).join(', ');
 }
 
 /** « CDI, hybride, 42 000 à 50 000 € par an » : seulement ce que l'annonce dit. */
@@ -100,11 +108,14 @@ export function citedText(skills: readonly string[]): string {
   return `Cite ${listFr(others > 0 ? [...shown, `${others} autres`] : shown)}`;
 }
 
-/** Les plus récentes d'abord, ou celles qui citent le plus de compétences. */
+/** Les plus récentes d'abord, les plus proches, ou celles qui citent le plus de compétences. */
 export function inOrder(offers: readonly JobOffer[], order: OfferOrder): JobOffer[] {
   if (order === 'recent') return [...offers];
   // Le tri est stable : à égalité, les plus récentes restent devant.
-  return offers.toSorted((a, b) => b.skills.length - a.skills.length);
+  if (order === 'match') return offers.toSorted((a, b) => b.skills.length - a.skills.length);
+  // Une annonce qui ne dit pas où est le poste passe après les autres.
+  const far = (offer: JobOffer) => offer.distance_km ?? Number.MAX_SAFE_INTEGER;
+  return offers.toSorted((a, b) => far(a) - far(b));
 }
 
 // ---------------------------------------------------------------------------

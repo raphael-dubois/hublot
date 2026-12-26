@@ -16,8 +16,11 @@ import { OffersPage } from './OffersPage';
 const criteria = {
   query: 'Développeur backend',
   place: 'Lyon',
+  town_code: null,
+  radius_km: null,
   contract_type: null,
   posted_within_days: 30,
+  sites: [],
 };
 const open = (route = '/app/offers') => renderWithProviders(<OffersPage />, { route });
 const answer = () => screen.findByText(/répondent à votre recherche/);

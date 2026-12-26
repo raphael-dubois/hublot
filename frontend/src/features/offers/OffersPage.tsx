@@ -215,6 +215,11 @@ function Results({
 
   const exact = readable.filter((offer) => offer.exact).length;
   const fresh = readable.filter(isNew).length;
+  // Un ordre n'est proposé que s'il change quelque chose.
+  const orders: { value: OfferOrder; label: string }[] = [{ value: 'recent', label: 'Récentes' }];
+  if (items.some((offer) => offer.distance_km)) orders.push({ value: 'near', label: 'Proches' });
+  if (items.some((offer) => offer.skills.length > 0))
+    orders.push({ value: 'match', label: 'Selon mon profil' });
   return (
     <>
       <div className={styles.answer}>
@@ -239,16 +244,13 @@ function Results({
             </>
           )}
         </div>
-        {items.some((offer) => offer.skills.length > 0) && (
+        {orders.length > 1 && (
           <Segmented<OfferOrder>
             label="Ordre des offres"
             name="offer-order"
             size="sm"
             value={order}
-            options={[
-              { value: 'recent', label: 'Récentes' },
-              { value: 'match', label: 'Selon mon profil' },
-            ]}
+            options={orders}
             onChange={(value) => setParam('sort', value === 'recent' ? null : value)}
           />
         )}

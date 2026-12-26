@@ -8,7 +8,7 @@ import { Button } from '../../design/components/Button';
 import { CheckIcon } from '../../design/components/icons';
 import { InfoTip } from '../../design/components/InfoTip';
 import styles from './Offers.module.css';
-import { citedText, factsText, offerButtonId, seenText } from './offerText';
+import { citedText, factsText, offerButtonId, seenText, whereText } from './offerText';
 
 /** Offres montrées d'emblée, au-dessus puis au-dessous de l'horizon. */
 const FIRST_EXACT = 20;
@@ -122,10 +122,7 @@ function OfferRow({
           {offer.title}
         </button>
       </h3>
-      <p>
-        {offer.company}
-        {offer.location && `, ${offer.location}`}
-      </p>
+      <p>{whereText(offer)}</p>
       {facts && <p className={styles.rowDetail}>{facts}</p>}
       {offer.skills.length > 0 && <p className={styles.rowDetail}>{citedText(offer.skills)}</p>}
       <p className={styles.rowFoot}>

@@ -13,10 +13,11 @@ import type {
   JobOfferDetail,
   JobSearch,
   JobSearchAccess,
+  JobSite,
   RemotePolicy,
 } from '../../api/types';
 import { highlighted } from '../../features/offers/offerText';
-import { CONTRACT_TYPES } from '../../lib/enums';
+import { CONTRACT_TYPES, JOB_SITES } from '../../lib/enums';
 import { db, defaultProfile, type StoredJobOffer, uuid } from '../db';
 import { addDays, nowIso, todayIso } from '../time';
 import {
@@ -33,6 +34,8 @@ import {
 import { Validator } from '../validation';
 
 const PERIODS = [1, 7, 30];
+const RADII = [0, 10, 20, 30, 50, 100];
+const DEFAULT_RADIUS = 30;
 const REFRESH_HOURS = 12;
 
 interface Model {
@@ -40,12 +43,15 @@ interface Model {
   /** Suite de l'intitulé : « Comptable » donne « Comptable confirmé (H/F) ». */
   title: string;
   site: string;
+  site_key: JobSite;
   source: ApplicationSource;
   contract: ContractType;
   remote: RemotePolicy | null;
   salary: string | null;
   tools: string;
   days: number;
+  /** Distance de la commune cherchée, en kilomètres. */
+  distance: number;
   exact?: false;
   /** N'arrive qu'à la recherche suivante. */
   late?: true;
@@ -56,79 +62,93 @@ const MODELS: Model[] = [
     company: 'Atelier Nova',
     title: '(H/F)',
     site: 'LinkedIn',
+    site_key: 'linkedin',
     source: 'linkedin',
     contract: 'cdi',
     remote: 'hybrid',
     salary: '42 000 à 50 000 € par an',
     tools: 'Rust, PostgreSQL et Docker',
     days: 0,
+    distance: 0,
   },
   {
     company: 'Comète Énergie',
     title: 'expérimenté (H/F)',
     site: 'HelloWork',
+    site_key: 'hellowork',
     source: 'other',
     contract: 'cdi',
     remote: 'hybrid',
     salary: null,
     tools: 'Rust, Kubernetes et SQL',
     days: 0,
+    distance: 3,
     late: true,
   },
   {
     company: 'Banque Horizon',
     title: 'confirmé (H/F)',
     site: 'HelloWork',
+    site_key: 'hellowork',
     source: 'other',
     contract: 'cdi',
     remote: null,
     salary: '38 000 à 44 000 € par an',
     tools: 'Java, SQL et la gestion de projet',
     days: 1,
+    distance: 8,
   },
   {
     company: 'Maison Colibri',
     title: '- Alternance',
     site: 'Welcome to the Jungle',
+    site_key: 'welcome_to_the_jungle',
     source: 'welcome_to_the_jungle',
     contract: 'apprenticeship',
     remote: 'onsite',
     salary: null,
     tools: 'Python, Excel et Git',
     days: 3,
+    distance: 14,
   },
   {
     company: 'Studio Marée',
     title: 'senior (H/F)',
     site: "Site de l'employeur",
+    site_key: 'company_site',
     source: 'company_site',
     contract: 'cdi',
     remote: 'remote',
     salary: '55 000 à 65 000 € par an',
     tools: 'TypeScript, React et Kubernetes',
     days: 6,
+    distance: 27,
   },
   {
     company: 'Coopérative du Vallon',
     title: 'en CDD (H/F)',
     site: 'Cadremploi',
+    site_key: 'cadremploi',
     source: 'other',
     contract: 'cdd',
     remote: null,
     salary: null,
     tools: 'Excel et la relation client',
     days: 12,
+    distance: 22,
   },
   {
     company: 'Groupe Septentrion',
     title: 'polyvalent (H/F)',
     site: 'LinkedIn',
+    site_key: 'linkedin',
     source: 'linkedin',
     contract: 'cdi',
     remote: 'hybrid',
     salary: null,
     tools: 'Agile, Jira et Git',
     days: 2,
+    distance: 5,
     exact: false,
   },
 ];
@@ -154,10 +174,13 @@ function invent(criteria: JobCriteria, again: boolean): StoredJobOffer[] {
   const job = criteria.query.charAt(0).toUpperCase() + criteria.query.slice(1);
   const [firstWord = job] = job.split(/\s+/);
   const town = criteria.place ?? 'Lyon';
+  const { radius_km: radius, sites } = criteria;
   return MODELS.filter(
     (model) =>
       model.days <= criteria.posted_within_days &&
       (criteria.contract_type ?? model.contract) === model.contract &&
+      (radius === null || model.distance <= radius) &&
+      (sites.length === 0 || sites.includes(model.site_key)) &&
       (model.exact !== false || firstWord !== job) &&
       (!model.late || again),
   )
@@ -169,10 +192,12 @@ function invent(criteria: JobCriteria, again: boolean): StoredJobOffer[] {
         title,
         company: model.company,
         location: town,
+        distance_km: radius === null ? null : model.distance,
         contract_type: model.contract,
         remote_policy: model.remote,
         salary: model.salary,
         site: model.site,
+        site_key: model.site_key,
         source: model.source,
         url: `https://example.com/offres/${encodeURIComponent(model.company)}`,
         posted_on: addDays(todayIso(), -model.days),
@@ -225,6 +250,7 @@ function view(userId: string): JobSearch {
   return {
     access,
     criteria: search?.criteria ?? null,
+    domain: null,
     searched_at: search?.searched_at ?? null,
     refresh_due: age >= REFRESH_HOURS * 3_600_000,
     truncated: false,
@@ -265,12 +291,32 @@ export const jobSearchHandlers: HttpHandler[] = [
       const v = new Validator(body);
       const query = v.requiredString('query', 'Ce champ est obligatoire.', 120);
       const place = v.optionalString('place', 80) ?? null;
+      const town_code = (place && v.optionalString('town_code', 5)) || null;
+      const radius = Number(body.radius_km ?? DEFAULT_RADIUS);
+      if (!RADII.includes(radius)) v.fail('radius_km', 'Valeur invalide.');
       const contract_type =
         v.enumValue('contract_type', CONTRACT_TYPES, { nullable: true }) ?? null;
       const posted_within_days = Number(body.posted_within_days ?? 30);
       if (!PERIODS.includes(posted_within_days)) v.fail('posted_within_days', 'Valeur invalide.');
+      const asked: unknown[] = Array.isArray(body.sites) ? body.sites : [];
+      if (asked.some((site) => !JOB_SITES.includes(site as JobSite)))
+        v.fail('sites', 'Valeur invalide.');
       if (!v.ok) return errors.validation(v.details);
-      keep(user.id, { query, place, contract_type, posted_within_days }, true);
+      const chosen = JOB_SITES.filter((site) => asked.includes(site));
+      keep(
+        user.id,
+        {
+          query,
+          place,
+          town_code,
+          radius_km: town_code ? radius : null,
+          contract_type,
+          posted_within_days,
+          // Tout cocher, c'est ne pas choisir.
+          sites: chosen.length === JOB_SITES.length ? [] : chosen,
+        },
+        true,
+      );
       return json(view(user.id));
     }),
   ),

@@ -1,7 +1,4 @@
-//! Mise au propre d'une annonce : textes, site et salaire, tels que Hublot les
-//! montre.
-
-use crate::domain::enums::ApplicationSource;
+//! Mise au propre d'une annonce : textes et salaire, tels que Hublot les montre.
 
 /// Coupe un texte à `max` caractères, sans jamais couper une lettre en deux.
 pub fn shorten(text: &str, max: usize) -> String {
@@ -82,66 +79,6 @@ pub fn body(text: &str, max: usize) -> String {
         clean.push_str(line);
     }
     shorten(&clean, max)
-}
-
-/// Sites que le service parcourt : leur nom, tel qu'on l'écrit, et la source de
-/// la candidature qui en vient.
-const SITES: &[(&str, &str, ApplicationSource)] = &[
-    ("linkedin", "LinkedIn", ApplicationSource::Linkedin),
-    ("indeed", "Indeed", ApplicationSource::Indeed),
-    (
-        "wttj",
-        "Welcome to the Jungle",
-        ApplicationSource::WelcomeToTheJungle,
-    ),
-    ("hellowork", "HelloWork", ApplicationSource::Other),
-    ("cadremploi", "Cadremploi", ApplicationSource::Other),
-    ("apec", "Apec", ApplicationSource::Other),
-    ("eures", "EURES", ApplicationSource::Other),
-    ("freework", "Free-Work", ApplicationSource::Other),
-    ("jobteaser", "JobTeaser", ApplicationSource::Other),
-    (
-        "servicepublic",
-        "Choisir le service public",
-        ApplicationSource::Other,
-    ),
-    (
-        "efinancialcareers",
-        "eFinancialCareers",
-        ApplicationSource::Other,
-    ),
-    ("taleez", EMPLOYER, ApplicationSource::CompanySite),
-    ("adzuna", "Adzuna", ApplicationSource::Other),
-    ("whatjobs", "WhatJobs", ApplicationSource::Other),
-    ("whatjobs-fr", "WhatJobs", ApplicationSource::Other),
-    ("jobgether", "Jobgether", ApplicationSource::Other),
-];
-
-/// Site propre à l'employeur, ou l'outil de recrutement qu'il utilise.
-const EMPLOYER: &str = "Site de l'employeur";
-
-/// Sites qui recopient les annonces des autres : le lien direct est meilleur.
-const COPIES: &[&str] = &["Adzuna", "WhatJobs", "Jobgether", "EURES"];
-
-/// Site où l'annonce a été vue.
-pub fn site(source: &str, kind: &str) -> (String, ApplicationSource) {
-    if let Some((_, name, known)) = SITES.iter().find(|(id, ..)| *id == source) {
-        return ((*name).to_owned(), *known);
-    }
-    if matches!(kind, "ats" | "company") {
-        return (EMPLOYER.to_owned(), ApplicationSource::CompanySite);
-    }
-    // Un site inconnu garde le nom que le service lui donne : « jobroom » donne
-    // « Jobroom ».
-    let name = match source.trim() {
-        "" => "Autre site".to_owned(),
-        known => line(&capitalized(known), 60),
-    };
-    (name, ApplicationSource::Other)
-}
-
-pub fn copies_other_sites(site: &str) -> bool {
-    COPIES.contains(&site)
 }
 
 /// Salaire, lu par le service dans le texte de l'annonce.
@@ -240,21 +177,6 @@ mod tests {
              Bonne route !"
         );
         assert_eq!(body("  \n---\n", 1_000), "");
-    }
-
-    #[test]
-    fn a_site_is_shown_by_its_name() {
-        let name = |source, kind| site(source, kind).0;
-        assert_eq!(name("wttj", "aggregator"), "Welcome to the Jungle");
-        assert_eq!(name("greenhouse", "ats"), "Site de l'employeur");
-        assert_eq!(name("jobroom", "aggregator"), "Jobroom");
-        assert_eq!(name("", "aggregator"), "Autre site");
-        assert_eq!(
-            site("linkedin", "aggregator").1,
-            ApplicationSource::Linkedin
-        );
-        assert_eq!(site("workday", "ats").1, ApplicationSource::CompanySite);
-        assert!(copies_other_sites("WhatJobs") && !copies_other_sites("LinkedIn"));
     }
 
     #[test]

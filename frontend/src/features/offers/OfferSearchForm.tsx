@@ -10,6 +10,7 @@ import { SearchIcon } from '../../design/components/icons';
 import { CONTRACT_TYPES } from '../../lib/enums';
 import styles from './Offers.module.css';
 import { criteriaFrom, offerContractLabels } from './offerText';
+import { PlaceField } from './PlaceField';
 
 const PERIODS: readonly [days: number, label: string][] = [
   [1, '24 heures'],
@@ -55,17 +56,7 @@ export function OfferSearchForm({
           />
         )}
       </Field>
-      <Field label="Lieu" error={errors?.place} className={styles.place}>
-        {(control) => (
-          <TextInput
-            {...control}
-            maxLength={80}
-            placeholder="Toute la France"
-            value={draft.place ?? ''}
-            onChange={(event) => change({ place: event.target.value })}
-          />
-        )}
-      </Field>
+      <PlaceField value={draft} error={errors?.place ?? errors?.town_code} onChange={change} />
       <Field label="Contrat">
         {(control) => (
           <Select

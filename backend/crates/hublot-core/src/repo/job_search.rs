@@ -13,8 +13,9 @@ const HIDDEN_DAYS: i32 = 60;
 
 macro_rules! select_offers {
     () => {
-        "SELECT id, seen, hidden, external_id, title, company, location, contract_type, \
-         remote_policy, salary, site, source, url, offer_text, posted_on, exact \
+        "SELECT id, seen, hidden, external_id, title, company, location, distance_km, \
+         contract_type, remote_policy, salary, site, site_key, source, url, offer_text, \
+         posted_on, exact \
          FROM job_offers WHERE user_id = $1"
     };
 }
@@ -22,7 +23,8 @@ macro_rules! select_offers {
 /// Dernière recherche de la personne, si elle a déjà cherché.
 pub async fn get(pool: &PgPool, user_id: Uuid) -> CoreResult<Option<LastSearch>> {
     Ok(sqlx::query_as(
-        "SELECT query, place, contract_type, posted_within_days, truncated, searched_at \
+        "SELECT query, place, town_code, radius_km, contract_type, posted_within_days, sites, \
+         truncated, searched_at \
          FROM job_searches WHERE user_id = $1",
     )
     .bind(user_id)
@@ -101,18 +103,23 @@ pub async fn save(
     // ensemble s'enregistrent l'une après l'autre.
     sqlx::query(
         "INSERT INTO job_searches \
-         (user_id, query, place, contract_type, posted_within_days, truncated) \
-         VALUES ($1, $2, $3, $4, $5, $6) \
+         (user_id, query, place, town_code, radius_km, contract_type, posted_within_days, sites, \
+          truncated) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) \
          ON CONFLICT (user_id) DO UPDATE SET query = EXCLUDED.query, place = EXCLUDED.place, \
+         town_code = EXCLUDED.town_code, radius_km = EXCLUDED.radius_km, \
          contract_type = EXCLUDED.contract_type, \
-         posted_within_days = EXCLUDED.posted_within_days, \
+         posted_within_days = EXCLUDED.posted_within_days, sites = EXCLUDED.sites, \
          truncated = EXCLUDED.truncated, searched_at = now()",
     )
     .bind(user_id)
     .bind(&criteria.query)
     .bind(&criteria.place)
+    .bind(&criteria.town_code)
+    .bind(criteria.radius_km)
     .bind(criteria.contract_type)
     .bind(criteria.posted_within_days)
+    .bind(&criteria.sites)
     .bind(found.truncated)
     .execute(&mut *tx)
     .await?;
@@ -141,13 +148,16 @@ pub async fn save(
     for (offer, seen) in &kept {
         sqlx::query(
             "INSERT INTO job_offers (id, user_id, external_id, title, company, location, \
-             contract_type, remote_policy, salary, site, source, url, offer_text, posted_on, \
-             exact, seen) \
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16) \
+             distance_km, contract_type, remote_policy, salary, site, site_key, source, url, \
+             offer_text, posted_on, exact, seen) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, \
+             $18) \
              ON CONFLICT (user_id, external_id) DO UPDATE SET title = EXCLUDED.title, \
              company = EXCLUDED.company, location = EXCLUDED.location, \
+             distance_km = EXCLUDED.distance_km, \
              contract_type = EXCLUDED.contract_type, remote_policy = EXCLUDED.remote_policy, \
-             salary = EXCLUDED.salary, site = EXCLUDED.site, source = EXCLUDED.source, \
+             salary = EXCLUDED.salary, site = EXCLUDED.site, site_key = EXCLUDED.site_key, \
+             source = EXCLUDED.source, \
              url = EXCLUDED.url, offer_text = EXCLUDED.offer_text, \
              posted_on = EXCLUDED.posted_on, exact = EXCLUDED.exact, seen = EXCLUDED.seen",
         )
@@ -157,10 +167,12 @@ pub async fn save(
         .bind(&offer.title)
         .bind(&offer.company)
         .bind(&offer.location)
+        .bind(offer.distance_km)
         .bind(offer.contract_type)
         .bind(offer.remote_policy)
         .bind(&offer.salary)
         .bind(&offer.site)
+        .bind(offer.site_key)
         .bind(offer.source)
         .bind(&offer.url)
         .bind(&offer.text)

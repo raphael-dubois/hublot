@@ -18,7 +18,7 @@ use crate::domain::validate::{SHORT_TEXT_MAX, URL_MAX};
 use crate::job_search::place::Place;
 use crate::job_search::reading::{self, Salary};
 use crate::job_search::words::Words;
-use crate::job_search::{Found, FoundOffer, OfferSource, SourceError, arrange, contract};
+use crate::job_search::{Found, FoundOffer, OfferSource, SourceError, arrange, contract, sites};
 
 const ADDRESS: &str = "https://freehire.me/api/v1/agent/jobs/search";
 /// Offres demandées d'un coup : le maximum du service.
@@ -103,6 +103,9 @@ impl OfferSource for Freehire {
     /// Demande d'abord les offres dont l'intitulé contient tous les mots. S'il y
     /// en a peu, une seconde demande ajoute les offres proches.
     async fn search(&self, criteria: &JobCriteria) -> Result<Found, SourceError> {
+        let Some(chosen_sites) = sites::parameters(&criteria.sites) else {
+            return Ok(Found::default());
+        };
         let words = Words::new(&criteria.query, criteria.contract_type);
         let place = Place::new(criteria.place.as_deref());
         let common = [
@@ -117,6 +120,7 @@ impl OfferSource for Freehire {
             let mut parameters = vec![("q", request)];
             parameters.extend(common.iter().cloned());
             parameters.extend(place.parameters());
+            parameters.extend(chosen_sites.iter().cloned());
             parameters
         };
         let read = |ads: Vec<Ad>| -> Vec<FoundOffer> {
@@ -212,6 +216,10 @@ impl Ad {
         {
             return None;
         }
+        let site = sites::read(&self.source, &self.source_type);
+        if !sites::wanted(&criteria.sites, site.key) {
+            return None;
+        }
         let contract_type = contract::read(&title, &text, criteria.contract_type);
         // Un contrat inconnu reste : la personne le lira dans le texte.
         if let (Some(wanted), Some(read)) = (criteria.contract_type, contract_type)
@@ -219,7 +227,6 @@ impl Ad {
         {
             return None;
         }
-        let (site, source) = reading::site(&self.source, &self.source_type);
         let enrichment = self.enrichment.unwrap_or_default();
         let salary = Salary {
             min: enrichment.salary_min,
@@ -247,10 +254,12 @@ impl Ad {
             url: address(&[self.apply_url, self.url], &self.public_slug)?,
             posted_on: self.posted_at.map(|at| at.date_naive()),
             external_id: self.public_slug,
+            distance_km: None,
             title,
             company,
-            site,
-            source,
+            site: site.name,
+            site_key: site.key,
+            source: site.source,
             text,
         })
     }
@@ -282,7 +291,7 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::*;
-    use crate::domain::enums::{ApplicationSource, ContractType};
+    use crate::domain::enums::{ApplicationSource, ContractType, JobSite};
 
     /// Faux service sur cette machine : il donne ces réponses l'une après l'autre,
     /// et retient les adresses demandées.
@@ -337,8 +346,11 @@ mod tests {
         JobCriteria {
             query: "Développeur backend".to_owned(),
             place: Some("Lyon".to_owned()),
+            town_code: None,
+            radius_km: None,
             contract_type,
             posted_within_days: 7,
+            sites: Vec::new(),
         }
     }
 
@@ -367,10 +379,12 @@ mod tests {
                 title: "Développeuse Back-end Rust".to_owned(),
                 company: "Acme".to_owned(),
                 location: Some("Villeurbanne".to_owned()),
+                distance_km: None,
                 contract_type: Some(ContractType::Cdi),
                 remote_policy: Some(RemotePolicy::Hybrid),
                 salary: Some("40\u{202F}000 à 45\u{202F}000 € par an".to_owned()),
                 site: "HelloWork".to_owned(),
+                site_key: JobSite::HelloWork,
                 source: ApplicationSource::Other,
                 url: "https://freehire.me/api/v1/go/exacte?src=web".to_owned(),
                 text: "Le poste\n\n- Coder en Rust.\n\nCDI, exacte.".to_owned(),
@@ -442,6 +456,51 @@ mod tests {
         );
         assert_eq!(offers[1].url, "https://freehire.me/jobs/lien-douteux");
         assert_eq!(offers[2].url, "https://adzuna.example/1");
+    }
+
+    #[tokio::test]
+    async fn only_the_chosen_sites_are_asked_and_kept() {
+        let with_site = |slug: &str, source: &str, kind: &str| {
+            let mut ad = ad(slug, "Développeur backend");
+            ad["source"] = json!(source);
+            ad["source_type"] = json!(kind);
+            ad
+        };
+        let wanted = |sites: &[JobSite]| JobCriteria {
+            sites: sites.to_vec(),
+            ..criteria(None)
+        };
+        // « Les employeurs, ou LinkedIn » : le service ne sait pas l'écrire, Hublot
+        // retire ce qui dépasse.
+        let (freehire, requests) = service(vec![
+            page(&[
+                with_site("employeur", "greenhouse", "ats"),
+                with_site("linkedin", "linkedin", "aggregator"),
+                with_site("inconnu", "jobrapido", "aggregator"),
+            ]),
+            page(&[]),
+        ]);
+        let found = freehire
+            .search(&wanted(&[JobSite::Linkedin, JobSite::Employer]))
+            .await
+            .unwrap();
+        let mut kept = slugs(&found.offers);
+        kept.sort_unstable();
+        assert_eq!(kept, ["employeur"], "the same job is shown once");
+        assert!(
+            requests
+                .recv()
+                .unwrap()
+                .contains("source_exclude=hellowork")
+        );
+
+        // Un site que le service ne connaît pas : rien ne lui est demandé.
+        let (freehire, _requests) = service(Vec::new());
+        let found = freehire
+            .search(&wanted(&[JobSite::LaBonneAlternance]))
+            .await
+            .unwrap();
+        assert_eq!(found, Found::default());
     }
 
     #[tokio::test]

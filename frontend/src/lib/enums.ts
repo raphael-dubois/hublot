@@ -11,6 +11,7 @@ import type {
   CriterionKey,
   ExperienceLevel,
   FollowUpFilter,
+  JobSite,
   Language,
   MessageKind,
   MockDifficulty,
@@ -35,6 +36,19 @@ export const CONTRACT_TYPES: readonly ContractType[] = [
   'internship',
   'apprenticeship',
   'freelance',
+  'other',
+];
+export const JOB_SITES: readonly JobSite[] = [
+  'linkedin',
+  'hellowork',
+  'welcome_to_the_jungle',
+  'cadremploi',
+  'jobteaser',
+  'free_work',
+  'public_service',
+  'eures',
+  'la_bonne_alternance',
+  'company_site',
   'other',
 ];
 export const EXPERIENCE_LEVELS: readonly ExperienceLevel[] = [
