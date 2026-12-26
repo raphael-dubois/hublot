@@ -211,12 +211,6 @@ button.stepButton:hover {
   font-weight: 500;
 }
 
-.checkbox input {
-  width: 1.125rem;
-  height: 1.125rem;
-  accent-color: var(--ink);
-}
-
 .muted {
   color: var(--ink-muted);
 }

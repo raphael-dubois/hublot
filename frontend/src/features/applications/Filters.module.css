@@ -116,9 +116,9 @@
 }
 
 .savedFilter[aria-pressed='true'] {
-  border-color: var(--ink);
-  background: var(--ink);
-  color: var(--paper);
+  border-color: var(--sea);
+  background: var(--sea);
+  color: var(--on-sea);
 }
 
 /* Panneau ----------------------------------------------------------------- */

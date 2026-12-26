@@ -1,12 +1,12 @@
 /**
  * La section des paramètres que la personne est en train de lire, pour le dire
- * dans le sommaire : la dernière dont le titre a passé le tiers haut de l'écran.
+ * dans le sommaire : la dernière dont le titre a passé le haut de l'écran (son premier cinquième).
  * En bas de page, la dernière section l'emporte, même trop courte pour monter.
  */
 import { useEffect, useState } from 'react';
 
 /** Part de l'écran, depuis le haut, où une section devient la section lue. */
-const READING_LINE = 0.33;
+const READING_LINE = 0.2;
 
 export function currentSection(
   sections: readonly { id: string; top: number }[],

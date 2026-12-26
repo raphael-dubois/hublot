@@ -69,7 +69,7 @@ Le large par temps couvert, pas la nuit noire. Les fonds sont le bleu du logo, a
 | `--sea` (Large) | `#1B5E7B` | `#85D3ED` | 6,1:1 sur Papier ; texte `--on-sea` dessus 9,8:1 |
 | `--sea-deep` | `#134A62` | `#B1E6F8` | en sombre, le survol éclaire au lieu d'assombrir |
 | `--cire` (Ciré) | `#FFC933` | `#FFC933` | inchangé ; `--on-cire` dessus 9,8:1 |
-| `--cire-soft` | `#FFF2C7` | `#544627` | bandeau « Mode démo IA » ; Encre dessus 8,3:1 |
+| `--cire-soft` | `#FFF2C7` | `#4B4334` | bandeau « Mode démo IA » ; Encre dessus 8,8:1 |
 | `--cire-ink` | `#8A5A00` | `#F8D376` | 7,1:1 sur Papier |
 | `--port` (Bâbord) | `#B13A2B` | `#FC9D91` | feu rouge : 5:1 sur Papier |
 | `--port-soft` | `#FBE9E6` | `#5E3333` | Bâbord dessus 5,2:1 |

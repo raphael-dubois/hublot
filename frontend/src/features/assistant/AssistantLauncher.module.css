@@ -45,10 +45,16 @@
   border-color: var(--sea);
 }
 
-/* Le contour du signe se pose sur le bord du bouton. */
+/*
+ * Le contour du signe se pose sur le bord du bouton : le signe, un peu plus grand
+ * que lui, se centre hors du flux. Dans la grille, il débordait en bas à droite.
+ */
 .orb {
-  display: grid;
+  position: absolute;
+  top: 50%;
+  left: 50%;
   line-height: 0;
+  transform: translate(-50%, -50%);
   pointer-events: none;
 }
 

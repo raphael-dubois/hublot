@@ -77,6 +77,12 @@ test('the folded chatbot never covers the page, on any screen', async ({ page })
     });
     expect(box!.x, `à ${width} px`).toBeGreaterThanOrEqual(right);
   }
+  // Le contour du signe se pose sur le bord du bouton, à un pixel près.
+  const button = (await bubble.boundingBox())!;
+  const outline = (await bubble.locator('[data-part="frame"]').boundingBox())!;
+  for (const side of ['x', 'y', 'width', 'height'] as const)
+    expect(Math.abs(button[side] - outline[side]), side).toBeLessThan(1.5);
+
   // Téléphone et tablette : dans la barre du haut, à côté du compte.
   for (const width of [390, 820]) {
     await page.setViewportSize({ width, height: 844 });

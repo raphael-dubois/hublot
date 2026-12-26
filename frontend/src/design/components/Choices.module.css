@@ -127,9 +127,9 @@
 }
 
 .chip:has(.input:checked) {
-  border-color: var(--ink);
-  background: var(--ink);
-  color: var(--paper);
+  border-color: var(--sea);
+  background: var(--sea);
+  color: var(--on-sea);
 }
 
 .chip:has(.input:focus-visible) {
