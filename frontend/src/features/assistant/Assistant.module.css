@@ -142,11 +142,17 @@
   display: grid;
   flex: none;
   line-height: 0;
-  transition: opacity var(--dur-panel) var(--ease-tide);
+  transition:
+    opacity var(--dur-panel) var(--ease-tide),
+    margin-right var(--dur-panel) var(--ease-tide);
 }
 
-/* Pendant l'accueil, la bulle de l'accueil suffit : celle de l'en-tête attend. */
+/*
+ * Pendant l'accueil, la bulle de l'accueil suffit : celle de l'en-tête attend, et
+ * son nom prend sa place.
+ */
 .headerMark[data-hidden] {
+  margin-right: calc(-2.5rem - var(--space-3));
   opacity: 0;
 }
 
@@ -557,6 +563,10 @@ svg.quill {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .headerMark {
+    transition: none;
+  }
+
   .pill,
   .liveMark .thinking,
   .word,

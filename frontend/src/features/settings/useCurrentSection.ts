@@ -1,6 +1,6 @@
 /**
  * La section des paramètres que la personne est en train de lire, pour le dire
- * dans le sommaire : la dernière dont le titre a passé le haut de l'écran (son premier cinquième).
+ * dans le sommaire : la dernière dont le titre est entré dans le cinquième haut de l'écran.
  * En bas de page, la dernière section l'emporte, même trop courte pour monter.
  */
 import { useEffect, useState } from 'react';

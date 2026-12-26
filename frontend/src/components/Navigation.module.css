@@ -107,6 +107,11 @@
   padding-left: var(--space-1);
 }
 
+.account .avatar {
+  width: 2rem;
+  height: 2rem;
+}
+
 .avatar {
   display: grid;
   place-items: center;
@@ -125,6 +130,7 @@
   flex: 1;
   min-width: 0;
   margin-left: var(--space-2);
+  padding-right: 2px;
   overflow: hidden;
   font-weight: 700;
   text-overflow: ellipsis;
