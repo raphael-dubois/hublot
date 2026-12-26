@@ -19,7 +19,7 @@ L'IA travaille sans qu'on le lui demande : une annonce ajoutée est lue et compa
 
 La recherche d'offres passe par [freehire](https://freehire.me), gratuit pour sa propre recherche : elle est réservée à la personne qui installe Hublot, sauf réglage contraire ([explications](docs/JOB_SEARCH_EXPLAINED.md)).
 
-Hublot suit le thème clair ou sombre de votre appareil ; *Paramètres → Apparence* permet de choisir l'un ou l'autre. Le thème sombre, « Quart de nuit », est décrit dans [`frontend/DESIGN.md`](frontend/DESIGN.md).
+Hublot suit le thème clair ou sombre de votre appareil ; *Paramètres → Apparence* permet de choisir l'un ou l'autre. Le thème sombre, « Pleine mer », est décrit dans [`frontend/DESIGN.md`](frontend/DESIGN.md).
 
 | Tableau de bord | Salle d'entretien |
 |---|---|
@@ -28,7 +28,7 @@ Hublot suit le thème clair ou sombre de votre appareil ; *Paramètres → Appar
 | ![Résultats d'un entretien simulé](assets/screenshot-interview-results.png) | ![Kanban des candidatures](assets/screenshot-applications.png) |
 | **Compétences à développer** | **Comparaison de deux annonces** |
 | ![Compétences demandées par les annonces, la plus utile à travailler en tête](assets/screenshot-skills.png) | ![Deux annonces côte à côte, avec l'avis de Hublot](assets/screenshot-comparison.png) |
-| **Thème sombre « Quart de nuit »** | **Paramètres** |
+| **Thème sombre « Pleine mer »** | **Paramètres** |
 | ![Tableau de bord en thème sombre](assets/screenshot-dashboard-dark.png) | ![Paramètres du compte, avec la section Apparence dans la navigation](assets/screenshot-settings.png) |
 | **Offres d'emploi** | |
 | ![Offres trouvées, et une annonce où les compétences du profil sont surlignées](assets/screenshot-offers.png) | |

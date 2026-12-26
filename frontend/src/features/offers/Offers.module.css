@@ -131,7 +131,7 @@
 /* L'horizon : ce que la personne cherche au-dessus, ce qui s'en approche dessous. */
 .below {
   padding-top: var(--space-5);
-  border-top: 2px solid var(--ink);
+  background: var(--horizon) top / 100% 1px no-repeat;
 }
 
 .groupHead {
@@ -274,7 +274,7 @@
 .pane {
   position: sticky;
   top: var(--space-5);
-  max-height: calc(100dvh - var(--assistant-orb) - 4 * var(--space-5));
+  max-height: calc(100dvh - var(--assistant-launcher) - 4 * var(--space-5));
   padding: var(--space-6);
   overflow-y: auto;
   border-radius: var(--radius-surface);

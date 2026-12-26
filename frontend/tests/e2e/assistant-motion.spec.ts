@@ -79,7 +79,7 @@ test.describe('on a laptop', () => {
     await page.keyboard.press('Enter');
     await expect(dialog.getByText(/Ceci est une réponse de démonstration/)).toBeVisible();
     // La coche se pose près du message, dans l'orbe de la conversation.
-    await expect(dialog.locator('[class*="liveOrb"] svg')).toHaveAttribute(
+    await expect(dialog.locator('[class*="liveMark"] svg')).toHaveAttribute(
       'data-state',
       /done|idle/,
     );

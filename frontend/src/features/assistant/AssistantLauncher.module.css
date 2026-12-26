@@ -1,17 +1,18 @@
 /*
- * L'orbe repliée : rond Papier de 64 px cerclé d'un filet, dont le cadre de
- * L'Aube dessine le bord, et la seule ombre permise. Elle se tient en bas à
- * droite, au-dessus de la zone sûre du téléphone.
+ * Hublot replié : une bulle Papier de 64 px, dont le contour de « Le Mot »
+ * dessine le bord, et la seule ombre permise. Elle se tient en bas à droite ; sur
+ * téléphone et tablette, dans la barre du haut, à plat et sur Ciel.
  */
 .launcher {
   position: relative;
   display: grid;
   place-items: center;
-  width: var(--assistant-orb, 4rem);
-  height: var(--assistant-orb, 4rem);
+  width: var(--assistant-launcher, 4rem);
+  height: var(--assistant-launcher, 4rem);
   padding: 0;
-  border: 1.5px solid var(--line);
-  border-radius: 50%;
+  border: 1.5px solid transparent;
+  /* La forme de la bulle : ronde, sa pointe en bas à gauche. */
+  border-radius: 50% 50% 50% 9px;
   background: var(--paper);
   box-shadow: var(--shadow-float);
   cursor: pointer;
@@ -26,6 +27,14 @@
   outline-offset: var(--focus-offset);
 }
 
+@media (max-width: 64rem) {
+  .launcher {
+    border-bottom-left-radius: 7px;
+    background: var(--sky);
+    box-shadow: none;
+  }
+}
+
 /* « Envol » : le bouton se soulève d'un rien. */
 .launcher[data-hover='lift']:is(:hover, :focus-visible, [data-preview]) {
   transform: translateY(-3px);
@@ -36,7 +45,7 @@
   border-color: var(--sea);
 }
 
-/* Le cadre de l'orbe se pose sur le bord du bouton. */
+/* Le contour du signe se pose sur le bord du bouton. */
 .orb {
   display: grid;
   line-height: 0;
@@ -68,7 +77,7 @@
   position: absolute;
   inset: -1.5px;
   border: 2px solid var(--sea);
-  border-radius: 50%;
+  border-radius: inherit;
   opacity: 0;
   pointer-events: none;
   animation: ripple 2.2s var(--ease-tide) 0.2s 2;

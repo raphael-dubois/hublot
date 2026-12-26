@@ -1,6 +1,6 @@
 /**
  * État de la conversation avec Hublot : conversation ouverte (gardée sur le
- * compte), question en cours, réponse qui s'écrit, et l'état de l'orbe qui
+ * compte), question en cours, réponse qui s'écrit, et l'état du signe qui
  * l'accompagne.
  *
  * Pendant le flux, la question et le début de réponse vivent ici ; dès la
@@ -20,7 +20,7 @@ import type { OrbState } from '../../components/Orb';
 import { createPulseLevel } from '../../motion/pulse';
 import { readConversationId, writeConversationId } from './storage';
 
-/** Où en est l'échange : l'orbe et l'annonce en texte en découlent. */
+/** Où en est l'échange : le signe et l'annonce en texte en découlent. */
 export type ChatPhase = 'idle' | 'thinking' | 'speaking' | 'done' | 'error';
 
 /** Durée de la coche de réussite avant le retour au repos. */
@@ -40,7 +40,7 @@ const ORB_STATE: Record<ChatPhase, OrbState> = {
 };
 
 /**
- * Niveau de « voix » de l'orbe pendant que la réponse s'écrit : chaque
+ * Niveau de « voix » du signe pendant que la réponse s'écrit : chaque
  * morceau le fait monter selon sa longueur, puis il retombe doucement
  * (`motion/pulse.ts`, le même niveau que les aperçus du Studio).
  */
@@ -81,7 +81,7 @@ export function useAssistantChat(page: AssistantPageRef) {
     if (lost) writeConversationId(null);
   }, [lost]);
 
-  // La coche de réussite reste un instant, puis l'orbe se repose.
+  // La coche de réussite reste un instant, puis le signe se repose.
   useEffect(() => {
     if (phase !== 'done') return;
     const timer = window.setTimeout(() => setPhase('idle'), DONE_HOLD_MS);

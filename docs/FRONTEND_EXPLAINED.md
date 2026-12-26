@@ -54,7 +54,7 @@ frontend/
 │   ├── api/               client HTTP, types du contrat, hooks par ressource
 │   ├── mocks/             backend simulé (MSW) : base en mémoire, IA de démo
 │   ├── design/            jetons CSS, styles globaux, polices, composants de base
-│   ├── components/        composants partagés : hublot, orbe, logo, coque, jauges
+│   ├── components/        composants partagés : orbe, bulle de Hublot, logo, coque, navigation, jauges
 │   ├── motion/            le mouvement : fonctions pures, moteur et variantes de l'orbe
 │   ├── features/          une page ou un parcours par dossier (studio/ : en développement seulement)
 │   ├── lib/               utilitaires : dates, libellés, typographie, formulaires
@@ -93,12 +93,12 @@ frontend/
 
 ### `src/design/` et `src/components/`
 
-- `design/tokens.css` : toutes les couleurs, tailles, espacements et durées (les « jetons »), en clair puis en sombre (`:root[data-theme='dark']`, le thème « Quart de nuit »). `global.css` : remise à zéro, focus visible, réduction des animations.
+- `design/tokens.css` : toutes les couleurs, tailles, espacements et durées (les « jetons »), en clair puis en sombre (`:root[data-theme='dark']`, le thème « Pleine mer »). `tokens.test.ts` mesure les contrastes des deux thèmes. `global.css` : remise à zéro, focus visible, réduction des animations.
 - `design/theme.ts` : le thème clair ou sombre. La préférence (`auto`, `light` ou `dark`) est gardée dans le navigateur ; le thème résolu est posé sur `<html>` (`data-theme`) et suit le réglage de l'appareil en mode automatique. `public/theme-init.js`, chargé par `index.html`, applique la même règle avant le premier rendu, sans quoi un écran clair clignoterait avant le sombre.
 - `design/components/` : boutons, champs de formulaire, interrupteur, cartes de choix, saisie de tags, panneau latéral (`<dialog>` natif), infobulle « ? » (`InfoTip`, dans la couche supérieure du navigateur), confirmation, toasts, états de chargement, d'erreur et vides.
-- `components/Porthole.tsx` : **le hublot vivant**, composant signature. Un SVG dont l'horizon ondule quand le recruteur parle, entouré d'anneaux qui suivent le micro quand il écoute, avec un soleil qui glisse quand il réfléchit. L'animation modifie directement le SVG dans une boucle `requestAnimationFrame`, sans rendu React à chaque image.
-- `components/Orb.tsx` : **l'orbe**, le compagnon animé (section 13). `components/Logo.tsx` : le logo « La bulle », dont la géométrie (`logoArt.ts`) est partagée avec `assets/logo.svg`.
-- `components/AppShell.tsx` : la coque des pages connectées, avec la navigation groupée par les trois temps du produit (Chercher, Décrocher, Évoluer).
+- `components/LogoScene.tsx` : **la bulle, en grand**. Le dessin du logo, avec un soleil dont la hauteur (`sun`, de 0 à 1) dit où en est la personne. La géométrie vient de `logoArt.ts`, partagée avec `LogoMark` et les fichiers `assets/logo*.svg` ; le mouvement est en CSS.
+- `components/Orb.tsx` : **l'orbe**, la voix des recruteurs (section 13). `components/SpeechMark.tsx` : **la bulle qui écrit**, le signe de Hublot l'assistant (section 14). `components/Logo.tsx` : le logo « La bulle », dont la géométrie (`logoArt.ts`) est partagée avec `assets/logo.svg`.
+- `components/AppShell.tsx` : la coque des pages connectées. `components/Navigation.tsx` : la navigation en deux chapitres (« Votre recherche », « Votre parcours »), écrite une fois et montrée trois fois : dans le rail, dans la barre d'onglets du téléphone et dans son panneau « Plus ». `components/NavIcon.tsx` : ses pictogrammes. `components/useNavCounts.ts` : les nombres, seulement ceux qui appellent un geste.
 - `components/ScoreLevel.tsx` : une note sur 100, en petit hublot dont la mer monte avec elle (compatibilité d'une candidature, note d'une compétence).
 - `components/ScoreRing.tsx`, `StatusBar.tsx`, `AiKeyStatus.tsx`, `AiErrorNotice.tsx` : jauge de score, répartition des candidatures, rappel « L'IA a besoin de votre clé Gemini », erreurs IA avec la bonne sortie (« Ajouter ma clé Gemini »…).
 - `components/AtWork.tsx` : « Hublot lit cette annonce… », ce que Hublot est en train de faire, avec le trait qui s'écrit.
@@ -107,7 +107,7 @@ frontend/
 
 | Dossier | Contenu |
 |---|---|
-| `landing/` | page d'accueil, avec un hublot qui lit une question à voix haute |
+| `landing/` | page d'accueil, avec l'orbe d'un recruteur qui lit une question à voix haute |
 | `auth/` | connexion, inscription, bouton LinkedIn, page de retour LinkedIn, gardes de navigation |
 | `onboarding/` | assistant en 5 étapes (`schema.ts` : schéma zod et conversion vers `PUT /api/profile`), import du CV (`CvImport.tsx`, `cvMerge.ts`), aussi utilisé par les paramètres ([guide des conseils](ADVICE_EXPLAINED.md)) |
 | `dashboard/` | tableau de bord selon la situation : priorités du jour (`Priorities.tsx`, `priorityText.ts`, [guide des conseils](ADVICE_EXPLAINED.md)), phrases personnalisées (`personalization.ts`) |
@@ -222,7 +222,7 @@ Points clés :
 - Le thème sombre suit l'appareil (`prefers-color-scheme`) ou le choix fait dans *Paramètres → Apparence*.
 - Le glisser-déposer du kanban a une alternative : le sélecteur de statut de chaque carte, utilisable au clavier et au doigt, avec une annonce du déplacement.
 - Panneaux et confirmations utilisent l'élément natif `<dialog>` : le focus y reste piégé, la touche Échap ferme, et le focus revient au déclencheur.
-- `prefers-reduced-motion` coupe les animations signature (hublot, jauge, lever de soleil).
+- `prefers-reduced-motion` coupe les animations signature (orbe, jauge, lever de soleil).
 - La mise en page tient de 360 px de large jusqu'au grand écran.
 
 ## 11. Les tests
@@ -318,7 +318,7 @@ Pièges du sprint P7 (mouvement de Hublot et micro-interactions) :
 36. **Des éléments `fixed` dans le Studio.** La fenêtre et l'orbe de Hublot sont `fixed` : dans le Studio, elles seraient sorties du cadre. Un `transform` sur le cadre en fait leur repère, et les hauteurs passent par `--assistant-height` (100dvh par défaut).
 37. **Des refs lues pendant le rendu.** Le faux échange du Studio passait ses fonctions (qui lisent des refs) à une fonction d'assemblage pendant le rendu : la règle `react-hooks/refs` l'a refusé. L'objet est construit sur place.
 
-Pièges du thème sombre (« Quart de nuit ») :
+Pièges du thème sombre (son premier dessin, « Quart de nuit », est remplacé depuis par « Pleine mer ») :
 
 38. **Une Encre qui change de camp.** En sombre, l'Encre devient claire et le Papier sombre. Tout ce qui posait l'Encre sur le Ciré (la pastille des relances, le bouton de la salle d'entretien) ou le Papier sur le Large (le texte des boutons) aurait perdu son contraste, et les toasts et avatars, pleins d'Encre, seraient devenus des taches claires. Des jetons de rôle disent ce qui se pose sur une couleur pleine : `--on-cire`, `--on-sea`, `--on-port`, `--solid` et `--on-solid`.
 39. **Un logo et une orbe qui auraient pâli.** Le logo prenait son ciel et sa mer dans `--sky` et `--sea`, et l'orbe sa forme dans `--sea` : en sombre, le ciel serait devenu nuit et la forme bleu clair, jusque dans la salle d'entretien. Ils lisent maintenant les couleurs fixes de la marque (`--brand-*`) ; seul le cadre du logo suit l'Encre.
@@ -329,6 +329,13 @@ Pièges de L'Aube (la nouvelle orbe) :
 41. **Un olive sorti de nulle part.** Entre le Large et le Ciré, un dégradé passe par un vert olive hors palette. Sur fond clair, le cadre s'efface donc sous la lumière avant qu'elle s'y pose (`--orb-under-light`).
 42. **Une lumière qui rembobinait.** Après une longue réflexion, la lumière avait fait plusieurs tours ; en revenant au repos, l'interpolation les refaisait tous à l'envers. Elle prend maintenant l'écart le plus court (`angleGap`).
 43. **Des traits invisibles en petit.** Un trait de 1 unité vaut 0,2 px sur une orbe de 24 px. L'épaisseur a un plancher en pixels, et le reflet perd des lignes quand la place manque (`orbDetail`).
+
+Pièges du rafraîchissement (menu, « Pleine mer », « Le Mot ») :
+
+44. **Des barres blanches la nuit.** Les traits d'horizon étaient en `2px solid var(--ink)`. Or l'Encre devient claire en sombre : le trait discret du jour devenait une grosse barre blanche. Une séparation prend maintenant `--horizon` ou `--horizon-line`, jamais la couleur du texte.
+45. **Un ancien logo qui survivait.** Le hublot rond d'origine (`Porthole`) avait été remplacé dans la salle, pas ailleurs. Il est supprimé : tout ce qui montre la marque passe par la géométrie de `logoArt.ts` (`LogoMark`, `LogoScene`).
+46. **Une bulle qui cachait encore du contenu.** Réserver une place en bas ne suffit que pour la fin de la page : au milieu, la bulle flottante recouvrait un score. Le contenu lui laisse maintenant une colonne sur ordinateur ; sur téléphone et tablette, elle est dans la barre du haut.
+47. **Une feuille de style vide dans Vitest.** `tokens.test.ts` lit `tokens.css?raw`, mais Vitest remplace le CSS par une chaîne vide par défaut. Il faut le nommer dans `test.css.include`.
 
 ## 13. L'orbe et le Studio
 
@@ -366,14 +373,14 @@ La salle (`features/interviews/room/`) affiche le recruteur avec `RecruiterOrb` 
 
 Le Studio montre les cinq recruteurs dans la section « Entretien », avec un entretien simulé (`/studio?recruiter=dusk#interview`) qui utilise la même `roomOrbView` que la salle. L'aperçu de la salle sur la page d'accueil (`RoomPreview`) montre l'orbe de Thomas qui écoute.
 
-Le composant `Porthole` reste utilisé par la page d'accueil, l'inscription, l'onboarding et les pages d'erreur ; il n'est plus dans la salle.
+Les autres écrans qui accueillent ou font patienter (connexion, premiers pas, états vides, pages d'erreur) montrent la bulle du logo, `LogoScene`.
 
 ## 14. Hublot, l'assistant
 
-`features/assistant/` place Hublot dans la coque (`AppShell`) : colonne de droite sur grand écran (`useAssistantDock`, requête `(min-width: 100rem)`), orbe flottante qui ouvre une fenêtre ailleurs, plein écran sur téléphone. La conversation est la même d'un mode à l'autre (`useAssistantChat`).
+`features/assistant/` place Hublot dans la coque (`AppShell`) : colonne de droite sur grand écran (`useAssistantDock`, requête `(min-width: 100rem)`), bulle qui ouvre une fenêtre ailleurs, plein écran sur téléphone. La conversation est la même d'un mode à l'autre (`useAssistantChat`).
 
 - **Le flux** : `api/assistant.ts` envoie la question par `fetch` (un `EventSource` ne sait pas faire de `POST`) et lit le corps morceau par morceau. `parseSseChunk` découpe les événements ; un événement coupé entre deux morceaux attend le suivant. Les erreurs avant le flux gardent le format JSON habituel ; un événement `error` devient une `ApiError` ordinaire, affichée par `AiErrorNotice`.
-- **L'orbe** suit l'échange : `thinking` jusqu'au premier morceau, `speaking` ensuite (chaque morceau fait monter un niveau qui retombe doucement), `done` à la fin, `error` en cas d'échec. Elle est décorative : une région `role="status"` annonce l'état et la réponse complète.
+- **La bulle** (`components/SpeechMark.tsx`) suit l'échange : `thinking` jusqu'au premier morceau, `speaking` ensuite (chaque morceau fait monter un niveau qui retombe doucement), `done` à la fin, `error` en cas d'échec. Elle est décorative : une région `role="status"` annonce l'état et la réponse complète.
 - **La page lue** : `pageContextFor(pathname)` donne le type de page et, pour une candidature ou des résultats d'entretien, son identifiant. La bande « Hublot voit cette page » le dit à la personne.
 - **Ce que garde le navigateur** : la colonne repliée ou non, et la dernière conversation ouverte (`localStorage`). Une conversation introuvable (supprimée, ou d'un autre compte) fait repartir d'une page blanche.
 - **Le backend simulé** imite le vrai, flux compris (`ReadableStream`), avec la réponse de démonstration du backend.
@@ -385,8 +392,8 @@ Hublot, l'assistant, est découpé en deux : `Assistant` lit les données (page 
 |---|---|
 | `motion/assistant/panelTransitions.ts` | ouvrir et fermer un panneau depuis un bouton rond (API Web Animations) : Horizon (celle de l'application), Métamorphose, Tracé, Marée ; rien avec le mouvement réduit |
 | `features/assistant/AssistantView.tsx` | les trois dispositions, la transition (seulement si la personne a ouvert), le focus, le signal « réponse prête » |
-| `features/assistant/AssistantLauncher.tsx` | l'orbe repliée : repos, réaction au survol et au focus, signal « réponse prête » |
-| `features/assistant/LiveOrb.tsx` | l'orbe de 56 px dans la conversation, et « Hublot réfléchit… » à côté |
+| `features/assistant/AssistantLauncher.tsx` | la bulle repliée : repos, réaction au survol et au focus, signal « réponse prête » |
+| `features/assistant/LiveMark.tsx` | le signe de 56 px dans la conversation, et « Hublot réfléchit… » à côté |
 | `features/assistant/AssistantWelcome.tsx` | l'accueil, animé une fois par ouverture |
 | `features/assistant/AnswerText.tsx` | les mots en fondu et la petite aube au bout pendant le flux |
 | `features/assistant/motionOptions.ts` | les variantes de chaque animation et le choix de l'application (`APP_MOTION`) |

@@ -40,10 +40,10 @@
   width: var(--label);
 }
 
-/* L'horizon : le seul trait appuyé de la page --------------------------------- */
+/* L'horizon : la ligne d'où se lève le soleil --------------------------------- */
 
 .table thead tr {
-  border-bottom: 2px solid var(--ink);
+  border-bottom: 1px solid var(--horizon-line);
 }
 
 /* La place du soleil est toujours là : son lever ne déplace rien. */
@@ -120,8 +120,6 @@
   flex: none;
   width: calc(2 * var(--radius));
   height: var(--radius);
-  border: 2px solid var(--ink);
-  border-bottom: 0;
   border-radius: var(--radius) var(--radius) 0 0;
   background: var(--cire);
   animation: rise var(--dur-signature) var(--ease-tide);

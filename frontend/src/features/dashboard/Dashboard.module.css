@@ -89,12 +89,12 @@
   margin-top: var(--space-6);
 }
 
-/* L'horizon : le seul séparateur appuyé de l'écran. */
+/* L'horizon : un trait fin, qui se perd au loin. */
 .horizon {
-  height: 0;
+  height: 1px;
   margin: var(--space-7) 0;
   border: 0;
-  border-top: 2px solid var(--ink);
+  background: var(--horizon);
 }
 
 .grid2 {

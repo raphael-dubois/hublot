@@ -14,7 +14,11 @@ export default defineConfig((env) =>
         include: ['src/**/*.test.{ts,tsx}'],
         setupFiles: ['./src/test/setup.ts'],
         restoreMocks: true,
-        css: { modules: { classNameStrategy: 'non-scoped' } },
+        css: {
+          // Lu tel quel par `tokens.test.ts`, qui mesure les contrastes.
+          include: [/design\/tokens\.css/],
+          modules: { classNameStrategy: 'non-scoped' },
+        },
       },
     }),
   ),

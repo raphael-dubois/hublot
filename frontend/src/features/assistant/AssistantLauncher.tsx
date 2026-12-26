@@ -1,15 +1,16 @@
 /**
- * L'orbe repliée de Hublot, en bas à droite : un rond Papier dont le cadre de
- * L'Aube dessine le bord. Elle suit l'échange même fenêtre fermée (elle
- * réfléchit, parle, coche) ; au repos, le soleil dort sur l'horizon ; au survol
- * et au focus, il se lève ; quand une réponse arrive fenêtre fermée, la lumière
- * bat sur le cadre et le reflet s'allume jusqu'à l'ouverture.
+ * Hublot replié, en bas à droite : une bulle Papier dont le contour de « Le
+ * Mot » dessine le bord. Elle suit l'échange même fenêtre fermée (elle
+ * réfléchit, écrit, coche) ; au survol et au focus, ses lignes s'allongent ;
+ * quand une réponse arrive fenêtre fermée, la lumière bat sur le contour et de
+ * ligne en ligne jusqu'à l'ouverture.
  *
- * Le nom du bouton dit tout (« sa réponse est prête ») ; l'orbe et ses
+ * Le nom du bouton dit tout (« sa réponse est prête ») ; la bulle et ses
  * signes sont décoratifs. Variantes du Studio : `hover` et `ready`.
  */
 import { type Ref, useEffect, useState } from 'react';
-import { Orb } from '../../components/Orb';
+import { SpeechMark } from '../../components/SpeechMark';
+import { useMediaQuery } from '../../lib/useMediaQuery';
 import type { OrbMood, OrbState } from '../../motion/orb/types';
 import { usePrefersReducedMotion } from '../../motion/usePrefersReducedMotion';
 import styles from './AssistantLauncher.module.css';
@@ -19,6 +20,9 @@ import { type LauncherHover, type ReadySignal, launcherLabel } from './motionOpt
 const NUDGES = 3;
 const NUDGE_EVERY_MS = 4000;
 const NUDGE_LENGTH_MS = 1300;
+
+/** Téléphone et tablette : la bulle tient dans la barre du haut, plus petite. */
+const BAR_QUERY = '(max-width: 64rem)';
 
 interface AssistantLauncherProps {
   state: OrbState;
@@ -48,6 +52,7 @@ export function AssistantLauncher({
   ref,
 }: AssistantLauncherProps) {
   const reducedMotion = usePrefersReducedMotion();
+  const inBar = useMediaQuery(BAR_QUERY);
   const [engaged, setEngaged] = useState(false);
   const [nudging, setNudging] = useState(false);
   const nudges = ready && readySignal === 'nudge' && !reducedMotion;
@@ -100,7 +105,7 @@ export function AssistantLauncher({
       onBlur={() => setEngaged(false)}
     >
       <span className={styles.orb}>
-        <Orb state={shown} getLevel={level} tone="day" size={72} fit="tight" />
+        <SpeechMark state={shown} getLevel={level} size={inBar ? 50 : 72} />
       </span>
       {ready && (readySignal === 'dot' || readySignal === 'ripple') && (
         <span className={styles.ripple} aria-hidden="true" />

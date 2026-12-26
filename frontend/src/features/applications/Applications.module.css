@@ -283,7 +283,8 @@
   max-height: 28rem;
   padding: var(--space-4) var(--space-5);
   overflow-y: auto;
-  border-left: 3px solid var(--sky-deep);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-surface);
   background: var(--paper);
   white-space: pre-wrap;
 }

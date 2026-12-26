@@ -12,13 +12,20 @@
   align-items: flex-start;
   gap: var(--space-2);
   padding: var(--space-4) var(--space-5);
-  border-left: 4px solid var(--port);
-  border-radius: 0 var(--radius-surface) var(--radius-surface) 0;
+  border-radius: var(--radius-surface);
   background: var(--port-soft);
 }
 
 .errorTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
   font-weight: 700;
+}
+
+.errorTitle svg {
+  flex: none;
+  color: var(--port);
 }
 
 .empty {
@@ -30,7 +37,7 @@
   background: var(--sky);
 }
 
-.emptyPorthole {
+.emptyScene {
   flex: none;
   width: 6rem;
 }
@@ -63,7 +70,7 @@
     padding: var(--space-5);
   }
 
-  .emptyPorthole {
+  .emptyScene {
     width: 4.5rem;
   }
 }

@@ -11,7 +11,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { AssistantMessage } from '../../api/types';
 import { AnswerText } from './AnswerText';
 import { AssistantView } from './AssistantView';
-import { LiveOrb } from './LiveOrb';
+import { LiveMark } from './LiveMark';
 import { launcherLabel } from './motionOptions';
 import type { AssistantChat, ChatPhase } from './useAssistantChat';
 import type { AssistantMode } from './useAssistantDock';
@@ -95,13 +95,13 @@ describe('the motion of Hublot', () => {
   });
 
   it('thinks out loud next to the conversation orb', () => {
-    const { rerender, container } = render(<LiveOrb state="thinking" />);
+    const { rerender, container } = render(<LiveMark state="thinking" />);
     expect(screen.getByText('Hublot réfléchit…')).toBeInTheDocument();
-    rerender(<LiveOrb state="thinking" label="pill" />);
+    rerender(<LiveMark state="thinking" label="pill" />);
     expect(screen.getByText('Hublot réfléchit')).toBeInTheDocument();
-    rerender(<LiveOrb state="thinking" label="writing" />);
+    rerender(<LiveMark state="thinking" label="writing" />);
     expect(container.querySelector('svg[data-glyph="writing"]')).not.toBeNull();
-    rerender(<LiveOrb state="done" />);
+    rerender(<LiveMark state="done" />);
     expect(screen.queryByText(/Hublot réfléchit/)).toBeNull();
   });
 
