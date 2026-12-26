@@ -1,7 +1,8 @@
 /**
  * Offres, contre l'API simulée. Sur ordinateur, l'annonce se lit à côté de la
- * liste, au clavier comme à la souris, et devient une candidature. Une nouvelle
- * offre attend sur le tableau de bord. Au téléphone, elle s'ouvre dans un panneau.
+ * liste, au clavier comme à la souris, et devient une candidature. Plusieurs recherches
+ * se gardent, chacune avec ses sites. Une nouvelle offre attend dans la cloche et sur
+ * le tableau de bord. Au téléphone, elle s'ouvre dans un panneau.
  */
 import { expect, type Page, test } from '@playwright/test';
 
@@ -65,32 +66,81 @@ test('an offer is read next to the list, then followed', async ({ page }) => {
   await expect(page.getByText('Suivie', { exact: true })).toBeVisible();
 });
 
-test('a new offer waits on the dashboard until it is seen', async ({ page }) => {
-  await loginAsDemo(page);
-  await searchFromProfile(page);
-  // Le lendemain : la dernière recherche a plus de douze heures.
+/** Le lendemain : les recherches ont plus de douze heures, et le serveur a cherché. */
+async function sleepOnIt(page: Page) {
   await page.evaluate(() => {
     const key = 'hublot.mock-db.v1';
     const state = JSON.parse(sessionStorage.getItem(key) ?? '{}') as {
-      jobSearches: Record<string, { searched_at: string }>;
+      savedSearches: { searched_at: string }[];
     };
-    for (const search of Object.values(state.jobSearches))
+    for (const search of state.savedSearches)
       search.searched_at = new Date(Date.now() - 13 * 3_600_000).toISOString();
     sessionStorage.setItem(key, JSON.stringify(state));
   });
+}
+
+test('a new offer waits in the bell and on the dashboard until it is seen', async ({ page }) => {
+  await loginAsDemo(page);
+  await searchFromProfile(page);
+  await sleepOnIt(page);
   await page.goto('/app');
   const priorities = page.getByRole('region', { name: 'Priorités du jour' });
   await expect(priorities).toContainText('Une nouvelle offre vous attend.');
-  await priorities.getByRole('link', { name: 'Lire les offres' }).click();
+  await page.getByRole('button', { name: 'Notifications, une non lue' }).click();
+  const bell = page.getByRole('dialog', { name: 'Notifications' });
+  await expect(bell).toContainText('Développeur backend expérimenté chez Comète Énergie.');
+  await bell.getByRole('link').click();
 
+  await expect(bell).toBeHidden();
+  await expect(page).toHaveURL(/\/app\/offers\?search=/);
   const row = page.getByRole('listitem').filter({ hasText: 'Comète Énergie' });
   await expect(row).toContainText('Nouvelle');
+  await expect(page.getByRole('button', { name: 'Notifications', exact: true })).toBeVisible();
   await page
     .getByRole('navigation', { name: 'Navigation principale' })
     .getByRole('link', { name: "Aujourd'hui" })
     .click();
   await expect(priorities).toBeVisible();
   await expect(priorities).not.toContainText('nouvelle offre');
+});
+
+test('several searches live side by side, each with its sites', async ({ page }) => {
+  await loginAsDemo(page);
+  await searchFromProfile(page);
+  const searches = page.getByRole('navigation', { name: 'Mes recherches' });
+  const search = (name: RegExp) => searches.getByRole('link', { name });
+
+  await search(/^Ajouter/).click();
+  await expect(page.getByLabel('Poste')).toBeFocused();
+  await page.keyboard.type('Comptable');
+  await page.getByLabel('Contrat').selectOption('CDI');
+  await page.getByRole('button', { name: 'Chercher' }).click();
+  await expect(page.getByText('3 offres répondent à votre recherche.')).toBeVisible();
+  await expect(search(/^Comptable/)).toHaveAttribute('aria-current', 'page');
+
+  // La liste suit le choix tout de suite, puis la recherche.
+  await page.getByRole('button', { name: 'Tous les sites' }).click();
+  await page.getByRole('checkbox', { name: /^LinkedIn/ }).check();
+  await expect(page.getByText('Banque Horizon')).toHaveCount(0);
+  await expect(page.getByText('Une offre répond à votre recherche.')).toBeVisible();
+  await expect(search(/^Comptable/)).toContainText('LinkedIn');
+
+  // D'une recherche à l'autre en un clic, et retour avec le navigateur.
+  await search(/^Développeur backend/).click();
+  await expect(page.getByText(/^5 offres répondent/)).toBeVisible();
+  await page.goBack();
+  await expect(page.getByText('Une offre répond à votre recherche.')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Modifier « Comptable »' }).click();
+  await expect(page.getByLabel('Poste')).toBeFocused();
+  await page.getByLabel(/^Nom/).fill('Mon cap');
+  await page.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(search(/^Mon cap/)).toBeVisible();
+  await page.getByRole('button', { name: 'Modifier « Mon cap »' }).click();
+  await page.getByRole('button', { name: 'Supprimer' }).click();
+  await page.getByRole('button', { name: 'Supprimer la recherche' }).click();
+  await expect(search(/^Développeur backend/)).toHaveAttribute('aria-current', 'page');
+  await expect(search(/^Mon cap/)).toHaveCount(0);
 });
 
 test.describe('on a phone', () => {
@@ -100,7 +150,8 @@ test.describe('on a phone', () => {
     await loginAsDemo(page);
     await searchFromProfile(page);
     await expect(page.getByLabel('Poste')).toHaveCount(0);
-    await expect(page.getByText('Développeur backend, Lyon', { exact: true })).toBeVisible();
+    const bar = page.getByRole('button', { name: 'Mes recherches : Développeur backend, Lyon' });
+    await expect(bar).toHaveAttribute('aria-expanded', 'false');
     // Rien ne dépasse de l'écran.
     const overflow = () =>
       page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
@@ -115,8 +166,25 @@ test.describe('on a phone', () => {
     await panel.getByRole('button', { name: 'Fermer le panneau' }).tap();
     await expect(panel).toBeHidden();
 
-    await page.getByRole('button', { name: 'Modifier' }).tap();
+    await bar.tap();
+    expect(await overflow()).toBe(0);
+    await page.getByRole('button', { name: /^Modifier/ }).tap();
     await expect(page.getByLabel('Poste')).toHaveValue('Développeur backend');
+    expect(await overflow()).toBe(0);
+    await page.getByRole('button', { name: 'Annuler' }).tap();
+    await expect(bar).toBeFocused();
+  });
+
+  test('the bell opens under the bar, and closes with a tap elsewhere', async ({ page }) => {
+    await loginAsDemo(page);
+    await searchFromProfile(page);
+    await sleepOnIt(page);
+    await page.goto('/app');
+    await page.getByRole('button', { name: /^Notifications/ }).tap();
+    const bell = page.getByRole('dialog', { name: 'Notifications' });
+    await expect(bell.getByRole('link')).toBeInViewport({ ratio: 0.99 });
+    await page.touchscreen.tap(180, 700);
+    await expect(bell).toBeHidden();
   });
 });
 
