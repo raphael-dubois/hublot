@@ -44,6 +44,8 @@ pub struct Priority {
     pub skill: Option<PrioritySkill>,
     /// Relance prévue, ou jour de l'entretien.
     pub date: Option<NaiveDate>,
+    /// Nombre d'offres d'emploi arrivées depuis la dernière visite.
+    pub new_offers: Option<i64>,
 }
 
 impl Priority {
@@ -55,6 +57,7 @@ impl Priority {
             real_interview: None,
             skill: None,
             date: None,
+            new_offers: None,
         }
     }
 }
@@ -102,6 +105,8 @@ pub struct PrioritySources {
     pub skills: Vec<Skill>,
     pub situation: Situation,
     pub has_profile_skills: bool,
+    /// Offres trouvées que la personne n'a pas encore vues.
+    pub new_offers: i64,
 }
 
 /// Entretien réel, et ce qui a déjà été fait pour lui.
@@ -139,6 +144,7 @@ pub fn choose(sources: &PrioritySources, today: NaiveDate) -> Vec<Priority> {
     let next_steps: Vec<Priority> = [
         profile_to_complete(sources),
         application_to_send(sources, today),
+        offers_to_read(sources),
         skill_to_work_on(sources, today),
     ]
     .into_iter()
@@ -256,6 +262,15 @@ fn application_to_send(sources: &PrioritySources, today: NaiveDate) -> Option<Pr
     })
 }
 
+/// Des offres sont arrivées depuis la dernière visite de la page. L'ouvrir
+/// suffit : elles ne sont plus nouvelles.
+fn offers_to_read(sources: &PrioritySources) -> Option<Priority> {
+    (sources.new_offers > 0).then(|| Priority {
+        new_offers: Some(sources.new_offers),
+        ..Priority::new(PriorityKind::Offers)
+    })
+}
+
 /// La compétence que la page Compétences met en tête : une compétence en cours,
 /// si elle attend depuis trois jours, sinon la plus demandée des autres.
 fn skill_to_work_on(sources: &PrioritySources, today: NaiveDate) -> Option<Priority> {
@@ -317,6 +332,7 @@ mod tests {
             skills: Vec::new(),
             situation: Situation::JobSeeking,
             has_profile_skills: true,
+            new_offers: 0,
         }
     }
 
@@ -595,6 +611,27 @@ mod tests {
         assert!(!proposed(69, -3), "not compatible enough");
         assert!(!proposed(90, -2), "the person may be working on it");
         assert!(!proposed(90, -31), "the offer is probably closed");
+    }
+
+    #[test]
+    fn new_offers_come_after_the_application_to_send() {
+        let sources = PrioritySources {
+            applications: vec![saved("Acme", 85, -4)],
+            skills: vec![skill("Docker", SkillStatus::ToLearn, 2, None)],
+            new_offers: 3,
+            ..calm()
+        };
+        let chosen = choose(&sources, today());
+        assert_eq!(
+            chosen.iter().map(|p| p.kind).collect::<Vec<_>>(),
+            [
+                PriorityKind::Apply,
+                PriorityKind::Offers,
+                PriorityKind::Skill
+            ]
+        );
+        assert_eq!(chosen[1].new_offers, Some(3));
+        assert!(choose(&calm(), today()).is_empty(), "nothing new");
     }
 
     #[test]

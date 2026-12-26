@@ -29,6 +29,9 @@ pub mod error {
         "Google a refusé cette clé API Gemini. Vérifiez-la puis réessayez.";
     pub const AI_PROVIDER_ERROR: &str =
         "Le service d'IA n'a pas pu répondre correctement. Réessayez dans quelques instants.";
+    pub const JOB_SEARCH_UNAVAILABLE: &str =
+        "Le service d'offres ne répond pas pour le moment. Réessayez dans quelques minutes.";
+    pub const JOB_SEARCH_RESERVED: &str = "La recherche d'offres n'est pas ouverte à votre compte.";
     pub const PAYLOAD_TOO_LARGE: &str = "Le fichier envoyé est trop volumineux.";
     pub const UNSUPPORTED_MEDIA: &str =
         "Format audio non pris en charge : envoyez un fichier WAV mono, 16 kHz, 16 bits.";

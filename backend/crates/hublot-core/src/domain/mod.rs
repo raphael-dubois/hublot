@@ -14,6 +14,7 @@ pub mod certification;
 pub mod dashboard;
 pub mod enums;
 pub mod interview;
+pub mod job_search;
 pub mod note;
 pub mod offer_comparison;
 pub mod priority;
