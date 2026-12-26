@@ -85,6 +85,7 @@ Ce nom est celui du champ **de premier niveau** du corps. Une erreur dans un él
 | `AI_PROVIDER_ERROR` | 503 | Erreur ou réponse inexploitable de Gemini, sur tous les modèles essayés (503 et pas 502 : Cloudflare remplace les 502 par sa propre page) |
 | `JOB_SEARCH_RESERVED` | 403 | Recherche d'offres fermée à ce compte (`JOB_SEARCH_ACCESS`) |
 | `JOB_SEARCH_UNAVAILABLE` | 503 | Le service d'offres ne répond pas. Les offres déjà trouvées restent |
+| `MAIL_UNAVAILABLE` | 503 | Le serveur n'arrive pas à envoyer d'e-mail pour le moment |
 | `PAYLOAD_TOO_LARGE` | 413 | Audio trop lourd |
 | `UNSUPPORTED_MEDIA` | 415 | Audio dans un autre format que WAV |
 | `RATE_LIMITED` | 429 | Trop de tentatives de connexion, d'inscription ou de changement de mot de passe en peu de temps, ou trop d'exports demandés en même temps. Rien n'est enregistré : réessayer un peu plus tard |
@@ -388,11 +389,11 @@ Un objet non concerné vaut `null`. Quand chaque action apparaît, et ce qui la 
 ### Town (commune)
 ```json
 {
-  "code": "38185",
-  "name": "Grenoble",
-  "postal_codes": ["38000", "38100"],
-  "department": "Isère",
-  "department_code": "38"
+  "code": "35238",
+  "name": "Rennes",
+  "postal_codes": ["35000", "35200", "35700"],
+  "department": "Ille-et-Vilaine",
+  "department_code": "35"
 }
 ```
 `code` : code INSEE. Une commune a parfois plusieurs codes postaux, et un code postal plusieurs communes. Paris, Lyon et Marseille existent aussi par arrondissement.
@@ -400,11 +401,11 @@ Un objet non concerné vaut `null`. Quand chaque action apparaît, et ce qui la 
 ### JobCriteria (ce que la personne cherche)
 ```json
 {
-  "query": "Cybersécurité",
-  "place": "Grenoble",
-  "town_code": "38185",
-  "radius_km": 50,
-  "contract_type": "apprenticeship",
+  "query": "Comptabilité",
+  "place": "Rennes",
+  "town_code": "35238",
+  "radius_km": 20,
+  "contract_type": "cdi",
   "posted_within_days": 30,
   "sites": ["linkedin", "hellowork"]
 }
@@ -422,8 +423,8 @@ Un objet non concerné vaut `null`. Quand chaque action apparaît, et ce qui la 
   "id": "uuid",
   "title": "Développeur backend (H/F)",
   "company": "Acme",
-  "location": "Voiron",
-  "distance_km": 22,
+  "location": "Betton",
+  "distance_km": 9,
   "contract_type": "cdi",
   "remote_policy": "hybrid",
   "salary": "42 000 à 50 000 € par an",
@@ -444,9 +445,9 @@ Un objet non concerné vaut `null`. Quand chaque action apparaît, et ce qui la 
 ```json
 {
   "id": "uuid",
-  "name": "Cybersécurité",
+  "name": "Comptabilité",
   "criteria": { "JobCriteria": "..." },
-  "domain": "cybersécurité",
+  "domain": "comptabilité",
   "alerts": true,
   "new_offers": 3,
   "searched_at": "...",
@@ -464,14 +465,26 @@ Un objet non concerné vaut `null`. Quand chaque action apparaît, et ce qui la 
 {
   "id": "uuid",
   "kind": "new_offers",
-  "title": "3 nouvelles offres pour « Cybersécurité »",
-  "body": "Administrateur réseau chez Acme, à 12 km, et 2 autres.",
+  "title": "3 nouvelles offres pour « Comptabilité »",
+  "body": "Comptable général chez Acme, à 9 km, et 2 autres.",
   "link": "/app/offers?search=uuid",
   "created_at": "...",
   "read_at": null
 }
 ```
 Écrite par le serveur, prête à afficher partout : dans Hublot, sur un téléphone ou dans une future application. `link` : page à ouvrir dans Hublot, toujours un chemin qui commence par `/app/`. Une notification disparaît après 60 jours.
+
+### AlertSettings (où recevoir ses alertes)
+```json
+{
+  "email": { "available": true, "status": "off", "address": "alex@example.com" },
+  "push": {
+    "public_key": "BNc...",
+    "devices": [ { "id": "uuid", "label": "Chrome sur Android", "created_at": "..." } ]
+  }
+}
+```
+`email.available` : le serveur sait envoyer des e-mails (`SMTP_HOST`). `email.status` : `off`, `pending` (un code vient d'être envoyé à `address`) ou `on`. `push.public_key` : clé du serveur (VAPID, base64url) à donner au navigateur pour qu'il accepte ses notifications.
 
 ### SearchReview (bilan de la recherche)
 ```json
@@ -923,6 +936,20 @@ Une compétence qui passe à `acquired` est ajoutée au profil, si elle n'y est 
 | POST | `/api/notifications/read` | `{ "ids"?: uuid[] }` | `204`. Sans `ids`, toutes sont lues |
 
 Ouvrir une recherche (`seen`) lit aussi ses notifications.
+
+### 4.17 Recevoir ses alertes ailleurs
+| Méthode | Route | Corps | Réponse |
+|---|---|---|---|
+| GET | `/api/alerts` | – | `200 AlertSettings` |
+| PUT | `/api/alerts/email` | `{ "enabled": bool }` | `200 AlertSettings`. La première fois, un code à six chiffres part à l'adresse du compte et `status` vaut `pending`. `409 CONFLICT` si le serveur n'envoie pas d'e-mail, `503 MAIL_UNAVAILABLE` si l'envoi échoue |
+| POST | `/api/alerts/email/confirm` | `{ "code": "123456" }` | `200 AlertSettings`, `status` vaut `on`. Code faux ou dépassé : `422` sur `code` |
+| POST | `/api/alerts/devices` | `{ "endpoint", "keys": { "p256dh", "auth" }, "label" }` | `201 AlertSettings`. L'appareil reçoit aussitôt une première notification, qui prouve que tout marche |
+| DELETE | `/api/alerts/devices/{id}` | – | `204` |
+
+- Tout est coupé par défaut. Une alerte donne toujours une `Notification` dans Hublot ; ces réglages disent où l'envoyer en plus.
+- **E-mail** : un seul par jour, le matin à partir de 8 h (heure de Paris), avec les notifications non lues arrivées depuis le précédent. Rien de nouveau, pas d'e-mail. Le code vaut 30 minutes et cinq essais, et trois codes au plus partent par jour : Hublot n'écrit jamais à une adresse qui n'a pas dit oui.
+- **Téléphone** : la notification part dans la minute, chiffrée pour l'appareil (Web Push, RFC 8291). L'interface ne le propose que sur un téléphone. Dix appareils au plus. `endpoint` n'est accepté que s'il mène au service de notifications de Google, Mozilla, Apple ou Microsoft (`422` sinon). Un appareil qui n'existe plus est oublié.
+- L'export du compte contient l'état de ces réglages et le nom des appareils, jamais leurs clés.
 
 ---
 
