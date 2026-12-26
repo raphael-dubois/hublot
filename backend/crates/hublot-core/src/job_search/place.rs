@@ -1,13 +1,26 @@
-//! Le lieu cherché, écrit comme le service le connaît.
+//! Le lieu cherché, écrit comme le service le connaît, et celui de chaque offre.
 //!
 //! Le service connaît les villes et les grandes agglomérations, avec leurs
-//! traits d'union (« Aix-en-Provence »), mais ni les régions, ni les
-//! arrondissements, ni les codes postaux.
+//! traits d'union (« Aix-en-Provence »), mais ni les distances, ni les régions,
+//! ni les arrondissements, ni les codes postaux. Autour d'une commune, Hublot lui
+//! demande toutes celles du rayon, puis vérifie lui-même chaque offre.
 
+use crate::domain::job_search::{DEFAULT_RADIUS_KM, JobCriteria};
 use crate::domain::similar::plain_words;
+use crate::job_search::towns::{self, Town, Whereabouts};
 
 /// Au-delà, la recherche ne vise plus un lieu.
 const MAX_TOWNS: usize = 8;
+/// Place des noms de communes dans l'adresse de la demande, une fois encodés. Le
+/// service refuse une adresse trop longue : 8 800 caractères passent, 21 900 non.
+const MAX_NAMES: usize = 4_300;
+/// Agglomérations ajoutées quand toutes les communes n'ont pas tenu.
+const MAX_METROS: usize = 5;
+/// Pays dont une ville porte le nom d'une commune française : pour le service, Cassel est
+/// aussi Kassel, La Haye est aux Pays-Bas et Revel est l'ancien nom de Tallinn. Autour
+/// d'une grande ville, le tiers des annonces venait d'Estonie. Ces dix pays font 94 % de
+/// ces erreurs ; [`Named::accepts`] retire les autres.
+const NAMESAKES: &str = "CA,DE,ES,EE,GB,IE,IL,NL,SE,US";
 
 /// Grandes villes de chaque région.
 const REGIONS: &[(&[&str], &[&str])] = &[
@@ -118,38 +131,234 @@ const OVERSEAS: &[(&str, &str, &str)] = &[
 const RENAMED: &[(&str, &str)] = &[("dunkerque", "Dunkirk")];
 
 /// Où chercher.
+#[derive(Debug)]
+pub enum Place {
+    /// Autour d'une commune.
+    Around(Area),
+    /// Un texte libre, ou toute la France.
+    Named(Named),
+}
+
+/// Lieu d'une offre, prêt à afficher.
 #[derive(Debug, Default, PartialEq, Eq)]
-pub struct Place {
+pub struct Spot {
+    pub label: Option<String>,
+    pub distance_km: Option<i32>,
+}
+
+impl Place {
+    pub fn new(criteria: &JobCriteria) -> Self {
+        match criteria.town_code.as_deref().and_then(towns::find) {
+            Some(center) => Self::Around(Area {
+                center,
+                radius_km: criteria.radius_km.unwrap_or(DEFAULT_RADIUS_KM),
+            }),
+            None => Self::Named(Named::new(criteria.place.as_deref())),
+        }
+    }
+
+    /// Paramètres de la demande.
+    pub fn parameters(&self) -> Vec<(&'static str, String)> {
+        match self {
+            Self::Around(area) => area.parameters(),
+            Self::Named(named) => named.parameters(),
+        }
+    }
+
+    /// Lieu d'une offre qui cite ces villes. `None` si elle est hors de France, trop
+    /// loin, ou si rien ne dit où est le poste.
+    pub fn spot(&self, cities: &[String], found: Whereabouts) -> Option<Spot> {
+        if !Named::accepts(found.countries) {
+            return None;
+        }
+        match self {
+            Self::Around(area) => area.spot(cities, found),
+            Self::Named(named) => Some(Spot {
+                label: named.label(found.location, cities, found.countries),
+                distance_km: None,
+            }),
+        }
+    }
+}
+
+/// Une commune, et une distance autour d'elle.
+#[derive(Debug)]
+pub struct Area {
+    pub center: &'static Town,
+    pub radius_km: i32,
+}
+
+impl Area {
+    /// Les communes du rayon, les plus peuplées d'abord, tant qu'elles tiennent. La
+    /// commune cherchée y est toujours, même petite.
+    fn parameters(&self) -> Vec<(&'static str, String)> {
+        let center = self.center.city();
+        let around = towns::around(center, self.radius_km);
+        let others = around.iter().filter(|town| town.code != center.code);
+        let all: Vec<&str> = std::iter::once(&center)
+            .chain(others)
+            .flat_map(|t| t.names())
+            .collect();
+        let mut room = MAX_NAMES;
+        let asked: Vec<&str> = all
+            .iter()
+            .copied()
+            .take_while(|name| {
+                let size = length_in_address(name);
+                let fits = size <= room;
+                room = room.saturating_sub(size);
+                fits
+            })
+            .collect();
+        let mut parameters = vec![
+            ("cities", asked.join(",")),
+            ("countries_exclude", NAMESAKES.to_owned()),
+        ];
+        if asked.len() < all.len() {
+            // Les agglomérations des plus grandes villes couvrent la banlieue oubliée. Le
+            // service ignore celles qu'il ne connaît pas.
+            let largest = around.iter().take(MAX_METROS);
+            let metros: Vec<String> = largest.map(|town| metro(town.name)).collect();
+            parameters.push(("metros", metros.join(",")));
+        }
+        parameters
+    }
+
+    /// La commune de l'offre la plus proche, si elle est dans le rayon. Un télétravail
+    /// complet suit la même règle : « télétravail », à la place du lieu, les trouve tous.
+    fn spot(&self, cities: &[String], found: Whereabouts) -> Option<Spot> {
+        // Un texte ne situe que le poste d'une annonce qui n'a qu'une ville.
+        let found = Whereabouts {
+            text: if cities.len() == 1 { found.text } else { "" },
+            ..found
+        };
+        let first = found.location.split(',').next();
+        let (distance_km, town) = cities
+            .iter()
+            .map(String::as_str)
+            .chain(first)
+            .filter_map(|city| towns::of_offer(city, found))
+            .filter_map(|town| Some((towns::is_within(self.center, town, self.radius_km)?, town)))
+            .min_by_key(|(distance, _)| *distance)?;
+        Some(Spot {
+            label: Some(with_others(town.city().name, cities.len())),
+            distance_km: Some(distance_km),
+        })
+    }
+}
+
+/// Longueur d'un nom et de sa virgule dans une adresse : une lettre accentuée y prend six
+/// caractères.
+fn length_in_address(name: &str) -> usize {
+    let size = |c: u8| {
+        if c.is_ascii_alphanumeric() || b" -".contains(&c) {
+            1
+        } else {
+            3
+        }
+    };
+    name.bytes().map(size).sum::<usize>() + 3
+}
+
+/// « Voiron et 3 autres villes ».
+fn with_others(town: &str, cities: usize) -> String {
+    match cities {
+        0 | 1 => town.to_owned(),
+        2 => format!("{town} et une autre ville"),
+        n => format!("{town} et {} autres villes", n - 1),
+    }
+}
+
+/// Ce qu'une partie du lieu désigne.
+enum Part {
+    /// Une région : ses grandes villes.
+    Region(&'static [&'static str]),
+    /// Un département d'outre-mer : son code de pays.
+    Overseas(&'static str),
+    Remote,
+    France,
+    Town,
+}
+
+impl Part {
+    fn read(part: &str) -> Self {
+        let plain = plain_words(part);
+        let words: Vec<&str> = plain.split(' ').collect();
+        let has = |known: &[&str]| known.iter().any(|word| words.contains(word));
+        if let Some((_, towns)) = REGIONS
+            .iter()
+            .find(|(names, _)| names.contains(&plain.as_str()))
+        {
+            Self::Region(towns)
+        } else if let Some((_, code, _)) = OVERSEAS.iter().find(|(name, ..)| *name == plain) {
+            Self::Overseas(code)
+        } else if has(&["teletravail", "remote", "distance"]) {
+            Self::Remote
+        } else if has(&["france"]) {
+            Self::France
+        } else {
+            Self::Town
+        }
+    }
+}
+
+/// La ville que ce texte nomme, s'il n'en nomme qu'une : « Lyon, Rhône-Alpes » donne
+/// « Lyon », et « Valence (82) », « 82 Valence ». `None` pour une région, plusieurs
+/// villes ou du télétravail.
+pub fn only_town(text: &str) -> Option<String> {
+    let mut parts = parts(text);
+    if parts
+        .iter()
+        .any(|part| matches!(Part::read(part), Part::Remote))
+    {
+        return None;
+    }
+    parts.retain(|part| matches!(Part::read(part), Part::Town));
+    // « Grenoble, Isère » : le département précise la ville.
+    if parts.len() > 1 {
+        parts.retain(|part| !towns::is_department(part));
+    }
+    let [town] = &parts[..] else { return None };
+    let precision = text
+        .split_once('(')
+        .and_then(|(_, rest)| rest.split_once(')'));
+    let number = precision
+        .map(|(inside, _)| inside.trim())
+        .unwrap_or_default();
+    let is_number = !number.is_empty() && number.bytes().all(|c| c.is_ascii_digit());
+    Some(if is_number {
+        format!("{number} {town}")
+    } else {
+        town.clone()
+    })
+}
+
+/// Un texte libre : une région, plusieurs villes, « télétravail », ou toute la France.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Named {
     towns: Vec<String>,
     /// Codes de pays, quand aucune ville n'est donnée.
     countries: Vec<&'static str>,
     remote: bool,
 }
 
-impl Place {
-    /// Lit le lieu tel que la personne l'écrit : « 69003 Lyon », « Paris 11e »,
-    /// « Rennes ou Brest », « Bretagne », « Télétravail ».
+impl Named {
+    /// Lit le lieu tel que la personne l'écrit : « Rennes ou Brest », « Bretagne »,
+    /// « Télétravail ».
     pub fn new(text: Option<&str>) -> Self {
         let mut place = Self::default();
         let mut regions: Vec<&str> = Vec::new();
         for part in parts(text.unwrap_or_default()) {
-            let plain = plain_words(&part);
-            let words: Vec<&str> = plain.split(' ').collect();
-            let region = REGIONS
-                .iter()
-                .find(|(names, _)| names.contains(&plain.as_str()));
-            let overseas = OVERSEAS.iter().find(|(name, ..)| *name == plain);
-            if let Some((_, towns)) = region {
-                regions.extend(*towns);
-            } else if let Some((_, code, _)) = overseas {
-                place.countries.push(code);
-            } else if ["teletravail", "remote", "distance"]
-                .iter()
-                .any(|w| words.contains(w))
-            {
-                place.remote = true;
-            } else if !words.contains(&"france") {
-                place.towns.push(town(&part));
+            match Part::read(&part) {
+                Part::Region(towns) => regions.extend(towns),
+                Part::Overseas(code) => place.countries.push(code),
+                Part::Remote => place.remote = true,
+                Part::France => {}
+                Part::Town if part.chars().any(char::is_alphabetic) => {
+                    place.towns.push(town(&part));
+                }
+                // Un code postal inconnu.
+                Part::Town => {}
             }
         }
         // « Lyon, Rhône-Alpes » : la ville est plus précise que sa région. « Nantes
@@ -175,9 +384,9 @@ impl Place {
         &self.towns
     }
 
-    /// Paramètres de la demande. Ville et agglomération ensemble : la première
-    /// trouve les petites communes, la seconde ajoute la banlieue.
-    pub fn parameters(&self) -> Vec<(&'static str, String)> {
+    /// Ville et agglomération ensemble : la première trouve les petites communes, la
+    /// seconde ajoute la banlieue.
+    fn parameters(&self) -> Vec<(&'static str, String)> {
         let mut parameters = Vec::new();
         if self.towns.is_empty() {
             parameters.push(("countries", self.countries.join(",").to_uppercase()));
@@ -194,7 +403,7 @@ impl Place {
 
     /// Vrai si l'offre est en France. Une ville peut avoir une homonyme ailleurs :
     /// Valence est aussi en Espagne.
-    pub fn accepts(countries: &[String]) -> bool {
+    fn accepts(countries: &[String]) -> bool {
         countries.is_empty()
             || countries
                 .iter()
@@ -203,7 +412,7 @@ impl Place {
 
     /// Lieu à afficher : la ville cherchée si l'offre la propose, sinon celle que
     /// l'annonce met en avant.
-    pub fn label(&self, location: &str, cities: &[String], countries: &[String]) -> Option<String> {
+    fn label(&self, location: &str, cities: &[String], countries: &[String]) -> Option<String> {
         let named = location.split(',').next().unwrap_or_default().trim();
         let named = if named == "FR" { "France" } else { named };
         let same = |a: &str, b: &str| plain_words(a) == plain_words(b);
@@ -216,12 +425,7 @@ impl Place {
         if town.is_empty() {
             return None;
         }
-        let mut label = town.to_owned();
-        match cities.len() {
-            0 | 1 => {}
-            2 => label.push_str(" et une autre ville"),
-            n => label.push_str(&format!(" et {} autres villes", n - 1)),
-        }
+        let mut label = with_others(town, cities.len());
         let overseas = match countries {
             [code] => territory(code),
             _ => None,
@@ -263,7 +467,7 @@ fn parts(text: &str) -> Vec<String> {
         }
         parts.push(words.join(" "));
     }
-    parts.retain(|part| part.chars().any(char::is_alphabetic));
+    parts.retain(|part| part.chars().any(char::is_alphanumeric));
     parts
 }
 
@@ -313,7 +517,12 @@ mod tests {
     use super::*;
 
     fn towns(text: &str) -> Vec<String> {
-        Place::new(Some(text)).towns
+        Named::new(Some(text)).towns
+    }
+
+    fn around(code: &str, radius_km: i32) -> Area {
+        let center = towns::find(code).unwrap();
+        Area { center, radius_km }
     }
 
     fn list(values: &[&str]) -> Vec<String> {
@@ -352,7 +561,7 @@ mod tests {
 
     #[test]
     fn the_request_carries_the_place() {
-        let ask = |text: Option<&str>| Place::new(text).parameters();
+        let ask = |text: Option<&str>| Named::new(text).parameters();
         let pair = |name, value: &str| (name, value.to_owned());
         assert_eq!(
             ask(Some("Dunkerque")),
@@ -382,16 +591,16 @@ mod tests {
 
     #[test]
     fn only_offers_in_france_are_kept() {
-        assert!(Place::accepts(&list(&["fr"])));
-        assert!(Place::accepts(&list(&["be", "fr"])));
-        assert!(Place::accepts(&list(&["re"])));
-        assert!(Place::accepts(&[]));
-        assert!(!Place::accepts(&list(&["es"])));
+        assert!(Named::accepts(&list(&["fr"])));
+        assert!(Named::accepts(&list(&["be", "fr"])));
+        assert!(Named::accepts(&list(&["re"])));
+        assert!(Named::accepts(&[]));
+        assert!(!Named::accepts(&list(&["es"])));
     }
 
     #[test]
     fn the_place_shown_is_the_one_searched() {
-        let lyon = Place::new(Some("lyon"));
+        let lyon = Named::new(Some("lyon"));
         let fr = list(&["fr"]);
         let label = |location: &str, cities: &[&str], countries: &[String]| {
             lyon.label(location, &list(cities), countries)
@@ -418,6 +627,102 @@ mod tests {
         assert_eq!(
             label("La Réunion", &[], &list(&["re"])).as_deref(),
             Some("La Réunion")
+        );
+    }
+
+    #[test]
+    fn the_only_town_of_a_text_is_kept_with_its_precision() {
+        for (text, expected) in [
+            ("Lyon, Auvergne-Rhône-Alpes, France", Some("Lyon")),
+            ("Grenoble, Isère", Some("Grenoble")),
+            ("Valence (82)", Some("82 Valence")),
+            ("Paris (centre)", Some("Paris")),
+            ("38000", Some("38000")),
+            ("Isère", Some("Isère")),
+            ("Rennes ou Brest", None),
+            ("Nantes ou télétravail", None),
+            ("Bretagne", None),
+            ("", None),
+        ] {
+            assert_eq!(only_town(text).as_deref(), expected, "{text}");
+        }
+    }
+
+    #[test]
+    fn every_town_of_the_area_is_asked_within_the_length_allowed() {
+        let ask = |area: Area| -> Vec<(&'static str, String)> { area.parameters() };
+        // La commune seulement.
+        assert_eq!(
+            ask(around("38185", 0)),
+            [
+                ("cities", "Grenoble".to_owned()),
+                ("countries_exclude", NAMESAKES.to_owned())
+            ]
+        );
+        // Un arrondissement cherche dans sa ville, que le service connaît.
+        assert_eq!(ask(around("75111", 0))[0].1, "Paris");
+        // Un village passe avant les villes voisines.
+        let village = ask(around("38126", 20));
+        assert!(village[0].1.starts_with("Corenc,Grenoble,"), "{village:?}");
+        assert_eq!(village.len(), 2, "the whole list fits");
+
+        let large = ask(around("75056", 50));
+        assert_eq!(large[2].0, "metros");
+        assert!(large[2].1.starts_with("Paris (FR),"), "{}", large[2].1);
+        let towns: Vec<&str> = large[0].1.split(',').collect();
+        assert!(
+            towns.len() > 200 && towns.contains(&"Évry"),
+            "also under its former name"
+        );
+        let length: usize = towns.iter().map(|town| length_in_address(town)).sum();
+        assert!(length <= MAX_NAMES);
+        assert_eq!(length_in_address("Évry"), 12, "%C3%89vry%2C");
+    }
+
+    #[test]
+    fn an_offer_is_shown_at_its_nearest_town_or_left_out() {
+        let near = |area: &Area, cities: &[&str], location: &str| {
+            let (cities, countries) = (list(cities), list(&["fr"]));
+            let found = Whereabouts {
+                location,
+                countries: &countries,
+                text: "",
+            };
+            let spot = area.spot(&cities, found)?;
+            Some((spot.label.unwrap(), spot.distance_km.unwrap()))
+        };
+        let grenoble = around("38185", 30);
+        let at = |label: &str, distance| Some((label.to_owned(), distance));
+        assert_eq!(
+            near(&grenoble, &["Grenoble"], "Grenoble, FR"),
+            at("Grenoble", 0)
+        );
+        assert_eq!(
+            near(&grenoble, &["Lyon", "Voiron", "Metz", "Nice"], "Metz"),
+            at("Voiron et 3 autres villes", 24)
+        );
+        assert_eq!(near(&grenoble, &["Lyon"], "Lyon"), None, "too far");
+        assert_eq!(
+            near(&grenoble, &["La Zone"], "France"),
+            None,
+            "nothing says where"
+        );
+        // Le service n'a pas reconnu la ville que l'annonce met en avant.
+        assert_eq!(near(&grenoble, &[], "Meylan, Rhône-Alpes"), at("Meylan", 7));
+        // Bassens est aussi en Gironde.
+        let chambery = around("73065", 10);
+        assert_eq!(
+            near(&chambery, &["Bassens"], "Bassens, Savoie"),
+            at("Bassens", 3)
+        );
+        assert_eq!(
+            near(&chambery, &["Bassens"], "Bassens, Nouvelle-Aquitaine"),
+            None
+        );
+        // Un arrondissement ne sépare pas de sa ville.
+        assert_eq!(
+            near(&around("75111", 0), &["Paris"], "Paris"),
+            at("Paris", 0)
         );
     }
 }

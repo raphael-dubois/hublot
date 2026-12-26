@@ -5,26 +5,25 @@
 //! offres à d'autres personnes, payant ou non, demande un forfait : voir
 //! `JOB_SEARCH_ACCESS`.
 
-use std::time::Duration;
-
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use reqwest::{Client, Url, redirect};
+use reqwest::{Client, Url};
 use serde::Deserialize;
 
 use crate::domain::enums::RemotePolicy;
 use crate::domain::job_search::{JobCriteria, OFFER_TEXT_MAX};
-use crate::domain::validate::{SHORT_TEXT_MAX, URL_MAX};
+use crate::domain::validate::SHORT_TEXT_MAX;
 use crate::job_search::place::Place;
 use crate::job_search::reading::{self, Salary};
+use crate::job_search::towns::Whereabouts;
 use crate::job_search::words::Words;
-use crate::job_search::{Found, FoundOffer, OfferSource, SourceError, arrange, contract, sites};
+use crate::job_search::{
+    Found, FoundOffer, OfferSource, SourceError, arrange, calling, contract, sites,
+};
 
 const ADDRESS: &str = "https://freehire.me/api/v1/agent/jobs/search";
 /// Offres demandées d'un coup : le maximum du service.
 const PAGE: usize = 100;
-/// Cent annonces pèsent rarement plus de 1 Mo.
-const MAX_BYTES: usize = 8 * 1024 * 1024;
 /// En dessous, des offres proches aident la personne.
 const ENOUGH: usize = 25;
 /// Offres proches gardées : les premières que le service juge utiles.
@@ -32,48 +31,58 @@ const MAX_CLOSE: usize = 40;
 /// Sites suisses : le service prend le canton de Fribourg, « FR », pour la France.
 const SWISS_SITES: &[&str] = &["jobroom", "jobsch"];
 
+type Parameters = Vec<(&'static str, String)>;
+
 /// Le service, et l'adresse où le joindre.
 pub struct Freehire {
     client: Client,
     address: Url,
 }
 
+/// Ce que la personne cherche, prêt à être demandé puis vérifié.
+struct Search {
+    criteria: JobCriteria,
+    place: Place,
+    sites: Parameters,
+}
+
+impl Search {
+    /// Demande complète : ce qui lui est propre, puis la date, le lieu et les sites.
+    fn parameters(&self, own: Parameters) -> Parameters {
+        let common = [
+            (
+                "posted_within_days",
+                self.criteria.posted_within_days.to_string(),
+            ),
+            ("limit", PAGE.to_string()),
+            ("description_format", "text".to_owned()),
+        ];
+        let asked = own.into_iter().filter(|(_, value)| !value.is_empty());
+        asked
+            .chain(common)
+            .chain(self.place.parameters())
+            .chain(self.sites.clone())
+            .collect()
+    }
+
+    fn read(&self, ads: Vec<Ad>) -> impl Iterator<Item = FoundOffer> {
+        ads.into_iter()
+            .filter_map(|ad| ad.read(&self.criteria, &self.place))
+    }
+}
+
 impl Freehire {
     pub fn new() -> Self {
-        // Ignoré si le fournisseur de chiffrement est déjà installé.
-        let _ = rustls::crypto::ring::default_provider().install_default();
-        let client = Client::builder()
-            .https_only(true)
-            .redirect(redirect::Policy::none())
-            .connect_timeout(Duration::from_secs(10))
-            .timeout(Duration::from_secs(20))
-            .user_agent(concat!("hublot/", env!("CARGO_PKG_VERSION")))
-            .build()
-            .expect("the HTTP client configuration is static and valid");
         Self {
-            client,
+            client: calling::client(),
             address: Url::parse(ADDRESS).expect("the address is static and valid"),
         }
     }
 
-    /// Une page d'offres, et leur nombre total chez le service. La taille est bornée
-    /// pendant la réception.
-    async fn ask(&self, parameters: &[(&str, String)]) -> Result<(Vec<Ad>, usize), SourceError> {
-        let request = self.client.get(self.address.clone()).query(parameters);
-        let mut response = request
-            .send()
-            .await
-            .and_then(reqwest::Response::error_for_status)
-            .map_err(failed)?;
-        let mut body = Vec::new();
-        while let Some(piece) = response.chunk().await.map_err(failed)? {
-            if body.len() + piece.len() > MAX_BYTES {
-                return Err(SourceError("the answer is too large".to_owned()));
-            }
-            body.extend_from_slice(&piece);
-        }
-        let page: Page = serde_json::from_slice(&body)
-            .map_err(|err| SourceError(format!("unreadable answer: {err}")))?;
+    /// Une page d'offres, et leur nombre total chez le service.
+    async fn ask(&self, parameters: Parameters) -> Result<(Vec<Ad>, usize), SourceError> {
+        let request = self.client.get(self.address.clone()).query(&parameters);
+        let page: Page = calling::answer(request).await?;
         // Une annonce illisible n'empêche pas de lire les autres.
         let ads = page
             .data
@@ -82,61 +91,28 @@ impl Freehire {
             .collect();
         Ok((ads, page.meta.total))
     }
-}
 
-impl Default for Freehire {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
-/// Raison d'un échec, sans l'adresse : elle contient ce que la personne cherche.
-fn failed(err: reqwest::Error) -> SourceError {
-    SourceError(match err.status() {
-        Some(status) => format!("the service answered {status}"),
-        None => err.without_url().to_string(),
-    })
-}
-
-#[async_trait]
-impl OfferSource for Freehire {
-    /// Demande d'abord les offres dont l'intitulé contient tous les mots. S'il y
-    /// en a peu, une seconde demande ajoute les offres proches.
-    async fn search(&self, criteria: &JobCriteria) -> Result<Found, SourceError> {
-        let Some(chosen_sites) = sites::parameters(&criteria.sites) else {
-            return Ok(Found::default());
-        };
-        let words = Words::new(&criteria.query, criteria.contract_type);
-        let place = Place::new(criteria.place.as_deref());
-        let common = [
-            (
-                "posted_within_days",
-                criteria.posted_within_days.to_string(),
-            ),
-            ("limit", PAGE.to_string()),
-            ("description_format", "text".to_owned()),
-        ];
-        let parameters = |request: String| {
-            let mut parameters = vec![("q", request)];
-            parameters.extend(common.iter().cloned());
-            parameters.extend(place.parameters());
-            parameters.extend(chosen_sites.iter().cloned());
-            parameters
-        };
+    /// Un métier : les offres dont l'intitulé contient tous les mots. S'il y en a peu,
+    /// une seconde demande ajoute les offres proches.
+    async fn by_title(&self, search: &Search) -> Result<Found, SourceError> {
+        let words = Words::new(&search.criteria.query, search.criteria.contract_type);
         let read = |ads: Vec<Ad>| -> Vec<FoundOffer> {
-            ads.into_iter()
-                .filter_map(|ad| ad.read(criteria, &place, &words))
+            search
+                .read(ads)
+                .filter(|offer| words.close_to(&offer.title))
+                .map(|offer| FoundOffer {
+                    exact: words.all_in(&offer.title),
+                    ..offer
+                })
                 .collect()
         };
-
-        let mut exact = parameters(words.exact());
-        exact.push(("sort", "posted_at".to_owned()));
-        let (ads, total) = self.ask(&exact).await?;
+        let exact = search.parameters(vec![("q", words.exact()), newest_first()]);
+        let (ads, total) = self.ask(exact).await?;
         let mut offers = read(ads);
         if offers.iter().filter(|offer| offer.exact).count() < ENOUGH
             && let Some(wider) = words.wider()
         {
-            match self.ask(&parameters(wider)).await {
+            match self.ask(search.parameters(vec![("q", wider)])).await {
                 Ok((ads, _)) => offers.extend(read(ads).into_iter().take(MAX_CLOSE)),
                 // Les offres exactes suffisent à répondre.
                 Err(err) => tracing::warn!(error = %err, "the wider job search failed"),
@@ -146,6 +122,31 @@ impl OfferSource for Freehire {
             offers: arrange(offers),
             truncated: total > PAGE,
         })
+    }
+}
+
+fn newest_first() -> (&'static str, String) {
+    ("sort", "posted_at".to_owned())
+}
+
+impl Default for Freehire {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+#[async_trait]
+impl OfferSource for Freehire {
+    async fn search(&self, criteria: &JobCriteria) -> Result<Found, SourceError> {
+        let Some(sites) = sites::parameters(&criteria.sites) else {
+            return Ok(Found::default());
+        };
+        let search = Search {
+            place: Place::new(criteria),
+            criteria: criteria.clone(),
+            sites,
+        };
+        self.by_title(&search).await
     }
 }
 
@@ -196,24 +197,18 @@ struct Enrichment {
 
 impl Ad {
     /// Offre telle que Hublot la garde. `None` si elle ne répond pas à la
-    /// recherche : fermée, hors de France, autre métier ou autre contrat.
-    fn read(self, criteria: &JobCriteria, place: &Place, words: &Words) -> Option<FoundOffer> {
+    /// recherche : fermée, hors de France, trop loin ou d'un autre contrat.
+    fn read(self, criteria: &JobCriteria, place: &Place) -> Option<FoundOffer> {
         let title = reading::title(&self.title, SHORT_TEXT_MAX);
         let company = reading::company(&self.company, SHORT_TEXT_MAX);
         let text = reading::body(
             self.description.as_deref().unwrap_or_default(),
             OFFER_TEXT_MAX,
         );
-        let countries = self.countries.unwrap_or_default();
         let unusable = [&self.public_slug, &title, &company]
             .iter()
             .any(|value| value.is_empty());
-        if unusable
-            || self.closed_at.is_some()
-            || !Place::accepts(&countries)
-            || SWISS_SITES.contains(&self.source.as_str())
-            || !words.close_to(&title)
-        {
+        if unusable || self.closed_at.is_some() || SWISS_SITES.contains(&self.source.as_str()) {
             return None;
         }
         let site = sites::read(&self.source, &self.source_type);
@@ -227,6 +222,14 @@ impl Ad {
         {
             return None;
         }
+        let spot = place.spot(
+            &self.cities.unwrap_or_default(),
+            Whereabouts {
+                location: self.location.as_deref().unwrap_or_default(),
+                countries: &self.countries.unwrap_or_default(),
+                text: &text,
+            },
+        )?;
         let enrichment = self.enrichment.unwrap_or_default();
         let salary = Salary {
             min: enrichment.salary_min,
@@ -235,7 +238,7 @@ impl Ad {
             period: enrichment.salary_period.as_deref().unwrap_or_default(),
         };
         Some(FoundOffer {
-            exact: words.all_in(&title),
+            exact: true,
             contract_type,
             remote_policy: match self.work_mode.as_deref() {
                 Some("remote") => Some(RemotePolicy::Remote),
@@ -244,17 +247,13 @@ impl Ad {
                 _ => None,
             },
             salary: salary.label(),
-            location: place
-                .label(
-                    self.location.as_deref().unwrap_or_default(),
-                    &self.cities.unwrap_or_default(),
-                    &countries,
-                )
+            location: spot
+                .label
                 .map(|label| reading::shorten(&label, SHORT_TEXT_MAX)),
+            distance_km: spot.distance_km,
             url: address(&[self.apply_url, self.url], &self.public_slug)?,
             posted_on: self.posted_at.map(|at| at.date_naive()),
             external_id: self.public_slug,
-            distance_km: None,
             title,
             company,
             site: site.name,
@@ -266,62 +265,30 @@ impl Ad {
 }
 
 /// Adresse à ouvrir : la première qui mène au site de l'annonce, sinon sa page
-/// chez freehire. Elle finit dans un lien : rien d'autre que `https` n'est accepté.
+/// chez freehire.
 fn address(known: &[Option<String>], slug: &str) -> Option<String> {
-    let safe = |text: &str| {
-        Url::parse(text)
-            .ok()
-            .filter(|url| url.scheme() == "https" && url.has_host())
-            .map(String::from)
-            .filter(|url| url.len() <= URL_MAX)
-    };
     known
         .iter()
         .flatten()
-        .find_map(|url| safe(url))
-        .or_else(|| safe(&format!("https://freehire.me/jobs/{slug}")))
+        .find_map(|url| calling::link(url))
+        .or_else(|| calling::link(&format!("https://freehire.me/jobs/{slug}")))
 }
 
 #[cfg(test)]
 mod tests {
-    use std::io::{Read, Write};
-    use std::net::TcpListener;
-    use std::sync::mpsc::{Receiver, channel};
+    use std::sync::mpsc::Receiver;
+    use std::time::Duration;
 
     use serde_json::{Value, json};
 
     use super::*;
     use crate::domain::enums::{ApplicationSource, ContractType, JobSite};
+    use crate::job_search::calling::fake;
 
-    /// Faux service sur cette machine : il donne ces réponses l'une après l'autre,
-    /// et retient les adresses demandées.
+    /// Faux service qui donne ces réponses l'une après l'autre.
     fn service(answers: Vec<(&'static str, String)>) -> (Freehire, Receiver<String>) {
-        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-        let address = format!("http://{}/search", listener.local_addr().unwrap());
-        let (asked, requests) = channel();
-        std::thread::spawn(move || {
-            for (status, body) in answers {
-                let (mut stream, _) = listener.accept().unwrap();
-                let mut request = [0; 4096];
-                let read = stream.read(&mut request).unwrap();
-                let request = String::from_utf8_lossy(&request[..read]).into_owned();
-                asked
-                    .send(request.lines().next().unwrap().to_owned())
-                    .unwrap();
-                write!(
-                    stream,
-                    "HTTP/1.1 {status}\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
-                    body.len()
-                )
-                .unwrap();
-            }
-        });
-        let _ = rustls::crypto::ring::default_provider().install_default();
-        let freehire = Freehire {
-            client: Client::builder().no_proxy().build().unwrap(),
-            address: Url::parse(&address).unwrap(),
-        };
-        (freehire, requests)
+        let (client, address, requests) = fake::service(answers);
+        (Freehire { client, address }, requests)
     }
 
     fn ad(slug: &str, title: &str) -> Value {
@@ -335,6 +302,14 @@ mod tests {
             "enrichment": { "salary_min": 40000, "salary_max": 45000, "salary_currency": "EUR",
                             "salary_period": "year", "seniority": "senior" }
         })
+    }
+
+    /// Nom des paramètres d'une demande, et leur valeur en clair.
+    fn asked(request: &str) -> std::collections::HashMap<String, String> {
+        let line = request.lines().next().unwrap();
+        let path = line.split(' ').nth(1).unwrap();
+        let url = Url::parse(&format!("http://service{path}")).unwrap();
+        url.query_pairs().into_owned().collect()
     }
 
     fn page(ads: &[Value]) -> (&'static str, String) {
@@ -527,12 +502,66 @@ mod tests {
             page(&[ad("exacte", "Développeur backend")]),
             ("500 Internal Server Error", String::new()),
         ]);
-        let offers = freehire.search(&criteria(None)).await.unwrap().offers;
-        assert_eq!(slugs(&offers), ["exacte"]);
+        let found = freehire.search(&criteria(None)).await.unwrap();
+        assert_eq!(slugs(&found.offers), ["exacte"]);
     }
 
     #[test]
     fn the_real_service_is_only_reached_over_https() {
         assert_eq!(Freehire::new().address.scheme(), "https");
+    }
+
+    fn around_grenoble(query: &str, contract_type: Option<ContractType>) -> JobCriteria {
+        JobCriteria {
+            query: query.to_owned(),
+            place: Some("Grenoble".to_owned()),
+            town_code: Some("38185".to_owned()),
+            radius_km: Some(30),
+            contract_type,
+            posted_within_days: 30,
+            sites: Vec::new(),
+        }
+    }
+
+    #[tokio::test]
+    async fn no_offer_is_further_than_the_distance_chosen() {
+        let at = |slug: &str, location: &str, cities: &[&str], countries: &[&str]| {
+            let mut ad = ad(slug, "Développeur backend");
+            ad["company"] = json!(slug);
+            ad["location"] = json!(location);
+            ad["cities"] = json!(cities);
+            ad["countries"] = json!(countries);
+            ad
+        };
+        let (freehire, requests) = service(vec![
+            page(&[
+                at("ici", "Grenoble, FR", &["Grenoble"], &["fr"]),
+                at("voisine", "Lyon", &["Lyon", "Voiron"], &["fr"]),
+                at("loin", "Lyon, FR", &["Lyon"], &["fr"]),
+                // Revel est en Isère, et l'ancien nom de Tallinn.
+                at("tallinn", "Tallinn", &["Tallinn"], &["ee"]),
+                at("nulle-part", "France", &[], &["fr"]),
+            ]),
+            page(&[]),
+        ]);
+        let search = around_grenoble("Développeur backend", None);
+        let offers = freehire.search(&search).await.unwrap().offers;
+        let places: Vec<(&str, Option<i32>)> = offers
+            .iter()
+            .map(|offer| (offer.location.as_deref().unwrap(), offer.distance_km))
+            .collect();
+        assert_eq!(
+            places,
+            [
+                ("Grenoble", Some(0)),
+                ("Voiron et une autre ville", Some(24))
+            ]
+        );
+        let asked = asked(&requests.recv().unwrap());
+        assert!(
+            asked["cities"].starts_with("Grenoble,Saint-Martin-d'Hères,")
+                && asked["cities"].contains("Voiron")
+        );
+        assert!(asked["countries_exclude"].contains("EE"));
     }
 }

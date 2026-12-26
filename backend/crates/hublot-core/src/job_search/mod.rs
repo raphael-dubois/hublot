@@ -8,12 +8,14 @@
 //! Seuls les critères de la recherche partent vers le service : jamais le nom,
 //! l'adresse e-mail ni le profil de la personne.
 
+mod calling;
 mod contract;
 pub mod demo;
 pub mod freehire;
 mod place;
 mod reading;
 mod sites;
+pub mod towns;
 mod words;
 
 use async_trait::async_trait;
@@ -178,6 +180,8 @@ pub async fn run(
     criteria: &JobCriteria,
     watched: bool,
 ) -> CoreResult<()> {
+    // Une recherche enregistrée avant que Hublot connaisse les communes.
+    let criteria = &towns::locate(criteria.clone());
     let found = source
         .search(criteria)
         .await

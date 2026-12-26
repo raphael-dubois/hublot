@@ -23,6 +23,7 @@ pub mod skills;
 pub mod stats;
 pub mod stories;
 pub mod system;
+pub mod towns;
 
 use axum::Router;
 use axum::extract::DefaultBodyLimit;
@@ -163,6 +164,7 @@ pub fn router(state: AppState) -> Router {
         .merge(application_messages::routes())
         // Offres d'emploi (sprint P10)
         .merge(job_search::routes())
+        .merge(towns::routes())
         .layer(DefaultBodyLimit::max(DEFAULT_BODY_LIMIT))
         .layer(RequestBodyLimitLayer::new(DEFAULT_BODY_LIMIT));
 
