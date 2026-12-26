@@ -556,6 +556,16 @@ export type JobSite =
   | 'company_site'
   | 'other';
 
+/** Commune, ou arrondissement de Paris, Lyon ou Marseille. */
+export interface Town {
+  /** Code INSEE. */
+  code: string;
+  name: string;
+  postal_codes: string[];
+  department: string;
+  department_code: string;
+}
+
 export interface JobCriteria {
   query: string;
   /**

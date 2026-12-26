@@ -28,6 +28,7 @@ import { isOneOf } from '../../lib/enums';
 import { errorMessage } from '../../lib/errors';
 import { useDocumentTitle } from '../../lib/useDocumentTitle';
 import { useMediaQuery } from '../../lib/useMediaQuery';
+import { DomainNote } from './DomainNote';
 import { OfferDrawer, OfferPane } from './OfferReading';
 import { OfferList } from './OfferList';
 import { OfferSearchForm } from './OfferSearchForm';
@@ -129,7 +130,7 @@ function useNewOffers(offers: readonly JobOffer[]) {
 }
 
 function Results({
-  search: { criteria, searched_at, truncated, items },
+  search: { criteria, domain, searched_at, truncated, items },
   searching,
   onRefresh,
 }: {
@@ -244,6 +245,7 @@ function Results({
             </>
           )}
         </div>
+        {domain && !searching && <DomainNote domain={domain} query={criteria.query} />}
         {orders.length > 1 && (
           <Segmented<OfferOrder>
             label="Ordre des offres"

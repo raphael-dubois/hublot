@@ -100,7 +100,7 @@ test.describe('on a phone', () => {
     await loginAsDemo(page);
     await searchFromProfile(page);
     await expect(page.getByLabel('Poste')).toHaveCount(0);
-    await expect(page.getByText('Développeur backend, Lyon', { exact: true })).toBeVisible();
+    await expect(page.getByText('Développeur backend, 30 km autour de Lyon')).toBeVisible();
     // Rien ne dépasse de l'écran.
     const overflow = () =>
       page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

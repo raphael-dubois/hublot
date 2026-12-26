@@ -79,6 +79,7 @@ import { messageHandlers } from './features/messages';
 import { offerReadingHandlers } from './features/offerReading';
 import { savedFilterHandlers } from './features/savedFilters';
 import { skillHandlers } from './features/skills';
+import { townHandlers } from './features/towns';
 import { MAX_FOCUS_SKILLS, uniqueSkills } from './targetedPractice';
 import { nowIso, todayIso } from './time';
 import {
@@ -490,6 +491,7 @@ export const handlers = [
   ...certificationHandlers,
   ...insightHandlers,
   ...jobSearchHandlers,
+  ...townHandlers,
 
   // --- Système -------------------------------------------------------------
   http.get('/api/health', () => json({ status: 'ok', database: 'ok' })),
