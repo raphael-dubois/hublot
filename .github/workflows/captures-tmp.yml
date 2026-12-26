@@ -1,0 +1,34 @@
+name: Captures (temporaire)
+on:
+  push:
+    branches: [design/interface-refresh-captures]
+permissions:
+  contents: read
+concurrency:
+  group: captures-tmp
+  cancel-in-progress: true
+jobs:
+  captures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults: { run: { working-directory: frontend } }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - run: npm ci
+      - run: npx playwright install --with-deps --only-shell chromium
+      - name: Captures
+        run: npx playwright test zz-captures
+        continue-on-error: true
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: captures, path: frontend/captures/, retention-days: 3 }
+      - name: Tests de bout en bout
+        run: npx playwright test --grep-invert "captures (light|dark) "
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: readme, path: assets/, retention-days: 3 }
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with: { name: rapport, path: frontend/playwright-report/, retention-days: 3 }
