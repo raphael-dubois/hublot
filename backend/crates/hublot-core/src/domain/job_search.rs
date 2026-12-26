@@ -1,5 +1,5 @@
 //! Recherche d'offres d'emploi (contrat, section 4.15) : ce que la personne
-//! cherche, et les offres gardées pour elle.
+//! cherche, les recherches qu'elle enregistre, et les offres gardées pour elle.
 //!
 //! La recherche elle-même est dans [`crate::job_search`].
 
@@ -8,13 +8,15 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::domain::enums::{ContractType, JobSearchAccess, JobSite, RemotePolicy};
-use crate::domain::serde_ext::{utc_seconds, utc_seconds_opt};
+use crate::domain::serde_ext::{double_option, utc_seconds};
 use crate::domain::skill::unaccented;
 use crate::domain::validate::{optional_text, required_text};
 use crate::error::{CoreResult, Validator};
 use crate::messages::field as msg;
 
-/// Offres gardées au plus pour une personne : au-delà, personne ne les lit.
+/// Recherches enregistrées au plus par compte.
+pub const MAX_SEARCHES: usize = 10;
+/// Offres gardées au plus par recherche : au-delà, personne ne les lit.
 pub const MAX_OFFERS: usize = 100;
 /// Longueur maximale du texte gardé pour une offre.
 pub const OFFER_TEXT_MAX: usize = 20_000;
@@ -27,7 +29,9 @@ pub const RADII_KM: [i32; 6] = [0, 10, 20, 30, 50, 100];
 const DEFAULT_RADIUS_KM: i32 = 30;
 const QUERY_MAX: usize = 120;
 const PLACE_MAX: usize = 80;
-/// Après une demi-journée, Hublot cherche de nouveau quand la personne revient.
+/// Longueur maximale du nom d'une recherche : il s'affiche dans un bouton.
+const NAME_MAX: usize = 60;
+/// Après une demi-journée, une recherche est à refaire.
 const FRESH_HOURS: i64 = 12;
 
 /// Ce que la personne cherche.
@@ -48,17 +52,160 @@ pub struct JobCriteria {
     pub sites: Vec<JobSite>,
 }
 
-/// Dernière recherche de la personne.
+/// Recherche enregistrée, telle qu'elle est en base.
 #[derive(Debug, Clone, sqlx::FromRow)]
-pub struct LastSearch {
+pub struct StoredSearch {
+    pub id: Uuid,
+    /// Nom choisi par la personne. Sans lui, la recherche porte ses mots.
+    pub name: Option<String>,
     #[sqlx(flatten)]
     pub criteria: JobCriteria,
+    /// Vrai si le serveur la relance deux fois par jour.
+    pub alerts: bool,
+    /// Offres exactes que la personne n'a pas encore vues.
+    pub new_offers: i64,
     /// Vrai si le service en connaît plus que Hublot n'en garde.
     pub truncated: bool,
     pub searched_at: DateTime<Utc>,
+    pub created_at: DateTime<Utc>,
 }
 
-/// Corps de `PUT /api/job-search`.
+impl StoredSearch {
+    /// Nom à afficher.
+    pub fn display_name(&self) -> String {
+        match &self.name {
+            Some(name) => name.clone(),
+            None => self.criteria.query.chars().take(NAME_MAX).collect(),
+        }
+    }
+}
+
+/// Corps de `POST` et de `PATCH /api/job-searches` : seuls les mots cherchés sont
+/// obligatoires, à la création. Ensuite, un champ absent ne change pas.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct JobSearchInput {
+    pub query: Option<String>,
+    #[serde(deserialize_with = "double_option")]
+    pub place: Option<Option<String>>,
+    #[serde(deserialize_with = "double_option")]
+    pub town_code: Option<Option<String>>,
+    #[serde(deserialize_with = "double_option")]
+    pub radius_km: Option<Option<i32>>,
+    #[serde(deserialize_with = "double_option")]
+    pub contract_type: Option<Option<ContractType>>,
+    pub posted_within_days: Option<i32>,
+    pub sites: Option<Vec<JobSite>>,
+    #[serde(deserialize_with = "double_option")]
+    pub name: Option<Option<String>>,
+    pub alerts: Option<bool>,
+}
+
+/// Nouvelle recherche, déjà vérifiée.
+#[derive(Debug, Clone)]
+pub struct NewSearch {
+    pub name: Option<String>,
+    pub alerts: bool,
+    pub criteria: JobCriteria,
+}
+
+/// Ce qui change dans une recherche enregistrée, déjà vérifié. `None` : rien.
+#[derive(Debug, Clone)]
+pub struct SearchChange {
+    /// `Some(None)` : le nom choisi laisse la place aux mots cherchés.
+    pub name: Option<Option<String>>,
+    pub alerts: Option<bool>,
+    /// Critères différents : il faut chercher de nouveau.
+    pub criteria: Option<JobCriteria>,
+}
+
+impl JobSearchInput {
+    /// Vérifie une nouvelle recherche. Son alerte est active, sauf avis contraire.
+    pub fn create(self) -> CoreResult<NewSearch> {
+        let name = checked_name(self.name.clone().flatten())?;
+        let alerts = self.alerts.unwrap_or(true);
+        let criteria = self.criteria_over(None).validate()?;
+        Ok(NewSearch {
+            name: name.filter(|name| *name != criteria.query),
+            alerts,
+            criteria,
+        })
+    }
+
+    /// Vérifie ce qui change dans `current`. Sans critère dans le corps, ceux de la
+    /// recherche ne sont même pas relus : un nouveau nom ne la relance jamais.
+    pub fn change(self, current: &StoredSearch) -> CoreResult<SearchChange> {
+        let name = self.name.clone().map(checked_name).transpose()?;
+        let alerts = self.alerts;
+        let criteria = if self.has_criteria() {
+            Some(self.criteria_over(Some(&current.criteria)).validate()?)
+        } else {
+            None
+        };
+        let query = &criteria.as_ref().unwrap_or(&current.criteria).query;
+        Ok(SearchChange {
+            name: name.map(|name| name.filter(|name| name != query)),
+            alerts,
+            criteria: criteria.filter(|criteria| *criteria != current.criteria),
+        })
+    }
+
+    /// Vrai si le lieu change. Son texte, la commune et la distance vont ensemble : en
+    /// envoyer un remplace les trois.
+    fn has_place(&self) -> bool {
+        self.place.is_some() || self.town_code.is_some() || self.radius_km.is_some()
+    }
+
+    fn has_criteria(&self) -> bool {
+        self.query.is_some()
+            || self.has_place()
+            || self.contract_type.is_some()
+            || self.posted_within_days.is_some()
+            || self.sites.is_some()
+    }
+
+    /// Critères saisis ; un critère absent garde la valeur de `current`.
+    fn criteria_over(self, current: Option<&JobCriteria>) -> JobCriteriaInput {
+        let (place, town_code, radius_km) = match current.filter(|_| !self.has_place()) {
+            Some(known) => (
+                known.place.clone(),
+                known.town_code.clone(),
+                known.radius_km,
+            ),
+            None => (
+                self.place.flatten(),
+                self.town_code.flatten(),
+                self.radius_km.flatten(),
+            ),
+        };
+        JobCriteriaInput {
+            query: self.query.or_else(|| current.map(|c| c.query.clone())),
+            place,
+            town_code,
+            radius_km,
+            contract_type: self
+                .contract_type
+                .unwrap_or_else(|| current.and_then(|c| c.contract_type)),
+            posted_within_days: self
+                .posted_within_days
+                .or_else(|| current.map(|c| c.posted_within_days)),
+            sites: self
+                .sites
+                .or_else(|| current.map(|c| c.sites.clone()))
+                .unwrap_or_default(),
+        }
+    }
+}
+
+/// Nom saisi, sans ses espaces ; vide, la recherche portera ses mots.
+fn checked_name(name: Option<String>) -> CoreResult<Option<String>> {
+    let mut v = Validator::new();
+    let name = optional_text(&mut v, "name", name, NAME_MAX);
+    v.finish()?;
+    Ok(name)
+}
+
+/// Critères saisis, à vérifier.
 #[derive(Debug, Deserialize)]
 pub struct JobCriteriaInput {
     pub query: Option<String>,
@@ -117,7 +264,7 @@ impl JobCriteriaInput {
     }
 }
 
-/// Vrai pour un code INSEE : « 38185 », « 2A004 ».
+/// Vrai pour un code INSEE : « 35238 », « 2A004 ».
 fn is_town_code(code: &str) -> bool {
     code.len() == 5
         && code
@@ -183,66 +330,73 @@ pub struct JobOfferPatch {
     pub hidden: bool,
 }
 
-/// La recherche de la personne et ses offres (`JobSearch` du contrat).
+/// Recherche enregistrée (`JobSearch` du contrat).
 #[derive(Debug, Clone, Serialize)]
 pub struct JobSearch {
-    pub access: JobSearchAccess,
-    pub criteria: Option<JobCriteria>,
-    /// Domaine reconnu dans les mots cherchés (« IT » : l'informatique). Toutes ses
+    pub id: Uuid,
+    pub name: String,
+    pub criteria: JobCriteria,
+    /// Domaine reconnu dans les mots cherchés (« compta » : la comptabilité). Toutes ses
     /// offres répondent alors à la recherche, quel que soit leur intitulé.
     pub domain: Option<String>,
-    #[serde(serialize_with = "utc_seconds_opt")]
-    pub searched_at: Option<DateTime<Utc>>,
+    pub alerts: bool,
+    pub new_offers: i64,
+    #[serde(serialize_with = "utc_seconds")]
+    pub searched_at: DateTime<Utc>,
     /// Vrai quand il est temps de chercher de nouveau.
     pub refresh_due: bool,
     /// Vrai s'il existe d'autres offres, plus anciennes, que Hublot ne garde pas.
     pub truncated: bool,
-    pub items: Vec<JobOffer>,
-    pub total: usize,
+    #[serde(serialize_with = "utc_seconds")]
+    pub created_at: DateTime<Utc>,
 }
 
 impl JobSearch {
-    pub fn new(last: LastSearch, items: Vec<JobOffer>) -> Self {
+    pub fn new(stored: StoredSearch) -> Self {
         Self {
-            access: JobSearchAccess::Open,
+            id: stored.id,
+            name: stored.display_name(),
             domain: None,
-            criteria: Some(last.criteria),
-            searched_at: Some(last.searched_at),
-            refresh_due: is_stale(last.searched_at, Utc::now()),
-            truncated: last.truncated,
-            total: items.len(),
-            items,
-        }
-    }
-
-    /// La personne n'a encore rien cherché.
-    pub fn never_run() -> Self {
-        Self::closed(JobSearchAccess::Open)
-    }
-
-    /// Rien à montrer à ce compte.
-    pub fn closed(access: JobSearchAccess) -> Self {
-        Self {
-            access,
-            criteria: None,
-            domain: None,
-            searched_at: None,
-            refresh_due: false,
-            truncated: false,
-            items: Vec::new(),
-            total: 0,
+            criteria: stored.criteria,
+            alerts: stored.alerts,
+            new_offers: stored.new_offers,
+            searched_at: stored.searched_at,
+            refresh_due: is_stale(stored.searched_at, Utc::now()),
+            truncated: stored.truncated,
+            created_at: stored.created_at,
         }
     }
 }
 
-/// La recherche dans l'export du compte.
+/// La même recherche avec ses offres, les exactes d'abord (`JobSearchDetail`).
+#[derive(Debug, Clone, Serialize)]
+pub struct JobSearchDetail {
+    #[serde(flatten)]
+    pub search: JobSearch,
+    pub offers: Vec<JobOffer>,
+}
+
+/// Réponse de `GET /api/job-searches`.
+#[derive(Debug, Clone, Serialize)]
+pub struct JobSearches {
+    pub access: JobSearchAccess,
+    /// Vrai si le serveur interroge aussi La bonne alternance.
+    pub la_bonne_alternance: bool,
+    pub items: Vec<JobSearch>,
+    pub total: usize,
+}
+
+/// Une recherche dans l'export du compte : ses offres y ont leur texte.
 #[derive(Debug, Clone, Serialize)]
 pub struct JobSearchExport {
     #[serde(flatten)]
-    pub criteria: JobCriteria,
-    #[serde(serialize_with = "utc_seconds")]
-    pub searched_at: DateTime<Utc>,
+    pub search: JobSearch,
     pub offers: Vec<JobOfferDetail>,
+}
+
+/// Page de Hublot où se lit une recherche. Elle identifie aussi ses notifications.
+pub fn search_link(id: Uuid) -> String {
+    format!("/app/offers?search={id}")
 }
 
 /// Vrai si la dernière recherche date trop.
@@ -369,6 +523,54 @@ mod tests {
         // Tout cocher, c'est ne pas choisir.
         let all = JobSite::ALL.iter().map(|site| site.as_str()).collect();
         assert!(read(all).is_empty());
+    }
+
+    fn change(current: &StoredSearch, body: serde_json::Value) -> SearchChange {
+        let input: JobSearchInput = serde_json::from_value(body).unwrap();
+        input.change(current).unwrap()
+    }
+
+    #[test]
+    fn a_change_only_carries_what_differs() {
+        let body = serde_json::json!({ "query": "Comptable", "place": "Lyon",
+                                       "town_code": "69123", "radius_km": 50,
+                                       "contract_type": "cdi", "name": "Comptable" });
+        let input: JobSearchInput = serde_json::from_value(body.clone()).unwrap();
+        let new = input.create().unwrap();
+        assert!(new.alerts);
+        assert_eq!(new.name, None, "its words are already its name");
+        let stored = StoredSearch {
+            id: Uuid::nil(),
+            name: None,
+            criteria: new.criteria,
+            alerts: true,
+            new_offers: 0,
+            truncated: false,
+            searched_at: Utc::now(),
+            created_at: Utc::now(),
+        };
+
+        let nothing = change(&stored, serde_json::json!({}));
+        assert!(nothing.name.is_none() && nothing.alerts.is_none() && nothing.criteria.is_none());
+        assert!(change(&stored, body).criteria.is_none());
+        let renamed = change(
+            &stored,
+            serde_json::json!({ "name": "Plan B", "alerts": false }),
+        );
+        assert_eq!(renamed.name, Some(Some("Plan B".to_owned())));
+        assert_eq!(renamed.alerts, Some(false));
+        assert!(renamed.criteria.is_none());
+
+        // `null` efface, un champ absent ne change pas.
+        let wider = change(&stored, serde_json::json!({ "contract_type": null }));
+        let wider = wider.criteria.unwrap();
+        assert_eq!(wider.contract_type, None);
+        assert_eq!(wider.radius_km, Some(50));
+        // Le lieu change d'un bloc.
+        let moved = change(&stored, serde_json::json!({ "place": "Bretagne" }));
+        let moved = moved.criteria.unwrap();
+        assert_eq!((moved.town_code, moved.radius_km), (None, None));
+        assert_eq!(moved.contract_type, Some(ContractType::Cdi));
     }
 
     #[test]

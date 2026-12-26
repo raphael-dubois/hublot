@@ -61,6 +61,8 @@ pub mod field {
     pub const INVALID_FILTER: &str = "Ces filtres ne sont pas reconnus.";
     pub const TOO_MANY_SAVED_FILTERS: &str =
         "Vous avez déjà 20 filtres enregistrés : supprimez-en un d'abord.";
+    pub const TOO_MANY_JOB_SEARCHES: &str =
+        "Vous avez déjà 10 recherches : supprimez-en une d'abord.";
     pub const QUESTION_COUNT_RANGE: &str =
         "Le nombre de questions doit être compris entre 3 et 12.";
     pub const FEELING_RANGE: &str = "Le ressenti doit être compris entre 1 et 5.";
@@ -80,6 +82,41 @@ pub mod field {
     pub const CONFIRM_DELETE: &str = "Tapez SUPPRIMER pour confirmer la suppression du compte.";
     pub const OFFER_OR_TITLE_REQUIRED: &str =
         "Ajoutez le texte de l'offre ou au moins l'intitulé du poste avant l'analyse.";
+}
+
+/// Notifications. Elles se lisent dans Hublot comme sur l'écran d'un téléphone :
+/// courtes, et compréhensibles seules.
+pub mod notification {
+    /// « 3 nouvelles offres pour « Comptabilité » ».
+    pub fn new_offers_title(count: usize, search: &str) -> String {
+        if count == 1 {
+            return format!("Une nouvelle offre pour « {search} »");
+        }
+        format!("{count} nouvelles offres pour « {search} »")
+    }
+
+    /// Une offre en exemple, puis combien d'autres : « Comptable général chez Acme, à
+    /// 9 km, et 2 autres. »
+    pub fn new_offers_body(
+        job: &str,
+        company: &str,
+        distance_km: Option<i32>,
+        others: usize,
+    ) -> String {
+        // Dans la commune cherchée, la distance n'apprend rien.
+        let distance = match distance_km {
+            Some(km) if km > 0 => format!(", à {km} km"),
+            _ => String::new(),
+        };
+        let others = match others {
+            0 => String::new(),
+            1 => ", et une autre".to_owned(),
+            n => format!(", et {n} autres"),
+        };
+        let body = format!("{job} chez {company}{distance}{others}");
+        // « chez Acme Inc. » finit déjà par un point.
+        format!("{}.", body.trim_end_matches('.'))
+    }
 }
 
 /// Textes de secours des simulations (affichés dans l'historique).
