@@ -27,6 +27,8 @@ La recherche est donc réservée par défaut à la personne qui a installé Hubl
 
 Une valeur mal écrite empêche l'API de démarrer : une faute de frappe n'ouvre ni ne ferme rien en silence.
 
+Avec `owner`, si le premier compte est supprimé, le plus ancien des autres prend sa place. Pour ne dépendre que de vous, mettez votre adresse.
+
 **Les autres comptes ne sont pas laissés de côté.** À la fin de l'inscription, Hublot les invite à se renseigner sur freehire. La page Offres leur dit pourquoi elle est fermée, comment installer leur propre Hublot, et ouvre leur recherche sur LinkedIn, Indeed, HelloWork, Welcome to the Jungle et France Travail. Une annonce collée se suit comme les autres.
 
 ## 3. Ce qui part, ce qui reste
