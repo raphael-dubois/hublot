@@ -85,7 +85,10 @@
   align-items: end;
   justify-content: space-between;
   gap: var(--space-3) var(--space-5);
-  /* La phrase et sa ligne gardent leur place pendant une recherche. */
+}
+
+/* La phrase et sa ligne gardent leur place pendant une recherche. */
+.reply {
   min-height: 3.5rem;
 }
 

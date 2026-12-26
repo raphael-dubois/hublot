@@ -160,10 +160,8 @@ export function AppShell() {
           <Link to="/app" className={styles.brand} aria-label="Hublot, tableau de bord">
             <Logo size={28} />
           </Link>
-          <div className={styles.topTools}>
-            <AutoReadingStatus compact />
-            <NotificationBell />
-          </div>
+          <AutoReadingStatus compact />
+          <NotificationBell />
           <button
             type="button"
             className={styles.menuButton}

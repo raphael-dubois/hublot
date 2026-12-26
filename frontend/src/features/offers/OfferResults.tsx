@@ -180,7 +180,7 @@ export function OfferResults({
   return (
     <>
       <div className={styles.answer}>
-        <div role="status">
+        <div role="status" className={styles.reply}>
           {busy ? (
             working
           ) : (
