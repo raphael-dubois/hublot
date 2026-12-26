@@ -1,11 +1,11 @@
 /**
  * Le panneau de Hublot, le même dans la colonne de droite, la fenêtre
- * flottante ou le plein écran du téléphone : en-tête avec l'orbe, bande
+ * flottante ou le plein écran du téléphone : en-tête avec le signe de Hublot, bande
  * « Hublot voit cette page », conversation ou historique, et zone d'écriture.
  *
  * Il ne lit aucune donnée lui-même (clé Gemini, prénom, historique viennent
  * d'`Assistant`) : le Studio le montre dans chaque état avec un faux échange.
- * Le mouvement suit `motion` (`APP_MOTION` par défaut) : orbe de 56 px dans
+ * Le mouvement suit `motion` (`APP_MOTION` par défaut) : signe de 56 px dans
  * la conversation, accueil animé une fois par ouverture, mots en fondu avec
  * une petite aube au bout pendant le flux.
  */
@@ -23,7 +23,7 @@ import { useAssistantConversations, useDeleteAssistantConversation } from '../..
 import type { AssistantConversation } from '../../api/types';
 import { AiErrorNotice } from '../../components/AiErrorNotice';
 import { SETTINGS_AI } from '../../components/AiKeyStatus';
-import { Orb } from '../../components/Orb';
+import { SpeechMark } from '../../components/SpeechMark';
 import { Button, ButtonLink } from '../../design/components/Button';
 import { ConfirmDialog } from '../../design/components/ConfirmDialog';
 import {
@@ -39,7 +39,7 @@ import { frenchSpacing } from '../../lib/typography';
 import { AnswerText } from './AnswerText';
 import styles from './Assistant.module.css';
 import { AssistantWelcome } from './AssistantWelcome';
-import { LiveOrb } from './LiveOrb';
+import { LiveMark } from './LiveMark';
 import { APP_MOTION, type AssistantMotion } from './motionOptions';
 import { type AssistantPageContext, suggestionsFor } from './pageContext';
 import type { AssistantChat } from './useAssistantChat';
@@ -108,18 +108,18 @@ export function AssistantPanel({
 }: AssistantPanelProps) {
   const [view, setView] = useState<'chat' | 'history'>('chat');
   const empty = chat.conversationId === null && chat.pending === null;
-  // Pendant l'accueil, l'orbe de l'accueil est la cible de la Métamorphose.
+  // Pendant l'accueil, la bulle de l'accueil est la cible de la Métamorphose.
   const welcoming = view === 'chat' && chat.messages.length === 0 && chat.pending === null;
 
   return (
     <section className={styles.panel} data-variant={variant} aria-labelledby={titleId}>
       <header className={styles.header}>
         <span
-          className={styles.headerOrb}
+          className={styles.headerMark}
           data-hidden={welcoming || undefined}
-          {...(welcoming ? {} : { 'data-panel-orb': '' })}
+          {...(welcoming ? {} : { 'data-panel-mark': '' })}
         >
-          <Orb state={chat.orbState} getLevel={chat.getLevel} tone="day" size={40} fit="tight" />
+          <SpeechMark state={chat.orbState} getLevel={chat.getLevel} size={40} />
         </span>
         <h2 id={titleId} className={styles.title} data-panel-content="">
           Hublot
@@ -220,12 +220,12 @@ function Conversation({
     else if (stickToBottom.current) element.scrollTop = element.scrollHeight;
   }, [empty, messages.length, pending?.answer, pending?.question, chat.phase]);
 
-  // L'orbe de la conversation se tient au-dessus de la dernière réponse :
+  // Le signe de la conversation se tient au-dessus de la dernière réponse :
   // celle qui s'écrit, ou la dernière enregistrée.
   const lastAnswer = pending ? -1 : messages.findLastIndex((m) => m.role === 'assistant');
   const live = (
     <li className={styles.liveRow}>
-      <LiveOrb state={chat.orbState} getLevel={chat.getLevel} label={motion.thinking} />
+      <LiveMark state={chat.orbState} getLevel={chat.getLevel} label={motion.thinking} />
     </li>
   );
 

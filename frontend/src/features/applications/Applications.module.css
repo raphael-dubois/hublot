@@ -17,7 +17,8 @@
   /* Retient les libellés masqués des cartes, qui sinon élargiraient la page. */
   position: relative;
   display: grid;
-  grid-auto-columns: minmax(10.5rem, 1fr);
+  /* À 1440 px, les six colonnes tiennent à côté du rail et de la bulle de Hublot. */
+  grid-auto-columns: minmax(10rem, 1fr);
   grid-auto-flow: column;
   gap: var(--space-3);
   padding-bottom: var(--space-3);
@@ -139,10 +140,12 @@
 .moveSelect {
   width: 100%;
   min-height: 2rem;
-  padding: 0 var(--space-2);
+  padding: 0 1.625rem 0 var(--space-3);
   border: 1px solid var(--line);
   border-radius: var(--radius-pill);
-  background: var(--foam);
+  appearance: none;
+  background: var(--sky) var(--chevron) right 0.5rem center / 0.875rem no-repeat;
+  text-overflow: ellipsis;
   font-size: 0.8125rem;
   cursor: pointer;
 }
@@ -283,7 +286,8 @@
   max-height: 28rem;
   padding: var(--space-4) var(--space-5);
   overflow-y: auto;
-  border-left: 3px solid var(--sky-deep);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-surface);
   background: var(--paper);
   white-space: pre-wrap;
 }

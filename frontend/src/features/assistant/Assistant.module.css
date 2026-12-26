@@ -1,6 +1,6 @@
 /*
  * Hublot, l'assistant : colonne de droite, fenêtre flottante, plein écran du
- * téléphone et orbe repliée. La voix de Hublot est en Spectral, celle de la
+ * téléphone et bulle repliée. La voix de Hublot est en Spectral, celle de la
  * personne en Atkinson sur Ciel : pas de bulles, comme dans la salle
  * d'entretien.
  */
@@ -18,7 +18,7 @@
 }
 
 /*
- * Fenêtre flottante. Pas de fondu à l'ouverture : elle naît de l'orbe, opaque
+ * Fenêtre flottante. Pas de fondu à l'ouverture : elle naît de la bulle, opaque
  * dès la première image (AssistantView, Métamorphose).
  */
 .floating {
@@ -35,6 +35,16 @@
   box-shadow: var(--shadow-float);
 }
 
+/* Tablette : entre la barre du haut, d'où elle s'ouvre, et la barre d'onglets. */
+@media (max-width: 64rem) {
+  .floating {
+    top: calc(var(--shell-bar) + var(--space-2));
+    right: var(--space-4);
+    bottom: auto;
+    height: min(37.5rem, 100dvh - var(--shell-bar) - var(--shell-tabs) - 2 * var(--space-2));
+  }
+}
+
 /* Téléphone : la fenêtre prend tout l'écran. */
 .floating[data-compact] {
   inset: 0;
@@ -46,26 +56,30 @@
 }
 
 /*
- * La place de l'orbe repliée, toujours là : l'orbe s'y tient, et la fenêtre
- * ou la colonne en partent et y reviennent. Au-dessus de la zone sûre du
- * téléphone ; le contenu de la page lui réserve sa place (AppShell).
+ * La place de la bulle repliée, toujours là : la bulle s'y tient, et la fenêtre
+ * ou la colonne en partent et y reviennent. Elle ne recouvre jamais la page : sur
+ * ordinateur, le contenu lui laisse une colonne (AppShell) ; ailleurs, elle est
+ * dans la barre du haut, à gauche du compte.
  */
-.orbSpot {
+.launcherSpot {
   position: fixed;
   right: var(--space-5);
   bottom: calc(var(--space-5) + env(safe-area-inset-bottom, 0px));
   z-index: 31;
-  width: var(--assistant-orb, 4rem);
-  height: var(--assistant-orb, 4rem);
+  width: var(--assistant-launcher, 4rem);
+  height: var(--assistant-launcher, 4rem);
   pointer-events: none;
 }
 
-.orbSpot[data-compact] {
-  right: var(--space-4);
-  bottom: calc(var(--space-4) + env(safe-area-inset-bottom, 0px));
+@media (max-width: 64rem) {
+  .launcherSpot {
+    top: calc((var(--shell-bar) - var(--assistant-launcher)) / 2);
+    right: calc(var(--space-4) + 2.75rem + var(--space-2));
+    bottom: auto;
+  }
 }
 
-.orbSpot > * {
+.launcherSpot > * {
   pointer-events: auto;
 }
 
@@ -90,7 +104,7 @@
 }
 
 /*
- * « Horizon » : la ligne d'où s'ouvre le panneau, à la hauteur de l'orbe
+ * « Horizon » : la ligne d'où s'ouvre le panneau, à la hauteur de la bulle
  * repliée (`panelTransitions`), avec un éclat de Ciré là où elle se tenait.
  */
 .horizon {
@@ -124,15 +138,21 @@
   padding: var(--space-4) var(--space-4) var(--space-3);
 }
 
-.headerOrb {
+.headerMark {
   display: grid;
   flex: none;
   line-height: 0;
-  transition: opacity var(--dur-panel) var(--ease-tide);
+  transition:
+    opacity var(--dur-panel) var(--ease-tide),
+    margin-right var(--dur-panel) var(--ease-tide);
 }
 
-/* Pendant l'accueil, l'orbe de l'accueil suffit : celle de l'en-tête attend. */
-.headerOrb[data-hidden] {
+/*
+ * Pendant l'accueil, la bulle de l'accueil suffit : celle de l'en-tête attend, et
+ * son nom prend sa place.
+ */
+.headerMark[data-hidden] {
+  margin-right: calc(-2.5rem - var(--space-3));
   opacity: 0;
 }
 
@@ -261,7 +281,7 @@
 }
 
 /*
- * L'orbe de la conversation (56 px), au-dessus de la dernière réponse :
+ * Le signe de la conversation (56 px), au-dessus de la dernière réponse :
  * assez grande pour que ses états se lisent. Ce qui l'accompagne se pose à côté.
  */
 .liveRow {
@@ -269,7 +289,7 @@
   margin-bottom: calc(-1 * var(--space-3));
 }
 
-.liveOrb {
+.liveMark {
   display: flex;
   align-items: center;
   gap: var(--space-3);
@@ -286,7 +306,7 @@
   animation: pill-in var(--dur-panel) var(--ease-tide) both;
 }
 
-.liveOrb .thinking {
+.liveMark .thinking {
   font-size: var(--step-1);
   animation: pill-in var(--dur-panel) var(--ease-tide) both;
 }
@@ -313,7 +333,7 @@
   }
 }
 
-/* … et une petite aube suit le bout du texte (pas un curseur qui clignote). */
+/* … et une petite bulle suit le bout du texte (pas un curseur qui clignote). */
 svg.quill {
   display: inline-block;
   margin: -0.4em 0 -0.4em 0.25em;
@@ -336,7 +356,7 @@ svg.quill {
   gap: var(--space-3);
 }
 
-.welcomeOrb,
+.welcomeMark,
 .welcomeLogo {
   display: grid;
   justify-items: start;
@@ -349,8 +369,8 @@ svg.quill {
 }
 
 /*
- * Accueil animé, une fois par ouverture : l'orbe se dessine (variante
- * « Bonjour », environ 1,8 s), puis la salutation, puis les questions, une à une.
+ * Accueil animé, une fois par ouverture : la bulle se dessine (elle
+ * se présente, environ 1,8 s), puis la salutation, puis les questions, une à une.
  */
 .welcome[data-animate] > :is(.greeting, .voice) {
   animation: welcome-in 480ms var(--ease-tide) both;
@@ -543,8 +563,12 @@ svg.quill {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .headerMark {
+    transition: none;
+  }
+
   .pill,
-  .liveOrb .thinking,
+  .liveMark .thinking,
   .word,
   .welcome[data-animate] > *,
   .welcome[data-animate] .suggestions li,

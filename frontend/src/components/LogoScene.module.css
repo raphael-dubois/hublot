@@ -1,0 +1,45 @@
+.scene {
+  width: 100%;
+  height: auto;
+}
+
+/* Le soleil glisse quand sa hauteur change (une étape cochée, une page passée). */
+.height {
+  transform: translateY(var(--sun-offset, 0));
+  transition: transform 700ms var(--ease-tide);
+}
+
+/* Lever de soleil, une seule fois. */
+.scene[data-sunrise] .sun {
+  animation: sunrise var(--dur-signature) var(--ease-tide) 240ms both;
+}
+
+@keyframes sunrise {
+  from {
+    transform: translateY(180px);
+  }
+}
+
+/* Hublot travaille : le soleil respire au-dessus de l'eau. */
+.scene[data-busy] .sun {
+  animation: breathe 3.6s ease-in-out infinite alternate;
+}
+
+@keyframes breathe {
+  from {
+    transform: translateY(24px);
+  }
+  to {
+    transform: translateY(-24px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .height {
+    transition: none;
+  }
+
+  .scene:is([data-sunrise], [data-busy]) .sun {
+    animation: none;
+  }
+}

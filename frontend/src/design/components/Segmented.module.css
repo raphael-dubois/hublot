@@ -5,7 +5,8 @@
   margin: 0;
   padding: var(--space-1);
   border: 0;
-  border-radius: var(--radius-pill);
+  /* La moitié d'une ligne : un stade sur une ligne, une surface douce sur deux. */
+  border-radius: 1.375rem;
   background: var(--sky);
 }
 
@@ -60,7 +61,7 @@
 .input:checked + .face {
   background: var(--paper);
   color: var(--ink);
-  box-shadow: 0 0 0 1.5px var(--ink);
+  box-shadow: 0 0 0 1.5px var(--control);
 }
 
 .input:focus-visible + .face {

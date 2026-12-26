@@ -4,11 +4,19 @@
   align-items: center;
   gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
-  border-left: 4px solid var(--port);
-  border-radius: 0 var(--radius-surface) var(--radius-surface) 0;
+  border-radius: var(--radius-surface);
   background: var(--port-soft);
 }
 
-.notice p {
+/* L'icône et le message restent ensemble ; le bouton passe dessous s'il le faut. */
+.message {
+  display: flex;
   flex: 1 1 18rem;
+  gap: var(--space-3);
+}
+
+.message svg {
+  flex: none;
+  margin-top: 0.15rem;
+  color: var(--port);
 }

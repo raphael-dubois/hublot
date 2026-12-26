@@ -1,16 +1,16 @@
 /**
  * Hublot à l'écran, sans les données : la colonne de droite (grand écran),
- * l'orbe repliée qui ouvre une fenêtre, ou le plein écran du téléphone
+ * la bulle repliée qui ouvre une fenêtre, ou le plein écran du téléphone
  * (`compact`). `Assistant` le branche sur l'API ; le Studio, sur un faux
  * échange.
  *
  * Mouvement (`motion.transition`, Métamorphose dans l'application) : la
- * fenêtre et la colonne naissent de l'orbe et y rentrent. La surface est
+ * fenêtre et la colonne naissent de la bulle et y rentrent. La surface est
  * opaque dès la première image (une découpe ronde qui grandit, pas un
  * fondu) ; la fermeture attend la fin de l'animation avant de retirer le
  * panneau. Une ouverture n'est animée que si la personne l'a demandée.
  *
- * Le focus va dans la zone d'écriture à l'ouverture, revient sur l'orbe à la
+ * Le focus va dans la zone d'écriture à l'ouverture, revient sur la bulle à la
  * fermeture ; Échap ferme la fenêtre. Une région `role="status"` annonce ce
  * que fait Hublot, réponse complète comprise.
  */
@@ -36,7 +36,7 @@ import type { AssistantPageContext } from './pageContext';
 import type { AssistantMode } from './useAssistantDock';
 import type { AssistantChat } from './useAssistantChat';
 
-/** Annonce en texte de ce que fait l'orbe (elle-même décorative). */
+/** Annonce en texte de ce que fait la bulle (elle-même décorative). */
 function announcement(chat: AssistantChat): string {
   switch (chat.phase) {
     case 'thinking':
@@ -98,7 +98,7 @@ export function AssistantView({
     settings.current = { transition: motion.transition, reducedMotion };
   }, [motion.transition, reducedMotion]);
 
-  // Réponse arrivée fenêtre fermée : l'orbe repliée la signale jusqu'à l'ouverture.
+  // Réponse arrivée fenêtre fermée : la bulle repliée la signale jusqu'à l'ouverture.
   const [ready, setReady] = useState(false);
   const [seenPhase, setSeenPhase] = useState(chat.phase);
   if (chat.phase !== seenPhase) {
@@ -214,8 +214,8 @@ export function AssistantView({
         </div>
       )}
 
-      {/* La place de l'orbe repliée : point de départ et d'arrivée des transitions. */}
-      <span ref={spotRef} className={styles.orbSpot} data-compact={compact || undefined}>
+      {/* La place de la bulle repliée : point de départ et d'arrivée des transitions. */}
+      <span ref={spotRef} className={styles.launcherSpot}>
         {mode === 'launcher' && (
           <AssistantLauncher
             ref={launcherRef}

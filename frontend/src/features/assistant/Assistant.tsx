@@ -1,8 +1,8 @@
 /**
  * Hublot, l'assistant, dans la coque de l'application (DESIGN.md, section 5) :
  * - grand écran (≥ 100rem) : une colonne à droite, dans l'espace laissé libre
- *   par le contenu, que l'on peut replier en orbe ; le choix est retenu ;
- * - écran plus étroit : l'orbe flotte en bas à droite et ouvre une fenêtre ;
+ *   par le contenu, que l'on peut replier en bulle ; le choix est retenu ;
+ * - écran plus étroit : la bulle flotte en bas à droite et ouvre une fenêtre ;
  * - téléphone (< 48rem) : la fenêtre prend tout l'écran.
  *
  * La conversation reste la même d'un mode à l'autre. La salle d'entretien, hors

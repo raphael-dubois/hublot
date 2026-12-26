@@ -11,7 +11,7 @@
 
 .table th {
   padding: var(--space-2) var(--space-3);
-  border-bottom: 2px solid var(--ink);
+  border-bottom: 1px solid var(--horizon-line);
   color: var(--ink-muted);
   font-size: var(--step--1);
   font-weight: 700;
@@ -47,10 +47,6 @@
 }
 
 .choose input {
-  width: 1.125rem;
-  height: 1.125rem;
-  margin: 0;
-  accent-color: var(--sea);
   cursor: inherit;
 }
 
@@ -89,6 +85,13 @@
   z-index: 5;
 }
 
+/* Au-dessus de la barre d'onglets. */
+@media (max-width: 64rem) {
+  .compareRegion {
+    bottom: calc(var(--shell-tabs) + var(--space-3) + env(safe-area-inset-bottom, 0px));
+  }
+}
+
 .compare {
   display: flex;
   flex-wrap: wrap;
@@ -97,6 +100,8 @@
   width: fit-content;
   margin-top: var(--space-4);
   padding: var(--space-3) var(--space-4);
+  /* Un bord : posée sur une ligne cochée, du même Papier, elle s'en détache. */
+  border: 1px solid var(--control);
   border-radius: var(--radius-surface);
   background: var(--paper);
   box-shadow: var(--shadow-float);
@@ -181,12 +186,5 @@
   .followUp:has([data-due])::before {
     color: var(--cire-ink);
     font-weight: 700;
-  }
-}
-
-@media (max-width: 48rem) {
-  .compare {
-    /* L'orbe de Hublot garde sa place, à droite. */
-    max-width: calc(100% - var(--assistant-orb) - var(--space-3));
   }
 }

@@ -28,8 +28,7 @@
 
 .round {
   padding: var(--space-4);
-  border-left: 4px solid var(--cire);
-  border-radius: 0 var(--radius-surface) var(--radius-surface) 0;
+  border-radius: var(--radius-surface);
   background: var(--cire-soft);
 }
 
@@ -488,7 +487,7 @@
 
 .better {
   padding: var(--space-3) var(--space-4);
-  border-left: 4px solid var(--starboard);
+  border-radius: var(--radius-surface);
   background: var(--starboard-soft);
 }
 
@@ -497,7 +496,7 @@
   flex-wrap: wrap;
   gap: var(--space-3);
   padding-top: var(--space-5);
-  border-top: 2px solid var(--ink);
+  background: var(--horizon) top / 100% 1px no-repeat;
 }
 
 @media (max-width: 40rem) {

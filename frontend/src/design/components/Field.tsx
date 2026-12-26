@@ -6,7 +6,7 @@
  */
 import { type ComponentProps, type ReactNode, useId } from 'react';
 import styles from './Field.module.css';
-import { SparkIcon } from './icons';
+import { AlertIcon, SparkIcon } from './icons';
 
 export interface ControlProps {
   id: string;
@@ -116,7 +116,8 @@ export function FormAlert({ children }: { children: ReactNode }) {
   if (!children) return null;
   return (
     <div className={styles.alert} role="alert">
-      {children}
+      <AlertIcon size={20} />
+      <div className={styles.alertText}>{children}</div>
     </div>
   );
 }
