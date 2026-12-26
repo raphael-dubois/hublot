@@ -59,6 +59,9 @@ pub struct Town {
     /// Le nom, tel que [`key`] l'écrit.
     #[serde(skip)]
     key: String,
+    /// Première lettre de chacun de ses mots, un bit par lettre.
+    #[serde(skip)]
+    initials: u32,
 }
 
 #[derive(Debug, Serialize)]
@@ -95,18 +98,22 @@ static TOWNS: LazyLock<Vec<Town>> = LazyLock::new(|| {
     let number = |text: &str| -> f64 { text.parse().expect("an embedded list is valid") };
     let mut towns: Vec<Town> = rows(include_str!("../../data/communes.csv"))
         .map(
-            |[code, name, postal_codes, latitude, longitude, population]| Town {
-                code,
-                name,
-                postal_codes,
-                department: DEPARTMENTS
-                    .iter()
-                    .find(|department| code.starts_with(department.code))
-                    .expect("an embedded town has a department"),
-                latitude: number(latitude) / 1_000.0,
-                longitude: number(longitude) / 1_000.0,
-                population: number(population) as u32,
-                key: key(name),
+            |[code, name, postal_codes, latitude, longitude, population]| {
+                let key = key(name);
+                Town {
+                    code,
+                    name,
+                    postal_codes,
+                    department: DEPARTMENTS
+                        .iter()
+                        .find(|department| code.starts_with(department.code))
+                        .expect("an embedded town has a department"),
+                    latitude: number(latitude) / 1_000.0,
+                    longitude: number(longitude) / 1_000.0,
+                    population: number(population) as u32,
+                    initials: key.split(' ').fold(0, |all, word| all | initial(word)),
+                    key,
+                }
             },
         )
         .collect();
@@ -216,6 +223,12 @@ fn key(name: &str) -> String {
     words.join(" ")
 }
 
+/// Première lettre d'un mot, en un bit. Deux lettres peuvent partager le leur : il écarte
+/// une commune, il ne la choisit pas.
+fn initial(word: &str) -> u32 {
+    word.bytes().next().map_or(0, |first| 1 << (first % 32))
+}
+
 /// Commune qui a ce code INSEE.
 pub fn find(code: &str) -> Option<&'static Town> {
     TOWNS.iter().find(|town| town.code == code)
@@ -299,9 +312,16 @@ impl Typed {
         if self.name.is_empty() {
             return Some(usize::from(!self.whole_code()));
         }
+        if self.renamed.is_some_and(|known| std::ptr::eq(known, town)) {
+            return Some(0);
+        }
+        // Cette ligne est lue 35 000 fois par frappe : elle écarte presque toutes les
+        // communes sans lire leur nom.
+        if town.initials & initial(&self.name) == 0 {
+            return None;
+        }
         let begins_so = begins(&town.key, &self.name);
         if (begins_so && begins(&self.name, &town.key))
-            || self.renamed.is_some_and(|known| known.code == town.code)
             || (self.whole_code() && town.is_district() && town.city().key == self.name)
         {
             return Some(0);
@@ -309,13 +329,9 @@ impl Typed {
         if begins_so {
             return Some(1);
         }
-        // Cette ligne est lue 35 000 fois par frappe : la première lettre du mot écarte
-        // presque toutes les communes sans rien comparer d'autre.
-        let (key, first) = (town.key.as_bytes(), self.name.as_bytes().first());
-        (1..key.len())
-            .any(|at| {
-                key[at - 1] == b' ' && key.get(at) == first && begins(&town.key[at..], &self.name)
-            })
+        town.key
+            .match_indices(' ')
+            .any(|(space, _)| begins(&town.key[space + 1..], &self.name))
             .then_some(2)
     }
 
@@ -354,7 +370,16 @@ pub fn suggest(text: &str) -> Vec<&'static Town> {
         return Vec::new();
     }
     let towns = Typed::read(text).towns(MAX_SUGGESTIONS);
+    if towns.is_empty() {
+        // « Lyon, Rhône-Alpes », le lieu d'un profil : la commune qu'il désigne.
+        return read_place(text).into_iter().collect();
+    }
     towns.into_iter().map(|(_, town)| town).collect()
+}
+
+/// Commune qu'un lieu désigne, s'il n'en nomme qu'une.
+fn read_place(place: &str) -> Option<&'static Town> {
+    designated(&place::only_town(place)?)
 }
 
 /// Commune que ce texte désigne exactement, par son nom, son code postal ou les deux.
@@ -382,10 +407,7 @@ pub fn is_department(name: &str) -> bool {
 /// et 30 km autour. Une région, plusieurs villes ou « télétravail » restent un texte.
 pub fn locate(mut criteria: JobCriteria) -> JobCriteria {
     let chosen = criteria.town_code.as_deref().and_then(find);
-    let town = chosen.or_else(|| {
-        let text = place::only_town(criteria.place.as_deref()?)?;
-        designated(&text)
-    });
+    let town = chosen.or_else(|| read_place(criteria.place.as_deref()?));
     if let Some(town) = town {
         criteria.place = Some(town.name.to_owned());
     }
@@ -549,6 +571,9 @@ mod tests {
         assert_eq!(names("villefranche s/saone"), ["Villefranche-sur-Saône"]);
         assert!(names("saint").len() == MAX_SUGGESTIONS);
         assert!(names("g").is_empty() && names(" - ").is_empty() && names("xyzz").is_empty());
+        // Le lieu d'un profil, une fois écrit en entier.
+        assert_eq!(names("Lyon, Rhône-Alpes"), ["Lyon"]);
+        assert!(names("Lyon ou Rennes").is_empty() && names("Télétravail").is_empty());
     }
 
     #[test]
