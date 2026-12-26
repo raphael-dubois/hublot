@@ -10,8 +10,7 @@
 #   <source_ref>. Jamais de --force, qui bloquerait le cache Git de Portainer.
 # - Idempotent : si `production` contient déjà exactement cet arbre, rien n'est
 #   poussé.
-# - Aucune boucle : un push fait avec GITHUB_TOKEN ne déclenche aucun workflow,
-#   et aucun workflow n'écoute la branche `production`.
+# - Aucune boucle : aucun workflow n'écoute la branche `production`.
 #
 # Variable facultative : REMOTE (défaut : origin), utile pour les essais locaux.
 set -euo pipefail
