@@ -88,7 +88,7 @@ test('a new offer waits in the bell and on the dashboard until it is seen', asyn
   await expect(priorities).toContainText('Une nouvelle offre vous attend.');
   await page.getByRole('button', { name: 'Notifications, une non lue' }).click();
   const bell = page.getByRole('dialog', { name: 'Notifications' });
-  await expect(bell).toContainText('Développeur backend expérimenté chez Comète Énergie.');
+  await expect(bell).toContainText('Développeur backend expérimenté chez Comète Énergie, à 5 km.');
   await bell.getByRole('link').click();
 
   await expect(bell).toBeHidden();
