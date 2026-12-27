@@ -65,6 +65,7 @@ export type ErrorCode =
   | 'AI_PROVIDER_ERROR'
   | 'JOB_SEARCH_RESERVED'
   | 'JOB_SEARCH_UNAVAILABLE'
+  | 'MAIL_UNAVAILABLE'
   | 'PAYLOAD_TOO_LARGE'
   | 'UNSUPPORTED_MEDIA'
   | 'RATE_LIMITED'
@@ -670,6 +671,37 @@ export interface Notification {
 export interface NotificationsOverview {
   items: Notification[];
   unread: number;
+}
+
+// ---------------------------------------------------------------------------
+// Recevoir ses alertes ailleurs (contrat, section 4.17)
+// ---------------------------------------------------------------------------
+
+export interface AlertSettings {
+  email: {
+    /** Faux quand ce serveur n'envoie pas d'e-mails. */
+    available: boolean;
+    /** `pending` : un code vient de partir à cette adresse. */
+    status: 'off' | 'pending' | 'on';
+    address: string;
+  };
+  push: {
+    /** Clé du serveur, à donner au navigateur qui s'inscrit. */
+    public_key: string;
+    devices: AlertDevice[];
+  };
+}
+
+export interface AlertDevice {
+  id: string;
+  label: string;
+  created_at: string;
+}
+
+/** Ce que donne le navigateur d'un téléphone inscrit. */
+export interface PhoneSubscription {
+  endpoint: string;
+  keys: { p256dh: string; auth: string };
 }
 
 // ---------------------------------------------------------------------------

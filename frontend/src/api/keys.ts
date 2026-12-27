@@ -52,6 +52,7 @@ export const queryKeys = {
   },
   jobOffer: (id: string) => ['job-offers', id] as const,
   notifications: ['notifications'] as const,
+  alertSettings: ['alert-settings'] as const,
   searchReview: ['stats', 'search'] as const,
   notes: {
     all: ['notes'] as const,

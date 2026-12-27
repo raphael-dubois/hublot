@@ -3,6 +3,7 @@
  * mot de passe et liaison LinkedIn.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { rememberedDevice, unsubscribePhone } from '../lib/phone';
 import { api, isApiError } from './client';
 import { queryKeys } from './keys';
 import type { LoginInput, PasswordChangeInput, RegisterInput, User } from './types';
@@ -55,7 +56,12 @@ export function useLogin() {
 export function useLogout() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: () => api.post<void>('/auth/logout', undefined, { skipSessionGuard: true }),
+    mutationFn: async () => {
+      // Ce téléphone n'affichera plus les alertes de ce compte. Un raté n'empêche pas de
+      // sortir.
+      if (rememberedDevice()) await unsubscribePhone().catch(() => {});
+      await api.post<void>('/auth/logout', undefined, { skipSessionGuard: true });
+    },
     onSettled: () => {
       queryClient.removeQueries();
       queryClient.setQueryData(queryKeys.me, null);

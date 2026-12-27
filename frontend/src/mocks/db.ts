@@ -8,6 +8,7 @@
  */
 import type {
   AiProvider,
+  AlertDevice,
   Application,
   ApplicationMessage,
   ApplicationSource,
@@ -95,6 +96,20 @@ export interface MockSettings {
   mockMode: boolean;
 }
 
+export interface StoredEmailAlerts {
+  enabled: boolean;
+  /** Adresse qui a recopié son code. */
+  confirmed: string | null;
+  code_sent_at: string | null;
+  code_tries: number;
+  codes_on: string | null;
+  codes_sent: number;
+}
+
+export interface StoredDevice extends AlertDevice {
+  endpoint: string;
+}
+
 export interface MockDbState {
   version: 1;
   users: StoredUser[];
@@ -120,6 +135,9 @@ export interface MockDbState {
   savedSearches?: Owned<StoredJobSearch>[];
   jobOffers?: Owned<StoredJobOffer>[];
   notifications?: Owned<Notification>[];
+  /** Où recevoir ses alertes : l'e-mail par personne, et les téléphones. */
+  emailAlerts?: Record<string, StoredEmailAlerts>;
+  pushDevices?: Owned<StoredDevice>[];
   /** Jeton de session → identifiant utilisateur. */
   sessions: Record<string, string>;
   /**
