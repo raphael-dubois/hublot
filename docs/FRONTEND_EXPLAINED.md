@@ -44,7 +44,8 @@ npm run e2e:smoke   # vérification d'une instance en ligne, en lecture seule
 frontend/
 ├── DESIGN.md              la direction artistique « Ligne d'horizon »
 ├── index.html             page unique de l'application (langue fr, favicon)
-├── public/                fichiers servis tels quels : logo, favicons, mockServiceWorker.js
+├── public/                fichiers servis tels quels : logo, icônes, manifest.webmanifest (Hublot sur
+│                          l'écran d'accueil), sw.js (notifications du téléphone), mockServiceWorker.js
 ├── scripts/build-logo.mjs export reproductible du logo (npm run build:logo, depuis assets/logo.svg)
 ├── src/
 │   ├── main.tsx           point d'entrée : styles, MSW si VITE_USE_MOCKS=true, rendu
@@ -75,7 +76,7 @@ frontend/
 | `client.ts` | `request()` et ses raccourcis `api.get/post/put/patch/delete/postForm`. Ajoute `credentials: 'include'` (cookie de session), sérialise le JSON, et transforme toute réponse non 2xx en `ApiError { status, code, message, details }`. Un 401 hors connexion appelle le gestionnaire de session expirée. `download()` sert à l'export RGPD. |
 | `keys.ts` | clés de cache de TanStack Query, toutes au même endroit. |
 | `queryClient.ts` | réglages du cache : nouvelle tentative seulement pour les erreurs passagères (réseau, 5xx). |
-| `auth.ts`, `profile.ts`, `ai.ts`, `applications.ts`, `offerReading.ts`, `notes.ts`, `stories.ts`, `interviews.ts`, `dashboard.ts`, `skills.ts`, `certifications.ts`, `savedFilters.ts`, `comparison.ts`, `messages.ts`, `jobSearch.ts`, `account.ts`, `system.ts` | un fichier par ressource du contrat, avec ses hooks `useQuery` (lecture) et `useMutation` (écriture). |
+| `auth.ts`, `profile.ts`, `ai.ts`, `applications.ts`, `offerReading.ts`, `notes.ts`, `stories.ts`, `interviews.ts`, `dashboard.ts`, `skills.ts`, `certifications.ts`, `savedFilters.ts`, `comparison.ts`, `messages.ts`, `jobSearch.ts`, `towns.ts`, `notifications.ts`, `alerts.ts`, `account.ts`, `system.ts` | un fichier par ressource du contrat, avec ses hooks `useQuery` (lecture) et `useMutation` (écriture). |
 
 ### `src/mocks/` : le backend simulé
 
@@ -95,10 +96,11 @@ frontend/
 
 - `design/tokens.css` : toutes les couleurs, tailles, espacements et durées (les « jetons »), en clair puis en sombre (`:root[data-theme='dark']`, le thème « Pleine mer »). `tokens.test.ts` mesure les contrastes des deux thèmes. `global.css` : remise à zéro, focus visible, réduction des animations.
 - `design/theme.ts` : le thème clair ou sombre. La préférence (`auto`, `light` ou `dark`) est gardée dans le navigateur ; le thème résolu est posé sur `<html>` (`data-theme`) et suit le réglage de l'appareil en mode automatique. `public/theme-init.js`, chargé par `index.html`, applique la même règle avant le premier rendu, sans quoi un écran clair clignoterait avant le sombre.
-- `design/components/` : boutons, champs de formulaire, interrupteur, cartes de choix, saisie de tags, panneau latéral (`<dialog>` natif), infobulle « ? » (`InfoTip`, dans la couche supérieure du navigateur), confirmation, toasts, états de chargement, d'erreur et vides.
+- `design/components/` : boutons, champs de formulaire, interrupteur, cartes de choix, saisie de tags, panneau latéral (`<dialog>` natif), infobulle « ? » (`InfoTip`, dans la couche supérieure du navigateur), fermeture au clic ailleurs ou avec Échap (`useDismiss`), confirmation, toasts, états de chargement, d'erreur et vides.
 - `components/LogoScene.tsx` : **la bulle, en grand**. Le dessin du logo, avec un soleil dont la hauteur (`sun`, de 0 à 1) dit où en est la personne. La géométrie vient de `logoArt.ts`, partagée avec `LogoMark` et les fichiers `assets/logo*.svg` ; le mouvement est en CSS.
 - `components/Orb.tsx` : **l'orbe**, la voix des recruteurs (section 13). `components/SpeechMark.tsx` : **la bulle qui écrit**, le signe de Hublot l'assistant (section 14). `components/Logo.tsx` : le logo « La bulle », dont la géométrie (`logoArt.ts`) est partagée avec `assets/logo.svg`.
 - `components/AppShell.tsx` : la coque des pages connectées. `components/Navigation.tsx` : la navigation en deux chapitres (« Votre recherche », « Votre parcours »), écrite une fois et montrée trois fois : dans le rail, dans la barre d'onglets du téléphone et dans son panneau « Plus ». `components/NavIcon.tsx` : ses pictogrammes. `components/useNavCounts.ts` : les nombres, seulement ceux qui appellent un geste.
+- `components/NotificationBell.tsx` : la cloche de la coque, avec les dernières notifications. `components/useArrival.ts` : met à jour les recherches et annonce les nouvelles notifications aux lecteurs d'écran.
 - `components/ScoreLevel.tsx` : une note sur 100, en petit hublot dont la mer monte avec elle (compatibilité d'une candidature, note d'une compétence).
 - `components/ScoreRing.tsx`, `StatusBar.tsx`, `AiKeyStatus.tsx`, `AiErrorNotice.tsx` : jauge de score, répartition des candidatures, rappel « L'IA a besoin de votre clé Gemini », erreurs IA avec la bonne sortie (« Ajouter ma clé Gemini »…).
 - `components/AtWork.tsx` : « Hublot lit cette annonce… », ce que Hublot est en train de faire, avec le trait qui s'écrit.
@@ -112,13 +114,13 @@ frontend/
 | `onboarding/` | assistant en 5 étapes (`schema.ts` : schéma zod et conversion vers `PUT /api/profile`), import du CV (`CvImport.tsx`, `cvMerge.ts`), aussi utilisé par les paramètres ([guide des conseils](ADVICE_EXPLAINED.md)) |
 | `dashboard/` | tableau de bord selon la situation : priorités du jour (`Priorities.tsx`, `priorityText.ts`, [guide des conseils](ADVICE_EXPLAINED.md)), phrases personnalisées (`personalization.ts`) |
 | `applications/` | kanban, liste, filtres dans l'adresse (`filters.ts`, `FilterPanel.tsx`) et filtres enregistrés, formulaire en panneau latéral, annonce collée (`OfferReader`, `useAutoFill`), doublons (`SimilarApplications`), détail, analyse IA, comparaison de deux annonces (`comparison/`), bilan de la recherche (`review/`), messages à envoyer (`messages/`, [guide des conseils](ADVICE_EXPLAINED.md)) |
-| `offers/` | recherche d'offres : formulaire parti du profil, liste et son horizon, annonce surlignée, nouvelles offres (`useFreshOffers`), invitation des comptes sans accès ([guide des offres](JOB_SEARCH_EXPLAINED.md)) |
+| `offers/` | recherches d'offres enregistrées : passer de l'une à l'autre (`SearchSwitcher`), leurs critères, avec un lieu complété pendant la frappe et sa distance (`PlaceField`, `TownInput`), leur alerte (`SearchAlert`) et leurs sites (`SiteChoices`), la réponse et sa liste (`OfferResults`), l'annonce surlignée, l'invitation des comptes sans accès ([guide des offres](JOB_SEARCH_EXPLAINED.md)) |
 | `journal/` | journal de bord, éditeur, note privée, extraction STAR |
 | `memory/` | mémoire de carrière (cartes STAR) |
 | `skills/` | suivi des compétences, certifications et export Excel ([guide des conseils](ADVICE_EXPLAINED.md)) |
 | `interviews/` | préparation, salle d'entretien (`room/`), audio (`audio/`), résultats, progression, entretiens réels, compétences à travailler (`FocusSkills`) et leur note (`SkillScores`) ([guide des conseils](ADVICE_EXPLAINED.md)) |
 | `ai/` | clé Gemini (partagée par l'onboarding et les paramètres), lecture automatique des annonces et son réglage |
-| `settings/` | paramètres : profil, IA, compte, données |
+| `settings/` | paramètres : profil, IA, alertes (`AlertsSection` : l'e-mail et son code, les téléphones), apparence, compte, données |
 | `studio/` | le Studio (`/studio`), atelier interne présent seulement en développement : logo, orbe, variantes, et les emplacements de l'entretien, du chatbot et des micro-interactions |
 
 ## 4. Le trajet d'un clic : ajouter une candidature
@@ -145,6 +147,7 @@ TanStack Query garde en **cache** les données du serveur. Chaque lecture a une 
 **MSW** (Mock Service Worker) intercepte les requêtes `fetch` au niveau du réseau : l'application ne sait pas qu'elle parle à un faux backend.
 
 - Dans le navigateur, un service worker (`public/mockServiceWorker.js`) reçoit les requêtes et les fait traiter par `src/mocks/handlers.ts`. Il ne démarre que si `VITE_USE_MOCKS=true`, et le code des mocks n'est pas inclus dans le build de production (import dynamique éliminé par Vite).
+- Un navigateur n'a qu'un service worker à la fois pour une même adresse. Avec l'API simulée, celui de MSW occupe la place : `lib/phone.ts` n'installe donc pas `public/sw.js`, celui des notifications, et joue l'accord du téléphone.
 - Dans les tests Vitest, les **mêmes handlers** tournent dans Node (`src/mocks/node.ts`).
 - La base simulée vit dans `sessionStorage` : elle survit à un rechargement et disparaît à la fermeture de l'onglet.
 - Pour essayer le parcours LinkedIn sans configuration, exécutez `sessionStorage.setItem('hublot.mock-linkedin', 'true')` dans la console du navigateur, rechargez, puis ouvrez `/login` : le bouton apparaît et une connexion LinkedIn est simulée.

@@ -11,6 +11,7 @@ import type {
   CriterionKey,
   ExperienceLevel,
   FollowUpFilter,
+  JobSite,
   Language,
   MessageKind,
   MockDifficulty,
@@ -35,6 +36,19 @@ export const CONTRACT_TYPES: readonly ContractType[] = [
   'internship',
   'apprenticeship',
   'freelance',
+  'other',
+];
+export const JOB_SITES: readonly JobSite[] = [
+  'linkedin',
+  'hellowork',
+  'welcome_to_the_jungle',
+  'cadremploi',
+  'jobteaser',
+  'free_work',
+  'public_service',
+  'eures',
+  'la_bonne_alternance',
+  'company_site',
   'other',
 ];
 export const EXPERIENCE_LEVELS: readonly ExperienceLevel[] = [
@@ -117,6 +131,10 @@ export const CERTIFICATION_STATUSES: readonly CertificationStatus[] = [
   'dismissed',
 ];
 export const MESSAGE_KINDS: readonly MessageKind[] = ['cover_letter', 'follow_up', 'thank_you'];
+
+/** Distances autour d'une commune, en kilomètres. Zéro : la commune seulement. */
+export const RADII_KM = [0, 10, 20, 30, 50, 100] as const;
+export const DEFAULT_RADIUS_KM = 30;
 
 /** Critères évalués selon le type d'entretien (contrat, objet Evaluation). */
 export const CRITERIA_BY_KIND: Record<MockKind, readonly CriterionKey[]> = {

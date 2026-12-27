@@ -12,6 +12,7 @@ import type {
   CriterionKey,
   ExperienceLevel,
   FollowUpFilter,
+  JobSite,
   Language,
   MessageKind,
   MockDifficulty,
@@ -50,6 +51,24 @@ export const contractTypeLabels: Record<ContractType, string> = {
   freelance: 'Freelance',
   other: 'Autre',
 };
+
+/** Sites où Hublot cherche des offres. */
+export const jobSiteLabels: Record<JobSite, string> = {
+  linkedin: 'LinkedIn',
+  hellowork: 'HelloWork',
+  welcome_to_the_jungle: 'Welcome to the Jungle',
+  cadremploi: 'Cadremploi',
+  jobteaser: 'JobTeaser',
+  free_work: 'Free-Work',
+  public_service: 'Choisir le service public',
+  eures: 'EURES',
+  la_bonne_alternance: 'La bonne alternance',
+  company_site: 'Sites des employeurs',
+  other: 'Autres sites',
+};
+
+/** Distance autour d'une commune, dans la liste du champ « Lieu ». */
+export const radiusLabel = (km: number) => (km === 0 ? 'Dans la ville' : `${km} km`);
 
 export const experienceLevelLabels: Record<ExperienceLevel, string> = {
   none: 'Sans expérience',

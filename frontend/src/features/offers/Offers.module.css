@@ -24,6 +24,9 @@
 
 .search {
   container-type: inline-size;
+  /* Les communes proposées passent devant les offres, dans tous les navigateurs. */
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
@@ -33,10 +36,20 @@
 }
 
 .form {
+  /* La dernière colonne : le bouton, quand il suit les champs. */
+  --button: auto;
+
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+  grid-template-columns:
+    minmax(0, 1.7fr) minmax(0, 2.4fr) minmax(0, 1fr) minmax(0, 1fr)
+    var(--button);
   align-items: start;
   gap: var(--space-4);
+}
+
+/* Les boutons sont ensemble, sous les champs. */
+.form[data-footed] {
+  --button: ;
 }
 
 /* À la hauteur des champs, sous une ligne de libellé. */
@@ -67,13 +80,112 @@
   }
 }
 
-/* La recherche en une ligne, au téléphone. */
-.summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
-  font-weight: 700;
+/*
+ * Une commune et sa distance : un seul contrôle, en deux segments. La distance prend sa
+ * place dans le champ, les autres ne bougent pas.
+ */
+.placeControl {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.placeControl[data-town] .town {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.placeControl .distance {
+  width: auto;
+  /* Aussi large que la distance choisie, là où le navigateur le sait : la commune a le reste. */
+  field-sizing: content;
+  margin-left: -1.5px;
+  padding-right: calc(var(--space-6) + var(--space-1));
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+/* Le contour du segment actif passe devant son voisin. */
+.placeControl :is(.town, .distance):is(:hover, :focus-visible) {
+  position: relative;
+  z-index: 1;
+}
+
+/* Ce que Hublot a compris : « Isère », « texte libre ». */
+.understood,
+.townDetail {
+  color: var(--ink-muted);
+  font-size: var(--step--1);
+}
+
+.understood {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Les communes proposées, en registre : le nom, puis le code postal et le département. */
+.towns {
+  position: absolute;
+  top: calc(100% + var(--space-1));
+  left: 0;
+  z-index: 5;
+  display: grid;
+  grid-template-columns: minmax(0, auto);
+  min-width: 100%;
+  max-height: min(23rem, 45dvh);
+  margin: 0;
+  padding: var(--space-1);
+  overflow-y: auto;
+  border-radius: var(--radius-surface);
+  background: var(--paper);
+  box-shadow:
+    0 0 0 1px var(--line),
+    var(--shadow-float);
+  list-style: none;
+}
+
+p.towns {
+  padding: var(--space-3);
+  color: var(--ink-muted);
+}
+
+.townOption {
+  display: grid;
+  align-content: center;
+  min-height: 2.75rem;
+  padding: var(--space-1) var(--space-3);
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.townOption:hover,
+.townOption[aria-selected='true'] {
+  background: var(--sky);
+}
+
+.townOption[aria-selected='true'] {
+  outline: 2px solid var(--sea);
+  outline-offset: -2px;
+}
+
+.townDetail {
+  font-variant-numeric: tabular-nums;
+}
+
+@container (min-width: 26rem) {
+  .towns {
+    grid-template-columns: auto minmax(0, 1fr);
+    width: max-content;
+    max-width: 30rem;
+  }
+
+  .townOption {
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    align-items: baseline;
+    column-gap: var(--space-5);
+  }
 }
 
 /* Répondre ------------------------------------------------------------------ */
@@ -84,8 +196,43 @@
   align-items: end;
   justify-content: space-between;
   gap: var(--space-3) var(--space-5);
-  /* La phrase et sa ligne gardent leur place pendant une recherche. */
+}
+
+/* La phrase et sa ligne gardent leur place pendant une recherche. */
+.reply {
   min-height: 3.5rem;
+}
+
+/* Les mots cherchés nomment un domaine : à la suite de la réponse, sur sa ligne. */
+.domain {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--ink-muted);
+}
+
+.tools {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.tools > * {
+  flex: none;
+}
+
+@media (max-width: 48rem) {
+  .search {
+    padding: var(--space-4);
+  }
+
+  /* Une seule ligne, qui défile au doigt. */
+  .tools {
+    margin-inline: calc(-1 * var(--space-4));
+    padding: 0.25rem var(--space-4);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
 }
 
 .linkButton {

@@ -1,74 +1,136 @@
 /**
- * Recherche d'offres d'emploi : les offres gardées par Hublot, une nouvelle
- * recherche, et ce que la personne fait de chaque offre.
+ * Recherches d'offres enregistrées : les offres gardées par Hublot pour chacune, ce
+ * qui les relance, et ce que la personne fait de chaque offre.
  */
 import {
   type QueryClient,
+  useIsMutating,
   useMutation,
-  useMutationState,
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
 import { invalidateApplications } from './applications';
 import { api } from './client';
 import { queryKeys } from './keys';
-import type { Application, JobCriteria, JobOffer, JobOfferDetail, JobSearch } from './types';
+import type {
+  Application,
+  JobOffer,
+  JobOfferDetail,
+  JobSearchCreate,
+  JobSearchDetail,
+  JobSearchesOverview,
+  JobSearchPatch,
+} from './types';
 
-export function useJobSearch() {
+export function useJobSearches() {
   return useQuery({
-    queryKey: queryKeys.jobSearch,
-    queryFn: ({ signal }) => api.get<JobSearch>('/job-search', { signal }),
-    // Un onglet laissé ouvert plusieurs jours doit s'apercevoir qu'il est temps
-    // de chercher de nouveau.
+    queryKey: queryKeys.jobSearches.list,
+    queryFn: ({ signal }) => api.get<JobSearchesOverview>('/job-searches', { signal }),
+    // Le serveur cherche aussi quand l'onglet est ailleurs.
     refetchOnWindowFocus: true,
   });
 }
 
-/** Le résultat d'une recherche remplace les offres gardées. */
-function keepResult(queryClient: QueryClient, search: JobSearch) {
-  queryClient.setQueryData(queryKeys.jobSearch, search);
-  void queryClient.invalidateQueries({ queryKey: queryKeys.priorities });
-}
-
-const SEARCH = ['job-search', 'search'] as const;
-
-/** Cherche avec de nouveaux critères ou, sans critères, avec les mêmes. */
-export function useSearchOffers() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationKey: SEARCH,
-    mutationFn: (criteria: JobCriteria | null) =>
-      criteria
-        ? api.put<JobSearch>('/job-search', criteria)
-        : api.post<JobSearch>('/job-search/refresh'),
-    onSuccess: (search) => keepResult(queryClient, search),
+/** Une recherche et ses offres. */
+export function useJobSearch(id: string | undefined) {
+  return useQuery({
+    queryKey: queryKeys.jobSearches.detail(id ?? ''),
+    enabled: id !== undefined,
+    queryFn: ({ signal }) => api.get<JobSearchDetail>(`/job-searches/${id}`, { signal }),
+    refetchOnWindowFocus: true,
   });
 }
 
-/**
- * La dernière recherche, d'où qu'elle vienne : celle de la page, ou celle que
- * Hublot lance quand la personne revient. `undefined` s'il n'y en a pas eu.
- */
-export function useLastSearch() {
-  return useMutationState({
-    filters: { mutationKey: SEARCH },
-    select: ({ state }) => ({ status: state.status, error: state.error }),
-  }).at(-1);
+/** Garde la réponse du serveur : les offres de la recherche, et sa ligne dans la liste. */
+function keepSearch(queryClient: QueryClient, detail: JobSearchDetail) {
+  queryClient.setQueryData(queryKeys.jobSearches.detail(detail.id), detail);
+  queryClient.setQueryData<JobSearchesOverview>(queryKeys.jobSearches.list, (list) => {
+    if (!list) return list;
+    const { offers: _offers, ...search } = detail;
+    const known = list.items.some(({ id }) => id === search.id);
+    const items = known
+      ? list.items.map((item) => (item.id === search.id ? search : item))
+      : [...list.items, search];
+    return { ...list, items, total: items.length };
+  });
+  void queryClient.invalidateQueries({ queryKey: queryKeys.priorities });
 }
 
-/** La page a été ouverte : plus rien n'est nouveau. */
-export function useMarkOffersSeen() {
+/** Nouvelle recherche : le service répond avant qu'elle soit enregistrée. */
+export function useCreateSearch() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: () => api.post('/job-search/seen'),
+    mutationFn: (search: JobSearchCreate) => api.post<JobSearchDetail>('/job-searches', search),
+    onSuccess: (detail) => keepSearch(queryClient, detail),
+  });
+}
+
+/** Ce qui interroge le service : de nouveaux critères ou, sans `change`, les mêmes. */
+export interface SearchRun {
+  id: string;
+  change: JobSearchPatch | null;
+}
+
+const RUN = ['job-searches', 'run'] as const;
+
+/** Relance une recherche. Une à la fois : la dernière demande a toujours le dernier mot. */
+export function useRunSearch() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: RUN,
+    scope: { id: 'job-search-run' },
+    mutationFn: ({ id, change }: SearchRun) =>
+      change
+        ? api.patch<JobSearchDetail>(`/job-searches/${id}`, change)
+        : api.post<JobSearchDetail>(`/job-searches/${id}/refresh`),
+    onSuccess: (detail) => keepSearch(queryClient, detail),
+  });
+}
+
+/** Vrai tant que le service répond pour cette recherche, même après un détour ailleurs. */
+export function useIsSearching(id: string | undefined): boolean {
+  return (
+    useIsMutating({
+      mutationKey: RUN,
+      predicate: ({ state }) => (state.variables as SearchRun | undefined)?.id === id,
+    }) > 0
+  );
+}
+
+/** Change le nom ou l'alerte d'une recherche, sans interroger le service. */
+export function useUpdateSearch() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...change }: { id: string } & Pick<JobSearchPatch, 'name' | 'alerts'>) =>
+      api.patch<JobSearchDetail>(`/job-searches/${id}`, change),
+    onSuccess: (detail) => keepSearch(queryClient, detail),
+  });
+}
+
+export function useDeleteSearch() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.delete(`/job-searches/${id}`),
+    onSuccess: (_, id) => {
+      queryClient.removeQueries({ queryKey: queryKeys.jobSearches.detail(id) });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.priorities });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.notifications });
+      // La liste est à jour quand la suppression se termine.
+      return queryClient.invalidateQueries({ queryKey: queryKeys.jobSearches.list });
+    },
+  });
+}
+
+/** La personne a ouvert cette recherche : ses offres et ses notifications sont vues. */
+export function useMarkSearchSeen() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.post(`/job-searches/${id}/seen`),
     onSuccess: () => {
-      // La page garde ses repères « Nouvelle » ; le nombre de la navigation s'efface.
-      queryClient.setQueryData<JobSearch>(
-        queryKeys.jobSearch,
-        (search) =>
-          search && { ...search, items: search.items.map((o) => ({ ...o, is_new: false })) },
-      );
-      return queryClient.invalidateQueries({ queryKey: queryKeys.priorities });
+      // Une offre partagée n'est plus nouvelle dans les autres recherches non plus.
+      void queryClient.invalidateQueries({ queryKey: queryKeys.jobSearches.list });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.notifications });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.priorities });
     },
   });
 }
@@ -82,14 +144,14 @@ export function useJobOffer(id: string) {
   });
 }
 
-/** Met à jour une offre dans la liste, sans la recharger. */
+/** Met à jour une offre dans toutes les recherches déjà lues, sans les recharger. */
 function patchOffer(queryClient: QueryClient, id: string, change: Partial<JobOffer>) {
-  queryClient.setQueryData<JobSearch>(
-    queryKeys.jobSearch,
+  queryClient.setQueriesData<JobSearchDetail>(
+    { queryKey: queryKeys.jobSearches.details },
     (search) =>
       search && {
         ...search,
-        items: search.items.map((offer) => (offer.id === id ? { ...offer, ...change } : offer)),
+        offers: search.offers.map((offer) => (offer.id === id ? { ...offer, ...change } : offer)),
       },
   );
 }

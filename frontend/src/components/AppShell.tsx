@@ -3,8 +3,8 @@
  * supérieure et barre d'onglets sur téléphone, bandeau « Mode démo IA », zone de
  * contenu et Hublot, l'assistant, dans la colonne de droite (ou replié en bulle
  * sur écran plus étroit).
- * C'est aussi elle qui fait lire les annonces toute seule (`AutoReading`) et qui
- * cherche les nouvelles offres (`useFreshOffers`).
+ * C'est aussi elle qui fait lire les annonces toute seule (`AutoReading`) et annonce
+ * les notifications arrivées pendant que Hublot est ouvert.
  */
 import { useState } from 'react';
 import { Link, Outlet } from 'react-router';
@@ -16,10 +16,11 @@ import { AutoReadingProvider } from '../features/ai/AutoReading';
 import { AutoReadingStatus } from '../features/ai/AutoReadingStatus';
 import { Assistant } from '../features/assistant/Assistant';
 import { useAssistantDock } from '../features/assistant/useAssistantDock';
-import { useFreshOffers } from '../features/offers/useFreshOffers';
 import styles from './AppShell.module.css';
 import { Logo } from './Logo';
 import { Account, Avatar, MoreNavigation, Navigation, TabBar } from './Navigation';
+import { NotificationBell } from './NotificationBell';
+import { useArrival } from './useArrival';
 
 export function AppShell() {
   const { data: user } = useMe();
@@ -28,7 +29,7 @@ export function AppShell() {
   // simulées.
   const { data: aiSettings } = useAiSettings();
   const [moreOpen, setMoreOpen] = useState(false);
-  useFreshOffers();
+  const arrival = useArrival();
   // Hublot, l'assistant : colonne de droite sur grand écran, bulle ailleurs.
   const assistant = useAssistantDock();
   // Le panneau « Plus » se referme dès qu'une page est choisie.
@@ -44,9 +45,12 @@ export function AppShell() {
         </a>
 
         <aside className={styles.rail}>
-          <Link to="/app" className={styles.brand} aria-label="Hublot, tableau de bord">
-            <Logo />
-          </Link>
+          <div className={styles.railHead}>
+            <Link to="/app" className={styles.brand} aria-label="Hublot, tableau de bord">
+              <Logo />
+            </Link>
+            <NotificationBell />
+          </div>
           <Navigation />
           <div className={styles.railFoot}>
             <AutoReadingStatus />
@@ -59,11 +63,15 @@ export function AppShell() {
             <Logo size={28} />
           </Link>
           <AutoReadingStatus compact />
+          <NotificationBell />
           <Link to="/app/settings" className={styles.you} aria-label="Votre compte">
             <Avatar user={user} />
           </Link>
         </header>
 
+        <p className="visually-hidden" role="status">
+          {arrival}
+        </p>
         <main id="contenu" className={styles.main} tabIndex={-1}>
           {aiSettings?.mock_mode && (
             <p className={styles.demo}>

@@ -1,5 +1,5 @@
 /**
- * Paramètres (`/app/settings`) : profil, IA, apparence, compte et données
+ * Paramètres (`/app/settings`) : profil, IA, alertes, apparence, compte et données
  * personnelles.
  * Un lien `/app/settings?section=ai` ouvre directement la section IA (par
  * exemple depuis le message « Ajouter ma clé Gemini »).
@@ -15,6 +15,7 @@ import { useDocumentTitle } from '../../lib/useDocumentTitle';
 import { AutoAnalysisSetting } from '../ai/AutoAnalysisSetting';
 import { GeminiKeyGuide } from '../ai/GeminiKeyGuide';
 import { AccountSection } from './AccountSection';
+import { AlertsSection } from './AlertsSection';
 import { AppearanceSection } from './AppearanceSection';
 import { DataSection } from './DataSection';
 import { ProfileSection } from './ProfileSection';
@@ -24,6 +25,7 @@ import { useCurrentSection } from './useCurrentSection';
 const SECTIONS = [
   { id: 'profile', label: 'Profil' },
   { id: 'ai', label: 'IA' },
+  { id: 'alerts', label: 'Alertes' },
   { id: 'appearance', label: 'Apparence' },
   { id: 'account', label: 'Compte' },
   { id: 'data', label: 'Données' },
@@ -54,7 +56,7 @@ export function SettingsPage() {
     <>
       <PageHeader
         title="Paramètres"
-        description="Votre profil, votre IA, l'apparence, votre compte et vos données."
+        description="Votre profil, votre IA, vos alertes, l'apparence, votre compte et vos données."
       />
       <div className={styles.layout}>
         <nav aria-label="Sections des paramètres" className={styles.nav}>
@@ -104,6 +106,13 @@ export function SettingsPage() {
             </p>
             <GeminiKeyGuide />
             <AutoAnalysisSetting />
+          </section>
+
+          <section className={styles.section} aria-labelledby="settings-alerts">
+            <h2 id="settings-alerts" tabIndex={-1} className={styles.sectionTitle}>
+              Alertes
+            </h2>
+            <AlertsSection />
           </section>
 
           <section className={styles.section} aria-labelledby="settings-appearance">

@@ -28,6 +28,9 @@ pub const CV_PLACES: usize = 8;
 /// seconde : le serveur reste sous les 300 demandes par minute du service, et une
 /// réponse occupe rarement plus de 1 Mo.
 pub const JOB_SEARCH_PLACES: usize = 2;
+/// E-mails et premières notifications envoyés en même temps à la demande des personnes,
+/// chacun en quelques secondes. Le facteur, lui, envoie un message après l'autre.
+pub const ALERT_PLACES: usize = 4;
 /// Attente maximale d'une place, avant `429 RATE_LIMITED`.
 pub const MAX_WAIT: Duration = Duration::from_secs(10);
 

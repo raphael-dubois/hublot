@@ -58,6 +58,14 @@ test('captures the job offers', async ({ page }) => {
   await loginAsDemo(page);
   await page.goto('/app/offers');
   await page.getByRole('button', { name: 'Chercher', exact: true }).click();
+  // Deux recherches de plus : la page montre comment passer de l'une à l'autre.
+  for (const job of ['Data engineer', 'Administrateur systèmes']) {
+    await page.getByRole('link', { name: 'Ajouter une recherche' }).click();
+    await page.getByLabel('Poste').fill(job);
+    await page.getByRole('button', { name: 'Chercher', exact: true }).click();
+    await expect(page.getByRole('button', { name: `Modifier « ${job} »` })).toBeVisible();
+  }
+  await page.getByRole('link', { name: /^Développeur backend/ }).click();
   await expect(page.getByRole('heading', { name: 'Vos missions' })).toBeVisible();
   await page.mouse.move(0, 0);
   await captureForReadme(page, 'screenshot-offers.png');

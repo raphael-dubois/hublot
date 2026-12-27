@@ -2,14 +2,14 @@
  * À la fin de l'inscription, chaque personne apprend quel service trouve les
  * offres, et ce qu'elle peut en faire sur ce serveur.
  */
-import { useJobSearch } from '../../api/jobSearch';
+import { useJobSearches } from '../../api/jobSearch';
 import { ExternalIcon } from '../../design/components/icons';
 import { InfoTip } from '../../design/components/InfoTip';
 import { FREEHIRE_URL } from './freehire';
 import styles from './Offers.module.css';
 
 export function JobSearchInvitation() {
-  const { data } = useJobSearch();
+  const { data } = useJobSearches();
   // Rien à annoncer tant que l'accès est inconnu, ou si le serveur l'a coupé.
   if (!data || data.access === 'off') return null;
   const open = data.access === 'open';
