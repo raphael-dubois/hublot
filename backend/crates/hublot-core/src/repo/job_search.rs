@@ -2,18 +2,20 @@
 //! personne, les offres gardées une seule fois par compte, et laquelle a trouvé quoi.
 //! Tout est filtré par `user_id`, sauf ce que lit et range la tâche de fond.
 
-use chrono::{DateTime, Duration, Utc};
+use chrono::{DateTime, Duration, NaiveDate, Utc};
 use sqlx::postgres::PgArguments;
 use sqlx::query::Query;
 use sqlx::{PgConnection, PgExecutor, PgPool, Postgres, Transaction};
 use uuid::Uuid;
 
 use crate::domain::job_search::{
-    JobCriteria, MAX_SEARCHES, NewSearch, SearchChange, StoredSearch, search_link,
+    JobCriteria, MAX_OFFERS, MAX_SEARCHES, NewSearch, SearchChange, StoredSearch, search_link,
 };
 use crate::domain::notification::Notification;
 use crate::error::{CoreError, CoreResult};
-use crate::job_search::{Found, StoredOffer, UnseenOffer, announcement, compare_with_known};
+use crate::job_search::{
+    Found, KeptOffer, StoredOffer, UnseenOffer, announcement, compare_with_known,
+};
 use crate::messages::field;
 use crate::repo::notifications;
 
@@ -271,7 +273,7 @@ pub async fn create(
         .execute(&mut *tx)
         .await?;
     // La personne regarde le résultat : rien n'y est nouveau.
-    keep_offers(&mut tx, user_id, id, found, true, now).await?;
+    keep_offers(&mut tx, user_id, id, found, Arrival::Watched, now).await?;
     tx.commit().await?;
     Ok(id)
 }
@@ -304,7 +306,7 @@ pub async fn change(
     if let (Some(criteria), Some(found)) = (&change.criteria, found) {
         keep_result(&mut tx, user_id, id, criteria, found.truncated, now).await?;
         // La personne regarde le résultat : rien n'y est nouveau.
-        keep_offers(&mut tx, user_id, id, found, true, now).await?;
+        keep_offers(&mut tx, user_id, id, found, Arrival::Watched, now).await?;
     }
     Ok(tx.commit().await?)
 }
@@ -333,8 +335,13 @@ pub async fn renew(
     if last != Some(search.searched_at) {
         return Ok(None);
     }
+    let cut = match search.truncated {
+        true => oldest_day(&mut tx, search.id).await?,
+        false => None,
+    };
     keep_result(&mut tx, user_id, search.id, criteria, found.truncated, now).await?;
-    keep_offers(&mut tx, user_id, search.id, found, false, now).await?;
+    let arrival = Arrival::New { cut };
+    keep_offers(&mut tx, user_id, search.id, found, arrival, now).await?;
     let notification = if alert {
         announce(&mut tx, user_id, search, now).await?
     } else {
@@ -415,16 +422,55 @@ async fn keep_result(
     Ok(())
 }
 
+/// Ce que valent les offres qui arrivent dans une recherche.
+#[derive(Clone, Copy, PartialEq)]
+enum Arrival {
+    /// La personne regarde le résultat : rien n'y est « nouveau ».
+    Watched,
+    /// Elles sont nouvelles, sauf celles parues jusqu'à ce jour (voir [`oldest_day`]).
+    New { cut: Option<NaiveDate> },
+}
+
+impl Arrival {
+    /// Vrai si la personne n'a plus à être prévenue de cette offre.
+    fn is_seen(self, kept: &KeptOffer) -> bool {
+        match self {
+            Self::Watched => true,
+            Self::New { .. } if kept.known => kept.seen,
+            Self::New { cut } => cut
+                .zip(kept.offer.posted_on)
+                .is_some_and(|(cut, day)| day <= cut),
+        }
+    }
+}
+
+/// Jour où s'arrêtait une liste coupée : le service connaît d'autres offres, plus
+/// anciennes. Quand l'une de la liste s'en va, l'une d'elles prend sa place, sans être
+/// nouvelle pour autant.
+async fn oldest_day(
+    connection: &mut PgConnection,
+    search_id: Uuid,
+) -> CoreResult<Option<NaiveDate>> {
+    // Une liste pleine en un seul jour ne dit pas où elle s'arrête dans ce jour.
+    Ok(sqlx::query_scalar(
+        "SELECT CASE WHEN min(o.posted_on) < max(o.posted_on) THEN min(o.posted_on) \
+             ELSE min(o.posted_on) - 1 END \
+         FROM job_search_offers r JOIN job_offers o ON o.id = r.offer_id \
+         WHERE r.search_id = $1 AND r.exact",
+    )
+    .bind(search_id)
+    .fetch_one(connection)
+    .await?)
+}
+
 /// Remplace les offres d'une recherche. Une offre déjà connue du compte garde son
 /// identifiant et ce que la personne en a fait.
-///
-/// `watched` : la personne regarde le résultat, rien n'y est donc « nouveau ».
 async fn keep_offers(
     connection: &mut PgConnection,
     user_id: Uuid,
     search_id: Uuid,
     found: Found,
-    watched: bool,
+    arrival: Arrival,
     now: DateTime<Utc>,
 ) -> CoreResult<()> {
     let known: Vec<StoredOffer> = sqlx::query_as(select_offers!("o.offer_text"))
@@ -433,13 +479,15 @@ async fn keep_offers(
         .await?;
     // Une partie du service n'a pas répondu : les offres de la même recherche restent.
     // Oubliées, elles reviendraient « nouvelles » à la prochaine réponse complète.
-    if watched || !found.partial {
+    let replaces = arrival == Arrival::Watched || !found.partial;
+    if replaces {
         sqlx::query("DELETE FROM job_search_offers WHERE search_id = $1")
             .bind(search_id)
             .execute(&mut *connection)
             .await?;
     }
-    for kept in compare_with_known(found.offers, &known) {
+    let arrived = compare_with_known(found.offers, &known);
+    for kept in &arrived {
         let offer = &kept.offer;
         sqlx::query(
             "WITH offer AS ( \
@@ -477,7 +525,7 @@ async fn keep_offers(
         .bind(&offer.url)
         .bind(&offer.text)
         .bind(offer.posted_on)
-        .bind(watched || kept.seen)
+        .bind(arrival.is_seen(kept))
         .bind(kept.announced)
         .bind(now)
         .bind(search_id)
@@ -486,6 +534,13 @@ async fn keep_offers(
         .execute(&mut *connection)
         .await?;
     }
+    if !replaces {
+        let arrived: Vec<&str> = arrived
+            .iter()
+            .map(|kept| kept.offer.external_id.as_str())
+            .collect();
+        trim_offers(&mut *connection, search_id, &arrived, now).await?;
+    }
     forget_lost_offers(&mut *connection, Some(user_id), now).await?;
     // Une offre écartée n'est gardée que pour être reconnue.
     sqlx::query(
@@ -493,6 +548,35 @@ async fn keep_offers(
          WHERE user_id = $1 AND hidden AND offer_text <> ''",
     )
     .bind(user_id)
+    .execute(connection)
+    .await?;
+    Ok(())
+}
+
+/// Borne ce qu'une recherche garde après une réponse incomplète : ce qui vient d'arriver
+/// (`arrived`), puis les offres d'avant encore assez récentes pour ses critères, cent au
+/// plus en tout. Un service qui ne répond plus pendant des semaines, une clé expirée par
+/// exemple, les laisserait sinon s'accumuler.
+async fn trim_offers(
+    connection: &mut PgConnection,
+    search_id: Uuid,
+    arrived: &[&str],
+    now: DateTime<Utc>,
+) -> CoreResult<()> {
+    sqlx::query(
+        "DELETE FROM job_search_offers WHERE search_id = $1 AND offer_id NOT IN ( \
+             SELECT o.id FROM job_search_offers r \
+             JOIN job_offers o ON o.id = r.offer_id JOIN job_searches s ON s.id = r.search_id \
+             WHERE r.search_id = $1 AND NOT o.hidden \
+             AND (o.external_id = ANY($2) OR o.posted_on IS NULL OR o.posted_on >= \
+                 ($3 AT TIME ZONE 'Europe/Paris')::date - s.posted_within_days) \
+             ORDER BY o.external_id = ANY($2) DESC, r.exact DESC, \
+                 o.posted_on DESC NULLS LAST, o.id LIMIT $4)",
+    )
+    .bind(search_id)
+    .bind(arrived)
+    .bind(now)
+    .bind(MAX_OFFERS as i64)
     .execute(connection)
     .await?;
     Ok(())

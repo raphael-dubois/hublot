@@ -8,11 +8,12 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use axum::http::StatusCode;
-use chrono::{DateTime, TimeDelta, Utc};
+use chrono::{DateTime, NaiveDate, TimeDelta, Utc};
 use common::offers::{Answer, Script, elsewhere, offer, state_with_offers};
 use common::{Client, TestApp};
 use hublot_api::AppState;
 use hublot_api::alerts::{self, Report};
+use hublot_core::job_search::FoundOffer;
 use hublot_core::repo;
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -86,6 +87,92 @@ fn path(search: &Value) -> String {
 fn tomorrow() -> DateTime<Utc> {
     let noon = Utc::now().date_naive().and_hms_opt(12, 0, 0).unwrap();
     noon.and_utc() + TimeDelta::days(1)
+}
+
+/// Une offre parue ce jour de décembre.
+fn on(day: u32, id: &str, company: &str) -> FoundOffer {
+    FoundOffer {
+        posted_on: NaiveDate::from_ymd_opt(2026, 12, day),
+        ..offer(id, company)
+    }
+}
+
+/// Une liste coupée laisse voir une annonce plus ancienne quand une autre s'en va : elle
+/// apparaît, mais elle n'est pas nouvelle.
+#[sqlx::test(migrator = "hublot_core::repo::MIGRATOR")]
+async fn an_older_offer_that_takes_a_free_place_is_not_new(pool: PgPool) {
+    // À partir de trois offres, ce faux service dit en connaître d'autres.
+    let kept = || vec![on(18, "2", "Boréal"), on(15, "3", "Cirrus")];
+    let first = [vec![on(20, "1", "Acme")], kept()].concat();
+    let revealed = vec![on(15, "4", "Delta"), on(12, "5", "Éole")];
+    let second = [kept(), revealed].concat();
+    let third = [vec![on(21, "6", "Fjord")], kept()].concat();
+    let setup = setup(pool, &[], vec![Some(first), Some(second), Some(third)]).await;
+    let search = setup.search("Comptabilité").await;
+
+    let quiet = Report {
+        searches: 1,
+        notifications: 0,
+    };
+    assert_eq!(setup.pass(tomorrow()).await, quiet);
+    let detail = setup.client.get(&path(&search)).await.json();
+    let offers = detail["offers"].as_array().unwrap();
+    assert_eq!(offers.len(), 4);
+    assert!(offers.iter().all(|offer| offer["is_new"] == false));
+
+    let news = Report {
+        searches: 1,
+        notifications: 1,
+    };
+    assert_eq!(setup.pass(tomorrow() + TimeDelta::days(1)).await, news);
+    assert_eq!(
+        read(&setup.notifications().await, "title"),
+        ["Une nouvelle offre pour « Comptabilité »"]
+    );
+}
+
+/// Une nouvelle que la personne n'a pas vue le reste, même quand elle devient la plus
+/// ancienne de la liste.
+#[sqlx::test(migrator = "hublot_core::repo::MIGRATOR")]
+async fn a_new_offer_stays_new_until_it_is_seen(pool: PgPool) {
+    let first = vec![
+        on(18, "1", "Acme"),
+        on(17, "2", "Boréal"),
+        on(16, "3", "Cirrus"),
+    ];
+    let second = [vec![on(20, "4", "Delta")], first.clone()].concat();
+    let third = vec![
+        on(22, "5", "Éole"),
+        on(21, "6", "Fjord"),
+        on(20, "4", "Delta"),
+    ];
+    let fourth = third.clone();
+    let answers = [first, second, third, fourth].map(Some).to_vec();
+    let setup = setup(pool, &[], answers).await;
+    let search = setup.search("Comptabilité").await;
+    for day in 0..3 {
+        setup.pass(tomorrow() + TimeDelta::days(day)).await;
+    }
+    let detail = setup.client.get(&path(&search)).await.json();
+    assert_eq!(detail["new_offers"], 3);
+    assert_eq!(
+        read(&setup.notifications().await, "title"),
+        ["3 nouvelles offres pour « Comptabilité »"]
+    );
+}
+
+/// Une liste pleine des offres d'un seul jour ne cache pas les suivantes.
+#[sqlx::test(migrator = "hublot_core::repo::MIGRATOR")]
+async fn offers_of_the_same_day_are_still_new(pool: PgPool) {
+    let first = vec![
+        on(20, "1", "Acme"),
+        on(20, "2", "Boréal"),
+        on(20, "3", "Cirrus"),
+    ];
+    let second = [first.clone(), vec![on(20, "4", "Delta")]].concat();
+    let setup = setup(pool, &[], vec![Some(first), Some(second)]).await;
+    setup.search("Comptabilité").await;
+    assert_eq!(setup.pass(tomorrow()).await.notifications, 1);
 }
 
 #[sqlx::test(migrator = "hublot_core::repo::MIGRATOR")]

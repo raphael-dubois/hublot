@@ -122,6 +122,7 @@ Ce qui arrive est « nouveau » jusqu'à ce que la personne ouvre la recherche. 
 
 - une par recherche ; si la précédente n'est pas lue, elle est remplacée, avec le nouveau total ;
 - une offre n'est annoncée qu'une fois, même si plusieurs recherches la trouvent ;
+- une liste coupée à cent offres en laisse voir de plus anciennes quand d'autres s'en vont : elles s'affichent, sans être annoncées ;
 - rien de neuf, pas de notification.
 
 La table `notifications` ne sait rien des offres : un sujet, deux textes, une page à ouvrir. D'autres fonctions peuvent y écrire. Une notification s'efface après soixante jours.
@@ -161,7 +162,7 @@ notification ──► chiffrée pour l'appareil ──► signée par Hublot �
 
 freehire est jeune : environ 88 % de disponibilité sur trois mois. Les dernières offres restent lisibles, la page dit ce qui se passe et de quand elles datent. L'API répond `503 JOB_SEARCH_UNAVAILABLE` ; dans les journaux de `hublot-api`, la ligne `job search failed` donne la raison.
 
-**Si une partie seulement a répondu**, Hublot montre ce qu'il a, et les journaux disent `one of the job services failed`. Il n'efface alors aucune offre déjà trouvée : elle reviendrait « nouvelle » à la recherche suivante.
+**Si une partie seulement a répondu**, Hublot montre ce qu'il a, et les journaux disent `one of the job services failed`. Les offres déjà trouvées restent alors, cent au plus et tant qu'elles sont assez récentes : effacées, elles reviendraient « nouvelles » à la recherche suivante.
 
 Une panne pendant les alertes arrête le passage : rien ne change, rien n'est annoncé, et le suivant commence par une autre recherche. Une demande que freehire refuse toujours ne bloque donc pas les autres.
 

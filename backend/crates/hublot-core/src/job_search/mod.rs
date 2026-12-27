@@ -188,6 +188,8 @@ fn arrange(mut offers: Vec<FoundOffer>) -> Vec<FoundOffer> {
 #[derive(Debug, Clone, PartialEq)]
 pub struct KeptOffer {
     pub offer: FoundOffer,
+    /// Vrai si le compte la connaissait déjà, d'une recherche ou d'une autre.
+    pub known: bool,
     pub seen: bool,
     pub announced: bool,
 }
@@ -213,6 +215,7 @@ pub fn compare_with_known(found: Vec<FoundOffer>, known: &[StoredOffer]) -> Vec<
                 return None;
             }
             Some(KeptOffer {
+                known: !same.is_empty(),
                 seen: same.iter().any(|stored| stored.seen),
                 announced: same.iter().any(|stored| stored.announced),
                 offer,
@@ -561,9 +564,9 @@ mod tests {
         let kept = compare_with_known(vec![copy, other], &[announced]);
         assert_eq!(
             kept.iter()
-                .map(|kept| (kept.seen, kept.announced))
+                .map(|kept| (kept.known, kept.seen, kept.announced))
                 .collect::<Vec<_>>(),
-            [(true, true), (false, false)]
+            [(true, true, true), (false, false, false)]
         );
     }
 

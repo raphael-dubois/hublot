@@ -8,6 +8,7 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use axum::http::StatusCode;
+use chrono::{Duration, Utc};
 use common::{Client, TestApp, TestResponse, test_config};
 use hublot_api::AppState;
 use hublot_core::domain::job_search::JobCriteria;
@@ -63,6 +64,17 @@ fn found(companies: &[&str], partial: bool) -> Found {
         partial,
         ..Found::default()
     }
+}
+
+/// Tant d'offres, parues il y a `days` jours.
+fn many(name: &str, count: usize, days: i64, partial: bool) -> Found {
+    let names: Vec<String> = (0..count).map(|n| format!("{name} {n}")).collect();
+    let names: Vec<&str> = names.iter().map(String::as_str).collect();
+    let mut found = found(&names, partial);
+    for offer in &mut found.offers {
+        offer.posted_on = Some((Utc::now() - Duration::days(days)).date_naive());
+    }
+    found
 }
 
 async fn search(client: &Client, place: &str) -> TestResponse {
@@ -172,4 +184,44 @@ async fn an_incomplete_answer_keeps_the_offers_already_found(pool: PgPool) {
         .patch(&path(&created), json!({ "place": "Brest" }))
         .await;
     assert_eq!(companies(&moved.json()), ["Delta"]);
+}
+
+/// Un service qui ne répond plus pendant des semaines, une clé expirée par exemple, ne
+/// laisse pas les offres s'accumuler.
+#[sqlx::test(migrator = "hublot_core::repo::MIGRATOR")]
+async fn incomplete_answers_never_pile_up(pool: PgPool) {
+    let answers = vec![
+        many("Ancienne", 90, 20, false),
+        many("Nouvelle", 30, 0, true),
+        // Le service compte ses jours autrement : ce qu'il donne reste.
+        many("Limite", 1, 31, true),
+    ];
+    let (app, _) = app(pool, answers);
+    let client = app.client();
+    client.register("alex@example.com").await;
+    let created = search(&client, "Rennes").await.json();
+    let count = |search: &Value, name: &str| {
+        let found = companies(search);
+        found.iter().filter(|c| c.starts_with(name)).count()
+    };
+
+    // Cent au plus, et toutes les nouvelles en sont.
+    let refreshed = refresh(&app, &client, &created).await;
+    assert_eq!(count(&refreshed, ""), 100);
+    assert_eq!(count(&refreshed, "Nouvelle"), 30);
+
+    // Deux semaines plus tard, les anciennes ont plus de trente jours.
+    sqlx::query("UPDATE job_offers SET posted_on = posted_on - 14")
+        .execute(&app.pool)
+        .await
+        .unwrap();
+    let refreshed = refresh(&app, &client, &created).await;
+    assert_eq!(count(&refreshed, "Ancienne"), 0);
+    assert_eq!(count(&refreshed, "Nouvelle"), 30);
+    assert_eq!(count(&refreshed, "Limite"), 1);
+    let kept: i64 = sqlx::query_scalar("SELECT count(*) FROM job_offers")
+        .fetch_one(&app.pool)
+        .await
+        .unwrap();
+    assert_eq!(kept, 31);
 }
