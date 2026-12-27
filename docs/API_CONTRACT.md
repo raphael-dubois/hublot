@@ -922,7 +922,7 @@ Une compétence qui passe à `acquired` est ajoutée au profil, si elle n'y est 
 
 - `name` : 60 caractères au plus ; sans nom, celui de `query`. `alerts` : `true` par défaut. Dix recherches au plus par compte (`422` sur `name` au-delà).
 - `place`, `town_code` et `radius_km` vont ensemble : en envoyer un remplace les trois.
-- `POST`, `PATCH` et `refresh` renvoient `403 JOB_SEARCH_RESERVED` si la recherche est fermée à ce compte, et `503 JOB_SEARCH_UNAVAILABLE` si aucun service ne répond : rien n'est alors enregistré ni modifié. La même recherche relancée dans la minute renvoie le résultat gardé.
+- Si la recherche est fermée à ce compte, la liste est vide, et `GET /{id}`, `POST`, `PATCH` et `refresh` renvoient `403 JOB_SEARCH_RESERVED`. Ces trois derniers renvoient `503 JOB_SEARCH_UNAVAILABLE` si aucun service ne répond : rien n'est alors enregistré ni modifié. La même recherche relancée dans la minute renvoie le résultat gardé.
 - Une offre trouvée par deux recherches n'est gardée qu'une fois : vue, écartée ou suivie dans l'une, elle l'est dans l'autre. Hublot garde 100 offres au plus par recherche, hors de la place accordée au compte.
 - **Alertes** : le serveur relance deux fois par jour, entre 7 h et 21 h (heure de Paris), chaque recherche dont `alerts` vaut `true`, même quand Hublot est fermé. Les offres exactes qui arrivent donnent une seule notification par recherche. Après 30 jours sans visite, les alertes attendent le retour de la personne.
 - Seuls les critères partent vers les services d'offres. Avec `contract_type: "apprenticeship"` et si le serveur en a la clé (`la_bonne_alternance: true`), Hublot interroge aussi La bonne alternance, le service public de l'alternance.
@@ -941,15 +941,15 @@ Ouvrir une recherche (`seen`) lit aussi ses notifications.
 | Méthode | Route | Corps | Réponse |
 |---|---|---|---|
 | GET | `/api/alerts` | – | `200 AlertSettings` |
-| PUT | `/api/alerts/email` | `{ "enabled": bool }` | `200 AlertSettings`. La première fois, un code à six chiffres part à l'adresse du compte et `status` vaut `pending`. `409 CONFLICT` si le serveur n'envoie pas d'e-mail, `503 MAIL_UNAVAILABLE` si l'envoi échoue |
+| PUT | `/api/alerts/email` | `{ "enabled": bool }` | `200 AlertSettings`. La première fois, un code à six chiffres part à l'adresse du compte et `status` vaut `pending`. `409 CONFLICT` si le serveur n'envoie pas d'e-mail, ou si trois codes sont déjà partis aujourd'hui ; `503 MAIL_UNAVAILABLE` si l'envoi échoue |
 | POST | `/api/alerts/email/confirm` | `{ "code": "123456" }` | `200 AlertSettings`, `status` vaut `on`. Code faux ou dépassé : `422` sur `code` |
 | POST | `/api/alerts/devices` | `{ "endpoint", "keys": { "p256dh", "auth" }, "label" }` | `201 AlertSettings`. L'appareil reçoit aussitôt une première notification, qui prouve que tout marche |
 | DELETE | `/api/alerts/devices/{id}` | – | `204` |
 
 - Tout est coupé par défaut. Une alerte donne toujours une `Notification` dans Hublot ; ces réglages disent où l'envoyer en plus.
 - **E-mail** : un seul par jour, le matin à partir de 8 h (heure de Paris), avec les notifications non lues arrivées depuis le précédent. Rien de nouveau, pas d'e-mail. Le code vaut 30 minutes et cinq essais, et trois codes au plus partent par jour : Hublot n'écrit jamais à une adresse qui n'a pas dit oui.
-- **Téléphone** : la notification part dans la minute, chiffrée pour l'appareil (Web Push, RFC 8291). L'interface ne le propose que sur un téléphone. Dix appareils au plus. `endpoint` n'est accepté que s'il mène au service de notifications de Google, Mozilla, Apple ou Microsoft (`422` sinon). Un appareil qui n'existe plus est oublié.
-- L'export du compte contient l'état de ces réglages et le nom des appareils, jamais leurs clés.
+- **Téléphone** : la notification part dans la minute, chiffrée pour l'appareil (Web Push, RFC 8291). L'interface ne le propose que sur un téléphone. Dix appareils au plus (`422` sur `label` au-delà). `endpoint` n'est accepté que s'il mène au service de notifications de Google, Mozilla, Apple ou Microsoft, et si la première notification est prise (`422` sinon : l'appareil n'est pas gardé). Un appareil qui n'existe plus est oublié, et se déconnecter sur un téléphone le retire.
+- L'export du compte contient l'état de ces réglages et le nom des appareils (`alert_settings`), jamais leurs adresses ni leurs clés.
 
 ---
 
