@@ -9,7 +9,7 @@ import { Link, Navigate, useSearchParams } from 'react-router';
 import { fetchMe } from '../../api/auth';
 import { queryKeys } from '../../api/keys';
 import { FullPageLoader } from '../../components/FullPageLoader';
-import { Porthole } from '../../components/Porthole';
+import { LogoScene } from '../../components/LogoScene';
 import { ButtonLink } from '../../design/components/Button';
 import styles from '../../components/FullPageStates.module.css';
 import { useDocumentTitle } from '../../lib/useDocumentTitle';
@@ -44,8 +44,8 @@ export function LinkedinDonePage() {
   const error = linkedinError(success ? null : params.get('code'));
   return (
     <main className={styles.screen}>
-      <div className={styles.porthole}>
-        <Porthole hour="dusk" />
+      <div className={styles.scene}>
+        <LogoScene sun={0} />
       </div>
       <h1 className={styles.title}>{error.title}</h1>
       <p className={styles.text}>{error.text}</p>

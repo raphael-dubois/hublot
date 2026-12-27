@@ -14,12 +14,13 @@ import type { UseFormRegister } from 'react-hook-form';
 import { useReadOffer } from '../../api/offerReading';
 import type { ExtractedOffer } from '../../api/types';
 import { AiErrorNotice } from '../../components/AiErrorNotice';
-import { Orb, type OrbState } from '../../components/Orb';
+import { SpeechMark } from '../../components/SpeechMark';
 import { Button } from '../../design/components/Button';
 import { Field, TextArea } from '../../design/components/Field';
 import { SparkIcon } from '../../design/components/icons';
 import { InfoTip } from '../../design/components/InfoTip';
 import { focusOnOpen } from '../../design/components/useModalDialog';
+import type { OrbState } from '../../motion/orb/types';
 import {
   type ApplicationFormValues,
   arrivedAtOnce,
@@ -141,7 +142,7 @@ export function OfferReader({
       </Field>
       {reading.isError && <AiErrorNotice error={reading.error} onRetry={() => read(text)} />}
       <div className={styles.status}>
-        <Orb state={state} tone="day" size={64} fit="tight" className={styles.orb} />
+        <SpeechMark state={state} size={52} className={styles.mark} />
         <p id={statusId} role="status" className={styles.voice}>
           {sentence}
         </p>

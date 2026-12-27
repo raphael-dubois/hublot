@@ -217,8 +217,7 @@
   gap: var(--space-3);
   width: 100%;
   padding: var(--space-4);
-  border-left: 4px solid #e07a6c;
-  border-radius: 0 var(--radius-surface) var(--radius-surface) 0;
+  border-radius: var(--radius-surface);
   background: rgb(224 122 108 / 0.14);
 }
 

@@ -11,7 +11,7 @@
  *   changerait 60 fois par seconde).
  * - Mouvement réduit : une pose fixe et lisible par état, sans animation.
  * - Décorative (`aria-hidden`) : l'appelant annonce l'état en texte, dans une
- *   région `aria-live`, comme pour `Porthole`.
+ *   région `aria-live`.
  *
  * Couleurs : variables CSS `--orb-line` (cadre, eau, coche), `--orb-sun`
  * (soleil, reflet, lumière) et `--orb-warn` (soleil de l'erreur), réglées par
@@ -32,6 +32,7 @@ import { type OrbFit, orbDetail, orbViewBox } from '../motion/orb/geometry';
 import { drawPose, type OrbDrawing } from '../motion/orb/render';
 import type { OrbMood, OrbState } from '../motion/orb/types';
 import { getOrbVariant } from '../motion/orb/variants';
+import { type Painter, createPainter } from '../motion/paint';
 import { useFrameLoop } from '../motion/useFrameLoop';
 import { usePrefersReducedMotion } from '../motion/usePrefersReducedMotion';
 import { followLevel } from '../motion/voice';
@@ -44,6 +45,8 @@ export interface OrbProps {
   state?: OrbState | OrbMood;
   /** Tempérament : `hublot`, `hello`, ou l'heure d'un recruteur (`morning`…). */
   variant?: string;
+  /** Se présente une fois à l'apparition : la lumière dessine le cadre, le soleil sort de l'eau. */
+  greets?: boolean;
   /** `night` : salle d'entretien (fond Nuit) ; `day` : la coque, claire ou sombre. */
   tone?: 'night' | 'day';
   /** Taille en pixels. */
@@ -56,25 +59,7 @@ export interface OrbProps {
   style?: CSSProperties;
 }
 
-/** Écrit un attribut seulement s'il a changé depuis la dernière image. */
-function createPainter(svg: SVGSVGElement) {
-  const parts = new Map<string, Element | null>();
-  const written = new Map<string, string>();
-  return (part: string, attribute: string, value: string | number) => {
-    const key = `${part} ${attribute}`;
-    const text = typeof value === 'number' ? String(Math.round(value * 100) / 100) : value;
-    if (written.get(key) === text) return;
-    written.set(key, text);
-    let element = parts.get(part);
-    if (element === undefined) {
-      element = svg.querySelector(`[data-part="${part}"]`);
-      parts.set(part, element);
-    }
-    element?.setAttribute(attribute, text);
-  };
-}
-
-function paint(write: ReturnType<typeof createPainter>, drawing: OrbDrawing) {
+function paint(write: Painter, drawing: OrbDrawing) {
   const { light, sun } = drawing;
   write('light', 'cx', light.x);
   write('light', 'cy', light.y);
@@ -102,6 +87,7 @@ function paint(write: ReturnType<typeof createPainter>, drawing: OrbDrawing) {
 export function Orb({
   state = 'idle',
   variant = 'hublot',
+  greets = false,
   tone = 'night',
   size = 160,
   fit = 'stage',
@@ -110,11 +96,14 @@ export function Orb({
   style,
 }: OrbProps) {
   const reducedMotion = usePrefersReducedMotion();
-  const temperament = getOrbVariant(variant);
+  const temperament = useMemo(() => {
+    const chosen = getOrbVariant(variant);
+    return greets ? { ...chosen, hello: true } : chosen;
+  }, [greets, variant]);
   const detail = useMemo(() => orbDetail(size, fit), [size, fit]);
   const id = `orb-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const svgRef = useRef<SVGSVGElement>(null);
-  const painter = useRef<ReturnType<typeof createPainter> | null>(null);
+  const painter = useRef<Painter | null>(null);
   const level = useRef(0);
   const getLevelRef = useRef(getLevel);
   const [engine] = useState(() => new OrbEngine(temperament, state));

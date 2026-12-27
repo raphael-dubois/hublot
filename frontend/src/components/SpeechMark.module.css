@@ -1,0 +1,34 @@
+/*
+ * Couleurs de « Le Mot », par ton. L'appelant peut les surcharger par `style` :
+ * --mark-line (bulle, texte, coche), --mark-light (la lumière), --mark-warn.
+ */
+.mark {
+  display: block;
+  overflow: visible;
+  flex: none;
+  /* La bulle repliée est un peu plus petite que son signe : rien ne le rogne. */
+  max-width: none;
+  --mark-light: var(--brand-sun);
+}
+
+.mark[data-tone='day'] {
+  --mark-line: var(--sea);
+  --mark-warn: var(--port);
+}
+
+.mark[data-tone='solid'] {
+  --mark-line: var(--night-sea);
+  --mark-warn: var(--night-port);
+}
+
+.line {
+  fill: var(--mark-line);
+}
+
+.light {
+  fill: var(--mark-light);
+}
+
+.warn {
+  fill: var(--mark-warn);
+}

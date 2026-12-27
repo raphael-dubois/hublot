@@ -1,20 +1,22 @@
 /**
- * Démonstration vivante du héros : le hublot de Claire, recruteuse fictive,
- * lit une question à voix haute (synthèse vocale du navigateur) et l'horizon
- * ondule au rythme des mots. Rien ne bouge sans action de la personne,
- * hormis le lever de soleil d'ouverture.
+ * Démonstration vivante du héros : l'orbe de Claire, recruteuse fictive, la même
+ * que dans la salle d'entretien. Elle se dessine à l'ouverture de la page, puis
+ * lit une question à voix haute (synthèse vocale du navigateur) et son soleil
+ * monte au rythme des mots.
  */
 import { useEffect, useRef, useState } from 'react';
-import { Porthole, type PortholeState } from '../../components/Porthole';
+import { Orb, type OrbState } from '../../components/Orb';
 import { Button } from '../../design/components/Button';
 import { canSpeak, speak, type SpeechHandle } from '../../lib/speech';
 import { quoteFr } from '../../lib/typography';
+import { recruiterOrbFor, recruiterOrbStyle } from '../interviews/room/recruiterOrb';
 import styles from './LandingPage.module.css';
 
 const QUESTION = 'Bonjour Alex, pouvez-vous vous présenter en quelques minutes ?';
+const CLAIRE = recruiterOrbFor('hr');
 
 export function HeroDemo() {
-  const [state, setState] = useState<PortholeState>('idle');
+  const [state, setState] = useState<OrbState>('idle');
   const [getLevel, setGetLevel] = useState<(() => number) | undefined>(undefined);
   const handleRef = useRef<SpeechHandle | null>(null);
   const speechAvailable = canSpeak();
@@ -37,9 +39,16 @@ export function HeroDemo() {
 
   return (
     <figure className={styles.demo}>
-      <div className={styles.demoPorthole}>
-        <Porthole hour="morning" state={state} getLevel={getLevel} sunrise />
-      </div>
+      <Orb
+        className={styles.demoOrb}
+        state={state}
+        variant={CLAIRE.variant}
+        greets
+        tone="day"
+        size={360}
+        getLevel={getLevel}
+        style={recruiterOrbStyle(CLAIRE)}
+      />
       <figcaption className={styles.demoCaption}>
         <span className={styles.demoName}>Claire, chargée de recrutement</span>
         <span className={styles.demoNote}>Recruteuse fictive, voix de synthèse</span>

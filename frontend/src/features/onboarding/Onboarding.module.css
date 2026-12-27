@@ -35,7 +35,7 @@
   align-self: start;
 }
 
-.asidePorthole {
+.asideScene {
   width: 8.5rem;
   margin-bottom: var(--space-5);
 }
@@ -113,7 +113,7 @@ button.stepButton:hover {
   display: block;
   height: 100%;
   border-radius: 2px;
-  background: var(--ink);
+  background: var(--sea);
   transition: width var(--dur-panel) var(--ease-tide);
 }
 
@@ -196,7 +196,7 @@ button.stepButton:hover {
   align-items: flex-start;
   gap: var(--space-3);
   padding: var(--space-4);
-  border-left: 3px solid var(--sky-deep);
+  border-radius: var(--radius-surface);
   background: var(--foam);
 }
 
@@ -211,20 +211,13 @@ button.stepButton:hover {
   font-weight: 500;
 }
 
-.checkbox input {
-  width: 1.125rem;
-  height: 1.125rem;
-  accent-color: var(--ink);
-}
-
 .muted {
   color: var(--ink-muted);
 }
 
 .notice {
   padding: var(--space-3) var(--space-4);
-  border-left: 4px solid var(--cire);
-  border-radius: 0 var(--radius-surface) var(--radius-surface) 0;
+  border-radius: var(--radius-surface);
   background: var(--cire-soft);
 }
 
@@ -272,7 +265,7 @@ button.stepButton:hover {
     position: static;
   }
 
-  .asidePorthole,
+  .asideScene,
   .steps {
     display: none;
   }
