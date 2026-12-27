@@ -72,7 +72,7 @@ Le backend est un **workspace Cargo** avec deux « crates » (paquets Rust) :
 | `migrations/0013_job_search.sql` | Tables `job_searches` (alors une recherche par compte) et `job_offers` (les offres trouvées). |
 | `migrations/0014_job_search_place_and_sites.sql` | Commune, distance et sites d'une recherche ; distance et site d'une offre. |
 | `migrations/0015_saved_job_searches.sql` | Dix recherches par compte : celle d'avant devient la première. Tables `job_search_offers` (quelle recherche a trouvé quelle offre) et `notifications`, date de la dernière visite. |
-| `migrations/0017_alert_delivery.sql` | Alertes par e-mail et sur le téléphone : tables `email_alerts`, `push_devices` et `push_key`, et ce qui est déjà parti de chaque notification. |
+| `migrations/0016_alert_delivery.sql` | Alertes par e-mail et sur le téléphone : tables `email_alerts`, `push_devices` et `push_key`, et ce qui est déjà parti de chaque notification. |
 
 Les migrations sont **embarquées dans le binaire** et appliquées **automatiquement au démarrage** : rien à lancer
 à la main.

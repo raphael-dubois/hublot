@@ -1,4 +1,4 @@
--- 0017 : recevoir ses alertes par e-mail et sur le téléphone.
+-- 0016 : recevoir ses alertes par e-mail et sur le téléphone.
 
 ALTER TABLE notifications
     -- Combien de choses elle annonce : « 3 nouvelles offres » compte pour trois. L'objet
