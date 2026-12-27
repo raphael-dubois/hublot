@@ -3,9 +3,16 @@
  * lignes d'une offre, les mots surlignés de l'annonce et les adresses des autres
  * sites. Fonctions pures.
  */
-import type { ContractType, JobCriteria, JobOffer, Profile } from '../../api/types';
+import type {
+  ContractType,
+  JobCriteria,
+  JobOffer,
+  JobSearch,
+  JobSite,
+  Profile,
+} from '../../api/types';
 import { daysFromToday, formatRelativeDay, todayValue } from '../../lib/dates';
-import { contractTypeLabels } from '../../lib/labels';
+import { contractTypeLabels, jobSiteLabels } from '../../lib/labels';
 import { listFr } from '../../lib/typography';
 import { splitBlocks } from '../assistant/answerBlocks';
 
@@ -16,8 +23,10 @@ export const offerContractLabels: Record<ContractType, string> = {
 };
 
 /** Ordres de la liste. Dans l'adresse, le premier est celui par défaut. */
-export const OFFER_ORDERS = ['recent', 'match'] as const;
+export const OFFER_ORDERS = ['recent', 'near', 'match'] as const;
 export type OfferOrder = (typeof OFFER_ORDERS)[number];
+
+const plural = (count: number, one: string, many: string) => (count === 1 ? one : many);
 
 /** Première recherche : le cap de la personne. Plusieurs contrats visés : tous. */
 export function criteriaFrom(profile: Profile): JobCriteria {
@@ -25,28 +34,46 @@ export function criteriaFrom(profile: Profile): JobCriteria {
   return {
     query: profile.target_role ?? '',
     place: profile.location,
+    town_code: null,
+    radius_km: null,
     contract_type: another ? null : contract,
     posted_within_days: 30,
+    sites: [],
   };
 }
 
-/** « Développeur backend, Lyon, CDI, depuis 7 jours » : la recherche en une ligne. */
-export function criteriaText(criteria: JobCriteria): string {
-  const { query, place, contract_type, posted_within_days: days } = criteria;
+/** « CDI, Rennes, 20 km, depuis 7 jours, 2 sites » : ce que le nom ne dit pas. */
+export function criteriaText({ name, criteria }: Pick<JobSearch, 'name' | 'criteria'>): string {
+  const { query, place, radius_km: radius, contract_type, posted_within_days: days } = criteria;
   return [
-    query,
-    place ?? 'toute la France',
+    name !== query && query,
     contract_type && offerContractLabels[contract_type],
+    place ?? 'toute la France',
+    radius && `${radius} km`,
     days === 1 ? 'depuis hier' : days < 30 && `depuis ${days} jours`,
+    criteria.sites.length > 0 && sitesText(criteria.sites),
   ]
     .filter(Boolean)
-    .join(', ');
+    .join(', ')
+    .replace(/^./, (first) => first.toUpperCase());
+}
+
+/** « Comptable, 2 nouvelles offres, CDI, Rennes, 20 km » : la recherche, à l'oreille. */
+export function spokenText(search: JobSearch): string {
+  const { name, new_offers: fresh } = search;
+  const news = fresh > 0 && `${fresh} ${plural(fresh, 'nouvelle offre', 'nouvelles offres')}`;
+  return [name, news, criteriaText(search)].filter(Boolean).join(', ');
+}
+
+/** « Tous les sites », « LinkedIn », « 2 sites ». */
+export function sitesText(sites: readonly JobSite[]): string {
+  const [only, another] = sites;
+  if (!only) return 'Tous les sites';
+  return another ? `${sites.length} sites` : jobSiteLabels[only];
 }
 
 /** Bouton qui ouvre une offre : la lecture y ramène le focus. */
 export const offerButtonId = (id: string) => `offre-${id}`;
-
-const plural = (count: number, one: string, many: string) => (count === 1 ? one : many);
 
 /**
  * Réponse à la recherche : « 12 offres répondent à votre recherche, 26 s'en
@@ -63,6 +90,11 @@ export function answerText(exact: number, close: number, truncated = false): str
     `${exact} offres répondent à votre recherche`,
   );
   return close > 0 ? `${answer}, ${approach}.` : `${answer}.`;
+}
+
+/** « Acme, Voiron, à 22 km » : l'employeur, puis où est le poste. */
+export function whereText({ company, location, distance_km: distance }: JobOffer): string {
+  return [company, location, distance && `à ${distance} km`].filter(Boolean).join(', ');
 }
 
 /** « CDI, hybride, 42 000 à 50 000 € par an » : seulement ce que l'annonce dit. */
@@ -100,11 +132,14 @@ export function citedText(skills: readonly string[]): string {
   return `Cite ${listFr(others > 0 ? [...shown, `${others} autres`] : shown)}`;
 }
 
-/** Les plus récentes d'abord, ou celles qui citent le plus de compétences. */
+/** Les plus récentes d'abord, les plus proches, ou celles qui citent le plus de compétences. */
 export function inOrder(offers: readonly JobOffer[], order: OfferOrder): JobOffer[] {
   if (order === 'recent') return [...offers];
   // Le tri est stable : à égalité, les plus récentes restent devant.
-  return offers.toSorted((a, b) => b.skills.length - a.skills.length);
+  if (order === 'match') return offers.toSorted((a, b) => b.skills.length - a.skills.length);
+  // Une annonce qui ne dit pas où est le poste passe après les autres.
+  const far = (offer: JobOffer) => offer.distance_km ?? Number.MAX_SAFE_INTEGER;
+  return offers.toSorted((a, b) => far(a) - far(b));
 }
 
 // ---------------------------------------------------------------------------

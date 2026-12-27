@@ -86,6 +86,19 @@ pub async fn is_first(pool: &PgPool, user_id: Uuid) -> CoreResult<bool> {
     Ok(first == Some(user_id))
 }
 
+/// La personne est là. C'est noté une fois par jour au plus : la carte SD d'un
+/// Raspberry Pi s'use à chaque écriture.
+pub async fn note_visit(pool: &PgPool, user_id: Uuid) -> CoreResult<()> {
+    sqlx::query(
+        "UPDATE users SET last_visit_at = now() \
+         WHERE id = $1 AND last_visit_at < now() - interval '1 day'",
+    )
+    .bind(user_id)
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
 /// Identifiant et hash du mot de passe pour un e-mail (déjà normalisé).
 pub async fn find_credentials_by_email(
     pool: &PgPool,

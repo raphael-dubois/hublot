@@ -9,6 +9,7 @@ use std::collections::BTreeSet;
 
 use crate::domain::enums::ContractType;
 use crate::domain::similar::title_words;
+use crate::job_search::contract;
 
 /// Au-delà, plus aucune annonce ne contient tous les mots.
 const MAX_WORDS: usize = 8;
@@ -25,6 +26,35 @@ const SMALL_WORDS: &[&str] = &[
 const VAGUE_WORDS: &str = "adjoint agent aide apprenti alternant assistant chargé chef confirmé \
     conseiller consultant coordinateur directeur employé expert gestionnaire ingénieur junior \
     manager opérateur responsable senior stagiaire technicien";
+
+/// Demande d'offres dont l'intitulé contient ces mots, avec le contrat voulu. Vide si
+/// rien n'est demandé.
+///
+/// Une alternance se dit dans l'intitulé, sous une de ces quatre formes : sur cent
+/// annonces dont le texte en parle, quatre ne l'y écrivent pas, et trois de ces quatre
+/// n'en sont pas une (« ce poste ne s'adresse pas aux personnes en alternance »).
+pub fn in_title(words: &str, contract: Option<ContractType>) -> String {
+    let with = |word: &str| format!("{words} {word}").trim().to_owned();
+    let titled = |contracts: &[&str]| {
+        contracts
+            .iter()
+            .map(|contract| format!("title:\"{}\"", with(contract)))
+            .collect::<Vec<_>>()
+            .join(" OR ")
+    };
+    match contract {
+        Some(ContractType::Internship) => titled(&["stage", "stagiaire"]),
+        Some(ContractType::Apprenticeship) => {
+            titled(&["alternance", "alternant", "apprenti", "apprentissage"])
+        }
+        // Le contrat est rarement dans l'intitulé : il est cherché partout.
+        Some(ContractType::Cdd) => format!("\"{}\"", with("cdd")),
+        Some(ContractType::Freelance) => format!("\"{}\"", with("freelance")),
+        Some(ContractType::Other) => format!("\"{}\"", with("intérim")),
+        Some(ContractType::Cdi) | None if words.is_empty() => String::new(),
+        Some(ContractType::Cdi) | None => titled(&[""]),
+    }
+}
 
 /// Recherche de la personne, prête à être posée au service.
 #[derive(Debug)]
@@ -48,6 +78,9 @@ impl Words {
                     .to_lowercase()
             })
             .filter(|word| word.chars().any(char::is_alphanumeric))
+            // Le contrat a sa place dans la demande : « Alternance développeur » ne
+            // cherche pas deux fois « alternance ».
+            .filter(|word| contract.is_none() || contract::named(word) != contract)
             .collect();
         let useful: Vec<String> = all
             .iter()
@@ -68,25 +101,17 @@ impl Words {
 
     /// Demande précise : tous les mots dans l'intitulé, avec le contrat voulu.
     pub fn exact(&self) -> String {
-        let words = self.kept.join(" ");
-        let titled = |contracts: &[&str]| {
-            contracts
-                .iter()
-                .map(|contract| format!("title:\"{words} {contract}\""))
-                .collect::<Vec<_>>()
-                .join(" OR ")
-        };
-        match self.contract {
-            Some(ContractType::Internship) => titled(&["stage", "stagiaire"]),
-            Some(ContractType::Apprenticeship) => {
-                titled(&["alternance", "alternant", "apprenti", "apprentissage"])
-            }
-            // Le contrat est rarement dans l'intitulé : il est cherché partout.
-            Some(ContractType::Cdd) => format!("\"{words} cdd\""),
-            Some(ContractType::Freelance) => format!("\"{words} freelance\""),
-            Some(ContractType::Other) => format!("\"{words} intérim\""),
-            Some(ContractType::Cdi) | None => format!("title:\"{words}\""),
-        }
+        in_title(&self.kept.join(" "), self.contract)
+    }
+
+    /// Mots cherchés, comparables à ceux d'un intitulé.
+    pub fn roots(&self) -> &BTreeSet<String> {
+        &self.roots
+    }
+
+    /// Parmi eux, ceux qui disent un métier.
+    pub fn telling(&self) -> &BTreeSet<String> {
+        &self.telling
     }
 
     /// Demande plus large, quand la première donne peu. Avec un seul mot, il n'y a
@@ -175,6 +200,25 @@ mod tests {
         assert_eq!(ask(ContractType::Cdd), "\"marketing digital cdd\"");
         assert_eq!(ask(ContractType::Other), "\"marketing digital intérim\"");
         assert_eq!(ask(ContractType::Cdi), "title:\"marketing digital\"");
+        assert_eq!(in_title("", None), "");
+    }
+
+    #[test]
+    fn the_contract_is_asked_once() {
+        let apprentice = Some(ContractType::Apprenticeship);
+        let words = Words::new("Alternance développeur web", apprentice);
+        assert_eq!(
+            words.exact(),
+            Words::new("développeur web", apprentice).exact()
+        );
+        assert!(words.all_in("Développeur web en apprentissage (H/F)"));
+        // Un autre contrat reste un mot de la recherche.
+        let words = Words::new("stage alternance", Some(ContractType::Internship));
+        assert!(words.exact().starts_with("title:\"alternance stage\""));
+        // Rien d'autre que le contrat : toutes les alternances.
+        let words = Words::new("Alternance", apprentice);
+        assert!(words.exact().starts_with("title:\"alternance\" OR"));
+        assert!(words.all_in("Apprenti boulanger") && words.wider().is_none());
     }
 
     #[test]

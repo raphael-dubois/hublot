@@ -425,13 +425,15 @@ async fn the_ai_sees_the_offers_found_without_their_text(pool: PgPool) {
         .await;
     let question = json!({ "text": "Laquelle regarder ?", "page": { "kind": "offers" } });
     ask(&client, question.clone()).await;
-    client
-        .put(
-            "/api/job-search",
-            json!({ "query": "comptable", "place": "Lyon" }),
-        )
-        .await
-        .assert_status(StatusCode::OK);
+    for search in [
+        json!({ "query": "comptable", "place": "Lyon" }),
+        json!({ "query": "acheteur", "contract_type": "freelance" }),
+    ] {
+        client
+            .post("/api/job-searches", search)
+            .await
+            .assert_status(StatusCode::CREATED);
+    }
     ask(&client, question).await;
 
     let seen = provider.seen.lock().unwrap();
@@ -439,6 +441,7 @@ async fn the_ai_sees_the_offers_found_without_their_text(pool: PgPool) {
     assert!(seen[0].0.contains("Aucune recherche pour l'instant."));
     let system = &seen[1].0;
     assert!(system.contains("## Offres d'emploi trouvées pour « comptable », Lyon"));
+    assert!(system.contains("## Offres d'emploi trouvées pour « acheteur », toute la France (0)"));
     let offer = system
         .lines()
         .find(|line| line.starts_with("- Atelier Nova : Comptable (H/F), Lyon"))

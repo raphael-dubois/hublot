@@ -28,7 +28,7 @@ export function AutoReadingStatus({ compact = false }: { compact?: boolean }) {
   if (error) {
     const refusedKey = isApiError(error, 'AI_KEY_INVALID');
     return (
-      <div className={styles.status} data-compact={compact || undefined}>
+      <div className={styles.status} data-compact={compact || undefined} data-stopped>
         {!compact && (
           <p className={styles.text}>
             {refusedKey ? 'Google refuse votre clé Gemini.' : "L'IA ne répond pas."}

@@ -43,6 +43,13 @@
   text-decoration: none;
 }
 
+.railHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 2.75rem;
+}
+
 /* Bas du rail : ce que fait Hublot, puis la personne. */
 .railFoot {
   display: flex;

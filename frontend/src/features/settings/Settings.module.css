@@ -56,6 +56,7 @@
 
 /* Ouvert par l'adresse ou le sommaire, un titre garde de l'air au-dessus de lui. */
 .sectionTitle {
+  scroll-margin-top: var(--space-5);
   padding-bottom: var(--space-2);
   scroll-margin-top: var(--space-5);
   background: var(--horizon) bottom / 100% 1px no-repeat;
@@ -95,6 +96,11 @@
 }
 
 @media (max-width: 56rem) {
+  /* Sous la barre du téléphone, qui reste en haut de l'écran. */
+  .sectionTitle {
+    scroll-margin-top: 6rem;
+  }
+
   .layout {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-5);
@@ -124,6 +130,7 @@
 
 .subTitle {
   font-size: var(--step-1);
+  outline: none;
 }
 
 .subTitleRow {
