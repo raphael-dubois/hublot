@@ -23,9 +23,9 @@ export function EmailAlerts({ email }: { email: AlertSettings['email'] }) {
   const box = useRef<HTMLDivElement>(null);
   const pending = email.status === 'pending';
 
-  const switchTo = (enabled: boolean) => {
+  const switchTo = (enabled: boolean, onSuccess?: () => void) => {
     confirm.reset();
-    change.mutate(enabled, { onError: (error) => toast.error(errorMessage(error)) });
+    change.mutate(enabled, { onSuccess, onError: (error) => toast.error(errorMessage(error)) });
   };
 
   return (
@@ -34,7 +34,7 @@ export function EmailAlerts({ email }: { email: AlertSettings['email'] }) {
         // L'interrupteur suit le geste ; en cas d'échec, il revient avec un message.
         checked={change.isPending ? change.variables : email.status !== 'off'}
         disabled={change.isPending}
-        onChange={switchTo}
+        onChange={(enabled) => switchTo(enabled)}
         label="Un e-mail le matin"
         info={
           <InfoTip label="L'e-mail du matin">
@@ -65,7 +65,9 @@ export function EmailAlerts({ email }: { email: AlertSettings['email'] }) {
               },
             })
           }
-          onResend={() => switchTo(true)}
+          onResend={() =>
+            switchTo(true, () => toast.success(`Un code est parti à ${email.address}.`))
+          }
         />
       )}
     </div>

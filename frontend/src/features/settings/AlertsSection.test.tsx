@@ -72,7 +72,14 @@ describe('AlertsSection', () => {
     await user.clear(code);
     await user.type(code, '654321{Enter}');
     await waitFor(() => expect(code).toHaveAccessibleDescription(/Ce n'est pas le bon code\./));
-    await user.clear(code);
+
+    // Un autre code : le champ se vide, et un message le dit.
+    await user.click(screen.getByRole('button', { name: 'Renvoyer un code' }));
+    await waitFor(() =>
+      expect(screen.getAllByText('Un code est parti à alex@example.com.')).toHaveLength(2),
+    );
+    expect(code).toHaveValue('');
+    expect(code).not.toHaveAccessibleDescription(/bon code/);
     await user.click(code);
     await user.paste('123 456');
     await user.click(screen.getByRole('button', { name: 'Confirmer' }));
