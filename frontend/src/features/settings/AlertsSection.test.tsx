@@ -5,6 +5,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { api } from '../../api/client';
 import { server } from '../../mocks/node';
 import { loginAsDemo, renderWithProviders } from '../../test/utils';
 import { AlertsSection } from './AlertsSection';
@@ -155,6 +156,20 @@ describe('AlertsSection', () => {
     const { user } = renderWithProviders(<AlertsSection />);
     await user.click(await screen.findByRole('button', { name: 'Ajouter ce téléphone' }));
     expect(await screen.findByText(/Vous avez bloqué les notifications/)).toBeInTheDocument();
+  });
+
+  it('has nothing to offer to an account that cannot search for offers', async () => {
+    await api.post('/auth/register', {
+      email: 'sam@example.com',
+      password: 'un-mot-de-passe',
+      display_name: 'Sam',
+    });
+    renderWithProviders(<AlertsSection />);
+    expect(
+      await screen.findByText(/La recherche d'offres n'est pas ouverte à votre compte\./),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Sur votre téléphone/)).not.toBeInTheDocument();
   });
 
   it('starts with the home screen on an iPhone', async () => {

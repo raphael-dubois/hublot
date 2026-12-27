@@ -140,15 +140,19 @@ mod tests {
         }
     }
 
-    /// Prépare l'envoi vers le faux serveur, dont le certificat est connu ou non.
-    fn mailer(server: &TestServer, encrypted_from_start: bool, trusted: bool) -> SmtpMailer {
-        let settings = SmtpSettings {
+    fn settings(port: u16) -> SmtpSettings {
+        SmtpSettings {
             host: HOST.to_owned(),
-            port: server.address.port(),
+            port,
             username: "alertes@example.com".to_owned(),
             password: "a-long-password".to_owned(),
             from: "Hublot <alertes@example.com>".parse().unwrap(),
-        };
+        }
+    }
+
+    /// Prépare l'envoi vers le faux serveur, dont le certificat est connu ou non.
+    fn mailer(server: &TestServer, encrypted_from_start: bool, trusted: bool) -> SmtpMailer {
+        let settings = settings(server.address.port());
         let mut tls = TlsParameters::builder(HOST.to_owned());
         if trusted {
             let certificate = Certificate::from_der(server.certificate.to_vec()).unwrap();
@@ -266,6 +270,26 @@ mod tests {
         });
         assert!(mailer.send(&mail()).await.is_err());
         assert!(conversation.await.unwrap(), "the handshake must fail");
+    }
+
+    /// L'objet cite le nom d'une recherche, écrit par la personne : un retour à la ligne
+    /// n'y glisse ni en-tête ni destinataire.
+    #[test]
+    fn a_subject_stays_on_one_line() {
+        let mailer = SmtpMailer::new(&settings(TLS_PORT));
+        for name in [
+            "A\r\nBcc: other@example.com",
+            "« A »\nBcc: other@example.com\n\nBody",
+        ] {
+            let subject = format!("Une nouvelle offre pour {name}");
+            let message = mailer.message(&Mail { subject, ..mail() }).unwrap();
+            assert_eq!(message.envelope().to().len(), 1);
+            let sent = String::from_utf8(message.formatted()).unwrap();
+            assert!(!sent.contains("\nBcc:"), "{sent}");
+            // Les en-têtes ne s'arrêtent pas à l'objet.
+            let (headers, _) = sent.split_once("\r\n\r\n").unwrap();
+            assert!(headers.contains("\r\nMIME-Version: "), "{sent}");
+        }
     }
 
     /// La réponse du serveur cite l'adresse : elle ne sort pas d'ici.

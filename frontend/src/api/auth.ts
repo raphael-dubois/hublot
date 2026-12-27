@@ -53,13 +53,22 @@ export function useLogin() {
   });
 }
 
+/** Ce téléphone n'affichera plus les alertes du compte. Un raté n'empêche pas de sortir. */
+async function leavePhone(): Promise<void> {
+  const device = rememberedDevice();
+  if (!device) return;
+  const skipSessionGuard = true;
+  await Promise.allSettled([
+    api.delete(`/alerts/devices/${device}`, undefined, { skipSessionGuard }),
+    unsubscribePhone(),
+  ]);
+}
+
 export function useLogout() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async () => {
-      // Ce téléphone n'affichera plus les alertes de ce compte. Un raté n'empêche pas de
-      // sortir.
-      if (rememberedDevice()) await unsubscribePhone().catch(() => {});
+      await leavePhone();
       await api.post<void>('/auth/logout', undefined, { skipSessionGuard: true });
     },
     onSettled: () => {

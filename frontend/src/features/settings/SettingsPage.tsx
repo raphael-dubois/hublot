@@ -104,9 +104,6 @@ export function SettingsPage() {
             <h2 id="settings-alerts" tabIndex={-1} className={styles.sectionTitle}>
               Alertes
             </h2>
-            <p className={styles.sectionIntro}>
-              Où recevoir vos nouvelles offres, en plus de la cloche ?
-            </p>
             <AlertsSection />
           </section>
 
