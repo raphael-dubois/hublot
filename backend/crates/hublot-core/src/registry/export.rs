@@ -12,7 +12,9 @@
 use std::collections::BTreeMap;
 use std::io::{Read, Seek};
 
-use chrono::NaiveDate;
+use time::Date;
+use time::format_description::StaticFormatDescription;
+use time::macros::format_description;
 use zip::ZipArchive;
 
 use crate::registry::{Entry, Extract, RegistryError};
@@ -21,12 +23,17 @@ use crate::registry::{Entry, Extract, RegistryError};
 const MAX_FILE_BYTES: u64 = 150 * 1024 * 1024;
 /// Longueur maximale d'un intitulé ou d'un nom d'organisme.
 const MAX_TEXT_CHARS: usize = 300;
+/// Échéance d'une fiche : « 18/07/2030 », ou « 1/7/2030 ».
+const DAY_FIRST: StaticFormatDescription =
+    format_description!("[day padding:none]/[month padding:none]/[year]");
+/// Date dans le nom d'un fichier : « 2026_12_23 ».
+const YEAR_FIRST: StaticFormatDescription = format_description!("[year]_[month]_[day]");
 
 /// Fiche en cours de lecture.
 #[derive(Default)]
 struct Draft {
     title: String,
-    valid_until: Option<NaiveDate>,
+    valid_until: Option<Date>,
     topics: Vec<String>,
     issuers: Vec<String>,
     partners: i32,
@@ -52,7 +59,7 @@ pub fn read(archive: impl Read + Seek) -> Result<Extract, RegistryError> {
             let title = clean(title);
             // Une certification sans échéance lisible est écartée : on ne saurait
             // pas quand cesser de la conseiller.
-            let valid_until = NaiveDate::parse_from_str(until, "%d/%m/%Y").ok();
+            let valid_until = Date::parse(until, DAY_FIRST).ok();
             if active == "ACTIVE" && is_number(id) && !title.is_empty() && valid_until.is_some() {
                 let draft = Draft {
                     title,
@@ -170,12 +177,12 @@ fn file_name<R: Read + Seek>(archive: &ZipArchive<R>, part: &str) -> Result<Stri
 }
 
 /// Date des données, écrite à la fin du nom des fichiers.
-fn date_in_name(name: &str) -> Result<NaiveDate, RegistryError> {
+fn date_in_name(name: &str) -> Result<Date, RegistryError> {
     let stem = name.trim_end_matches(".csv");
     stem.char_indices()
         .rev()
         .nth("2026_12_23".len() - 1)
-        .and_then(|(start, _)| NaiveDate::parse_from_str(&stem[start..], "%Y_%m_%d").ok())
+        .and_then(|(start, _)| Date::parse(&stem[start..], YEAR_FIRST).ok())
         .ok_or_else(|| RegistryError::Format(format!("no date in the file name {name}")))
 }
 
@@ -338,6 +345,7 @@ fn pretty_word(part: &str, lower: &str, word: &str) -> String {
 mod tests {
     use std::io::{Cursor, Write};
 
+    use time::macros::date;
     use zip::write::SimpleFileOptions;
 
     use super::*;
@@ -393,7 +401,7 @@ mod tests {
     #[test]
     fn active_certifications_come_with_their_details() {
         let extract = read_bytes(archive(STANDARD, TOPICS, ISSUERS, PARTNERS)).unwrap();
-        assert_eq!(extract.published_on, "2026-12-23".parse().unwrap());
+        assert_eq!(extract.published_on, date!(2026 - 12 - 23));
         let ids: Vec<&str> = (extract.certifications.iter())
             .map(|entry| entry.id.as_str())
             .collect();
@@ -407,7 +415,7 @@ mod tests {
         assert_eq!(toeic.title, "Certification TOEIC");
         assert_eq!(toeic.issuer.as_deref(), Some("Educational Testing Service"));
         assert_eq!(toeic.topics, ["Anglais"]);
-        assert_eq!(toeic.valid_until, "2030-07-18".parse().ok());
+        assert_eq!(toeic.valid_until, Some(date!(2030 - 07 - 18)));
         assert_eq!(toeic.partners, 2);
         // Le nom que tout le monde emploie est ajouté aux thèmes.
         assert_eq!(

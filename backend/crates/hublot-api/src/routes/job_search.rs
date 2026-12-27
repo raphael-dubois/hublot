@@ -5,7 +5,6 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use chrono::{DateTime, Duration, Utc};
 use hublot_core::domain::JobSearchAccess;
 use hublot_core::domain::job_search::{
     JobOffer, JobOfferDetail, JobOfferPatch, JobSearch, JobSearchDetail, JobSearchInput,
@@ -14,6 +13,7 @@ use hublot_core::domain::job_search::{
 use hublot_core::domain::user::User;
 use hublot_core::job_search::{self, Tracking};
 use hublot_core::{CoreError, CoreResult, repo};
+use time::{OffsetDateTime, SignedDuration};
 
 use crate::config::JobSearchAudience;
 use crate::error::ApiResult;
@@ -62,8 +62,8 @@ async fn ensure_open(state: &AppState, user: &User) -> CoreResult<()> {
 }
 
 /// Une recherche plus récente que ce moment vient de répondre.
-fn recent() -> DateTime<Utc> {
-    Utc::now() - Duration::seconds(SAME_RESULT_SECONDS)
+fn recent() -> OffsetDateTime {
+    OffsetDateTime::now_utc() - SignedDuration::seconds(SAME_RESULT_SECONDS)
 }
 
 /// `GET /api/job-searches` : les recherches enregistrées, sans rien demander au
@@ -150,7 +150,7 @@ async fn remove(
     auth_user: AuthUser,
     ResourceId(id): ResourceId,
 ) -> ApiResult<StatusCode> {
-    repo::job_search::delete(&state.pool, auth_user.id(), id, Utc::now()).await?;
+    repo::job_search::delete(&state.pool, auth_user.id(), id, OffsetDateTime::now_utc()).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -170,7 +170,15 @@ async fn refresh(
     let search = repo::job_search::get(pool, user_id, id).await?;
     if search.searched_at <= recent() {
         let source = state.job_offers.as_ref();
-        job_search::run(pool, source, user_id, &search, false, Utc::now()).await?;
+        job_search::run(
+            pool,
+            source,
+            user_id,
+            &search,
+            false,
+            OffsetDateTime::now_utc(),
+        )
+        .await?;
     }
     drop(place);
     Ok(Json(job_search::detail(pool, user_id, id).await?))

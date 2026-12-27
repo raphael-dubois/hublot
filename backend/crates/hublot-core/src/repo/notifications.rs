@@ -2,8 +2,8 @@
 //! `user_id`, sauf la purge et la liste à porter sur les téléphones, qui servent tous
 //! les comptes.
 
-use chrono::{DateTime, Duration, Utc};
 use sqlx::{PgConnection, PgPool};
+use time::{OffsetDateTime, SignedDuration};
 use uuid::Uuid;
 
 use crate::domain::notification::{NewNotification, News, Notification};
@@ -56,7 +56,7 @@ pub async fn write(
     connection: &mut PgConnection,
     user_id: Uuid,
     new: &NewNotification,
-    now: DateTime<Utc>,
+    now: OffsetDateTime,
 ) -> CoreResult<Notification> {
     sqlx::query(
         "DELETE FROM notifications \
@@ -126,7 +126,7 @@ pub async fn delete_page(
 
 /// Nouvelles à porter sur un téléphone, dans tous les comptes : non lues, récentes, et
 /// arrivées après l'inscription d'un appareil qui n'est pas en pause.
-pub async fn list_to_push(pool: &PgPool, now: DateTime<Utc>) -> CoreResult<Vec<News>> {
+pub async fn list_to_push(pool: &PgPool, now: OffsetDateTime) -> CoreResult<Vec<News>> {
     Ok(sqlx::query_as(
         "SELECT id, user_id, kind, title, body, link, count, created_at FROM notifications n \
          WHERE pushed_at IS NULL AND read_at IS NULL AND created_at > $2 \
@@ -135,7 +135,7 @@ pub async fn list_to_push(pool: &PgPool, now: DateTime<Utc>) -> CoreResult<Vec<N
          ORDER BY created_at, id LIMIT $3",
     )
     .bind(now)
-    .bind(now - Duration::hours(PUSHED_WITHIN_HOURS))
+    .bind(now - SignedDuration::hours(PUSHED_WITHIN_HOURS))
     .bind(PUSHES_PER_PASS)
     .fetch_all(pool)
     .await?)
@@ -146,7 +146,7 @@ pub async fn note_push(
     pool: &PgPool,
     user_id: Uuid,
     id: Uuid,
-    pushed_at: Option<DateTime<Utc>>,
+    pushed_at: Option<OffsetDateTime>,
 ) -> CoreResult<()> {
     sqlx::query("UPDATE notifications SET pushed_at = $3 WHERE id = $2 AND user_id = $1")
         .bind(user_id)
@@ -177,7 +177,7 @@ pub async fn note_mail(
     pool: &PgPool,
     user_id: Uuid,
     ids: &[Uuid],
-    now: DateTime<Utc>,
+    now: OffsetDateTime,
 ) -> CoreResult<()> {
     sqlx::query("UPDATE notifications SET emailed_at = $3 WHERE user_id = $1 AND id = ANY($2)")
         .bind(user_id)
@@ -189,9 +189,9 @@ pub async fn note_mail(
 }
 
 /// Efface les notifications trop anciennes, dans tous les comptes.
-pub async fn forget_old(pool: &PgPool, now: DateTime<Utc>) -> CoreResult<()> {
+pub async fn forget_old(pool: &PgPool, now: OffsetDateTime) -> CoreResult<()> {
     sqlx::query("DELETE FROM notifications WHERE created_at < $1")
-        .bind(now - Duration::days(KEPT_DAYS))
+        .bind(now - SignedDuration::days(KEPT_DAYS))
         .execute(pool)
         .await?;
     Ok(())

@@ -4,8 +4,8 @@
 //! Result (résultat mesurable). Ces histoires sont réutilisées par l'IA pour
 //! préparer les entretiens, l'entretien annuel ou une négociation.
 
-use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
+use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::domain::serde_ext::{double_option, empty_as_none, utc_seconds};
@@ -27,9 +27,9 @@ pub struct CareerStory {
     pub skills: Vec<String>,
     pub source_note_id: Option<Uuid>,
     #[serde(serialize_with = "utc_seconds")]
-    pub created_at: DateTime<Utc>,
+    pub created_at: OffsetDateTime,
     #[serde(serialize_with = "utc_seconds")]
-    pub updated_at: DateTime<Utc>,
+    pub updated_at: OffsetDateTime,
 }
 
 /// Champs modifiables d'une histoire, déjà validés.

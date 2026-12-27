@@ -5,15 +5,17 @@ use std::collections::HashSet;
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as BASE64;
-use chrono::{DateTime, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
+use time::{Date, OffsetDateTime};
 use uuid::Uuid;
 
 use crate::domain::enums::{
     AnswerMode, CriterionKey, Language, MockDifficulty, MockKind, MockStatus, RealInterviewKind,
     RealInterviewOutcome,
 };
-use crate::domain::serde_ext::{double_option, empty_as_none, utc_seconds, utc_seconds_opt};
+use crate::domain::serde_ext::{
+    double_option, empty_as_none, optional_date, utc_seconds, utc_seconds_opt,
+};
 use crate::domain::skill::{SKILL_NAME_MAX, skill_key};
 use crate::domain::validate::{
     MEDIUM_TEXT_MAX, SHORT_TEXT_MAX, optional_text, required_text, text_list,
@@ -30,7 +32,7 @@ pub struct RealInterview {
     pub id: Uuid,
     pub application_id: Option<Uuid>,
     pub company: String,
-    pub date: NaiveDate,
+    pub date: Date,
     pub round_number: i32,
     pub kind: RealInterviewKind,
     pub questions_asked: Option<String>,
@@ -39,9 +41,9 @@ pub struct RealInterview {
     pub feeling: Option<i16>,
     pub outcome: RealInterviewOutcome,
     #[serde(serialize_with = "utc_seconds")]
-    pub created_at: DateTime<Utc>,
+    pub created_at: OffsetDateTime,
     #[serde(serialize_with = "utc_seconds")]
-    pub updated_at: DateTime<Utc>,
+    pub updated_at: OffsetDateTime,
 }
 
 /// Champs d'un entretien réel, validés. `company` vaut `None` quand elle doit
@@ -50,7 +52,7 @@ pub struct RealInterview {
 pub struct RealInterviewFields {
     pub application_id: Option<Uuid>,
     pub company: Option<String>,
-    pub date: NaiveDate,
+    pub date: Date,
     pub round_number: i32,
     pub kind: RealInterviewKind,
     pub questions_asked: Option<String>,
@@ -67,7 +69,8 @@ pub struct NewRealInterview {
     pub application_id: Option<Uuid>,
     #[serde(default)]
     pub company: Option<String>,
-    pub date: Option<NaiveDate>,
+    #[serde(default, deserialize_with = "optional_date")]
+    pub date: Option<Date>,
     #[serde(default)]
     pub round_number: Option<i32>,
     pub kind: Option<RealInterviewKind>,
@@ -98,7 +101,8 @@ impl NewRealInterview {
         let fields = RealInterviewFields {
             application_id: self.application_id,
             company,
-            date: self.date.unwrap_or_default(),
+            // Une date absente est déjà refusée : cette valeur ne sort pas d'ici.
+            date: self.date.unwrap_or(Date::MIN),
             round_number,
             kind: self.kind.unwrap_or(RealInterviewKind::Other),
             questions_asked: optional_text(
@@ -123,7 +127,8 @@ pub struct RealInterviewPatch {
     #[serde(default, deserialize_with = "double_option")]
     pub application_id: Option<Option<Uuid>>,
     pub company: Option<String>,
-    pub date: Option<NaiveDate>,
+    #[serde(default, deserialize_with = "optional_date")]
+    pub date: Option<Date>,
     pub round_number: Option<i32>,
     pub kind: Option<RealInterviewKind>,
     #[serde(default, deserialize_with = "double_option")]
@@ -228,9 +233,9 @@ pub struct MockInterview {
     /// Compétences travaillées pendant la simulation (0 à 3).
     pub focus_skills: Vec<String>,
     #[serde(serialize_with = "utc_seconds")]
-    pub started_at: DateTime<Utc>,
+    pub started_at: OffsetDateTime,
     #[serde(serialize_with = "utc_seconds_opt")]
-    pub ended_at: Option<DateTime<Utc>>,
+    pub ended_at: Option<OffsetDateTime>,
 }
 
 /// Audio d'une question, prêt à être joué par le navigateur.
@@ -423,7 +428,7 @@ pub struct ProgressPoint {
     pub kind: MockKind,
     pub overall_score: i32,
     #[serde(serialize_with = "utc_seconds")]
-    pub ended_at: DateTime<Utc>,
+    pub ended_at: OffsetDateTime,
 }
 
 /// Moyenne d'un critère sur toutes les simulations terminées.
@@ -446,12 +451,14 @@ pub struct Progress {
 
 #[cfg(test)]
 mod tests {
+    use time::macros::date;
+
     use super::*;
 
     #[test]
     fn real_interview_needs_company_without_application() {
         let err = NewRealInterview {
-            date: NaiveDate::from_ymd_opt(2026, 11, 28),
+            date: Some(date!(2026 - 11 - 28)),
             kind: Some(RealInterviewKind::Hr),
             ..NewRealInterview::default()
         }
@@ -461,7 +468,7 @@ mod tests {
 
         let ok = NewRealInterview {
             application_id: Some(Uuid::new_v4()),
-            date: NaiveDate::from_ymd_opt(2026, 11, 28),
+            date: Some(date!(2026 - 11 - 28)),
             kind: Some(RealInterviewKind::Hr),
             ..NewRealInterview::default()
         }
@@ -475,7 +482,7 @@ mod tests {
     fn feeling_and_question_count_are_bounded() {
         let err = NewRealInterview {
             company: Some("Acme".into()),
-            date: NaiveDate::from_ymd_opt(2026, 11, 28),
+            date: Some(date!(2026 - 11 - 28)),
             kind: Some(RealInterviewKind::Hr),
             feeling: Some(6),
             ..NewRealInterview::default()

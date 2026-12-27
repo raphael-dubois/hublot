@@ -3,10 +3,10 @@
 mod common;
 
 use axum::http::StatusCode;
-use chrono::{Duration, Utc};
 use common::TestApp;
 use serde_json::{Value, json};
 use sqlx::PgPool;
+use time::{OffsetDateTime, SignedDuration};
 
 #[sqlx::test(migrator = "hublot_core::repo::MIGRATOR")]
 async fn crud_with_defaults_and_company_copy(pool: PgPool) {
@@ -163,12 +163,12 @@ async fn dashboard_lists_upcoming_interviews(pool: PgPool) {
     let app = TestApp::new(pool);
     let client = app.client();
     client.register("alex@example.com").await;
-    let today = Utc::now().date_naive();
+    let today = OffsetDateTime::now_utc().date();
     for days in [-3, 0, 2, 9, 4, 5, 6] {
         client
             .post(
                 "/api/real-interviews",
-                json!({ "company": format!("J{days}"), "date": (today + Duration::days(days)).to_string(), "kind": "hr" }),
+                json!({ "company": format!("J{days}"), "date": (today + SignedDuration::days(days)).to_string(), "kind": "hr" }),
             )
             .await
             .assert_status(StatusCode::CREATED);

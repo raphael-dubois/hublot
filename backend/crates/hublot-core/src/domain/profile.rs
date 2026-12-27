@@ -1,7 +1,7 @@
 //! Profil professionnel (`Profile` du contrat), base de la personnalisation IA.
 
-use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
+use time::OffsetDateTime;
 
 use crate::domain::enums::{ContractType, ExperienceLevel, Language, Situation};
 use crate::domain::serde_ext::utc_seconds;
@@ -34,7 +34,7 @@ pub struct Profile {
     pub current_job: Option<CurrentJob>,
     pub interview_language: Language,
     #[serde(serialize_with = "utc_seconds")]
-    pub updated_at: DateTime<Utc>,
+    pub updated_at: OffsetDateTime,
 }
 
 /// Expérience professionnelle (dates au format `AAAA-MM`).

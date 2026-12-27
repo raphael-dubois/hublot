@@ -11,9 +11,9 @@ pub mod service;
 
 use std::sync::Arc;
 
-use chrono::{DateTime, Utc};
 use serde::Serialize;
 use sqlx::PgPool;
+use time::OffsetDateTime;
 use tokio::sync::OnceCell;
 
 use crate::crypto::SecretBox;
@@ -90,7 +90,7 @@ impl Pusher {
         pool: &PgPool,
         to: &Address,
         message: &Message,
-        now: DateTime<Utc>,
+        now: OffsetDateTime,
     ) -> CoreResult<Delivery> {
         let text = serde_json::to_vec(message)
             .map_err(|err| CoreError::Internal(format!("push message: {err}")))?;

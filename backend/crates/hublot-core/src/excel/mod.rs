@@ -17,9 +17,9 @@ mod table;
 
 use std::collections::HashMap;
 
-use chrono::{NaiveDate, Utc};
 use rust_xlsxwriter::XlsxError;
 use sqlx::PgPool;
+use time::{Date, OffsetDateTime};
 
 use crate::domain::application::ApplicationRow;
 use crate::domain::certification::UserCertification;
@@ -32,7 +32,7 @@ use crate::repo;
 /// Données du fichier.
 pub struct ExcelExport {
     owner: String,
-    date: NaiveDate,
+    date: Date,
     skills: Vec<Skill>,
     /// Entreprises qui demandent chaque compétence, par clé.
     companies: HashMap<String, Vec<String>>,
@@ -46,7 +46,7 @@ impl ExcelExport {
     pub async fn load(pool: &PgPool, user: &User) -> CoreResult<Self> {
         Ok(Self {
             owner: user.display_name.clone(),
-            date: Utc::now().date_naive(),
+            date: OffsetDateTime::now_utc().date(),
             skills: repo::skills::list_to_share(pool, user.id).await?,
             companies: repo::skills::companies_asking(pool, user.id).await?,
             // Ce que l'IA peut lire peut aussi être donné : rien ne vient d'une

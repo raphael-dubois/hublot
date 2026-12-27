@@ -8,7 +8,6 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use axum::http::StatusCode;
-use chrono::{DateTime, NaiveDate, TimeDelta, Utc};
 use common::offers::{Answer, Script, elsewhere, offer, state_with_offers};
 use common::{Client, TestApp};
 use hublot_api::AppState;
@@ -17,6 +16,8 @@ use hublot_core::job_search::FoundOffer;
 use hublot_core::repo;
 use serde_json::{Value, json};
 use sqlx::PgPool;
+use time::format_description::well_known::Rfc3339;
+use time::{Date, Month, OffsetDateTime, SignedDuration, Time};
 
 const EVERYONE: &[(&str, &str)] = &[("JOB_SEARCH_ACCESS", "everyone")];
 const NOTHING: Report = Report {
@@ -47,7 +48,7 @@ async fn setup(pool: PgPool, settings: &[(&str, &str)], answers: Vec<Answer>) ->
 
 impl Setup {
     /// Un passage à cette heure, sans attente entre deux recherches.
-    async fn pass(&self, now: DateTime<Utc>) -> Report {
+    async fn pass(&self, now: OffsetDateTime) -> Report {
         alerts::pass(&self.state, now, Duration::ZERO)
             .await
             .unwrap()
@@ -84,15 +85,15 @@ fn path(search: &Value) -> String {
 }
 
 /// Demain à 13 h ou 14 h à Paris : toute recherche faite aujourd'hui est à refaire.
-fn tomorrow() -> DateTime<Utc> {
-    let noon = Utc::now().date_naive().and_hms_opt(12, 0, 0).unwrap();
-    noon.and_utc() + TimeDelta::days(1)
+fn tomorrow() -> OffsetDateTime {
+    OffsetDateTime::now_utc().replace_time(Time::from_hms(12, 0, 0).unwrap())
+        + SignedDuration::days(1)
 }
 
 /// Une offre parue ce jour de décembre.
 fn on(day: u32, id: &str, company: &str) -> FoundOffer {
     FoundOffer {
-        posted_on: NaiveDate::from_ymd_opt(2026, 12, day),
+        posted_on: Date::from_calendar_date(2026, Month::December, day.try_into().unwrap()).ok(),
         ..offer(id, company)
     }
 }
@@ -124,7 +125,7 @@ async fn an_older_offer_that_takes_a_free_place_is_not_new(pool: PgPool) {
         searches: 1,
         notifications: 1,
     };
-    assert_eq!(setup.pass(tomorrow() + TimeDelta::days(1)).await, news);
+    assert_eq!(setup.pass(tomorrow() + SignedDuration::days(1)).await, news);
     assert_eq!(
         read(&setup.notifications().await, "title"),
         ["Une nouvelle offre pour « Comptabilité »"]
@@ -151,7 +152,7 @@ async fn a_new_offer_stays_new_until_it_is_seen(pool: PgPool) {
     let setup = setup(pool, &[], answers).await;
     let search = setup.search("Comptabilité").await;
     for day in 0..3 {
-        setup.pass(tomorrow() + TimeDelta::days(day)).await;
+        setup.pass(tomorrow() + SignedDuration::days(day)).await;
     }
     let detail = setup.client.get(&path(&search)).await.json();
     assert_eq!(detail["new_offers"], 3);
@@ -182,7 +183,9 @@ async fn new_offers_give_one_notification(pool: PgPool) {
     let mut far = offer("2", "Boréal");
     far.title = "Comptable général (H/F)".to_owned();
     far.distance_km = Some(9);
-    far.posted_on = far.posted_on.and_then(|day| day.succ_opt());
+    far.posted_on = far
+        .posted_on
+        .and_then(|day| day.checked_add(SignedDuration::days(1)));
     let first = vec![offer("1", "Acme")];
     let second = vec![offer("1", "Acme"), far, offer("3", "Cirrus"), close];
     let setup = setup(pool, &[], vec![Some(first), Some(second)]).await;
@@ -246,12 +249,12 @@ async fn an_unread_notification_is_replaced(pool: PgPool) {
     setup.pass(now).await;
     let first = setup.notifications().await["items"][0]["id"].clone();
     // Rien de neuf : ni doublon, ni rappel.
-    now += TimeDelta::days(1);
+    now += SignedDuration::days(1);
     assert_eq!(setup.pass(now).await.notifications, 0);
     assert_eq!(setup.notifications().await["items"][0]["id"], first);
 
     // Une autre arrive : la notification compte les deux, et prend la place de l'ancienne.
-    now += TimeDelta::days(1);
+    now += SignedDuration::days(1);
     assert_eq!(setup.pass(now).await.notifications, 1);
     let second = setup.notifications().await;
     assert_eq!(second["unread"], 1);
@@ -269,7 +272,7 @@ async fn an_unread_notification_is_replaced(pool: PgPool) {
         .post("/api/notifications/read", ids)
         .await
         .assert_status(StatusCode::NO_CONTENT);
-    now += TimeDelta::days(1);
+    now += SignedDuration::days(1);
     setup.pass(now).await;
     let third = setup.notifications().await;
     assert_eq!(third["unread"], 1);
@@ -282,7 +285,7 @@ async fn an_unread_notification_is_replaced(pool: PgPool) {
     );
 
     // Des offres qui s'en vont n'annoncent rien.
-    now += TimeDelta::days(1);
+    now += SignedDuration::days(1);
     assert_eq!(setup.pass(now).await.notifications, 0);
 }
 
@@ -345,7 +348,7 @@ async fn an_outage_stops_the_pass_and_the_others_go_first_next_time(pool: PgPool
 
     // Un quart d'heure plus tard, une demande que le service refuse toujours ne bloque
     // pas les autres.
-    let later = now + TimeDelta::minutes(15);
+    let later = now + SignedDuration::minutes(15);
     assert_eq!(setup.pass(later).await.notifications, 1);
     assert_eq!(setup.script.asked()[3..], ["Seconde", "Première"]);
     assert_eq!(
@@ -380,7 +383,7 @@ async fn alerts_leave_twice_a_day_and_never_at_night(pool: PgPool) {
         ("2030-07-10T12:00:00Z", "2030-07-11T05:00:00Z", true),
         ("2030-07-10T12:00:00Z", "2030-07-11T18:51:00Z", false),
     ] {
-        let moment = |text: &str| text.parse::<DateTime<Utc>>().unwrap();
+        let moment = |text: &str| OffsetDateTime::parse(text, &Rfc3339).unwrap();
         sqlx::query("UPDATE job_searches SET searched_at = $1")
             .bind(moment(last))
             .execute(&setup.app.pool)
@@ -500,14 +503,14 @@ async fn a_pass_forgets_what_is_two_months_old(pool: PgPool) {
         .delete(&path(&search))
         .await
         .assert_status(StatusCode::NO_CONTENT);
-    let now = Utc::now();
+    let now = OffsetDateTime::now_utc();
     for (title, days) in [("Récente", 59), ("Ancienne", 61)] {
         sqlx::query(
             "INSERT INTO notifications (id, user_id, kind, title, body, link, created_at) \
              SELECT gen_random_uuid(), id, 'new_offers', $1, '', '/app/offers', $2 FROM users",
         )
         .bind(title)
-        .bind(now - TimeDelta::days(days))
+        .bind(now - SignedDuration::days(days))
         .execute(&setup.app.pool)
         .await
         .unwrap();
@@ -522,7 +525,7 @@ async fn a_pass_forgets_what_is_two_months_old(pool: PgPool) {
     setup.pass(now).await;
     assert_eq!(read(&setup.notifications().await, "title"), ["Récente"]);
     assert_eq!(hidden_offers().await, 1, "it must not come back yet");
-    setup.pass(now + TimeDelta::days(61)).await;
+    setup.pass(now + SignedDuration::days(61)).await;
     assert!(read(&setup.notifications().await, "title").is_empty());
     assert_eq!(hidden_offers().await, 0);
 }

@@ -4,12 +4,12 @@ use axum::extract::State;
 use axum::http::StatusCode;
 use axum::routing::{delete, get, post, put};
 use axum::{Json, Router};
-use chrono::Utc;
 use hublot_core::domain::alert_settings::{
     AlertSettings, CodeInput, DeviceInput, EmailAlertsInput,
 };
 use hublot_core::domain::user::User;
 use hublot_core::{alert_settings, repo};
+use time::OffsetDateTime;
 
 use crate::error::ApiResult;
 use crate::extract::{AuthUser, JsonBody, ResourceId};
@@ -46,7 +46,7 @@ async fn switch_email(
         &state.secrets,
         &auth_user.user,
         input.enabled,
-        Utc::now(),
+        OffsetDateTime::now_utc(),
     )
     .await?;
     current(&state, &auth_user.user).await
@@ -64,7 +64,7 @@ async fn confirm_email(
         &state.secrets,
         &auth_user.user,
         &code,
-        Utc::now(),
+        OffsetDateTime::now_utc(),
     )
     .await?;
     current(&state, &auth_user.user).await
@@ -83,7 +83,7 @@ async fn add_device(
         &state.pusher,
         auth_user.id(),
         &device,
-        Utc::now(),
+        OffsetDateTime::now_utc(),
     )
     .await?;
     Ok((StatusCode::CREATED, current(&state, &auth_user.user).await?))
@@ -102,7 +102,13 @@ async fn remove_device(
 /// Réglages à jour, renvoyés par chaque route.
 async fn current(state: &AppState, user: &User) -> ApiResult<Json<AlertSettings>> {
     let available = state.mailer.is_some();
-    let settings =
-        alert_settings::get(&state.pool, &state.pusher, available, user, Utc::now()).await?;
+    let settings = alert_settings::get(
+        &state.pool,
+        &state.pusher,
+        available,
+        user,
+        OffsetDateTime::now_utc(),
+    )
+    .await?;
     Ok(Json(settings))
 }

@@ -3,11 +3,13 @@
 
 use std::borrow::Cow;
 
-use chrono::{Datelike, NaiveDate};
 use rust_xlsxwriter::{
     ConditionalFormatDataBar, ConditionalFormatType, DocProperties, ExcelDateTime, Format,
     FormatAlign, FormatBorder, FormatUnderline, IgnoreError, Workbook, Worksheet, XlsxError,
 };
+use time::Date;
+use time::format_description::StaticFormatDescription;
+use time::macros::format_description;
 
 use super::links;
 
@@ -59,7 +61,7 @@ pub enum Cell<'a> {
     Empty,
     Text(Cow<'a, str>),
     Number(f64),
-    Date(NaiveDate),
+    Date(Date),
     /// Adresse web, montrée par le nom du site.
     Link(&'a str),
     /// Mot court sur un fond de couleur.
@@ -120,8 +122,8 @@ impl From<usize> for Cell<'_> {
     }
 }
 
-impl From<NaiveDate> for Cell<'_> {
-    fn from(date: NaiveDate) -> Self {
+impl From<Date> for Cell<'_> {
+    fn from(date: Date) -> Self {
         Cell::Date(date)
     }
 }
@@ -214,8 +216,7 @@ impl Styles {
             Cell::Date(date) => match excel_date(*date) {
                 Some(date) => sheet.write_datetime_with_format(row, column, date, &self.date)?,
                 None => {
-                    let text = date.format("%d/%m/%Y").to_string();
-                    sheet.write_string_with_format(row, column, text, &self.date)?
+                    sheet.write_string_with_format(row, column, french_date(*date), &self.date)?
                 }
             },
             Cell::Link(address) => match links::link(address) {
@@ -241,7 +242,7 @@ pub struct Book {
 }
 
 impl Book {
-    pub fn new(owner: &str, date: NaiveDate) -> Self {
+    pub fn new(owner: &str, date: Date) -> Self {
         let mut workbook = Workbook::new();
         workbook.set_properties(
             &DocProperties::new()
@@ -251,7 +252,7 @@ impl Book {
         Self {
             workbook,
             styles: Styles::new(),
-            origin: format!("Préparé par {owner} le {}.", date.format("%d/%m/%Y")),
+            origin: format!("Préparé par {owner} le {}.", french_date(date)),
         }
     }
 
@@ -350,18 +351,26 @@ fn clean(text: &str) -> String {
     kept
 }
 
+/// « 25/12/2026 ».
+fn french_date(date: Date) -> String {
+    const DAY_FIRST: StaticFormatDescription = format_description!("[day]/[month]/[year]");
+    date.format(DAY_FIRST)
+        .expect("a date has a day, a month and a year")
+}
+
 /// Date telle qu'Excel la compte, ou `None` s'il ne la connaît pas : son
 /// calendrier va de 1900 à 9999.
-fn excel_date(date: NaiveDate) -> Option<ExcelDateTime> {
+fn excel_date(date: Date) -> Option<ExcelDateTime> {
     let year = u16::try_from(date.year()).ok()?;
-    ExcelDateTime::from_ymd(year, date.month() as u8, date.day() as u8).ok()
+    ExcelDateTime::from_ymd(year, date.month().into(), date.day()).ok()
 }
 
 #[cfg(test)]
 mod tests {
     use std::io::Cursor;
 
-    use calamine::{Data, DataType, Reader, Xlsx};
+    use calamine::{Data, Reader, Xlsx};
+    use time::macros::date;
 
     use super::*;
 
@@ -370,8 +379,7 @@ mod tests {
     /// Écrit une colonne de cases, puis relit le fichier avec un autre outil que
     /// celui qui l'a écrit.
     fn written(cells: Vec<Cell<'_>>) -> Xlsx<Cursor<Vec<u8>>> {
-        let date = NaiveDate::from_ymd_opt(2026, 12, 25).unwrap();
-        let mut book = Book::new("Alex", date);
+        let mut book = Book::new("Alex", date!(2026 - 12 - 25));
         let rows = cells.into_iter().map(|cell| [cell]);
         book.add_sheet(SHEET, "Bilan.", &[column("Titre", 20.0)], rows)
             .unwrap();
@@ -417,13 +425,13 @@ mod tests {
 
     #[test]
     fn a_date_is_a_real_date() {
-        let day = NaiveDate::from_ymd_opt(2026, 11, 3).unwrap();
-        let cell = first(day.into());
-        assert!(matches!(cell, Data::DateTime(_)), "{cell:?}");
-        assert_eq!(cell.as_date(), Some(day));
+        let Data::DateTime(cell) = first(date!(2026 - 11 - 03).into()) else {
+            panic!("not a date");
+        };
+        assert_eq!(cell.to_ymd_hms_milli(), (2026, 11, 3, 0, 0, 0, 0));
         // Excel ne connaît pas les dates d'avant 1900 : elles restent lisibles.
-        let old = NaiveDate::from_ymd_opt(1066, 10, 14).unwrap();
-        assert_eq!(first(old.into()), Data::String("14/10/1066".into()));
+        let old = first(date!(1066 - 10 - 14).into());
+        assert_eq!(old, Data::String("14/10/1066".into()));
     }
 
     #[test]

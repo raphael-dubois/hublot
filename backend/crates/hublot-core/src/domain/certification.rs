@@ -1,8 +1,8 @@
 //! Certifications : le catalogue commun, et celles d'une personne.
 
-use chrono::{DateTime, Days, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
+use time::{Date, OffsetDateTime, SignedDuration};
 
 use crate::domain::enums::{CertificationSource, CertificationStatus};
 use crate::domain::serde_ext::utc_seconds;
@@ -14,7 +14,7 @@ use crate::messages::field as msg;
 /// Nombre maximal de conseils à la fois : peu, pour qu'ils soient suivis.
 pub const MAX_RECOMMENDATIONS: usize = 5;
 /// Au-delà, les conseils sont à refaire : les annonces et le registre changent.
-const ADVICE_DAYS: u64 = 30;
+const ADVICE_DAYS: i64 = 30;
 /// Longueur minimale d'une recherche.
 const QUERY_MIN: usize = 2;
 /// Longueur maximale d'une recherche.
@@ -29,7 +29,7 @@ pub struct Certification {
     pub issuer: Option<String>,
     pub url: String,
     pub topics: Vec<String>,
-    pub valid_until: Option<NaiveDate>,
+    pub valid_until: Option<Date>,
     /// Faux quand la certification est sortie du registre.
     pub active: bool,
 }
@@ -45,7 +45,7 @@ pub struct UserCertification {
     /// Compétences de la personne qu'elle prouve.
     pub skills: Vec<String>,
     #[serde(serialize_with = "utc_seconds")]
-    pub updated_at: DateTime<Utc>,
+    pub updated_at: OffsetDateTime,
 }
 
 /// Réponse de `GET /api/certifications`.
@@ -56,7 +56,7 @@ pub struct CertificationsOverview {
     /// Vrai quand les conseils sont à refaire.
     pub outdated: bool,
     /// Date des données du registre.
-    pub catalogue_updated_at: NaiveDate,
+    pub catalogue_updated_at: Date,
 }
 
 /// Conseil de l'IA, vérifié et prêt à être enregistré.
@@ -141,8 +141,8 @@ pub fn advice_basis<'a>(
 }
 
 /// Vrai si un conseil donné à cette date est trop ancien.
-pub fn advice_expired(recommended_at: DateTime<Utc>, now: DateTime<Utc>) -> bool {
-    now > recommended_at + Days::new(ADVICE_DAYS)
+pub fn advice_expired(recommended_at: OffsetDateTime, now: OffsetDateTime) -> bool {
+    now > recommended_at + SignedDuration::days(ADVICE_DAYS)
 }
 
 #[cfg(test)]
@@ -173,9 +173,9 @@ mod tests {
 
     #[test]
     fn advice_lasts_thirty_days() {
-        let now = Utc::now();
-        assert!(!advice_expired(now - Days::new(29), now));
-        assert!(advice_expired(now - Days::new(31), now));
+        let now = OffsetDateTime::now_utc();
+        assert!(!advice_expired(now - SignedDuration::days(29), now));
+        assert!(advice_expired(now - SignedDuration::days(31), now));
     }
 
     #[test]

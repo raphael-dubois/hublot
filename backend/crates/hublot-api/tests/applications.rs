@@ -196,6 +196,49 @@ async fn list_supports_filters_search_sort_and_pagination(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "hublot_core::repo::MIGRATOR")]
+async fn a_date_is_read_in_several_ways_and_written_in_one(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let client = app.client();
+    client.register("alex@example.com").await;
+
+    // Un zéro oublié ou une espace en trop ne bloquent personne.
+    let application = create(
+        &client,
+        json!({ "company": "Acme", "job_title": "Dev", "applied_at": "2026-1-5", "follow_up_at": " 2026-01-12 " }),
+    )
+    .await;
+    assert_eq!(application["applied_at"], "2026-01-05");
+    assert_eq!(application["follow_up_at"], "2026-01-12");
+    let found = client
+        .get("/api/applications?applied_from=2026-1-5&applied_to=2026-01-05")
+        .await
+        .json();
+    assert_eq!(found["total"], 1);
+
+    let path = format!("/api/applications/{}", application["id"].as_str().unwrap());
+    let cleared = client
+        .patch(&path, json!({ "follow_up_at": null }))
+        .await
+        .json();
+    assert_eq!(cleared["applied_at"], "2026-01-05");
+    assert_eq!(cleared["follow_up_at"], Value::Null);
+
+    for wrong in [
+        json!("2026-02-30"),
+        json!("05/01/2026"),
+        json!("2026-01-05T00:00:00Z"),
+        json!(""),
+        json!(20260105),
+        json!([2026, 5]),
+    ] {
+        let refused = client.patch(&path, json!({ "applied_at": wrong })).await;
+        refused.assert_status(StatusCode::UNPROCESSABLE_ENTITY);
+        let details = &refused.json()["error"]["details"];
+        assert!(details["applied_at"].is_string(), "{wrong}");
+    }
+}
+
+#[sqlx::test(migrator = "hublot_core::repo::MIGRATOR")]
 async fn deleting_an_application_detaches_its_notes(pool: PgPool) {
     let app = TestApp::new(pool);
     let client = app.client();

@@ -1,8 +1,8 @@
 //! Ce qu'il faut lire pour choisir les priorités du jour. Les règles sont dans
 //! `domain::priority` : ces requêtes écartent seulement ce qui ne sert à aucune.
 
-use chrono::{Duration, NaiveDate};
 use sqlx::PgPool;
+use time::{Date, SignedDuration};
 use uuid::Uuid;
 
 use crate::domain::priority::{ApplicationFacts, InterviewFacts, PrioritySources, THANKS_DAYS};
@@ -14,11 +14,11 @@ use crate::repo;
 pub async fn sources(
     pool: &PgPool,
     user_id: Uuid,
-    today: NaiveDate,
+    today: Date,
     job_search_open: bool,
 ) -> CoreResult<PrioritySources> {
     let profile = repo::profiles::get(pool, user_id).await?;
-    let oldest = today - Duration::days(THANKS_DAYS);
+    let oldest = today - SignedDuration::days(THANKS_DAYS);
     Ok(PrioritySources {
         interviews: pending_interviews(pool, user_id, oldest).await?,
         applications: applications_to_act_on(pool, user_id).await?,
@@ -38,7 +38,7 @@ pub async fn sources(
 async fn pending_interviews(
     pool: &PgPool,
     user_id: Uuid,
-    oldest: NaiveDate,
+    oldest: Date,
 ) -> CoreResult<Vec<InterviewFacts>> {
     Ok(sqlx::query_as(
         "SELECT r.id, r.company, r.kind, r.round_number, r.date, \

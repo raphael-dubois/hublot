@@ -6,9 +6,9 @@
 //! `JOB_SEARCH_ACCESS`.
 
 use async_trait::async_trait;
-use chrono::{DateTime, Utc};
 use reqwest::{Client, Url};
 use serde::Deserialize;
+use time::{OffsetDateTime, UtcOffset};
 
 use crate::domain::enums::{ContractType, RemotePolicy};
 use crate::domain::job_search::{JobCriteria, OFFER_TEXT_MAX};
@@ -265,8 +265,10 @@ struct Ad {
     countries: Option<Vec<String>>,
     cities: Option<Vec<String>>,
     work_mode: Option<String>,
-    posted_at: Option<DateTime<Utc>>,
-    closed_at: Option<DateTime<Utc>>,
+    #[serde(with = "time::serde::rfc3339::option")]
+    posted_at: Option<OffsetDateTime>,
+    #[serde(with = "time::serde::rfc3339::option")]
+    closed_at: Option<OffsetDateTime>,
     enrichment: Option<Enrichment>,
 }
 
@@ -337,7 +339,7 @@ impl Ad {
                 .map(|label| reading::shorten(&label, SHORT_TEXT_MAX)),
             distance_km: spot.distance_km,
             url: address(&[self.apply_url, self.url], &self.public_slug)?,
-            posted_on: self.posted_at.map(|at| at.date_naive()),
+            posted_on: self.posted_at.map(|at| at.to_offset(UtcOffset::UTC).date()),
             external_id: self.public_slug,
             title,
             company,
@@ -365,6 +367,7 @@ mod tests {
     use std::time::Duration;
 
     use serde_json::{Value, json};
+    use time::{Date, Month};
 
     use super::*;
     use crate::domain::enums::{ApplicationSource, JobSite};
@@ -448,7 +451,7 @@ mod tests {
                 source: ApplicationSource::Other,
                 url: "https://freehire.me/api/v1/go/exacte?src=web".to_owned(),
                 text: "Le poste\n\n- Coder en Rust.\n\nCDI, exacte.".to_owned(),
-                posted_on: chrono::NaiveDate::from_ymd_opt(2026, 12, 20),
+                posted_on: Date::from_calendar_date(2026, Month::December, 20).ok(),
                 exact: true,
             }
         );
@@ -561,6 +564,16 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(found, Found::default());
+    }
+
+    #[tokio::test]
+    async fn the_day_of_an_offer_is_the_one_in_universal_time() {
+        let mut late = ad("tard", "Développeur backend");
+        late["posted_at"] = json!("2026-12-21T00:30:00.25+01:00");
+        let (freehire, _requests) = service(vec![page(&[late]), page(&[])]);
+        let offers = freehire.search(&criteria(None)).await.unwrap().offers;
+        let day = offers[0].posted_on.unwrap();
+        assert_eq!(day.to_string(), "2026-12-20");
     }
 
     #[tokio::test]
