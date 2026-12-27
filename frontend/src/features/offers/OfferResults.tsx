@@ -193,7 +193,7 @@ export function OfferResults({
               <>
                 <p className={styles.sentence}>{answer}</p>
                 <p className={styles.quiet}>
-                  {truncated && 'Précisez le poste ou le lieu pour voir les autres. '}
+                  {truncated && 'Précisez pour voir les autres. '}
                   {fresh > 0 && `${fresh} ${fresh === 1 ? 'nouvelle' : 'nouvelles'}. `}
                   Recherche faite {formatSince(searched_at)}.{' '}
                   <button
