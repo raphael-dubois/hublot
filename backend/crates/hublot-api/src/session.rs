@@ -4,9 +4,9 @@
 //! `Secure` en production, durée `SESSION_TTL_DAYS` (30 jours par défaut).
 
 use axum_extra::extract::cookie::{Cookie, SameSite};
-use chrono::{Duration, Utc};
 use hublot_core::{CoreResult, auth, repo};
 use sqlx::PgExecutor;
+use time::{OffsetDateTime, SignedDuration};
 use uuid::Uuid;
 
 use crate::config::Config;
@@ -21,7 +21,7 @@ pub async fn open(
     user_id: Uuid,
 ) -> CoreResult<Cookie<'static>> {
     let token = auth::new_session_token();
-    let expires_at = Utc::now() + Duration::days(config.session_ttl_days);
+    let expires_at = OffsetDateTime::now_utc() + SignedDuration::days(config.session_ttl_days);
     repo::sessions::create(executor, &token.hash, user_id, expires_at).await?;
     Ok(session_cookie(token.value, config))
 }

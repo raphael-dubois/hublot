@@ -2,7 +2,7 @@
 //! ne contactent le vrai service. Les mêmes critères donnent les mêmes offres.
 
 use async_trait::async_trait;
-use chrono::{Duration, Utc};
+use time::{OffsetDateTime, SignedDuration};
 
 use crate::domain::enums::{ApplicationSource, ContractType, RemotePolicy};
 use crate::domain::job_search::JobCriteria;
@@ -106,7 +106,7 @@ const MODELS: &[Model] = &[
 #[async_trait]
 impl OfferSource for DemoOffers {
     async fn search(&self, criteria: &JobCriteria) -> Result<Found, SourceError> {
-        let today = Utc::now().date_naive();
+        let today = OffsetDateTime::now_utc().date();
         let town = Place::new(criteria.place.as_deref())
             .towns()
             .first()
@@ -141,7 +141,7 @@ impl OfferSource for DemoOffers {
                     site: model.site.to_owned(),
                     source: model.source,
                     url: format!("https://example.com/offres/{i}"),
-                    posted_on: Some(today - Duration::days(model.days)),
+                    posted_on: Some(today - SignedDuration::days(model.days)),
                     exact: model.exact,
                 }
             })

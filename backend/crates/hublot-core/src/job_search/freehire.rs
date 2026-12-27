@@ -8,9 +8,9 @@
 use std::time::Duration;
 
 use async_trait::async_trait;
-use chrono::{DateTime, Utc};
 use reqwest::{Client, Url, redirect};
 use serde::Deserialize;
+use time::{OffsetDateTime, UtcOffset};
 
 use crate::domain::enums::RemotePolicy;
 use crate::domain::job_search::{JobCriteria, OFFER_TEXT_MAX};
@@ -175,8 +175,10 @@ struct Ad {
     countries: Option<Vec<String>>,
     cities: Option<Vec<String>>,
     work_mode: Option<String>,
-    posted_at: Option<DateTime<Utc>>,
-    closed_at: Option<DateTime<Utc>>,
+    #[serde(with = "time::serde::rfc3339::option")]
+    posted_at: Option<OffsetDateTime>,
+    #[serde(with = "time::serde::rfc3339::option")]
+    closed_at: Option<OffsetDateTime>,
     enrichment: Option<Enrichment>,
 }
 
@@ -245,7 +247,7 @@ impl Ad {
                 )
                 .map(|label| reading::shorten(&label, SHORT_TEXT_MAX)),
             url: address(&[self.apply_url, self.url], &self.public_slug)?,
-            posted_on: self.posted_at.map(|at| at.date_naive()),
+            posted_on: self.posted_at.map(|at| at.to_offset(UtcOffset::UTC).date()),
             external_id: self.public_slug,
             title,
             company,
@@ -280,6 +282,7 @@ mod tests {
     use std::sync::mpsc::{Receiver, channel};
 
     use serde_json::{Value, json};
+    use time::macros::date;
 
     use super::*;
     use crate::domain::enums::{ApplicationSource, ContractType};
@@ -374,7 +377,7 @@ mod tests {
                 source: ApplicationSource::Other,
                 url: "https://freehire.me/api/v1/go/exacte?src=web".to_owned(),
                 text: "Le poste\n\n- Coder en Rust.\n\nCDI, exacte.".to_owned(),
-                posted_on: chrono::NaiveDate::from_ymd_opt(2026, 12, 20),
+                posted_on: Some(date!(2026 - 12 - 20)),
                 exact: true,
             }
         );

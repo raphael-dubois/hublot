@@ -5,7 +5,6 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use chrono::{Duration, Utc};
 use hublot_core::domain::JobSearchAccess;
 use hublot_core::domain::job_search::{
     JobCriteria, JobCriteriaInput, JobOffer, JobOfferDetail, JobOfferPatch, JobSearch,
@@ -13,6 +12,7 @@ use hublot_core::domain::job_search::{
 use hublot_core::domain::user::User;
 use hublot_core::job_search::{self, Tracking};
 use hublot_core::{CoreError, CoreResult, repo};
+use time::{OffsetDateTime, SignedDuration};
 
 use crate::config::JobSearchAudience;
 use crate::error::ApiResult;
@@ -98,7 +98,7 @@ async fn run(
     // La dernière recherche est relue une fois la place obtenue : pendant l'attente,
     // un autre onglet a peut-être déjà posé la même question.
     let place = state.job_search_gate.enter().await?;
-    let recent = Utc::now() - Duration::seconds(SAME_RESULT_SECONDS);
+    let recent = OffsetDateTime::now_utc() - SignedDuration::seconds(SAME_RESULT_SECONDS);
     let just_done = repo::job_search::get(pool, user_id)
         .await?
         .is_some_and(|last| last.criteria == criteria && last.searched_at > recent);

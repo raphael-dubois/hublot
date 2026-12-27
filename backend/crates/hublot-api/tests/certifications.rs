@@ -630,7 +630,7 @@ async fn certifications_held_enrich_what_the_ai_reads(pool: PgPool) {
 /// Le registre du lendemain, sans certaines certifications.
 fn next_day(without: &[&str]) -> Extract {
     let mut extract = lists::registry();
-    extract.published_on = extract.published_on.succ_opt().unwrap();
+    extract.published_on = extract.published_on.next_day().unwrap();
     extract
         .certifications
         .retain(|entry| !without.contains(&entry.id.as_str()));
@@ -673,7 +673,7 @@ async fn a_certification_leaving_the_registry_stays_with_its_holder(pool: PgPool
 
     // Elle revient au registre.
     let mut back = next_day(&[]);
-    back.published_on = back.published_on.succ_opt().unwrap();
+    back.published_on = back.published_on.next_day().unwrap();
     assert!(registry::apply(&pool, &back).await.unwrap());
     let pix = overview(&client).await["items"][0]["certification"].clone();
     assert_eq!(pix["active"], true);
@@ -706,7 +706,7 @@ async fn a_doubtful_export_leaves_the_catalogue_as_it_is(pool: PgPool) {
     assert!(registry::apply(&pool, &broken).await.is_err());
 
     assert_eq!(count().await, before);
-    let published_on: chrono::NaiveDate = sqlx::query_scalar(
+    let published_on: time::Date = sqlx::query_scalar(
         "SELECT published_on FROM certification_sources WHERE source = 'france_competences'",
     )
     .fetch_one(&pool)

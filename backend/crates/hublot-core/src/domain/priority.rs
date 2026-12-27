@@ -7,8 +7,8 @@
 
 use std::collections::HashSet;
 
-use chrono::{DateTime, Datelike, Duration, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
+use time::{Date, OffsetDateTime, SignedDuration};
 use uuid::Uuid;
 
 use crate::domain::enums::{
@@ -34,6 +34,9 @@ const EARLY_DAYS: i64 = 2;
 const HIGH_SCORE: i32 = 70;
 /// Une seule annonce ne suffit pas pour conseiller une compétence.
 const MIN_OFFERS: usize = 2;
+/// Les jours se comptent depuis la veille de l'an 1, ici en jours juliens. Un
+/// autre départ décalerait la candidature du jour.
+const DAY_ZERO: i32 = 1_721_425;
 
 /// Action utile du jour (`Priority` du contrat).
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -43,7 +46,7 @@ pub struct Priority {
     pub real_interview: Option<PriorityInterview>,
     pub skill: Option<PrioritySkill>,
     /// Relance prévue, ou jour de l'entretien.
-    pub date: Option<NaiveDate>,
+    pub date: Option<Date>,
     /// Nombre d'offres d'emploi arrivées depuis la dernière visite.
     pub new_offers: Option<i64>,
 }
@@ -116,11 +119,11 @@ pub struct InterviewFacts {
     pub interview: PriorityInterview,
     #[sqlx(json(nullable))]
     pub application: Option<PriorityApplication>,
-    pub date: NaiveDate,
+    pub date: Date,
     /// Vrai si une simulation a été terminée depuis que l'entretien est déclaré.
     pub practiced: bool,
     /// Dernier remerciement rédigé pour la même candidature.
-    pub thanked_at: Option<DateTime<Utc>>,
+    pub thanked_at: Option<OffsetDateTime>,
 }
 
 /// Candidature à relancer ou à envoyer.
@@ -129,16 +132,16 @@ pub struct ApplicationFacts {
     #[sqlx(flatten)]
     pub application: PriorityApplication,
     pub status: ApplicationStatus,
-    pub follow_up_at: Option<NaiveDate>,
+    pub follow_up_at: Option<Date>,
     /// Dernière relance rédigée.
-    pub followed_up_at: Option<DateTime<Utc>>,
+    pub followed_up_at: Option<OffsetDateTime>,
     pub score: Option<i32>,
-    pub created_at: DateTime<Utc>,
+    pub created_at: OffsetDateTime,
 }
 
 /// Choisit les actions du jour, la plus utile d'abord : ce qui a une date
 /// (entretien, remerciement, relance), puis ce qui prépare la suite.
-pub fn choose(sources: &PrioritySources, today: NaiveDate) -> Vec<Priority> {
+pub fn choose(sources: &PrioritySources, today: Date) -> Vec<Priority> {
     let mut chosen = interviews_to_prepare(sources, today);
     chosen.extend(thank_yous(sources, today));
     let next_steps: Vec<Priority> = [
@@ -162,12 +165,12 @@ pub fn choose(sources: &PrioritySources, today: NaiveDate) -> Vec<Priority> {
 /// Entretiens de la semaine, sans simulation depuis qu'ils sont déclarés. Une
 /// simulation prépare tous les tours d'une candidature : seul le plus proche
 /// compte.
-fn interviews_to_prepare(sources: &PrioritySources, today: NaiveDate) -> Vec<Priority> {
+fn interviews_to_prepare(sources: &PrioritySources, today: Date) -> Vec<Priority> {
     let mut seen = HashSet::new();
     sources
         .interviews
         .iter()
-        .filter(|facts| (0..=PREP_DAYS).contains(&(facts.date - today).num_days()))
+        .filter(|facts| (0..=PREP_DAYS).contains(&(facts.date - today).whole_days()))
         .filter(|facts| !facts.practiced)
         .filter(|facts| facts.application.as_ref().is_none_or(|a| seen.insert(a.id)))
         .map(|facts| Priority {
@@ -180,17 +183,17 @@ fn interviews_to_prepare(sources: &PrioritySources, today: NaiveDate) -> Vec<Pri
 }
 
 /// Vrai si ce message est écrit depuis ce jour : l'action est faite.
-fn written_since(message: Option<DateTime<Utc>>, day: NaiveDate) -> bool {
-    message.is_some_and(|at| at.date_naive() >= day)
+fn written_since(message: Option<OffsetDateTime>, day: Date) -> bool {
+    message.is_some_and(|at| at.date() >= day)
 }
 
 /// Entretiens passés depuis un à trois jours, sans remerciement rédigé. Sans
 /// candidature liée, il n'y a pas de fiche où l'écrire : rien n'est proposé.
-fn thank_yous(sources: &PrioritySources, today: NaiveDate) -> Vec<Priority> {
+fn thank_yous(sources: &PrioritySources, today: Date) -> Vec<Priority> {
     sources
         .interviews
         .iter()
-        .filter(|facts| (1..=THANKS_DAYS).contains(&(today - facts.date).num_days()))
+        .filter(|facts| (1..=THANKS_DAYS).contains(&(today - facts.date).whole_days()))
         .filter(|facts| facts.application.is_some())
         .filter(|facts| !written_since(facts.thanked_at, facts.date))
         .map(|facts| Priority {
@@ -204,22 +207,25 @@ fn thank_yous(sources: &PrioritySources, today: NaiveDate) -> Vec<Priority> {
 
 /// Relances dues et pas encore rédigées, la plus en retard d'abord. Un entretien
 /// déclaré vaut réponse : il n'y a plus rien à relancer.
-fn follow_ups(sources: &PrioritySources, today: NaiveDate) -> Vec<Priority> {
+fn follow_ups(sources: &PrioritySources, today: Date) -> Vec<Priority> {
     let answered = |id: Uuid| {
         let mut linked = sources.interviews.iter().flat_map(|i| &i.application);
         linked.any(|application| application.id == id)
     };
-    let mut late: Vec<(NaiveDate, &PriorityApplication)> = sources
+    let mut late: Vec<(Date, &PriorityApplication)> = sources
         .applications
         .iter()
         .filter(|facts| facts.status == ApplicationStatus::Applied)
         .filter(|facts| !answered(facts.application.id))
         .filter_map(|facts| {
             let date = facts.follow_up_at?;
-            let written = written_since(facts.followed_up_at, date - Duration::days(EARLY_DAYS));
+            let written = written_since(
+                facts.followed_up_at,
+                date - SignedDuration::days(EARLY_DAYS),
+            );
             (!written).then_some((date, &facts.application))
         })
-        .filter(|(date, _)| (0..=STALE_DAYS).contains(&(today - *date).num_days()))
+        .filter(|(date, _)| (0..=STALE_DAYS).contains(&(today - *date).whole_days()))
         .collect();
     late.sort_by_key(|(date, _)| *date);
     late.into_iter()
@@ -240,20 +246,19 @@ fn profile_to_complete(sources: &PrioritySources) -> Option<Priority> {
 
 /// Une candidature très compatible, mise de côté depuis au moins trois jours.
 /// S'il y en a plusieurs, chacune a son jour.
-fn application_to_send(sources: &PrioritySources, today: NaiveDate) -> Option<Priority> {
+fn application_to_send(sources: &PrioritySources, today: Date) -> Option<Priority> {
     let ready: Vec<&PriorityApplication> = sources
         .applications
         .iter()
         .filter(|facts| facts.status == ApplicationStatus::Wishlist)
         .filter(|facts| facts.score.is_some_and(|score| score >= HIGH_SCORE))
         .filter(|facts| {
-            let age = (today - facts.created_at.date_naive()).num_days();
+            let age = (today - facts.created_at.date()).whole_days();
             (REMINDER_DAYS..=STALE_DAYS).contains(&age)
         })
         .map(|facts| &facts.application)
         .collect();
-    let turn = today
-        .num_days_from_ce()
+    let turn = (today.to_julian_day() - DAY_ZERO)
         .unsigned_abs()
         .checked_rem(ready.len() as u32)?;
     Some(Priority {
@@ -273,7 +278,7 @@ fn offers_to_read(sources: &PrioritySources) -> Option<Priority> {
 
 /// La compétence que la page Compétences met en tête : une compétence en cours,
 /// si elle attend depuis trois jours, sinon la plus demandée des autres.
-fn skill_to_work_on(sources: &PrioritySources, today: NaiveDate) -> Option<Priority> {
+fn skill_to_work_on(sources: &PrioritySources, today: Date) -> Option<Priority> {
     let having = |status| {
         sources
             .skills
@@ -285,7 +290,7 @@ fn skill_to_work_on(sources: &PrioritySources, today: NaiveDate) -> Option<Prior
             // Une étape cochée ou une simulation : la personne vient d'avancer.
             let practiced = skill.practice.as_ref().map(|practice| practice.last_at);
             (skill.updated_at.max(practiced))
-                .is_some_and(|at| (today - at.date_naive()).num_days() >= REMINDER_DAYS)
+                .is_some_and(|at| (today - at.date()).whole_days() >= REMINDER_DAYS)
         })?
     } else if sources.has_profile_skills {
         having(SkillStatus::ToLearn).find(|skill| skill.offers.total >= MIN_OFFERS)?
@@ -306,22 +311,22 @@ fn skill_to_work_on(sources: &PrioritySources, today: NaiveDate) -> Option<Prior
 
 #[cfg(test)]
 mod tests {
-    use chrono::NaiveTime;
+    use time::macros::date;
 
     use super::*;
     use crate::domain::skill::{SkillDemand, SkillPractice};
 
-    fn today() -> NaiveDate {
-        NaiveDate::from_ymd_opt(2026, 12, 14).unwrap()
+    fn today() -> Date {
+        date!(2026 - 12 - 14)
     }
 
     /// Date située à `days` jours d'aujourd'hui (négatif : dans le passé).
-    fn day(days: i64) -> NaiveDate {
-        today() + Duration::days(days)
+    fn day(days: i64) -> Date {
+        today() + SignedDuration::days(days)
     }
 
-    fn moment(days: i64) -> DateTime<Utc> {
-        day(days).and_time(NaiveTime::MIN).and_utc()
+    fn moment(days: i64) -> OffsetDateTime {
+        day(days).midnight().assume_utc()
     }
 
     /// Une personne en recherche, au profil rempli, qui n'a rien à faire.
@@ -406,7 +411,7 @@ mod tests {
         read_on(sources, today())
     }
 
-    fn read_on(sources: &PrioritySources, today: NaiveDate) -> Vec<String> {
+    fn read_on(sources: &PrioritySources, today: Date) -> Vec<String> {
         choose(sources, today)
             .iter()
             .map(|priority| {

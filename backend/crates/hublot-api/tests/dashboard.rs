@@ -3,10 +3,10 @@
 mod common;
 
 use axum::http::StatusCode;
-use chrono::{Duration, Utc};
 use common::TestApp;
 use serde_json::{Value, json};
 use sqlx::PgPool;
+use time::{OffsetDateTime, SignedDuration};
 
 #[sqlx::test(migrator = "hublot_core::repo::MIGRATOR")]
 async fn dashboard_counts_statuses_follow_ups_and_weekly_notes(pool: PgPool) {
@@ -14,9 +14,9 @@ async fn dashboard_counts_statuses_follow_ups_and_weekly_notes(pool: PgPool) {
     let client = app.client();
     client.register("alex@example.com").await;
 
-    let today = Utc::now().date_naive();
-    let yesterday = (today - Duration::days(1)).to_string();
-    let next_week = (today + Duration::days(7)).to_string();
+    let today = OffsetDateTime::now_utc().date();
+    let yesterday = (today - SignedDuration::days(1)).to_string();
+    let next_week = (today + SignedDuration::days(7)).to_string();
 
     for body in [
         json!({ "company": "Due", "job_title": "Dev", "status": "applied", "follow_up_at": yesterday }),

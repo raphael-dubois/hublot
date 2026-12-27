@@ -7,14 +7,15 @@ use std::io::Cursor;
 use std::time::Duration;
 
 use axum::http::{StatusCode, header};
-use calamine::{Data, DataType, Reader, Xlsx};
-use chrono::Utc;
+use calamine::{Data, Reader, Xlsx};
 use common::{Client, FormPart, TestApp, test_config};
 use hublot_api::AppState;
 use hublot_api::gate::Gate;
 use hublot_core::registry;
 use serde_json::{Value, json};
 use sqlx::PgPool;
+use time::OffsetDateTime;
+use time::macros::format_description;
 
 const OFFER: &str = "Vous développerez nos API en Rust et PostgreSQL, déployées avec Kubernetes. \
                      Terraform est un plus.";
@@ -41,7 +42,10 @@ impl File {
     /// le tableau. Une date s'écrit « 2026-12-20 ».
     fn rows(&mut self, sheet: &str) -> Vec<Vec<String>> {
         let text = |cell: &Data| match cell {
-            Data::DateTime(_) => cell.as_date().unwrap().to_string(),
+            Data::DateTime(date) => {
+                let (year, month, day, ..) = date.to_ymd_hms_milli();
+                format!("{year}-{month:02}-{day:02}")
+            }
             cell => cell.to_string(),
         };
         let range = self.0.worksheet_range(sheet).unwrap();
@@ -182,7 +186,8 @@ async fn the_file_answers_what_can_i_do_and_where_am_i(pool: PgPool) {
     );
 
     let skills = file.rows("Compétences");
-    let today = Utc::now().format("%d/%m/%Y");
+    let day_first = format_description!("[day]/[month]/[year]");
+    let today = OffsetDateTime::now_utc().format(day_first).unwrap();
     assert_eq!(skills[0][0], "Compétences");
     assert_eq!(
         skills[1][0],

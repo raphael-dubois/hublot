@@ -2,11 +2,11 @@
 
 use axum::Json;
 use axum::extract::State;
-use chrono::{Datelike, Duration, NaiveTime, Utc};
 use hublot_core::domain::dashboard::{ApplicationsByStatus, Dashboard};
 use hublot_core::domain::priority::{self, Priorities};
 use hublot_core::domain::{ApplicationStatus, JobSearchAccess};
 use hublot_core::repo;
+use time::{OffsetDateTime, SignedDuration};
 
 use crate::error::ApiResult;
 use crate::extract::AuthUser;
@@ -19,11 +19,11 @@ pub async fn dashboard(
     auth_user: AuthUser,
 ) -> ApiResult<Json<Dashboard>> {
     let user_id = auth_user.id();
-    let now = Utc::now();
-    let today = now.date_naive();
+    let now = OffsetDateTime::now_utc();
+    let today = now.date();
     // Début de la semaine en cours : lundi 00:00 UTC.
-    let monday = today - Duration::days(i64::from(today.weekday().num_days_from_monday()));
-    let week_start = monday.and_time(NaiveTime::MIN).and_utc();
+    let monday = today - SignedDuration::days(today.weekday().number_days_from_monday().into());
+    let week_start = monday.midnight().assume_utc();
 
     let mut by_status = ApplicationsByStatus::default();
     for (status, count) in repo::applications::count_by_status(&state.pool, user_id).await? {
@@ -54,7 +54,7 @@ pub async fn priorities(
     State(state): State<AppState>,
     auth_user: AuthUser,
 ) -> ApiResult<Json<Priorities>> {
-    let today = Utc::now().date_naive();
+    let today = OffsetDateTime::now_utc().date();
     let open = job_search::access(&state, &auth_user.user).await? == JobSearchAccess::Open;
     let sources = repo::priorities::sources(&state.pool, auth_user.id(), today, open).await?;
     Ok(Json(Priorities {

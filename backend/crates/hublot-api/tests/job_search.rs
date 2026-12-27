@@ -9,7 +9,6 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use axum::http::{Method, StatusCode};
-use chrono::NaiveDate;
 use common::{Client, TestApp, TestResponse, test_config};
 use hublot_api::AppState;
 use hublot_core::domain::job_search::JobCriteria;
@@ -17,6 +16,7 @@ use hublot_core::domain::{ApplicationSource, ContractType, RemotePolicy};
 use hublot_core::job_search::{Found, FoundOffer, OfferSource, SourceError};
 use serde_json::{Value, json};
 use sqlx::PgPool;
+use time::macros::date;
 
 /// Service qui donne ces réponses l'une après l'autre (`None` : une panne), et
 /// retient ce qui lui est demandé.
@@ -60,7 +60,7 @@ fn offer(id: &str, company: &str) -> FoundOffer {
         source: ApplicationSource::Linkedin,
         url: format!("https://example.com/offres/{id}"),
         text: format!("{company} cherche une personne à l'aise avec Rust."),
-        posted_on: NaiveDate::from_ymd_opt(2026, 12, 20),
+        posted_on: Some(date!(2026 - 12 - 20)),
         exact: true,
     }
 }

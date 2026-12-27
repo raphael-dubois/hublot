@@ -196,7 +196,7 @@ impl OidcClient for LinkedInClient {
             Some(id_token) => Some(decode_id_token(
                 id_token,
                 &self.config.client_id,
-                chrono::Utc::now().timestamp(),
+                time::OffsetDateTime::now_utc().unix_timestamp(),
             )?),
             None => None,
         };

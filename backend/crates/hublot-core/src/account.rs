@@ -4,9 +4,9 @@
 //! notes privées : ce sont ses données), mais **jamais** le hash du mot de
 //! passe ni la clé API personnelle (même chiffrée).
 
-use chrono::{DateTime, SubsecRound, Utc};
 use serde::Serialize;
 use sqlx::PgPool;
+use time::OffsetDateTime;
 
 use crate::domain::AiProviderKind;
 use crate::domain::application::Application;
@@ -33,7 +33,7 @@ use crate::repo;
 pub struct AccountExport {
     pub format: &'static str,
     #[serde(serialize_with = "utc_seconds")]
-    pub exported_at: DateTime<Utc>,
+    pub exported_at: OffsetDateTime,
     pub user: User,
     pub profile: Option<Profile>,
     pub ai_settings: ExportedAiSettings,
@@ -72,7 +72,7 @@ pub async fn export(pool: &PgPool, user: &User) -> CoreResult<AccountExport> {
     }
     Ok(AccountExport {
         format: "hublot-export-v1",
-        exported_at: Utc::now().trunc_subsecs(0),
+        exported_at: OffsetDateTime::now_utc().truncate_to_second(),
         user: user.clone(),
         profile: repo::profiles::get(pool, user.id).await.ok(),
         ai_settings: ExportedAiSettings {

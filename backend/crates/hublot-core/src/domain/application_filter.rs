@@ -6,11 +6,11 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::str::FromStr;
 
-use chrono::NaiveDate;
 use serde::{Deserialize, Deserializer, Serialize, de};
+use time::Date;
 
 use crate::domain::enums::{ApplicationSource, ApplicationStatus, ContractType, RemotePolicy};
-use crate::domain::serde_ext::{comma_list, empty_as_none};
+use crate::domain::serde_ext::{comma_list, empty_as_no_date, empty_as_none};
 use crate::domain::validate::SHORT_TEXT_MAX;
 
 /// Tri de la liste des candidatures (`?sort=`). Les valeurs vides viennent en
@@ -122,10 +122,10 @@ pub struct ApplicationFilter {
     #[serde(default, deserialize_with = "percentage")]
     pub min_score: Option<i32>,
     /// Dates d'envoi, bornes comprises.
-    #[serde(default, deserialize_with = "empty_as_none")]
-    pub applied_from: Option<NaiveDate>,
-    #[serde(default, deserialize_with = "empty_as_none")]
-    pub applied_to: Option<NaiveDate>,
+    #[serde(default, deserialize_with = "empty_as_no_date")]
+    pub applied_from: Option<Date>,
+    #[serde(default, deserialize_with = "empty_as_no_date")]
+    pub applied_to: Option<Date>,
     #[serde(default, deserialize_with = "empty_as_none")]
     pub follow_up: Option<FollowUpFilter>,
     #[serde(default, deserialize_with = "empty_as_none")]

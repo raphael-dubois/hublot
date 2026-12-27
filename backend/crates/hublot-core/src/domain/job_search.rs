@@ -3,8 +3,8 @@
 //!
 //! La recherche elle-même est dans [`crate::job_search`].
 
-use chrono::{DateTime, Duration, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
+use time::{Date, OffsetDateTime, SignedDuration};
 use uuid::Uuid;
 
 use crate::domain::enums::{ContractType, JobSearchAccess, RemotePolicy};
@@ -43,7 +43,7 @@ pub struct LastSearch {
     pub criteria: JobCriteria,
     /// Vrai si le service en connaît plus que Hublot n'en garde.
     pub truncated: bool,
-    pub searched_at: DateTime<Utc>,
+    pub searched_at: OffsetDateTime,
 }
 
 /// Corps de `PUT /api/job-search`.
@@ -99,7 +99,7 @@ pub struct JobOffer {
     /// Site où l'offre a été vue, tel qu'on l'écrit : « LinkedIn ».
     pub site: String,
     pub url: String,
-    pub posted_on: Option<NaiveDate>,
+    pub posted_on: Option<Date>,
     /// Faux pour une offre proche, dont l'intitulé ne dit pas tous les mots.
     pub exact: bool,
     /// Vrai tant que la personne n'a pas ouvert la page depuis son arrivée.
@@ -131,7 +131,7 @@ pub struct JobSearch {
     pub access: JobSearchAccess,
     pub criteria: Option<JobCriteria>,
     #[serde(serialize_with = "utc_seconds_opt")]
-    pub searched_at: Option<DateTime<Utc>>,
+    pub searched_at: Option<OffsetDateTime>,
     /// Vrai quand il est temps de chercher de nouveau.
     pub refresh_due: bool,
     /// Vrai s'il existe d'autres offres, plus anciennes, que Hublot ne garde pas.
@@ -146,7 +146,7 @@ impl JobSearch {
             access: JobSearchAccess::Open,
             criteria: Some(last.criteria),
             searched_at: Some(last.searched_at),
-            refresh_due: is_stale(last.searched_at, Utc::now()),
+            refresh_due: is_stale(last.searched_at, OffsetDateTime::now_utc()),
             truncated: last.truncated,
             total: items.len(),
             items,
@@ -178,13 +178,13 @@ pub struct JobSearchExport {
     #[serde(flatten)]
     pub criteria: JobCriteria,
     #[serde(serialize_with = "utc_seconds")]
-    pub searched_at: DateTime<Utc>,
+    pub searched_at: OffsetDateTime,
     pub offers: Vec<JobOfferDetail>,
 }
 
 /// Vrai si la dernière recherche date trop.
-pub fn is_stale(searched_at: DateTime<Utc>, now: DateTime<Utc>) -> bool {
-    now - searched_at >= Duration::hours(FRESH_HOURS)
+pub fn is_stale(searched_at: OffsetDateTime, now: OffsetDateTime) -> bool {
+    now - searched_at >= SignedDuration::hours(FRESH_HOURS)
 }
 
 /// Compétences du profil écrites en toutes lettres dans une offre, dans l'ordre
@@ -258,9 +258,9 @@ mod tests {
 
     #[test]
     fn a_search_is_stale_after_half_a_day() {
-        let now = Utc::now();
-        assert!(!is_stale(now - Duration::hours(11), now));
-        assert!(is_stale(now - Duration::hours(12), now));
+        let now = OffsetDateTime::now_utc();
+        assert!(!is_stale(now - SignedDuration::hours(11), now));
+        assert!(is_stale(now - SignedDuration::hours(12), now));
     }
 
     #[test]

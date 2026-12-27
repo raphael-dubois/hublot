@@ -8,7 +8,6 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use axum::http::StatusCode;
-use chrono::{Duration, Utc};
 use common::{Client, FormPart, TestApp, test_config, wav_16k_mono};
 use hublot_api::routes::UPLOAD_BODY_LIMIT;
 use hublot_core::ai::mock::MockProvider;
@@ -22,6 +21,7 @@ use hublot_core::interview::MAX_AUDIO_BYTES;
 use hublot_core::interview::wav::wrap_pcm16_mono;
 use serde_json::{Value, json};
 use sqlx::PgPool;
+use time::{OffsetDateTime, SignedDuration};
 
 async fn start(client: &Client, body: Value) -> Value {
     let response = client.post("/api/mock-interviews", body).await;
@@ -459,7 +459,7 @@ async fn an_upcoming_interview_is_the_round_to_prepare(pool: PgPool) {
         .await
         .json();
     let declare = async |round: i32, days: i64, outcome: &str| {
-        let date = (Utc::now().date_naive() + Duration::days(days)).to_string();
+        let date = (OffsetDateTime::now_utc().date() + SignedDuration::days(days)).to_string();
         client
             .post(
                 "/api/real-interviews",

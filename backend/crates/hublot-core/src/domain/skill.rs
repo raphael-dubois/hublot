@@ -7,8 +7,8 @@
 
 use std::collections::HashMap;
 
-use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
+use time::OffsetDateTime;
 
 use crate::domain::application::OfferSkill;
 use crate::domain::enums::{SkillImportance, SkillStatus};
@@ -37,7 +37,7 @@ pub struct Skill {
     pub practice: Option<SkillPractice>,
     pub plan: Option<SkillPlan>,
     #[serde(serialize_with = "utc_seconds_opt")]
-    pub updated_at: Option<DateTime<Utc>>,
+    pub updated_at: Option<OffsetDateTime>,
 }
 
 impl Skill {
@@ -70,15 +70,18 @@ pub struct SkillPractice {
     pub last_score: i32,
     pub best_score: i32,
     #[serde(serialize_with = "utc_seconds")]
-    pub last_at: DateTime<Utc>,
+    pub last_at: OffsetDateTime,
 }
 
 /// Plan d'apprentissage (stocké en JSONB).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SkillPlan {
     pub steps: Vec<PlanStep>,
-    #[serde(serialize_with = "utc_seconds")]
-    pub generated_at: DateTime<Utc>,
+    #[serde(
+        serialize_with = "utc_seconds",
+        deserialize_with = "time::serde::rfc3339::deserialize"
+    )]
+    pub generated_at: OffsetDateTime,
 }
 
 /// Étape d'un plan, que la personne coche.
@@ -110,9 +113,9 @@ pub struct TrackedSkill {
     #[sqlx(json(nullable))]
     pub plan: Option<SkillPlan>,
     #[serde(serialize_with = "utc_seconds")]
-    pub created_at: DateTime<Utc>,
+    pub created_at: OffsetDateTime,
     #[serde(serialize_with = "utc_seconds")]
-    pub updated_at: DateTime<Utc>,
+    pub updated_at: OffsetDateTime,
 }
 
 /// Corps de `POST /api/skills`.
@@ -172,7 +175,7 @@ impl SkillPatch {
 pub struct PracticeScore {
     pub name: String,
     pub score: i32,
-    pub ended_at: DateTime<Utc>,
+    pub ended_at: OffsetDateTime,
 }
 
 /// Tout ce qui parle des compétences d'une personne.
@@ -407,6 +410,8 @@ pub(crate) fn unaccented(c: char) -> Option<&'static str> {
 
 #[cfg(test)]
 mod tests {
+    use time::SignedDuration;
+
     use super::*;
 
     fn names(values: &[&str]) -> Vec<String> {
@@ -428,8 +433,8 @@ mod tests {
             name: name.to_owned(),
             status,
             plan: None,
-            created_at: Utc::now(),
-            updated_at: Utc::now(),
+            created_at: OffsetDateTime::now_utc(),
+            updated_at: OffsetDateTime::now_utc(),
         }
     }
 
@@ -574,7 +579,7 @@ mod tests {
 
     #[test]
     fn practice_sums_up_the_interviews_that_targeted_the_skill() {
-        let day = |day: i64| DateTime::from_timestamp(day * 86_400, 0).unwrap();
+        let day = |day: i64| OffsetDateTime::UNIX_EPOCH + SignedDuration::days(day);
         let session = |name: &str, score, ended| PracticeScore {
             name: name.to_owned(),
             score,
@@ -625,7 +630,7 @@ mod tests {
         };
         skill.plan = Some(SkillPlan {
             steps: vec![step("Lire"), step("Pratiquer")],
-            generated_at: Utc::now(),
+            generated_at: OffsetDateTime::now_utc(),
         });
         assert!(check(&[true]).apply(&skill).is_err(), "one box is missing");
         let (status, plan) = check(&[true, false]).apply(&skill).unwrap();

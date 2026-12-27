@@ -2,8 +2,8 @@
 //! IA, donc toujours les mêmes. Ils suivent la langue de l'annonce, français ou
 //! anglais.
 
-use chrono::{Datelike, NaiveDate};
 use serde_json::{Value, json};
+use time::Date;
 
 use super::{Brief, without_brackets};
 use crate::ai::context::{ContextSources, excerpt};
@@ -257,7 +257,7 @@ fn reads_english(offer: &str) -> bool {
 }
 
 /// « 20 décembre » ou « 20 December ».
-fn day(date: NaiveDate, french: bool) -> String {
+fn day(date: Date, french: bool) -> String {
     const FR: [&str; 12] = [
         "janvier",
         "février",
@@ -286,7 +286,7 @@ fn day(date: NaiveDate, french: bool) -> String {
         "November",
         "December",
     ];
-    let month = date.month0() as usize;
+    let month = date.month() as usize - 1;
     match (french, date.day()) {
         (true, 1) => format!("1er {}", FR[month]),
         (true, day) => format!("{day} {}", FR[month]),

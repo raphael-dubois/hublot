@@ -16,8 +16,8 @@ mod reading;
 mod words;
 
 use async_trait::async_trait;
-use chrono::NaiveDate;
 use sqlx::PgPool;
+use time::Date;
 use uuid::Uuid;
 
 use crate::domain::application::ApplicationFields;
@@ -69,7 +69,7 @@ pub struct FoundOffer {
     pub url: String,
     #[sqlx(rename = "offer_text")]
     pub text: String,
-    pub posted_on: Option<NaiveDate>,
+    pub posted_on: Option<Date>,
     /// Vrai si l'intitulé contient tous les mots cherchés.
     pub exact: bool,
 }
@@ -285,9 +285,11 @@ impl Reader {
 
 #[cfg(test)]
 mod tests {
+    use time::Month;
+
     use super::*;
 
-    fn offer(id: &str, site: &str, source: ApplicationSource, day: u32) -> FoundOffer {
+    fn offer(id: &str, site: &str, source: ApplicationSource, day: u8) -> FoundOffer {
         FoundOffer {
             external_id: id.to_owned(),
             title: "Développeur backend (H/F)".to_owned(),
@@ -300,7 +302,7 @@ mod tests {
             source,
             url: format!("https://example.com/{id}"),
             text: format!("Texte de {id}"),
-            posted_on: NaiveDate::from_ymd_opt(2026, 12, day),
+            posted_on: Date::from_calendar_date(2026, Month::December, day).ok(),
             exact: true,
         }
     }

@@ -10,10 +10,10 @@ mod demo;
 
 use std::fmt::Write;
 
-use chrono::{DateTime, Utc};
 use serde::Deserialize;
 use serde_json::json;
 use sqlx::PgPool;
+use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::ai::context::{ContextSources, contract_label, excerpt};
@@ -72,7 +72,7 @@ pub async fn compare(
 ) -> CoreResult<OfferComparison> {
     // L'heure de la lecture, pas celle de la réponse : une candidature modifiée
     // pendant que l'IA écrit rend déjà cet avis périmé.
-    let compared_at = Utc::now();
+    let compared_at = OffsetDateTime::now_utc();
     let first = repo::applications::get(pool, user_id, pair.first).await?;
     let second = repo::applications::get(pool, user_id, pair.second).await?;
     // Le profil suffit : la compatibilité de chaque annonce tient déjà compte des
@@ -267,7 +267,7 @@ impl ComparisonDraft {
         self,
         first: &Application,
         second: &Application,
-        compared_at: DateTime<Utc>,
+        compared_at: OffsetDateTime,
     ) -> CoreResult<OfferComparison> {
         let names = proper_names(first, second);
         let text = |text: &str, max: usize| reply_guard::clean_line(text, &names, max);
@@ -359,8 +359,8 @@ mod tests {
             notes: Some("Le salaire se négocie.".to_owned()),
             match_analysis: None,
             analysis_todo: true,
-            created_at: Utc::now(),
-            updated_at: Utc::now(),
+            created_at: OffsetDateTime::now_utc(),
+            updated_at: OffsetDateTime::now_utc(),
         }
     }
 
@@ -378,7 +378,7 @@ mod tests {
                 importance: SkillImportance::Required,
                 covered: false,
             }],
-            analyzed_at: Utc::now(),
+            analyzed_at: OffsetDateTime::now_utc(),
         }
     }
 
@@ -388,7 +388,7 @@ mod tests {
         second.match_analysis = Some(analysis(60));
         serde_json::from_value::<ComparisonDraft>(answer)
             .unwrap()
-            .clean(&offer(1, "Booking.com"), &second, Utc::now())
+            .clean(&offer(1, "Booking.com"), &second, OffsetDateTime::now_utc())
     }
 
     fn point(topic: &str, preferred: &str) -> Value {

@@ -23,8 +23,8 @@
 
 use std::time::{Duration, Instant};
 
-use chrono::Utc;
 use sqlx::PgPool;
+use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::ai::context::{self, ContextSources};
@@ -101,7 +101,7 @@ pub async fn start(
     };
     let target_round = match settings.application_id {
         Some(application_id) => {
-            let today = Utc::now().date_naive();
+            let today = OffsetDateTime::now_utc().date();
             repo::real_interviews::round_to_prepare(pool, user.id, application_id, today).await?
         }
         None => 1,
