@@ -77,6 +77,9 @@ describe('searching', () => {
       await screen.findByText("5 offres répondent à votre recherche, 1 s'en approche."),
     ).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Que cherchez-vous ?' })).not.toBeInTheDocument();
+    // Un lecteur d'écran passe d'un groupe à l'autre par leurs titres.
+    for (const name of ['Offres exactes', 'Offres proches'])
+      expect(screen.getByRole('heading', { level: 2, name })).toBeInTheDocument();
     const close = within(screen.getByRole('list', { name: 'Offres proches' }));
     expect(close.getByRole('button', { name: 'Développeur polyvalent (H/F)' })).toBeInTheDocument();
     // La même recherche, ailleurs.

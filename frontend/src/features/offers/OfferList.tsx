@@ -29,7 +29,11 @@ export function OfferList(props: OfferListProps) {
   return (
     <div className={styles.lists}>
       {exact.length > 0 && (
-        <OfferGroup {...props} label="Offres exactes" offers={exact} first={FIRST_EXACT} />
+        <>
+          {/* À l'écran, la phrase au-dessus de la liste le dit déjà. */}
+          <h2 className="visually-hidden">Offres exactes</h2>
+          <OfferGroup {...props} label="Offres exactes" offers={exact} first={FIRST_EXACT} />
+        </>
       )}
       {close.length > 0 && (
         <section aria-labelledby="offres-proches" className={exact.length ? styles.below : ''}>
