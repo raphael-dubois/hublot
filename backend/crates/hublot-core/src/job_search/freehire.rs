@@ -445,6 +445,16 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn the_day_of_an_offer_is_the_one_in_universal_time() {
+        let mut late = ad("tard", "Développeur backend");
+        late["posted_at"] = json!("2026-12-21T00:30:00.25+01:00");
+        let (freehire, _requests) = service(vec![page(&[late]), page(&[])]);
+        let offers = freehire.search(&criteria(None)).await.unwrap().offers;
+        let day = offers[0].posted_on.unwrap();
+        assert_eq!(day.to_string(), "2026-12-20");
+    }
+
+    #[tokio::test]
     async fn a_failure_never_says_what_was_searched() {
         for status in ["503 Service Unavailable", "429 Too Many Requests"] {
             let (freehire, _requests) = service(vec![(status, String::new())]);

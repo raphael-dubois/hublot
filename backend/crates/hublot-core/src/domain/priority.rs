@@ -640,11 +640,10 @@ mod tests {
             applications: vec![saved("A", 90, -10), saved("B", 80, -10)],
             ..calm()
         };
-        let first = read_on(&sources, day(0));
-        let second = read_on(&sources, day(1));
-        assert_eq!(first.len(), 1);
-        assert_ne!(first, second);
-        assert_eq!(first, read_on(&sources, day(2)));
+        // Le 14 décembre 2026, celui de A ; le lendemain, celui de B.
+        assert_eq!(read_on(&sources, day(0)), ["apply A"]);
+        assert_eq!(read_on(&sources, day(1)), ["apply B"]);
+        assert_eq!(read_on(&sources, day(2)), ["apply A"]);
     }
 
     #[test]
