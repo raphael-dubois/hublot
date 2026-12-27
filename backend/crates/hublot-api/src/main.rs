@@ -5,7 +5,7 @@ use std::io::IsTerminal;
 use std::net::SocketAddr;
 use std::process::ExitCode;
 
-use hublot_api::{AppState, Config, alerts, routes, startup};
+use hublot_api::{AppState, Config, alerts, postman, routes, startup};
 use hublot_core::registry;
 use tokio::net::TcpListener;
 use tracing_subscriber::EnvFilter;
@@ -45,11 +45,13 @@ async fn main() -> ExitCode {
     let address = SocketAddr::new(config.api_host, config.api_port);
     let state = AppState::new(pool.clone(), config);
     // En production, le serveur travaille aussi quand Hublot est fermé : il tient le
-    // registre des certifications à jour et relance les recherches d'offres. Ailleurs,
-    // rien de tout cela : ni les tests ni le développement ne contactent un service.
+    // registre des certifications à jour, relance les recherches d'offres et porte ce
+    // qu'elles trouvent sur les téléphones et par e-mail. Ailleurs, rien de tout cela :
+    // ni les tests ni le développement ne contactent un service.
     if state.config.is_production() {
         tokio::spawn(registry::keep_fresh(pool));
         tokio::spawn(alerts::watch(state.clone()));
+        tokio::spawn(postman::watch(state.clone()));
     }
 
     let app = routes::router(state);
