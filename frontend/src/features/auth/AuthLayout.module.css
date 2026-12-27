@@ -53,8 +53,8 @@
   background: var(--sky);
 }
 
-.panelPorthole {
-  width: min(22rem, 70%);
+.panelScene {
+  width: min(16rem, 60%);
 }
 
 .panelLine {

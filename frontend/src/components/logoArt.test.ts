@@ -8,7 +8,15 @@ import { describe, expect, it } from 'vitest';
 import logoSvg from '../../../assets/logo.svg?raw';
 import logoMonoSvg from '../../../assets/logo-mono.svg?raw';
 import logoOnDarkSvg from '../../../assets/logo-on-dark.svg?raw';
-import { LOGO_COLORS, LOGO_GLINT, LOGO_MONO_GLINT, LOGO_MONO_HORIZON, LOGO_PATHS } from './logoArt';
+import {
+  LOGO_COLORS,
+  LOGO_GLINT,
+  LOGO_MONO_GLINT,
+  LOGO_MONO_HORIZON,
+  LOGO_PATHS,
+  LOGO_SUN,
+  sunOffset,
+} from './logoArt';
 
 const PALETTE = new Set([
   '#10293A',
@@ -129,3 +137,29 @@ function source(root: Element): string[] {
     ...new Set(Array.from(root.querySelectorAll('[fill]')).map((el) => el.getAttribute('fill'))),
   ].filter((fill): fill is string => fill !== null);
 }
+
+describe('the rising sun of the logo scene', () => {
+  const HORIZON = 250;
+
+  it('is the sun of the logo, whole, at its place', () => {
+    // Le soleil du logo est le même disque, coupé à l'horizon.
+    const half = Math.sqrt(LOGO_SUN.r ** 2 - (HORIZON - LOGO_SUN.cy) ** 2);
+    expect(LOGO_PATHS.sun).toBe(
+      `M${Math.round(LOGO_SUN.cx - half)} ${HORIZON}A86 86 0 1 1 ${Math.round(LOGO_SUN.cx + half)} ${HORIZON}Z`,
+    );
+  });
+
+  it('peeks above the water at 0 and rests on it at 1', () => {
+    const top = (height: number) => LOGO_SUN.cy + sunOffset(height) - LOGO_SUN.r;
+    const bottom = (height: number) => LOGO_SUN.cy + sunOffset(height) + LOGO_SUN.r;
+    expect(top(0)).toBeLessThan(HORIZON);
+    expect(top(0)).toBeGreaterThan(HORIZON - 60);
+    expect(bottom(1)).toBeCloseTo(HORIZON, 0);
+  });
+
+  it('never leaves the frame, whatever the height asked for', () => {
+    expect(sunOffset(-3)).toBe(sunOffset(0));
+    expect(sunOffset(7)).toBe(sunOffset(1));
+    expect(sunOffset(0.5)).toBeLessThan(sunOffset(0.2));
+  });
+});

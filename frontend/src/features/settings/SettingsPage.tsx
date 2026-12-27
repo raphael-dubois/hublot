@@ -20,6 +20,7 @@ import { AppearanceSection } from './AppearanceSection';
 import { DataSection } from './DataSection';
 import { ProfileSection } from './ProfileSection';
 import styles from './Settings.module.css';
+import { useCurrentSection } from './useCurrentSection';
 
 const SECTIONS = [
   { id: 'profile', label: 'Profil' },
@@ -29,6 +30,7 @@ const SECTIONS = [
   { id: 'account', label: 'Compte' },
   { id: 'data', label: 'Données' },
 ] as const;
+const SECTION_IDS = SECTIONS.map(({ id }) => id);
 
 /** Fait défiler jusqu'à une section et y place le focus. */
 function openSection(id: string) {
@@ -43,6 +45,7 @@ export function SettingsPage() {
   const requested = params.get('section');
   const { data: user } = useMe();
   const profile = useProfile();
+  const current = useCurrentSection(SECTION_IDS);
 
   // Ouvre la section demandée dans l'URL.
   useEffect(() => {
@@ -60,7 +63,12 @@ export function SettingsPage() {
           <ul>
             {SECTIONS.map((section) => (
               <li key={section.id}>
-                <a href={`#settings-${section.id}`}>{section.label}</a>
+                <a
+                  href={`#settings-${section.id}`}
+                  aria-current={current === section.id || undefined}
+                >
+                  {section.label}
+                </a>
               </li>
             ))}
           </ul>

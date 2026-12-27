@@ -4,12 +4,12 @@
  * Rien n'est interprété comme du HTML.
  *
  * Pendant le flux (`streaming`), chaque nouveau mot apparaît en fondu et une
- * petite aube suit le bout du texte, son soleil porté par les mots (pas un
+ * petite bulle suit le bout du texte, ses lignes portées par les mots (pas un
  * curseur qui clignote). Les mots déjà là gardent leur clé : seuls les
  * nouveaux s'animent. Le texte en cours n'est pas annoncé mot à mot.
  */
 import { Fragment, type ReactNode } from 'react';
-import { Orb } from '../../components/Orb';
+import { SpeechMark } from '../../components/SpeechMark';
 import { frenchSpacing } from '../../lib/typography';
 import { splitBlocks } from './answerBlocks';
 import styles from './Assistant.module.css';
@@ -40,14 +40,7 @@ export function AnswerText({ text, streaming = false, stream = 'words-quill' }: 
   const fade = streaming && (stream === 'words' || stream === 'words-quill');
   const quill =
     streaming && (stream === 'quill' || stream === 'words-quill') ? (
-      <Orb
-        state="speaking"
-        tone="day"
-        size={22}
-        fit="tight"
-        getLevel={writingLevel}
-        className={styles.quill}
-      />
+      <SpeechMark state="speaking" size={22} getLevel={writingLevel} className={styles.quill} />
     ) : null;
 
   return (
