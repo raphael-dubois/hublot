@@ -7,7 +7,6 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use axum::http::{Method, StatusCode};
-use chrono::{Duration, Utc};
 use common::{Client, FailingProvider, TestApp, test_config};
 use hublot_core::ai::mock::MockProvider;
 use hublot_core::ai::structured::{RequestPart, StructuredRequest};
@@ -20,6 +19,7 @@ use hublot_core::domain::Language;
 use hublot_core::repo::storage;
 use serde_json::{Value, json};
 use sqlx::PgPool;
+use time::{OffsetDateTime, SignedDuration};
 
 const OFFER: &str = "Nous cherchons une personne pour nos API de suivi, avec Rust et PostgreSQL.";
 
@@ -104,7 +104,7 @@ impl AiProvider for RecordingProvider {
 
 /// Date à `days` jours d'aujourd'hui.
 fn day(days: i64) -> String {
-    (Utc::now().date_naive() + Duration::days(days)).to_string()
+    (OffsetDateTime::now_utc().date() + SignedDuration::days(days)).to_string()
 }
 
 /// Crée une ressource et renvoie son identifiant.

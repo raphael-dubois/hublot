@@ -5,7 +5,7 @@
 use std::ops::RangeInclusive;
 
 use async_trait::async_trait;
-use chrono::{Duration, Utc};
+use time::{OffsetDateTime, SignedDuration};
 
 use crate::domain::enums::{ApplicationSource, ContractType, JobSite, RemotePolicy};
 use crate::domain::job_search::JobCriteria;
@@ -127,7 +127,7 @@ const MODELS: &[Model] = &[
 #[async_trait]
 impl OfferSource for DemoOffers {
     async fn search(&self, criteria: &JobCriteria) -> Result<Found, SourceError> {
-        let today = Utc::now().date_naive();
+        let today = OffsetDateTime::now_utc().date();
         let place = Place::new(criteria);
         // Dans un domaine, un intitulé ne reprend pas le mot cherché.
         let domain = domains::name(&criteria.query);
@@ -175,7 +175,7 @@ impl OfferSource for DemoOffers {
                     site_key: model.site_key,
                     source: model.source,
                     url: format!("https://example.com/offres/{i}"),
-                    posted_on: Some(today - Duration::days(model.days)),
+                    posted_on: Some(today - SignedDuration::days(model.days)),
                     exact: model.exact,
                 })
             })

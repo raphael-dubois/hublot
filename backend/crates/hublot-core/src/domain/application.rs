@@ -1,14 +1,14 @@
 //! Candidatures (`Application` du contrat) : objet, création et PATCH. Les filtres
 //! de la liste sont dans `application_filter`.
 
-use chrono::{DateTime, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
+use time::{Date, OffsetDateTime};
 use uuid::Uuid;
 
 use crate::domain::enums::{
     ApplicationSource, ApplicationStatus, ContractType, RemotePolicy, SkillImportance,
 };
-use crate::domain::serde_ext::{double_option, utc_seconds};
+use crate::domain::serde_ext::{double_option, double_option_date, optional_date, utc_seconds};
 use crate::domain::validate::{
     LONG_TEXT_MAX, MEDIUM_TEXT_MAX, SHORT_TEXT_MAX, optional_text, optional_url, required_text,
 };
@@ -28,17 +28,17 @@ pub struct Application {
     pub remote_policy: Option<RemotePolicy>,
     pub salary: Option<String>,
     pub status: ApplicationStatus,
-    pub applied_at: Option<NaiveDate>,
-    pub follow_up_at: Option<NaiveDate>,
+    pub applied_at: Option<Date>,
+    pub follow_up_at: Option<Date>,
     pub notes: Option<String>,
     #[sqlx(json(nullable))]
     pub match_analysis: Option<MatchAnalysis>,
     /// Vrai quand l'annonce a changé depuis sa dernière analyse.
     pub analysis_todo: bool,
     #[serde(serialize_with = "utc_seconds")]
-    pub created_at: DateTime<Utc>,
+    pub created_at: OffsetDateTime,
     #[serde(serialize_with = "utc_seconds")]
-    pub updated_at: DateTime<Utc>,
+    pub updated_at: OffsetDateTime,
 }
 
 /// La même candidature dans une liste, sans ses textes longs (`view=summary`).
@@ -53,16 +53,16 @@ pub struct ApplicationSummary {
     pub remote_policy: Option<RemotePolicy>,
     pub salary: Option<String>,
     pub status: ApplicationStatus,
-    pub applied_at: Option<NaiveDate>,
-    pub follow_up_at: Option<NaiveDate>,
+    pub applied_at: Option<Date>,
+    pub follow_up_at: Option<Date>,
     /// Compatibilité donnée par l'analyse, de 0 à 100.
     pub score: Option<i32>,
     pub has_offer_text: bool,
     pub analysis_todo: bool,
     #[serde(serialize_with = "utc_seconds")]
-    pub created_at: DateTime<Utc>,
+    pub created_at: OffsetDateTime,
     #[serde(serialize_with = "utc_seconds")]
-    pub updated_at: DateTime<Utc>,
+    pub updated_at: OffsetDateTime,
 }
 
 /// Ligne d'un tableau à exporter : la candidature sans ses textes longs, et
@@ -88,8 +88,11 @@ pub struct MatchAnalysis {
     /// analyses faites avant le sprint P9).
     #[serde(default)]
     pub skills: Vec<OfferSkill>,
-    #[serde(serialize_with = "utc_seconds")]
-    pub analyzed_at: DateTime<Utc>,
+    #[serde(
+        serialize_with = "utc_seconds",
+        deserialize_with = "time::serde::rfc3339::deserialize"
+    )]
+    pub analyzed_at: OffsetDateTime,
 }
 
 /// Compétence demandée par une annonce.
@@ -116,8 +119,8 @@ pub struct ApplicationFields {
     pub remote_policy: Option<RemotePolicy>,
     pub salary: Option<String>,
     pub status: ApplicationStatus,
-    pub applied_at: Option<NaiveDate>,
-    pub follow_up_at: Option<NaiveDate>,
+    pub applied_at: Option<Date>,
+    pub follow_up_at: Option<Date>,
     pub notes: Option<String>,
 }
 
@@ -142,10 +145,10 @@ pub struct NewApplication {
     pub salary: Option<String>,
     #[serde(default)]
     pub status: Option<ApplicationStatus>,
-    #[serde(default)]
-    pub applied_at: Option<NaiveDate>,
-    #[serde(default)]
-    pub follow_up_at: Option<NaiveDate>,
+    #[serde(default, deserialize_with = "optional_date")]
+    pub applied_at: Option<Date>,
+    #[serde(default, deserialize_with = "optional_date")]
+    pub follow_up_at: Option<Date>,
     #[serde(default)]
     pub notes: Option<String>,
 }
@@ -195,10 +198,10 @@ pub struct ApplicationPatch {
     #[serde(default, deserialize_with = "double_option")]
     pub salary: Option<Option<String>>,
     pub status: Option<ApplicationStatus>,
-    #[serde(default, deserialize_with = "double_option")]
-    pub applied_at: Option<Option<NaiveDate>>,
-    #[serde(default, deserialize_with = "double_option")]
-    pub follow_up_at: Option<Option<NaiveDate>>,
+    #[serde(default, deserialize_with = "double_option_date")]
+    pub applied_at: Option<Option<Date>>,
+    #[serde(default, deserialize_with = "double_option_date")]
+    pub follow_up_at: Option<Option<Date>>,
     #[serde(default, deserialize_with = "double_option")]
     pub notes: Option<Option<String>>,
 }
@@ -286,8 +289,8 @@ mod tests {
             notes: Some("Relancer RH".into()),
             match_analysis: None,
             analysis_todo: false,
-            created_at: Utc::now(),
-            updated_at: Utc::now(),
+            created_at: OffsetDateTime::now_utc(),
+            updated_at: OffsetDateTime::now_utc(),
         }
     }
 

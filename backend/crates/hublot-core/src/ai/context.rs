@@ -22,8 +22,8 @@
 use std::collections::HashSet;
 use std::fmt::Write as _;
 
-use chrono::NaiveDate;
 use sqlx::PgPool;
+use time::Date;
 use uuid::Uuid;
 
 use crate::domain::application::Application;
@@ -52,7 +52,7 @@ pub const DATA_END: &str = "<<<END_USER_DATA>>>";
 /// Entretien réel résumé pour le contexte.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PastInterview {
-    pub date: NaiveDate,
+    pub date: Date,
     pub round_number: i32,
     pub kind: String,
     pub questions_asked: Option<String>,
@@ -686,7 +686,7 @@ pub fn contract_label(contract: ContractType, language: Language) -> &'static st
 mod tests {
     use super::*;
     use crate::domain::{ApplicationStatus, NoteKind};
-    use chrono::Utc;
+    use time::OffsetDateTime;
 
     fn story(title: &str, skills: &[&str], text: &str) -> CareerStory {
         CareerStory {
@@ -698,8 +698,8 @@ mod tests {
             result: "Résultat".to_owned(),
             skills: skills.iter().map(|s| (*s).to_owned()).collect(),
             source_note_id: None,
-            created_at: Utc::now(),
-            updated_at: Utc::now(),
+            created_at: OffsetDateTime::now_utc(),
+            updated_at: OffsetDateTime::now_utc(),
         }
     }
 
@@ -713,8 +713,8 @@ mod tests {
             is_private,
             tags: Vec::new(),
             stories_extracted_at: None,
-            created_at: Utc::now(),
-            updated_at: Utc::now(),
+            created_at: OffsetDateTime::now_utc(),
+            updated_at: OffsetDateTime::now_utc(),
         }
     }
 
@@ -736,8 +736,8 @@ mod tests {
             notes: None,
             match_analysis: None,
             analysis_todo: false,
-            created_at: Utc::now(),
-            updated_at: Utc::now(),
+            created_at: OffsetDateTime::now_utc(),
+            updated_at: OffsetDateTime::now_utc(),
         }
     }
 

@@ -12,6 +12,7 @@
 
 use serde::{Deserialize, Deserializer};
 
+use crate::domain::serde_ext::parse_date;
 use crate::registry::{Extract, RegistryError};
 
 const REGISTRY: &str = include_str!("../../data/france_competences.csv");
@@ -31,7 +32,7 @@ pub fn hublot() -> Extract {
 /// Lit une liste embarquée. Un test vérifie chacune : elles ne peuvent pas être
 /// mal formées à l'exécution.
 fn read(list: &str) -> Extract {
-    let date = list.get(2..12).and_then(|date| date.parse().ok());
+    let date = list.get(2..12).and_then(|date| parse_date(date).ok());
     let rows = csv::ReaderBuilder::new()
         .delimiter(b';')
         .comment(Some(b'#'))

@@ -8,7 +8,6 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use axum::http::StatusCode;
-use chrono::{Duration, Utc};
 use common::{Client, TestApp, TestResponse, test_config};
 use hublot_api::AppState;
 use hublot_core::domain::job_search::JobCriteria;
@@ -16,6 +15,7 @@ use hublot_core::domain::{ApplicationSource, JobSite};
 use hublot_core::job_search::{Found, FoundOffer, OfferSource, SourceError};
 use serde_json::{Value, json};
 use sqlx::PgPool;
+use time::{OffsetDateTime, SignedDuration};
 
 /// Service qui donne ces réponses l'une après l'autre, et retient où il a cherché.
 struct Script {
@@ -72,7 +72,7 @@ fn many(name: &str, count: usize, days: i64, partial: bool) -> Found {
     let names: Vec<&str> = names.iter().map(String::as_str).collect();
     let mut found = found(&names, partial);
     for offer in &mut found.offers {
-        offer.posted_on = Some((Utc::now() - Duration::days(days)).date_naive());
+        offer.posted_on = Some((OffsetDateTime::now_utc() - SignedDuration::days(days)).date());
     }
     found
 }

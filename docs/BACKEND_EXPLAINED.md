@@ -104,7 +104,7 @@ Les migrations sont **embarquées dans le binaire** et appliquées **automatique
 | Fichier | Rôle |
 |---|---|
 | `enums.rs` | Toutes les énumérations du contrat (`application_status`, `mock_kind`…), générées par une petite macro. |
-| `serde_ext.rs` | Format des dates (`2026-11-30T14:05:00Z`), PATCH partiel (champ absent ≠ champ à `null`), paramètres de requête vides. |
+| `serde_ext.rs` | Écriture et lecture des dates (`2026-11-30T14:05:00Z`, `2026-11-30`), PATCH partiel (champ absent ≠ champ à `null`), paramètres de requête vides. |
 | `validate.rs` | Fonctions de nettoyage : texte obligatoire, longueur maximale, liste sans doublon, e-mail, URL, mois `AAAA-MM`. |
 | `user.rs` | `User` (sans jamais le hash), inscription, connexion, changement de mot de passe, confirmation de suppression. |
 | `profile.rs` | Profil professionnel (expériences, formation, emploi actuel). |
@@ -443,3 +443,10 @@ Claude, et la façon dont ils ont été corrigés.
     mémoire. L'API rend au système la place des gros blocs dès qu'ils ne servent plus : par défaut, la bibliothèque
     C (glibc) la garde pour elle, et l'API restait à plusieurs centaines de Mo après une séance. Règle retenue :
     mesurer l'usage principal avant de fixer une limite.
+16. **`chrono`, une bibliothèque de dates abandonnée.** L'avis RUSTSEC-2026-0543 signale qu'elle n'est plus maintenue.
+    Ce n'est pas une faille, mais plus personne ne la corrigera. `time` la remplace, parce que SQLx lit et écrit ses
+    types directement ; avec `jiff`, il aurait fallu convertir chaque date. Trois différences auraient changé les
+    réponses sans que le compilateur ne dise rien. `time` n'écrit pas un horodatage comme le contrat (d'où
+    `utc_seconds`). Il refuse `2026-1-5`, que l'API acceptait (d'où `parse_date`). Et il ne compte pas les jours depuis
+    la même origine, ce qui décalait la candidature proposée chaque jour. Vérification : les deux versions ont reçu les
+    mêmes mille requêtes, puis chacune a lu la base écrite par l'autre.

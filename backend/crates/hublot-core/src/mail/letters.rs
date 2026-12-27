@@ -104,7 +104,7 @@ mod tests {
             body: body.to_owned(),
             link: "/app/offers?search=1".to_owned(),
             count,
-            created_at: chrono::Utc::now(),
+            created_at: time::OffsetDateTime::now_utc(),
         }
     }
 

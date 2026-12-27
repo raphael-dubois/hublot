@@ -66,7 +66,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
     }
 
     // La Licence Ouverte demande de citer la source et la date des données.
-    let today = chrono::Utc::now().date_naive();
+    let today = time::OffsetDateTime::now_utc().date();
     let mut list = format!(
         "# {today} Métiers et appellations du ROME, France Travail (data.gouv.fr, Licence \
          Ouverte 2.0). Généré : ne pas modifier.\ncode;parent;words\n"

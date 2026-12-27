@@ -3,8 +3,8 @@
 //!
 //! Rien n'y est propre à une fonction : un sujet, deux textes et une page à ouvrir.
 
-use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
+use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::domain::enums::NotificationKind;
@@ -20,9 +20,9 @@ pub struct Notification {
     /// Page à ouvrir dans Hublot, qui commence par `/app/`.
     pub link: String,
     #[serde(serialize_with = "utc_seconds")]
-    pub created_at: DateTime<Utc>,
+    pub created_at: OffsetDateTime,
     #[serde(serialize_with = "utc_seconds_opt")]
-    pub read_at: Option<DateTime<Utc>>,
+    pub read_at: Option<OffsetDateTime>,
 }
 
 /// Notification à écrire.
@@ -46,7 +46,7 @@ pub struct News {
     pub body: String,
     pub link: String,
     pub count: i32,
-    pub created_at: DateTime<Utc>,
+    pub created_at: OffsetDateTime,
 }
 
 /// Réponse de `GET /api/notifications`.

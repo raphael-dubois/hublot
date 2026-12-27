@@ -2,8 +2,8 @@
 //! notifications, et la clé qui les signe. Tout est filtré par `user_id`, sauf ce que
 //! lit le facteur (`hublot-api/src/postman.rs`), qui sert tous les comptes.
 
-use chrono::{DateTime, Utc};
 use sqlx::PgPool;
+use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::crypto::Sealed;
@@ -66,7 +66,7 @@ pub async fn add(
     pool: &PgPool,
     user_id: Uuid,
     new: &NewDevice,
-    now: DateTime<Utc>,
+    now: OffsetDateTime,
 ) -> CoreResult<Uuid> {
     let mut tx = pool.begin().await?;
     // La ligne du compte est retenue : deux inscriptions ensemble ne dépassent pas la
@@ -124,8 +124,8 @@ pub async fn delete(pool: &PgPool, user_id: Uuid, id: Uuid) -> CoreResult<()> {
 pub async fn list_ready(
     pool: &PgPool,
     user_id: Uuid,
-    created_at: DateTime<Utc>,
-    now: DateTime<Utc>,
+    created_at: OffsetDateTime,
+    now: OffsetDateTime,
 ) -> CoreResult<Vec<ReadyDevice>> {
     Ok(sqlx::query_as(
         "SELECT id, endpoint, public_key, auth FROM push_devices \
@@ -169,7 +169,7 @@ pub async fn note_success(pool: &PgPool, id: Uuid) -> CoreResult<()> {
 
 /// L'envoi a raté : l'appareil est laissé tranquille deux minutes, puis quatre, huit,
 /// jusqu'à une heure.
-pub async fn note_failure(pool: &PgPool, id: Uuid, now: DateTime<Utc>) -> CoreResult<()> {
+pub async fn note_failure(pool: &PgPool, id: Uuid, now: OffsetDateTime) -> CoreResult<()> {
     sqlx::query(
         "UPDATE push_devices SET failures = least(failures + 1, 6), \
              retry_at = $2 + least(2 ^ (failures + 1), 60) * interval '1 minute' \

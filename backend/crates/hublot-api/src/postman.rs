@@ -11,12 +11,12 @@
 
 use std::time::Duration;
 
-use chrono::{DateTime, Utc};
 use hublot_core::domain::notification::News;
 use hublot_core::mail::letters;
 use hublot_core::push::Message;
 use hublot_core::push::service::Delivery;
 use hublot_core::{CoreResult, repo};
+use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::state::AppState;
@@ -35,7 +35,7 @@ pub struct Report {
 pub async fn watch(state: AppState) {
     loop {
         tokio::time::sleep(BETWEEN_PASSES).await;
-        match pass(&state, Utc::now()).await {
+        match pass(&state, OffsetDateTime::now_utc()).await {
             Ok(Report {
                 pushes: 0,
                 mails: 0,
@@ -47,7 +47,7 @@ pub async fn watch(state: AppState) {
 }
 
 /// Un passage : les téléphones d'abord, puis les e-mails du matin.
-pub async fn pass(state: &AppState, now: DateTime<Utc>) -> CoreResult<Report> {
+pub async fn pass(state: &AppState, now: OffsetDateTime) -> CoreResult<Report> {
     let mut report = Report::default();
     for news in repo::notifications::list_to_push(&state.pool, now).await? {
         report.pushes += push(state, &news, now).await?;
@@ -77,7 +77,7 @@ pub async fn pass(state: &AppState, now: DateTime<Utc>) -> CoreResult<Report> {
 /// Porte une nouvelle sur les téléphones de la personne, et rend le nombre d'appareils
 /// joints. Un seul suffit pour que la personne soit prévenue. Si aucun ne l'est, la
 /// nouvelle repartira quand l'un d'eux sera prêt.
-async fn push(state: &AppState, news: &News, now: DateTime<Utc>) -> CoreResult<usize> {
+async fn push(state: &AppState, news: &News, now: OffsetDateTime) -> CoreResult<usize> {
     let pool = &state.pool;
     let devices = repo::push::list_ready(pool, news.user_id, news.created_at, now).await?;
     // En pause depuis la nouvelle précédente : celle-ci attendra avec elle.

@@ -14,10 +14,10 @@ mod demo;
 
 use std::fmt::Write;
 
-use chrono::{NaiveDate, Utc};
 use serde::Deserialize;
 use serde_json::json;
 use sqlx::PgPool;
+use time::{Date, OffsetDateTime};
 use uuid::Uuid;
 
 use crate::ai::context::{self, ContextSources, PastInterview};
@@ -41,7 +41,7 @@ struct Brief {
     /// Dernier message du même type, que la personne veut remplacer. Il contient
     /// ses corrections : « plus court » part de ce texte, pas de zéro.
     previous: Option<ApplicationMessage>,
-    today: NaiveDate,
+    today: Date,
 }
 
 /// Écrit un message et l'enregistre. Les précédents restent.
@@ -55,7 +55,7 @@ pub async fn write_message(
     let application = repo::applications::get(pool, user.id, application_id).await?;
     let order = input.validate()?;
     let kind = order.kind;
-    let today = Utc::now().date_naive();
+    let today = OffsetDateTime::now_utc().date();
     let mut sources =
         context::load_sources(pool, user.id, &user.display_name, Some(application_id)).await?;
     if kind == MessageKind::ThankYou {
@@ -83,7 +83,7 @@ async fn last_interview(
     pool: &PgPool,
     user_id: Uuid,
     application_id: Uuid,
-    today: NaiveDate,
+    today: Date,
 ) -> CoreResult<Vec<PastInterview>> {
     let interviews = repo::real_interviews::list_for_application(pool, user_id, application_id);
     Ok(interviews
@@ -295,6 +295,8 @@ fn without_links(draft: Draft, names: &[&str]) -> CoreResult<MessageText> {
 
 #[cfg(test)]
 mod tests {
+    use time::macros::date;
+
     use super::*;
     use crate::domain::profile::{Education, Experience, Profile};
     use crate::domain::story::CareerStory;
@@ -313,8 +315,8 @@ mod tests {
             result: "Le temps de réponse est passé sous 200 ms.".to_owned(),
             skills: vec![skill.to_owned()],
             source_note_id: None,
-            created_at: Utc::now(),
-            updated_at: Utc::now(),
+            created_at: OffsetDateTime::now_utc(),
+            updated_at: OffsetDateTime::now_utc(),
         }
     }
 
@@ -342,14 +344,14 @@ mod tests {
             summary: None,
             current_job: None,
             interview_language: Language::Fr,
-            updated_at: Utc::now(),
+            updated_at: OffsetDateTime::now_utc(),
         };
         let sources = ContextSources {
             display_name: "Alex Martin".to_owned(),
             profile: Some(profile),
             stories: vec![story("Une API rapide", "Socket.io"), story("Autre", "Git")],
             past_interviews: vec![PastInterview {
-                date: NaiveDate::from_ymd_opt(2026, 12, 1).unwrap(),
+                date: date!(2026 - 12 - 01),
                 round_number: 1,
                 kind: "hr".to_owned(),
                 questions_asked: Some("On a parlé du stage. Pourquoi Rust ? Et après ?".to_owned()),
@@ -368,7 +370,7 @@ mod tests {
             application: application("Ingénieure backend [CDI]", OFFER),
             sources,
             previous: None,
-            today: NaiveDate::from_ymd_opt(2026, 12, 24).unwrap(),
+            today: date!(2026 - 12 - 24),
         }
     }
 
@@ -385,13 +387,13 @@ mod tests {
             remote_policy: None,
             salary: None,
             status: ApplicationStatus::Applied,
-            applied_at: NaiveDate::from_ymd_opt(2026, 12, 10),
+            applied_at: Some(date!(2026 - 12 - 10)),
             follow_up_at: None,
             notes: None,
             match_analysis: None,
             analysis_todo: false,
-            created_at: Utc::now(),
-            updated_at: Utc::now(),
+            created_at: OffsetDateTime::now_utc(),
+            updated_at: OffsetDateTime::now_utc(),
         }
     }
 

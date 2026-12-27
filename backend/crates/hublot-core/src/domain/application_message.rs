@@ -2,8 +2,8 @@
 //! motivation, relance ou remerciement, rédigés par l'IA puis corrigés par la
 //! personne.
 
-use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
+use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::domain::MessageKind;
@@ -28,9 +28,9 @@ pub struct ApplicationMessage {
     pub subject: Option<String>,
     pub body: String,
     #[serde(serialize_with = "utc_seconds")]
-    pub created_at: DateTime<Utc>,
+    pub created_at: OffsetDateTime,
     #[serde(serialize_with = "utc_seconds")]
-    pub updated_at: DateTime<Utc>,
+    pub updated_at: OffsetDateTime,
 }
 
 /// Objet et corps d'un message, déjà vérifiés.

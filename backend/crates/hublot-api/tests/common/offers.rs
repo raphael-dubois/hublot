@@ -5,12 +5,12 @@ use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
-use chrono::NaiveDate;
 use hublot_api::AppState;
 use hublot_core::domain::job_search::JobCriteria;
 use hublot_core::domain::{ApplicationSource, ContractType, JobSite, RemotePolicy};
 use hublot_core::job_search::{Found, FoundOffer, OfferSource, SourceError};
 use sqlx::PgPool;
+use time::{Date, Month};
 
 use super::test_config;
 
@@ -91,7 +91,7 @@ pub fn offer(id: &str, company: &str) -> FoundOffer {
         source: ApplicationSource::Linkedin,
         url: format!("https://example.com/offres/{id}"),
         text: format!("{company} cherche une personne à l'aise avec Rust."),
-        posted_on: NaiveDate::from_ymd_opt(2026, 12, 20),
+        posted_on: Date::from_calendar_date(2026, Month::December, 20).ok(),
         exact: true,
     }
 }

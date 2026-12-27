@@ -8,8 +8,8 @@
 //!
 //! L'envoi des alertes, lui, est fait par le facteur (`hublot-api/src/postman.rs`).
 
-use chrono::{DateTime, Utc};
 use sqlx::PgPool;
+use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::crypto::SecretBox;
@@ -30,7 +30,7 @@ pub async fn get(
     pusher: &Pusher,
     available: bool,
     user: &User,
-    now: DateTime<Utc>,
+    now: OffsetDateTime,
 ) -> CoreResult<AlertSettings> {
     Ok(AlertSettings {
         email: EmailAlerts {
@@ -53,7 +53,7 @@ pub async fn switch_email(
     secrets: &SecretBox,
     user: &User,
     enabled: bool,
-    now: DateTime<Utc>,
+    now: OffsetDateTime,
 ) -> CoreResult<()> {
     if !enabled {
         return repo::email_alerts::disable(pool, user.id).await;
@@ -83,7 +83,7 @@ pub async fn confirm_email(
     secrets: &SecretBox,
     user: &User,
     code: &str,
-    now: DateTime<Utc>,
+    now: OffsetDateTime,
 ) -> CoreResult<()> {
     let expected = repo::email_alerts::try_code(pool, user.id, now)
         .await?
@@ -105,7 +105,7 @@ pub async fn add_device(
     pusher: &Pusher,
     user_id: Uuid,
     device: &NewDevice,
-    now: DateTime<Utc>,
+    now: OffsetDateTime,
 ) -> CoreResult<()> {
     let id = repo::push::add(pool, user_id, device, now).await?;
     let first = Message {

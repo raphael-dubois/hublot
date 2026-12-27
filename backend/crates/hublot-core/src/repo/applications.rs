@@ -7,9 +7,9 @@
 
 use std::fmt::Display;
 
-use chrono::{NaiveDate, Utc};
 use sqlx::postgres::PgRow;
 use sqlx::{FromRow, PgPool, Postgres, QueryBuilder};
+use time::{Date, OffsetDateTime};
 use uuid::Uuid;
 
 use crate::domain::application::{
@@ -81,7 +81,7 @@ fn push_other_filters(sql: &mut QueryBuilder<Postgres>, filter: &ApplicationFilt
         // Comme les relances du tableau de bord (`follow_ups_due`).
         Some(FollowUpFilter::Due) => {
             sql.push(" AND status = 'applied' AND follow_up_at <= ")
-                .push_bind(Utc::now().date_naive());
+                .push_bind(OffsetDateTime::now_utc().date());
         }
         Some(FollowUpFilter::Planned) => {
             sql.push(" AND follow_up_at IS NOT NULL");
@@ -405,7 +405,7 @@ pub async fn count_by_status(
 pub async fn follow_ups_due(
     pool: &PgPool,
     user_id: Uuid,
-    today: NaiveDate,
+    today: Date,
 ) -> CoreResult<Vec<Application>> {
     Ok(sqlx::query_as::<_, Application>(concat!(
         "SELECT ",

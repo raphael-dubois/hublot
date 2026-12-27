@@ -4,14 +4,14 @@
 mod common;
 
 use axum::http::StatusCode;
-use chrono::{Duration, Utc};
 use common::{Client, FormPart, TestApp};
 use serde_json::{Value, json};
 use sqlx::PgPool;
+use time::{OffsetDateTime, SignedDuration};
 
 /// Date située à `days` jours d'aujourd'hui (négatif : dans le passé).
 fn day(days: i64) -> String {
-    (Utc::now().date_naive() + Duration::days(days)).to_string()
+    (OffsetDateTime::now_utc().date() + SignedDuration::days(days)).to_string()
 }
 
 /// Personne en recherche, au profil rempli.

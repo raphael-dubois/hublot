@@ -4,9 +4,9 @@
 //! notes privées : ce sont ses données), mais **jamais** le hash du mot de
 //! passe, la clé API personnelle (même chiffrée) ni les clés d'un téléphone.
 
-use chrono::{DateTime, SubsecRound, Utc};
 use serde::Serialize;
 use sqlx::PgPool;
+use time::OffsetDateTime;
 
 use crate::domain::AiProviderKind;
 use crate::domain::alert_settings::AlertSettingsExport;
@@ -35,7 +35,7 @@ use crate::repo;
 pub struct AccountExport {
     pub format: &'static str,
     #[serde(serialize_with = "utc_seconds")]
-    pub exported_at: DateTime<Utc>,
+    pub exported_at: OffsetDateTime,
     pub user: User,
     pub profile: Option<Profile>,
     pub ai_settings: ExportedAiSettings,
@@ -77,7 +77,7 @@ pub async fn export(pool: &PgPool, user: &User) -> CoreResult<AccountExport> {
     }
     Ok(AccountExport {
         format: "hublot-export-v1",
-        exported_at: Utc::now().trunc_subsecs(0),
+        exported_at: OffsetDateTime::now_utc().truncate_to_second(),
         user: user.clone(),
         profile: repo::profiles::get(pool, user.id).await.ok(),
         ai_settings: ExportedAiSettings {
@@ -99,7 +99,7 @@ pub async fn export(pool: &PgPool, user: &User) -> CoreResult<AccountExport> {
         job_searches: job_search::export(pool, user.id).await?,
         notifications: repo::notifications::list_all(pool, user.id).await?,
         alert_settings: AlertSettingsExport {
-            email: repo::email_alerts::status(pool, user.id, Utc::now()).await?,
+            email: repo::email_alerts::status(pool, user.id, OffsetDateTime::now_utc()).await?,
             devices: repo::push::list(pool, user.id).await?,
         },
     })

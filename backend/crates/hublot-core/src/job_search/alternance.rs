@@ -11,10 +11,11 @@
 //! (`recruiters`) ne sont pas des offres.
 
 use async_trait::async_trait;
-use chrono::{DateTime, Days, Utc};
 use reqwest::{Client, Url};
 use serde::Deserialize;
 use serde_json::Value;
+use time::format_description::well_known::Rfc3339;
+use time::{OffsetDateTime, SignedDuration, UtcOffset};
 
 use crate::domain::enums::{ContractType, RemotePolicy};
 use crate::domain::job_search::{DEFAULT_RADIUS_KM, JobCriteria, OFFER_TEXT_MAX};
@@ -236,14 +237,14 @@ fn read(job: &Value, criteria: &JobCriteria, zone: &Zone, trade: &Trade) -> Opti
             .map(str::trim)
             .filter(|text| !text.is_empty())
     };
-    let date = |path: &str| text(path)?.parse::<DateTime<Utc>>().ok();
+    let date = |path: &str| OffsetDateTime::parse(text(path)?, &Rfc3339).ok();
     let list = |path: &str| -> Vec<&str> {
         let items = at(path).and_then(Value::as_array).into_iter().flatten();
         items.filter_map(Value::as_str).collect()
     };
 
     let partner = text("/identifier/partner_label").unwrap_or_default();
-    let now = Utc::now();
+    let now = OffsetDateTime::now_utc();
     let is_over = text("/offer/status").is_some_and(|status| status != "Active")
         || date("/offer/publication/expiration").is_some_and(|end| end < now);
     if partner == NOT_AN_OFFER || is_over {
@@ -255,11 +256,12 @@ fn read(job: &Value, criteria: &JobCriteria, zone: &Zone, trade: &Trade) -> Opti
     }
     // Le service ne sait pas chercher par date. Une offre sans date reste quand la
     // personne accepte le mois entier.
-    let posted_on = date("/offer/publication/creation").map(|at| at.date_naive());
+    let posted_on =
+        date("/offer/publication/creation").map(|at| at.to_offset(UtcOffset::UTC).date());
     let days = criteria.posted_within_days;
     let oldest = now
-        .date_naive()
-        .checked_sub_days(Days::new(days.unsigned_abs().into()));
+        .date()
+        .checked_sub(SignedDuration::days(i64::from(days.unsigned_abs())));
     if posted_on.map_or(days < 30, |day| Some(day) < oldest) {
         return None;
     }
@@ -493,7 +495,9 @@ mod tests {
     }
 
     fn yesterday() -> String {
-        (Utc::now() - chrono::Duration::days(1)).to_rfc3339()
+        (OffsetDateTime::now_utc() - SignedDuration::days(1))
+            .format(&Rfc3339)
+            .unwrap()
     }
 
     fn answer(jobs: &[Value]) -> (&'static str, String) {
@@ -607,7 +611,9 @@ mod tests {
             job["workplace"]["name"] = json!(id);
             job
         };
-        let old = (Utc::now() - chrono::Duration::days(40)).to_rfc3339();
+        let old = (OffsetDateTime::now_utc() - SignedDuration::days(40))
+            .format(&Rfc3339)
+            .unwrap();
         let mut france_travail = with("x", "/identifier/id", Value::Null);
         france_travail["identifier"]["partner_job_id"] = json!("198XYZ");
         france_travail["identifier"]["partner_label"] = json!("France Travail");

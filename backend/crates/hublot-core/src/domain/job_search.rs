@@ -3,8 +3,8 @@
 //!
 //! La recherche elle-même est dans [`crate::job_search`].
 
-use chrono::{DateTime, Duration, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
+use time::{Date, OffsetDateTime, SignedDuration};
 use uuid::Uuid;
 
 use crate::domain::enums::{ContractType, JobSearchAccess, JobSite, RemotePolicy};
@@ -67,8 +67,8 @@ pub struct StoredSearch {
     pub new_offers: i64,
     /// Vrai si le service en connaît plus que Hublot n'en garde.
     pub truncated: bool,
-    pub searched_at: DateTime<Utc>,
-    pub created_at: DateTime<Utc>,
+    pub searched_at: OffsetDateTime,
+    pub created_at: OffsetDateTime,
 }
 
 impl StoredSearch {
@@ -299,7 +299,7 @@ pub struct JobOffer {
     /// Le même site, parmi ceux que la personne peut choisir.
     pub site_key: JobSite,
     pub url: String,
-    pub posted_on: Option<NaiveDate>,
+    pub posted_on: Option<Date>,
     /// Faux pour une offre proche, dont l'intitulé ne dit pas tous les mots.
     pub exact: bool,
     /// Vrai tant que la personne n'a pas ouvert la page depuis son arrivée.
@@ -337,13 +337,13 @@ pub struct JobSearch {
     pub alerts: bool,
     pub new_offers: i64,
     #[serde(serialize_with = "utc_seconds")]
-    pub searched_at: DateTime<Utc>,
+    pub searched_at: OffsetDateTime,
     /// Vrai quand il est temps de chercher de nouveau.
     pub refresh_due: bool,
     /// Vrai s'il existe d'autres offres, plus anciennes, que Hublot ne garde pas.
     pub truncated: bool,
     #[serde(serialize_with = "utc_seconds")]
-    pub created_at: DateTime<Utc>,
+    pub created_at: OffsetDateTime,
 }
 
 impl JobSearch {
@@ -356,7 +356,7 @@ impl JobSearch {
             alerts: stored.alerts,
             new_offers: stored.new_offers,
             searched_at: stored.searched_at,
-            refresh_due: is_stale(stored.searched_at, Utc::now()),
+            refresh_due: is_stale(stored.searched_at, OffsetDateTime::now_utc()),
             truncated: stored.truncated,
             created_at: stored.created_at,
         }
@@ -395,8 +395,8 @@ pub fn search_link(id: Uuid) -> String {
 }
 
 /// Vrai si la dernière recherche date trop.
-pub fn is_stale(searched_at: DateTime<Utc>, now: DateTime<Utc>) -> bool {
-    now - searched_at >= Duration::hours(FRESH_HOURS)
+pub fn is_stale(searched_at: OffsetDateTime, now: OffsetDateTime) -> bool {
+    now - searched_at >= SignedDuration::hours(FRESH_HOURS)
 }
 
 /// Compétences du profil écrites en toutes lettres dans une offre, dans l'ordre
@@ -546,8 +546,8 @@ mod tests {
             alerts: true,
             new_offers: 0,
             truncated: false,
-            searched_at: Utc::now(),
-            created_at: Utc::now(),
+            searched_at: OffsetDateTime::now_utc(),
+            created_at: OffsetDateTime::now_utc(),
         };
 
         let nothing = change(&stored, serde_json::json!({}));
@@ -575,9 +575,9 @@ mod tests {
 
     #[test]
     fn a_search_is_stale_after_half_a_day() {
-        let now = Utc::now();
-        assert!(!is_stale(now - Duration::hours(11), now));
-        assert!(is_stale(now - Duration::hours(12), now));
+        let now = OffsetDateTime::now_utc();
+        assert!(!is_stale(now - SignedDuration::hours(11), now));
+        assert!(is_stale(now - SignedDuration::hours(12), now));
     }
 
     #[test]

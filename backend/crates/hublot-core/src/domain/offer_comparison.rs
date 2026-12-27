@@ -1,7 +1,7 @@
 //! Comparaison de deux candidatures : l'avis de Hublot, critère par critère.
 
-use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
+use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::domain::serde_ext::utc_seconds;
@@ -23,7 +23,7 @@ pub struct OfferComparison {
     /// Vrai si l'une des candidatures a été modifiée ou analysée depuis.
     pub outdated: bool,
     #[serde(serialize_with = "utc_seconds")]
-    pub compared_at: DateTime<Utc>,
+    pub compared_at: OffsetDateTime,
 }
 
 /// Un critère : ce que dit chaque annonce, et laquelle l'emporte.

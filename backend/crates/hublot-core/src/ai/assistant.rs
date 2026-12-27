@@ -19,8 +19,8 @@
 use std::fmt::Write;
 use std::sync::Arc;
 
-use chrono::Utc;
 use sqlx::PgPool;
+use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::ai::context::{self, wrap_untrusted};
@@ -248,7 +248,7 @@ async fn system_prompt(pool: &PgPool, user: &User, ask: &AssistantAsk) -> CoreRe
         _ => {}
     }
 
-    let today = Utc::now().date_naive().to_string();
+    let today = OffsetDateTime::now_utc().date().to_string();
     let label = page_label(page, application_id.is_some());
     Ok(format!(
         "{}\n\n{}",
