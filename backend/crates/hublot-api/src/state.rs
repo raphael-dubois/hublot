@@ -16,11 +16,17 @@ use hublot_core::crypto::SecretBox;
 use hublot_core::job_search::OfferSource;
 use hublot_core::job_search::demo::DemoOffers;
 use hublot_core::job_search::freehire::Freehire;
+use hublot_core::mail::Mailer;
+use hublot_core::mail::smtp::SmtpMailer;
+use hublot_core::push::Pusher;
+use hublot_core::push::service::{BrowserPush, DemoPush, PushService};
 use sha2::{Digest, Sha512};
 use sqlx::PgPool;
 
 use crate::config::Config;
-use crate::gate::{CV_PLACES, EXPORT_PLACES, Gate, JOB_SEARCH_PLACES, MAX_WAIT, PASSWORD_PLACES};
+use crate::gate::{
+    ALERT_PLACES, CV_PLACES, EXPORT_PLACES, Gate, JOB_SEARCH_PLACES, MAX_WAIT, PASSWORD_PLACES,
+};
 use crate::linkedin::{LinkedInClient, OidcClient};
 
 /// État de l'application injecté dans les handlers via `State<AppState>`.
@@ -35,6 +41,12 @@ pub struct AppState {
     pub linkedin: Option<Arc<dyn OidcClient>>,
     /// Service qui connaît les offres d'emploi.
     pub job_offers: Arc<dyn OfferSource>,
+    /// Serveur de courrier ; `None` sans `SMTP_HOST`.
+    pub mailer: Option<Arc<dyn Mailer>>,
+    /// De quoi envoyer une notification à un téléphone.
+    pub pusher: Arc<Pusher>,
+    /// Chiffre et vérifie avec la clé du serveur (`ENCRYPTION_KEY`).
+    pub secrets: SecretBox,
     /// Clé de signature du cookie temporaire `state`/`nonce` de LinkedIn.
     pub cookie_key: Key,
     /// Calculs Argon2 en cours (inscription, connexion, changement de mot de passe).
@@ -45,6 +57,8 @@ pub struct AppState {
     pub cv_gate: Gate,
     /// Recherches d'offres en cours.
     pub job_search_gate: Gate,
+    /// Codes et premières notifications en cours d'envoi.
+    pub alert_gate: Gate,
 }
 
 impl AppState {
@@ -83,6 +97,17 @@ impl AppState {
         } else {
             Arc::new(Freehire::new())
         };
+        let mailer = config
+            .smtp
+            .as_ref()
+            .map(|smtp| Arc::new(SmtpMailer::new(smtp)) as Arc<dyn Mailer>);
+        let push_service: Arc<dyn PushService> = if config.push_demo {
+            Arc::new(DemoPush)
+        } else {
+            Arc::new(BrowserPush::new())
+        };
+        let secrets = SecretBox::new(&config.encryption_key);
+        let pusher = Pusher::new(push_service, secrets.clone(), &config.frontend_url);
         let cookie_key = derive_cookie_key(&config.encryption_key);
         Self {
             pool,
@@ -91,11 +116,15 @@ impl AppState {
             http,
             linkedin,
             job_offers,
+            mailer,
+            pusher: Arc::new(pusher),
+            secrets,
             cookie_key,
             password_gate: Gate::new(PASSWORD_PLACES, MAX_WAIT),
             export_gate: Gate::new(EXPORT_PLACES, MAX_WAIT),
             cv_gate: Gate::new(CV_PLACES, MAX_WAIT),
             job_search_gate: Gate::new(JOB_SEARCH_PLACES, MAX_WAIT),
+            alert_gate: Gate::new(ALERT_PLACES, MAX_WAIT),
         }
     }
 
@@ -108,6 +137,19 @@ impl AppState {
     /// Remplace le service d'offres (tests : réponses choisies, panne simulée).
     pub fn with_offer_source(mut self, source: Arc<dyn OfferSource>) -> Self {
         self.job_offers = source;
+        self
+    }
+
+    /// Remplace le serveur de courrier (tests : messages gardés, panne simulée).
+    pub fn with_mailer(mut self, mailer: Arc<dyn Mailer>) -> Self {
+        self.mailer = Some(mailer);
+        self
+    }
+
+    /// Remplace les services de notifications (tests : messages gardés, panne simulée).
+    pub fn with_push_service(mut self, service: Arc<dyn PushService>) -> Self {
+        let site = &self.config.frontend_url;
+        self.pusher = Arc::new(Pusher::new(service, self.secrets.clone(), site));
         self
     }
 }

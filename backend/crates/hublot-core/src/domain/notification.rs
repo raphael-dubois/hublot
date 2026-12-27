@@ -32,6 +32,21 @@ pub struct NewNotification {
     pub title: String,
     pub body: String,
     pub link: String,
+    /// Combien de choses elle annonce, trois pour « 3 nouvelles offres ».
+    pub count: i32,
+}
+
+/// Notification à porter hors de Hublot, sur un téléphone ou par e-mail.
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct News {
+    pub id: Uuid,
+    pub user_id: Uuid,
+    pub kind: NotificationKind,
+    pub title: String,
+    pub body: String,
+    pub link: String,
+    pub count: i32,
+    pub created_at: DateTime<Utc>,
 }
 
 /// Réponse de `GET /api/notifications`.

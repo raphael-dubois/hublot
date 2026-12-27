@@ -32,6 +32,10 @@ pub mod error {
     pub const JOB_SEARCH_UNAVAILABLE: &str =
         "Le service d'offres ne répond pas pour le moment. Réessayez dans quelques minutes.";
     pub const JOB_SEARCH_RESERVED: &str = "La recherche d'offres n'est pas ouverte à votre compte.";
+    pub const MAIL_UNAVAILABLE: &str =
+        "Hublot n'arrive pas à envoyer d'e-mail pour le moment. Réessayez dans quelques minutes.";
+    pub const NO_MAIL_SERVER: &str = "Ce Hublot n'envoie pas d'e-mails.";
+    pub const TOO_MANY_CODES: &str = "Trois codes sont déjà partis aujourd'hui. Réessayez demain.";
     pub const PAYLOAD_TOO_LARGE: &str = "Le fichier envoyé est trop volumineux.";
     pub const UNSUPPORTED_MEDIA: &str =
         "Format audio non pris en charge : envoyez un fichier WAV mono, 16 kHz, 16 bits.";
@@ -63,6 +67,14 @@ pub mod field {
         "Vous avez déjà 20 filtres enregistrés : supprimez-en un d'abord.";
     pub const TOO_MANY_JOB_SEARCHES: &str =
         "Vous avez déjà 10 recherches : supprimez-en une d'abord.";
+    pub const CODE_FORMAT: &str = "Le code contient six chiffres.";
+    pub const CODE_WRONG: &str = "Ce n'est pas le bon code.";
+    pub const CODE_EXPIRED: &str = "Ce code ne vaut plus rien. Demandez-en un autre.";
+    pub const UNKNOWN_PUSH_SERVICE: &str =
+        "Hublot ne sait pas envoyer de notifications à ce navigateur.";
+    pub const DEVICE_UNREACHABLE: &str =
+        "Hublot n'arrive pas à joindre cet appareil. Réessayez dans un instant.";
+    pub const TOO_MANY_DEVICES: &str = "Vous avez déjà 10 appareils : retirez-en un d'abord.";
     pub const QUESTION_COUNT_RANGE: &str =
         "Le nombre de questions doit être compris entre 3 et 12.";
     pub const FEELING_RANGE: &str = "Le ressenti doit être compris entre 1 et 5.";
@@ -87,6 +99,10 @@ pub mod field {
 /// Notifications. Elles se lisent dans Hublot comme sur l'écran d'un téléphone :
 /// courtes, et compréhensibles seules.
 pub mod notification {
+    /// Première notification d'un téléphone, qui prouve que tout marche.
+    pub const FIRST_PUSH_TITLE: &str = "Ce téléphone recevra vos alertes.";
+    pub const FIRST_PUSH_BODY: &str = "Vous pouvez les couper dans les paramètres de Hublot.";
+
     /// « 3 nouvelles offres pour « Comptabilité » ».
     pub fn new_offers_title(count: usize, search: &str) -> String {
         if count == 1 {
@@ -143,4 +159,21 @@ pub mod criterion {
     pub const TECHNICAL_DEPTH: &str = "Profondeur technique";
     pub const MOTIVATION_FIT: &str = "Motivation et adéquation au poste";
     pub const NEGOTIATION: &str = "Argumentation et négociation";
+}
+
+/// Les e-mails de Hublot.
+pub mod mail {
+    pub const CODE_SUBJECT: &str = "Votre code Hublot";
+    pub const CODE_INTRO: &str =
+        "Recopiez ce code dans Hublot pour recevoir vos alertes à cette adresse :";
+    pub const CODE_NOTE: &str = "Il est valable 30 minutes. Vous n'avez rien demandé ? \
+         Ignorez ce message : Hublot ne vous écrira plus.";
+    pub const WHY: &str =
+        "Vous recevez ce message parce que vos alertes par e-mail sont actives dans Hublot.";
+    pub const STOP: &str = "Les couper";
+
+    /// Objet quand plusieurs recherches ont du nouveau.
+    pub fn new_offers_subject(count: i32) -> String {
+        format!("{count} nouvelles offres pour vos recherches")
+    }
 }

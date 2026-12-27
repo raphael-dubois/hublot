@@ -3,6 +3,7 @@
 
 pub mod account;
 pub mod ai_settings;
+pub mod alert_settings;
 pub mod application_messages;
 pub mod applications;
 pub mod assistant;
@@ -165,6 +166,7 @@ pub fn router(state: AppState) -> Router {
         // Offres d'emploi (sprint P10), et ce que Hublot en annonce (sprint P11)
         .merge(job_search::routes())
         .merge(notifications::routes())
+        .merge(alert_settings::routes())
         .layer(DefaultBodyLimit::max(DEFAULT_BODY_LIMIT))
         .layer(RequestBodyLimitLayer::new(DEFAULT_BODY_LIMIT));
 
