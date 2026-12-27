@@ -1,12 +1,12 @@
 /**
  * Ouverture et fermeture d'un panneau qui naît d'un bouton rond : la fenêtre
- * ou la colonne de Hublot, l'assistant, qui sort de son orbe. API Web
+ * ou la colonne de Hublot, l'assistant, qui sort de sa bulle. API Web
  * Animations, aucune dépendance, aucun React : les éléments sont donnés par
  * l'appelant (proposition pour la PR #57, essayée dans le Studio).
  *
  * - `morph` (« Métamorphose ») : le bouton rond grandit en panneau (découpe
  *   circulaire qui s'agrandit depuis le bouton) : la surface est opaque dès
- *   la première image, et l'orbe glisse du bouton jusqu'à l'en-tête ;
+ *   la première image, et la bulle glisse du bouton jusqu'à l'en-tête ;
  * - `trace` (« Tracé ») : le trait part du bouton et dessine le contour du
  *   panneau, qui se remplit ensuite (idée retenue d'une étude vidéo) ;
  * - `horizon` (« Horizon », celle de l'application) : une ligne d'horizon se
@@ -25,7 +25,7 @@ export interface PanelTargets {
   panel: HTMLElement;
   /** Le bouton flottant d'où il naît. */
   launcher?: HTMLElement | null;
-  /** L'orbe de l'en-tête, qui vient du bouton (Métamorphose). */
+  /** La bulle de l'en-tête, qui vient du bouton (Métamorphose). */
   orb?: HTMLElement | null;
   /** Le contenu (titre, messages, saisie), qui apparaît en dernier. */
   content?: readonly HTMLElement[];
@@ -87,7 +87,7 @@ export function panelTargets(panel: HTMLElement, launcher: HTMLElement | null): 
   return {
     panel,
     launcher,
-    orb: panel.querySelector<HTMLElement>('[data-panel-orb]'),
+    orb: panel.querySelector<HTMLElement>('[data-panel-mark]'),
     content: Array.from(panel.querySelectorAll<HTMLElement>('[data-panel-content]')),
     outline: panel.querySelector<SVGPathElement>('[data-panel-outline]'),
     horizon: panel.querySelector<HTMLElement>('[data-panel-horizon]'),

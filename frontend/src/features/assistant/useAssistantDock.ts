@@ -1,6 +1,6 @@
 /**
  * Où se tient Hublot selon la largeur de l'écran : colonne à droite (repliable,
- * choix retenu) sur grand écran, orbe qui ouvre une fenêtre ailleurs.
+ * choix retenu) sur grand écran, bulle qui ouvre une fenêtre ailleurs.
  */
 import { useCallback, useState } from 'react';
 import { useMediaQuery } from '../../lib/useMediaQuery';

@@ -1,32 +1,32 @@
 /**
- * L'orbe de la conversation (56 px), au-dessus de la dernière réponse de
- * Hublot : assez grande pour que ses états se lisent. Pendant la réflexion, la
- * lumière fait le tour du cadre, « Hublot réfléchit… » en italique à côté,
- * jusqu'au premier mot ; elle parle pendant que la réponse s'écrit, pose sa
- * coche près du message à la fin, rougit en cas d'échec. Celle de l'en-tête
- * suit le même état, en petit.
+ * Le signe de la conversation (56 px), au-dessus de la dernière réponse de
+ * Hublot : assez grand pour que ses états se lisent. Pendant la réflexion, trois
+ * points sautent dans la bulle et la lumière en fait le tour, « Hublot
+ * réfléchit… » en italique à côté, jusqu'au premier mot ; ses lignes s'écrivent
+ * avec la réponse, une coche se pose près du message à la fin, un point rouge
+ * reste en cas d'échec. Celui de l'en-tête suit le même état, en petit.
  *
  * Décorative : la région `role="status"` d'`AssistantView` annonce l'état.
  */
-import { Orb } from '../../components/Orb';
+import { SpeechMark } from '../../components/SpeechMark';
 import { StrokeGlyph } from '../../components/StrokeGlyph';
 import { getTypingGlyph } from '../../motion/glyphs';
 import type { OrbState } from '../../motion/orb/types';
 import styles from './Assistant.module.css';
 import type { ThinkingLabel } from './motionOptions';
 
-interface LiveOrbProps {
+interface LiveMarkProps {
   state: OrbState;
   getLevel?: () => number;
   /** Ce qui accompagne l'orbe pendant la réflexion. */
   label?: ThinkingLabel;
 }
 
-export function LiveOrb({ state, getLevel, label = 'text' }: LiveOrbProps) {
+export function LiveMark({ state, getLevel, label = 'text' }: LiveMarkProps) {
   const thinking = state === 'thinking';
   return (
-    <div className={styles.liveOrb} data-state={state} aria-hidden="true">
-      <Orb state={state} tone="day" size={56} fit="tight" getLevel={getLevel} />
+    <div className={styles.liveMark} data-state={state} aria-hidden="true">
+      <SpeechMark state={state} size={56} getLevel={getLevel} />
       {thinking && label === 'pill' && <span className={styles.pill}>Hublot réfléchit</span>}
       {thinking && label === 'text' && <span className={styles.thinking}>Hublot réfléchit…</span>}
       {thinking && label !== 'pill' && label !== 'text' && (

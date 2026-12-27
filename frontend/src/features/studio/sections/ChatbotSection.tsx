@@ -24,7 +24,7 @@ export function ChatbotSection() {
       </p>
       <h3 className={studio.subheading}>Démonstration</h3>
       <ChatbotDemo />
-      <h3 className={studio.subheading}>L'orbe repliée</h3>
+      <h3 className={studio.subheading}>La bulle repliée</h3>
       <LauncherGallery />
       <h3 className={studio.subheading}>Ouverture et fermeture</h3>
       <TransitionGallery />

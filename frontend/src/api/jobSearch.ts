@@ -61,7 +61,15 @@ export function useMarkOffersSeen() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: () => api.post('/job-search/seen'),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.priorities }),
+    onSuccess: () => {
+      // La page garde ses repères « Nouvelle » ; le nombre de la navigation s'efface.
+      queryClient.setQueryData<JobSearch>(
+        queryKeys.jobSearch,
+        (search) =>
+          search && { ...search, items: search.items.map((o) => ({ ...o, is_new: false })) },
+      );
+      return queryClient.invalidateQueries({ queryKey: queryKeys.priorities });
+    },
   });
 }
 
