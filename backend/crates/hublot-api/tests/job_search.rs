@@ -7,71 +7,12 @@ mod common;
 use std::sync::Arc;
 
 use axum::http::{Method, StatusCode};
-<<<<<<< HEAD
-use common::{Client, TestApp, TestResponse, test_config};
-use hublot_api::AppState;
-use hublot_core::domain::job_search::JobCriteria;
-use hublot_core::domain::{ApplicationSource, ContractType, RemotePolicy};
-use hublot_core::job_search::{Found, FoundOffer, OfferSource, SourceError};
-=======
 use common::offers::{Answer, Script, elsewhere, offer, state_with_offers};
 use common::{Client, TestApp, TestResponse};
 use hublot_core::repo::MIGRATOR;
->>>>>>> origin/main
 use serde_json::{Value, json};
 use sqlx::PgPool;
-use time::macros::date;
 
-<<<<<<< HEAD
-/// Service qui donne ces réponses l'une après l'autre (`None` : une panne), et
-/// retient ce qui lui est demandé.
-#[derive(Default)]
-struct Script {
-    answers: Mutex<VecDeque<Option<Vec<FoundOffer>>>>,
-    asked: Mutex<Vec<JobCriteria>>,
-}
-
-#[async_trait]
-impl OfferSource for Script {
-    async fn search(&self, criteria: &JobCriteria) -> Result<Found, SourceError> {
-        self.asked.lock().unwrap().push(criteria.clone());
-        let answer = self.answers.lock().unwrap().pop_front();
-        let offers = answer
-            .expect("the service is asked more often than expected")
-            .ok_or_else(|| SourceError("simulated outage".to_owned()))?;
-        Ok(Found {
-            truncated: offers.len() > 2,
-            offers,
-        })
-    }
-}
-
-impl Script {
-    fn asked(&self) -> usize {
-        self.asked.lock().unwrap().len()
-    }
-}
-
-fn offer(id: &str, company: &str) -> FoundOffer {
-    FoundOffer {
-        external_id: id.to_owned(),
-        title: "Développeuse backend".to_owned(),
-        company: company.to_owned(),
-        location: Some("Lyon".to_owned()),
-        contract_type: Some(ContractType::Cdi),
-        remote_policy: Some(RemotePolicy::Hybrid),
-        salary: Some("45 000 € par an".to_owned()),
-        site: "LinkedIn".to_owned(),
-        source: ApplicationSource::Linkedin,
-        url: format!("https://example.com/offres/{id}"),
-        text: format!("{company} cherche une personne à l'aise avec Rust."),
-        posted_on: Some(date!(2026 - 12 - 20)),
-        exact: true,
-    }
-}
-
-=======
->>>>>>> origin/main
 /// Application avec un service qui donne ces réponses.
 fn app(pool: PgPool, settings: &[(&str, &str)], answers: Vec<Answer>) -> (TestApp, Arc<Script>) {
     let (state, script) = state_with_offers(pool.clone(), settings, answers);

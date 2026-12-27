@@ -127,16 +127,7 @@ const MODELS: &[Model] = &[
 #[async_trait]
 impl OfferSource for DemoOffers {
     async fn search(&self, criteria: &JobCriteria) -> Result<Found, SourceError> {
-<<<<<<< HEAD
         let today = OffsetDateTime::now_utc().date();
-        let town = Place::new(criteria.place.as_deref())
-            .towns()
-            .first()
-            .cloned()
-            .unwrap_or_else(|| "Lyon".to_owned());
-        let job = reading::capitalized(&reading::line(&criteria.query, 100));
-=======
-        let today = Utc::now().date_naive();
         let place = Place::new(criteria);
         // Dans un domaine, un intitulé ne reprend pas le mot cherché.
         let domain = domains::name(&criteria.query);
@@ -144,7 +135,6 @@ impl OfferSource for DemoOffers {
             Some(domain) => format!("Chargé de mission {domain}"),
             None => reading::capitalized(&reading::line(&criteria.query, 100)),
         };
->>>>>>> origin/main
         // Une offre proche ne reprend que le premier mot du métier.
         let first_word = job.split_whitespace().next().unwrap_or_default();
         let only_exact = domain.is_some() || first_word == job;

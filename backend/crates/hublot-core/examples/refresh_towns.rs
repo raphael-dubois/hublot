@@ -79,7 +79,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
     towns.sort_by(|a, b| a.code.cmp(&b.code));
 
     // La Licence Ouverte demande de citer la source et la date des données.
-    let today = chrono::Utc::now().date_naive();
+    let today = time::OffsetDateTime::now_utc().date();
     let head = |what: &str| {
         format!(
             "# {today} {what}, geo.api.gouv.fr (Licence Ouverte 2.0). Généré : ne pas modifier."

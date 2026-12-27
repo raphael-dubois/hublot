@@ -3,11 +3,11 @@
 
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD as BASE64;
-use chrono::{DateTime, Duration, Utc};
 use ring::error::Unspecified;
 use ring::rand::SystemRandom;
 use ring::signature::{ECDSA_P256_SHA256_FIXED_SIGNING, EcdsaKeyPair, KeyPair};
 use serde::Serialize;
+use time::{OffsetDateTime, SignedDuration};
 
 use crate::error::{CoreError, CoreResult};
 
@@ -57,11 +57,11 @@ impl ServerKey {
         &self,
         service: &str,
         contact: Option<&str>,
-        now: DateTime<Utc>,
+        now: OffsetDateTime,
     ) -> Result<String, Unspecified> {
         let claims = Claims {
             aud: service,
-            exp: (now + Duration::hours(SIGNATURE_HOURS)).timestamp(),
+            exp: (now + SignedDuration::hours(SIGNATURE_HOURS)).unix_timestamp(),
             sub: contact,
         };
         let claims = serde_json::to_vec(&claims).map_err(|_| Unspecified)?;
@@ -95,7 +95,11 @@ mod tests {
         let key = ServerKey::read(&ServerKey::create().unwrap()).unwrap();
         assert_eq!(BASE64.decode(key.public()).unwrap().len(), 65);
 
-        let now = "2026-01-05T08:00:00Z".parse().unwrap();
+        let now = OffsetDateTime::parse(
+            "2026-01-05T08:00:00Z",
+            &time::format_description::well_known::Rfc3339,
+        )
+        .unwrap();
         let header = key
             .authorization(
                 "https://push.example.com",
@@ -106,7 +110,7 @@ mod tests {
         let claims = check_authorization(&header).unwrap();
         assert_eq!(claims["aud"], "https://push.example.com");
         assert_eq!(claims["sub"], "https://hublot.example");
-        assert_eq!(claims["exp"], now.timestamp() + 12 * 3600);
+        assert_eq!(claims["exp"], now.unix_timestamp() + 12 * 3600);
         assert!(header.ends_with(&key.public()));
 
         // Un en-tête signé par une autre clé ne passe pas.

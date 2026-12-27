@@ -23,12 +23,8 @@ pub mod trades;
 mod words;
 
 use async_trait::async_trait;
-<<<<<<< HEAD
-=======
-use chrono::{DateTime, NaiveDate, Utc};
->>>>>>> origin/main
 use sqlx::PgPool;
-use time::Date;
+use time::{Date, OffsetDateTime};
 use uuid::Uuid;
 
 use crate::domain::application::ApplicationFields;
@@ -300,7 +296,7 @@ pub async fn create(
     search: &NewSearch,
 ) -> CoreResult<Uuid> {
     let found = ask(source, &search.criteria).await?;
-    repo::job_search::create(pool, user_id, search, found, Utc::now()).await
+    repo::job_search::create(pool, user_id, search, found, OffsetDateTime::now_utc()).await
 }
 
 /// Change une recherche. De nouveaux critères la relancent ; si le service ne répond
@@ -316,7 +312,7 @@ pub async fn change(
         Some(criteria) => Some(ask(source, criteria).await?),
         None => None,
     };
-    repo::job_search::change(pool, user_id, id, change, found, Utc::now()).await
+    repo::job_search::change(pool, user_id, id, change, found, OffsetDateTime::now_utc()).await
 }
 
 /// Relance une recherche enregistrée : ce qui arrive est nouveau. Si le service ne
@@ -331,7 +327,7 @@ pub async fn run(
     user_id: Uuid,
     search: &StoredSearch,
     alert: bool,
-    now: DateTime<Utc>,
+    now: OffsetDateTime,
 ) -> CoreResult<Option<Notification>> {
     // Une recherche enregistrée avant que Hublot connaisse les communes.
     let criteria = &towns::locate(search.criteria.clone());
@@ -485,11 +481,10 @@ impl Reader {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
     use time::Month;
 
-    use super::*;
-
-    fn offer(id: &str, site: &str, source: ApplicationSource, day: u8) -> FoundOffer {
+    fn offer(id: &str, site: &str, source: ApplicationSource, day: u32) -> FoundOffer {
         FoundOffer {
             external_id: id.to_owned(),
             title: "Développeur backend (H/F)".to_owned(),
@@ -504,7 +499,8 @@ mod tests {
             source,
             url: format!("https://example.com/{id}"),
             text: format!("Texte de {id}"),
-            posted_on: Date::from_calendar_date(2026, Month::December, day).ok(),
+            posted_on: Date::from_calendar_date(2026, Month::December, day.try_into().unwrap())
+                .ok(),
             exact: true,
         }
     }
@@ -606,8 +602,8 @@ mod tests {
             alerts: true,
             new_offers: 0,
             truncated: false,
-            searched_at: Utc::now(),
-            created_at: Utc::now(),
+            searched_at: OffsetDateTime::now_utc(),
+            created_at: OffsetDateTime::now_utc(),
         };
         let unseen = |title: &str, distance_km, announced| UnseenOffer {
             id: Uuid::new_v4(),

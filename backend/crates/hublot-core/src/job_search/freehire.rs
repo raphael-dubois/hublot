@@ -6,12 +6,7 @@
 //! `JOB_SEARCH_ACCESS`.
 
 use async_trait::async_trait;
-<<<<<<< HEAD
-use reqwest::{Client, Url, redirect};
-=======
-use chrono::{DateTime, Utc};
 use reqwest::{Client, Url};
->>>>>>> origin/main
 use serde::Deserialize;
 use time::{OffsetDateTime, UtcOffset};
 
@@ -372,7 +367,7 @@ mod tests {
     use std::time::Duration;
 
     use serde_json::{Value, json};
-    use time::macros::date;
+    use time::{Date, Month};
 
     use super::*;
     use crate::domain::enums::{ApplicationSource, JobSite};
@@ -456,7 +451,7 @@ mod tests {
                 source: ApplicationSource::Other,
                 url: "https://freehire.me/api/v1/go/exacte?src=web".to_owned(),
                 text: "Le poste\n\n- Coder en Rust.\n\nCDI, exacte.".to_owned(),
-                posted_on: Some(date!(2026 - 12 - 20)),
+                posted_on: Date::from_calendar_date(2026, Month::December, 20).ok(),
                 exact: true,
             }
         );
@@ -527,15 +522,6 @@ mod tests {
     }
 
     #[tokio::test]
-<<<<<<< HEAD
-    async fn the_day_of_an_offer_is_the_one_in_universal_time() {
-        let mut late = ad("tard", "Développeur backend");
-        late["posted_at"] = json!("2026-12-21T00:30:00.25+01:00");
-        let (freehire, _requests) = service(vec![page(&[late]), page(&[])]);
-        let offers = freehire.search(&criteria(None)).await.unwrap().offers;
-        let day = offers[0].posted_on.unwrap();
-        assert_eq!(day.to_string(), "2026-12-20");
-=======
     async fn only_the_chosen_sites_are_asked_and_kept() {
         let with_site = |slug: &str, source: &str, kind: &str| {
             let mut ad = ad(slug, "Développeur backend");
@@ -578,7 +564,16 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(found, Found::default());
->>>>>>> origin/main
+    }
+
+    #[tokio::test]
+    async fn the_day_of_an_offer_is_the_one_in_universal_time() {
+        let mut late = ad("tard", "Développeur backend");
+        late["posted_at"] = json!("2026-12-21T00:30:00.25+01:00");
+        let (freehire, _requests) = service(vec![page(&[late]), page(&[])]);
+        let offers = freehire.search(&criteria(None)).await.unwrap().offers;
+        let day = offers[0].posted_on.unwrap();
+        assert_eq!(day.to_string(), "2026-12-20");
     }
 
     #[tokio::test]

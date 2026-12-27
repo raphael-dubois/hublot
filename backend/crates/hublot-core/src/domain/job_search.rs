@@ -67,12 +67,8 @@ pub struct StoredSearch {
     pub new_offers: i64,
     /// Vrai si le service en connaît plus que Hublot n'en garde.
     pub truncated: bool,
-<<<<<<< HEAD
     pub searched_at: OffsetDateTime,
-=======
-    pub searched_at: DateTime<Utc>,
-    pub created_at: DateTime<Utc>,
->>>>>>> origin/main
+    pub created_at: OffsetDateTime,
 }
 
 impl StoredSearch {
@@ -332,12 +328,6 @@ pub struct JobOfferPatch {
 /// Recherche enregistrée (`JobSearch` du contrat).
 #[derive(Debug, Clone, Serialize)]
 pub struct JobSearch {
-<<<<<<< HEAD
-    pub access: JobSearchAccess,
-    pub criteria: Option<JobCriteria>,
-    #[serde(serialize_with = "utc_seconds_opt")]
-    pub searched_at: Option<OffsetDateTime>,
-=======
     pub id: Uuid,
     pub name: String,
     pub criteria: JobCriteria,
@@ -347,46 +337,18 @@ pub struct JobSearch {
     pub alerts: bool,
     pub new_offers: i64,
     #[serde(serialize_with = "utc_seconds")]
-    pub searched_at: DateTime<Utc>,
->>>>>>> origin/main
+    pub searched_at: OffsetDateTime,
     /// Vrai quand il est temps de chercher de nouveau.
     pub refresh_due: bool,
     /// Vrai s'il existe d'autres offres, plus anciennes, que Hublot ne garde pas.
     pub truncated: bool,
     #[serde(serialize_with = "utc_seconds")]
-    pub created_at: DateTime<Utc>,
+    pub created_at: OffsetDateTime,
 }
 
 impl JobSearch {
     pub fn new(stored: StoredSearch) -> Self {
         Self {
-<<<<<<< HEAD
-            access: JobSearchAccess::Open,
-            criteria: Some(last.criteria),
-            searched_at: Some(last.searched_at),
-            refresh_due: is_stale(last.searched_at, OffsetDateTime::now_utc()),
-            truncated: last.truncated,
-            total: items.len(),
-            items,
-        }
-    }
-
-    /// La personne n'a encore rien cherché.
-    pub fn never_run() -> Self {
-        Self::closed(JobSearchAccess::Open)
-    }
-
-    /// Rien à montrer à ce compte.
-    pub fn closed(access: JobSearchAccess) -> Self {
-        Self {
-            access,
-            criteria: None,
-            searched_at: None,
-            refresh_due: false,
-            truncated: false,
-            items: Vec::new(),
-            total: 0,
-=======
             id: stored.id,
             name: stored.display_name(),
             domain: domains::name(&stored.criteria.query),
@@ -394,10 +356,9 @@ impl JobSearch {
             alerts: stored.alerts,
             new_offers: stored.new_offers,
             searched_at: stored.searched_at,
-            refresh_due: is_stale(stored.searched_at, Utc::now()),
+            refresh_due: is_stale(stored.searched_at, OffsetDateTime::now_utc()),
             truncated: stored.truncated,
             created_at: stored.created_at,
->>>>>>> origin/main
         }
     }
 }
@@ -424,13 +385,7 @@ pub struct JobSearches {
 #[derive(Debug, Clone, Serialize)]
 pub struct JobSearchExport {
     #[serde(flatten)]
-<<<<<<< HEAD
-    pub criteria: JobCriteria,
-    #[serde(serialize_with = "utc_seconds")]
-    pub searched_at: OffsetDateTime,
-=======
     pub search: JobSearch,
->>>>>>> origin/main
     pub offers: Vec<JobOfferDetail>,
 }
 
@@ -591,8 +546,8 @@ mod tests {
             alerts: true,
             new_offers: 0,
             truncated: false,
-            searched_at: Utc::now(),
-            created_at: Utc::now(),
+            searched_at: OffsetDateTime::now_utc(),
+            created_at: OffsetDateTime::now_utc(),
         };
 
         let nothing = change(&stored, serde_json::json!({}));

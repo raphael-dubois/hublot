@@ -1,8 +1,8 @@
 //! Table `email_alerts` : les alertes par e-mail, et l'accord de la personne. Tout est
 //! filtré par `user_id`, sauf ce que lit le facteur (`hublot-api/src/postman.rs`).
 
-use chrono::{DateTime, Duration, Utc};
 use sqlx::PgPool;
+use time::{OffsetDateTime, SignedDuration};
 use uuid::Uuid;
 
 use crate::domain::EmailAlertStatus;
@@ -21,7 +21,7 @@ const MAILS_PER_PASS: i64 = 50;
 pub async fn status(
     pool: &PgPool,
     user_id: Uuid,
-    now: DateTime<Utc>,
+    now: OffsetDateTime,
 ) -> CoreResult<EmailAlertStatus> {
     let status: Option<EmailAlertStatus> = sqlx::query_scalar(
         "SELECT CASE \
@@ -43,7 +43,7 @@ pub async fn status(
 pub async fn enable_if_confirmed(
     pool: &PgPool,
     user_id: Uuid,
-    now: DateTime<Utc>,
+    now: OffsetDateTime,
 ) -> CoreResult<bool> {
     let enabled = sqlx::query(
         "UPDATE email_alerts a SET enabled_at = coalesce(a.enabled_at, $2), code_hash = NULL \
@@ -67,13 +67,13 @@ pub async fn disable(pool: &PgPool, user_id: Uuid) -> CoreResult<()> {
 }
 
 /// Vrai si un code encore bon vient de partir : un double clic n'en envoie pas deux.
-pub async fn code_just_sent(pool: &PgPool, user_id: Uuid, now: DateTime<Utc>) -> CoreResult<bool> {
+pub async fn code_just_sent(pool: &PgPool, user_id: Uuid, now: OffsetDateTime) -> CoreResult<bool> {
     Ok(sqlx::query_scalar(
         "SELECT EXISTS (SELECT 1 FROM email_alerts WHERE user_id = $1 \
              AND code_hash IS NOT NULL AND code_tries = 0 AND code_sent_at > $2)",
     )
     .bind(user_id)
-    .bind(now - Duration::minutes(1))
+    .bind(now - SignedDuration::minutes(1))
     .fetch_one(pool)
     .await?)
 }
@@ -84,7 +84,7 @@ pub async fn keep_code(
     pool: &PgPool,
     user_id: Uuid,
     hash: &[u8],
-    now: DateTime<Utc>,
+    now: OffsetDateTime,
 ) -> CoreResult<bool> {
     let kept = sqlx::query(
         "INSERT INTO email_alerts AS a (user_id, code_hash, code_sent_at, codes_on, codes_sent) \
@@ -123,7 +123,7 @@ pub async fn drop_code(pool: &PgPool, user_id: Uuid, hash: &[u8]) -> CoreResult<
 pub async fn try_code(
     pool: &PgPool,
     user_id: Uuid,
-    now: DateTime<Utc>,
+    now: OffsetDateTime,
 ) -> CoreResult<Option<Vec<u8>>> {
     Ok(sqlx::query_scalar(
         "UPDATE email_alerts SET code_tries = code_tries + 1 \
@@ -142,7 +142,7 @@ pub async fn confirm(
     pool: &PgPool,
     user_id: Uuid,
     address: &str,
-    now: DateTime<Utc>,
+    now: OffsetDateTime,
 ) -> CoreResult<()> {
     sqlx::query(
         "UPDATE email_alerts SET confirmed_address = $2, enabled_at = $3, code_hash = NULL \
@@ -157,13 +157,13 @@ pub async fn confirm(
 }
 
 /// Un code envoyé avant ce moment ne vaut plus rien.
-fn code_limit(now: DateTime<Utc>) -> DateTime<Utc> {
-    now - Duration::minutes(CODE_MINUTES)
+fn code_limit(now: OffsetDateTime) -> OffsetDateTime {
+    now - SignedDuration::minutes(CODE_MINUTES)
 }
 
 /// Comptes à qui écrire maintenant, avec leur adresse confirmée : le matin, une fois
 /// par jour, et seulement s'il y a du nouveau.
-pub async fn list_due(pool: &PgPool, now: DateTime<Utc>) -> CoreResult<Vec<(Uuid, String)>> {
+pub async fn list_due(pool: &PgPool, now: OffsetDateTime) -> CoreResult<Vec<(Uuid, String)>> {
     Ok(sqlx::query_as(
         "SELECT a.user_id, a.confirmed_address \
          FROM email_alerts a JOIN users u ON u.id = a.user_id \
@@ -183,7 +183,7 @@ pub async fn list_due(pool: &PgPool, now: DateTime<Utc>) -> CoreResult<Vec<(Uuid
 }
 
 /// Le message du jour part : aucun autre avant demain.
-pub async fn note_sending(pool: &PgPool, user_id: Uuid, now: DateTime<Utc>) -> CoreResult<()> {
+pub async fn note_sending(pool: &PgPool, user_id: Uuid, now: OffsetDateTime) -> CoreResult<()> {
     sqlx::query(
         "UPDATE email_alerts SET sent_on = ($2 AT TIME ZONE 'Europe/Paris')::date \
          WHERE user_id = $1",
@@ -206,7 +206,7 @@ pub async fn note_success(pool: &PgPool, user_id: Uuid) -> CoreResult<()> {
 
 /// Il n'est pas parti : à refaire dans deux minutes, puis quatre, huit, jusqu'à une
 /// heure, tant que c'est encore le matin.
-pub async fn note_failure(pool: &PgPool, user_id: Uuid, now: DateTime<Utc>) -> CoreResult<()> {
+pub async fn note_failure(pool: &PgPool, user_id: Uuid, now: OffsetDateTime) -> CoreResult<()> {
     sqlx::query(
         "UPDATE email_alerts SET sent_on = NULL, failures = least(failures + 1, 6), \
              retry_at = $2 + least(2 ^ (failures + 1), 60) * interval '1 minute' \

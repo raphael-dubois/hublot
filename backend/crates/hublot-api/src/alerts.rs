@@ -7,9 +7,9 @@
 
 use std::time::{Duration, Instant};
 
-use chrono::{DateTime, Utc};
 use hublot_core::domain::JobSearchAccess;
 use hublot_core::{CoreError, CoreResult, job_search, repo};
+use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::routes::job_search::access;
@@ -41,7 +41,7 @@ pub async fn watch(state: AppState) {
     let mut pause = STARTUP_PAUSE;
     loop {
         tokio::time::sleep(pause).await;
-        match pass(&state, Utc::now(), BETWEEN_SEARCHES).await {
+        match pass(&state, OffsetDateTime::now_utc(), BETWEEN_SEARCHES).await {
             Ok(Report { searches: 0, .. }) => {}
             Ok(Report {
                 searches,
@@ -59,7 +59,7 @@ pub async fn watch(state: AppState) {
 ///
 /// Si le service ne répond pas, le passage s'arrête là : les offres gardées ne bougent
 /// pas, rien n'est annoncé, et le suivant reprendra.
-pub async fn pass(state: &AppState, now: DateTime<Utc>, pause: Duration) -> CoreResult<Report> {
+pub async fn pass(state: &AppState, now: OffsetDateTime, pause: Duration) -> CoreResult<Report> {
     let pool = &state.pool;
     repo::notifications::forget_old(pool, now).await?;
     repo::job_search::forget_lost_offers(pool, None, now).await?;
@@ -102,7 +102,7 @@ async fn alert(
     state: &AppState,
     user_id: Uuid,
     id: Uuid,
-    now: DateTime<Utc>,
+    now: OffsetDateTime,
 ) -> CoreResult<Option<bool>> {
     // La même file d'attente que les recherches des personnes.
     let _place = state.job_search_gate.enter().await?;

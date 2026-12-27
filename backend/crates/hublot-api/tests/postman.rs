@@ -6,7 +6,6 @@ mod common;
 use std::sync::Arc;
 
 use axum::http::StatusCode;
-use chrono::{DateTime, TimeDelta, Utc};
 use common::delivery::{Mailbox, Phone, PushDesk, state_with_delivery};
 use common::{Client, TestApp};
 use hublot_api::AppState;
@@ -17,6 +16,8 @@ use hublot_core::push::service::Delivery;
 use hublot_core::repo;
 use serde_json::{Value, json};
 use sqlx::PgPool;
+use time::format_description::well_known::Rfc3339;
+use time::{OffsetDateTime, SignedDuration, Time};
 use uuid::Uuid;
 
 const NOTHING: Report = Report {
@@ -59,13 +60,13 @@ async fn person(app: &TestApp, email: &str) -> Person {
 }
 
 /// Une heure du 5 au 9 janvier 2026, à Paris (une heure de plus qu'en temps universel).
-fn paris(day: u32, hour: u32, minute: u32) -> DateTime<Utc> {
+fn paris(day: u32, hour: u32, minute: u32) -> OffsetDateTime {
     let time = format!("2026-01-{day:02}T{hour:02}:{minute:02}:00+01:00");
-    DateTime::parse_from_rfc3339(&time).unwrap().to_utc()
+    OffsetDateTime::parse(&time, &Rfc3339).unwrap()
 }
 
 impl Setup {
-    async fn pass(&self, now: DateTime<Utc>) -> Report {
+    async fn pass(&self, now: OffsetDateTime) -> Report {
         postman::pass(&self.state, now).await.unwrap()
     }
 
@@ -100,7 +101,7 @@ impl Setup {
     }
 
     /// Écrit une nouvelle, comme le fait la recherche de fond.
-    async fn write(&self, person: &Person, search: &str, count: i32, at: DateTime<Utc>) {
+    async fn write(&self, person: &Person, search: &str, count: i32, at: OffsetDateTime) {
         let new = NewNotification {
             kind: NotificationKind::NewOffers,
             title: format!("{count} nouvelles offres pour « {search} »"),
@@ -440,21 +441,30 @@ async fn new_offers_reach_the_person_outside_hublot(pool: PgPool) {
     let id = created.json()["id"].as_str().unwrap().to_owned();
 
     // Demain à 7 h 10 : la recherche a plus de douze heures.
-    let now = Utc::now();
-    let morning = (now + TimeDelta::days(1))
-        .date_naive()
-        .and_hms_opt(6, 10, 0)
-        .unwrap()
-        .and_utc();
-    let morning = morning + TimeDelta::days(i64::from(morning - now < TimeDelta::hours(12)));
+    let now = OffsetDateTime::now_utc();
+    let morning = (now + SignedDuration::days(1))
+        .date()
+        .with_time(Time::from_hms(6, 10, 0).unwrap())
+        .assume_utc();
+    let morning =
+        morning + SignedDuration::days(i64::from(morning - now < SignedDuration::hours(12)));
     let found = alerts::pass(&setup.state, morning, std::time::Duration::ZERO)
         .await
         .unwrap();
     assert_eq!(found.notifications, 1);
-    assert_eq!(setup.pass(morning + TimeDelta::minutes(1)).await.pushes, 1);
+    assert_eq!(
+        setup
+            .pass(morning + SignedDuration::minutes(1))
+            .await
+            .pushes,
+        1
+    );
     let message = phone.read(&setup.desk.take()[0]);
     assert_eq!(message["link"], format!("/app/offers?search={id}"));
     // 9 h 10 ou 10 h 10 à Paris, selon la saison.
-    assert_eq!(setup.pass(morning + TimeDelta::hours(2)).await.mails, 1);
+    assert_eq!(
+        setup.pass(morning + SignedDuration::hours(2)).await.mails,
+        1
+    );
     assert_eq!(setup.subjects(), [message["title"].as_str().unwrap()]);
 }

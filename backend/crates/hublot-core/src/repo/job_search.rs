@@ -2,10 +2,10 @@
 //! personne, les offres gardées une seule fois par compte, et laquelle a trouvé quoi.
 //! Tout est filtré par `user_id`, sauf ce que lit et range la tâche de fond.
 
-use chrono::{DateTime, Duration, NaiveDate, Utc};
 use sqlx::postgres::PgArguments;
 use sqlx::query::Query;
 use sqlx::{PgConnection, PgExecutor, PgPool, Postgres, Transaction};
+use time::{Date, OffsetDateTime, SignedDuration};
 use uuid::Uuid;
 
 use crate::domain::job_search::{
@@ -163,7 +163,7 @@ pub async fn count_new(pool: &PgPool, user_id: Uuid) -> CoreResult<i64> {
 ///
 /// Une alerte part entre 7 h et 21 h à Paris. Le dernier départ est à 20 h 50 : un
 /// passage dure moins de dix minutes.
-pub async fn list_due(pool: &PgPool, now: DateTime<Utc>) -> CoreResult<Vec<(Uuid, Uuid)>> {
+pub async fn list_due(pool: &PgPool, now: OffsetDateTime) -> CoreResult<Vec<(Uuid, Uuid)>> {
     Ok(sqlx::query_as(
         "SELECT s.user_id, s.id FROM job_searches s JOIN users u ON u.id = s.user_id \
          WHERE s.alerts AND s.searched_at <= $2 AND u.last_visit_at > $3 \
@@ -173,14 +173,14 @@ pub async fn list_due(pool: &PgPool, now: DateTime<Utc>) -> CoreResult<Vec<(Uuid
     )
     .bind(now)
     .bind(alert_limit(now))
-    .bind(now - Duration::days(VISIT_DAYS))
+    .bind(now - SignedDuration::days(VISIT_DAYS))
     .fetch_all(pool)
     .await?)
 }
 
 /// Une recherche plus ancienne que ce moment mérite une alerte.
-pub fn alert_limit(now: DateTime<Utc>) -> DateTime<Utc> {
-    now - Duration::minutes(ALERT_AFTER_MINUTES)
+pub fn alert_limit(now: OffsetDateTime) -> OffsetDateTime {
+    now - SignedDuration::minutes(ALERT_AFTER_MINUTES)
 }
 
 // ---------------------------------------------------------------------------
@@ -217,7 +217,7 @@ pub async fn set_hidden(
 
 /// Supprime une recherche, sinon `404`. Les offres qu'aucune autre n'a trouvées et ses
 /// notifications partent avec elle.
-pub async fn delete(pool: &PgPool, user_id: Uuid, id: Uuid, now: DateTime<Utc>) -> CoreResult<()> {
+pub async fn delete(pool: &PgPool, user_id: Uuid, id: Uuid, now: OffsetDateTime) -> CoreResult<()> {
     let mut tx = lock_account(pool, user_id).await?;
     let deleted = sqlx::query("DELETE FROM job_searches WHERE user_id = $1 AND id = $2")
         .bind(user_id)
@@ -250,7 +250,7 @@ pub async fn create(
     user_id: Uuid,
     search: &NewSearch,
     found: Found,
-    now: DateTime<Utc>,
+    now: OffsetDateTime,
 ) -> CoreResult<Uuid> {
     let mut tx = lock_account(pool, user_id).await?;
     let count: i64 = sqlx::query_scalar("SELECT count(*) FROM job_searches WHERE user_id = $1")
@@ -286,7 +286,7 @@ pub async fn change(
     id: Uuid,
     change: &SearchChange,
     found: Option<Found>,
-    now: DateTime<Utc>,
+    now: OffsetDateTime,
 ) -> CoreResult<()> {
     let mut tx = lock_account(pool, user_id).await?;
     let changed = sqlx::query(
@@ -321,10 +321,10 @@ pub async fn renew(
     criteria: &JobCriteria,
     found: Found,
     alert: bool,
-    now: DateTime<Utc>,
+    now: OffsetDateTime,
 ) -> CoreResult<Option<Notification>> {
     let mut tx = lock_account(pool, user_id).await?;
-    let last: Option<DateTime<Utc>> =
+    let last: Option<OffsetDateTime> =
         sqlx::query_scalar("SELECT searched_at FROM job_searches WHERE user_id = $1 AND id = $2")
             .bind(user_id)
             .bind(search.id)
@@ -357,7 +357,7 @@ pub async fn note_failure(
     pool: &PgPool,
     user_id: Uuid,
     id: Uuid,
-    now: DateTime<Utc>,
+    now: OffsetDateTime,
 ) -> CoreResult<()> {
     sqlx::query("UPDATE job_searches SET failed_at = $3 WHERE user_id = $1 AND id = $2")
         .bind(user_id)
@@ -387,7 +387,7 @@ fn bind_result<'q>(
     query: Query<'q, Postgres, PgArguments>,
     criteria: &'q JobCriteria,
     truncated: bool,
-    now: DateTime<Utc>,
+    now: OffsetDateTime,
 ) -> Query<'q, Postgres, PgArguments> {
     query
         .bind(&criteria.query)
@@ -407,7 +407,7 @@ async fn keep_result(
     id: Uuid,
     criteria: &JobCriteria,
     truncated: bool,
-    now: DateTime<Utc>,
+    now: OffsetDateTime,
 ) -> CoreResult<()> {
     let update = sqlx::query(
         "UPDATE job_searches SET query = $3, place = $4, town_code = $5, radius_km = $6, \
@@ -428,7 +428,7 @@ enum Arrival {
     /// La personne regarde le résultat : rien n'y est « nouveau ».
     Watched,
     /// Elles sont nouvelles, sauf celles parues jusqu'à ce jour (voir [`oldest_day`]).
-    New { cut: Option<NaiveDate> },
+    New { cut: Option<Date> },
 }
 
 impl Arrival {
@@ -447,10 +447,7 @@ impl Arrival {
 /// Jour où s'arrêtait une liste coupée : le service connaît d'autres offres, plus
 /// anciennes. Quand l'une de la liste s'en va, l'une d'elles prend sa place, sans être
 /// nouvelle pour autant.
-async fn oldest_day(
-    connection: &mut PgConnection,
-    search_id: Uuid,
-) -> CoreResult<Option<NaiveDate>> {
+async fn oldest_day(connection: &mut PgConnection, search_id: Uuid) -> CoreResult<Option<Date>> {
     // Une liste pleine en un seul jour ne dit pas où elle s'arrête dans ce jour.
     Ok(sqlx::query_scalar(
         "SELECT CASE WHEN min(o.posted_on) < max(o.posted_on) THEN min(o.posted_on) \
@@ -471,7 +468,7 @@ async fn keep_offers(
     search_id: Uuid,
     found: Found,
     arrival: Arrival,
-    now: DateTime<Utc>,
+    now: OffsetDateTime,
 ) -> CoreResult<()> {
     let known: Vec<StoredOffer> = sqlx::query_as(select_offers!("o.offer_text"))
         .bind(user_id)
@@ -561,7 +558,7 @@ async fn trim_offers(
     connection: &mut PgConnection,
     search_id: Uuid,
     arrived: &[&str],
-    now: DateTime<Utc>,
+    now: OffsetDateTime,
 ) -> CoreResult<()> {
     sqlx::query(
         "DELETE FROM job_search_offers WHERE search_id = $1 AND offer_id NOT IN ( \
@@ -587,7 +584,7 @@ async fn trim_offers(
 pub async fn forget_lost_offers(
     executor: impl PgExecutor<'_>,
     user_id: Option<Uuid>,
-    now: DateTime<Utc>,
+    now: OffsetDateTime,
 ) -> CoreResult<()> {
     sqlx::query(
         "DELETE FROM job_offers o WHERE ($1::uuid IS NULL OR o.user_id = $1) \
@@ -595,7 +592,7 @@ pub async fn forget_lost_offers(
          AND NOT EXISTS (SELECT 1 FROM job_search_offers r WHERE r.offer_id = o.id)",
     )
     .bind(user_id)
-    .bind(now - Duration::days(HIDDEN_DAYS))
+    .bind(now - SignedDuration::days(HIDDEN_DAYS))
     .execute(executor)
     .await?;
     Ok(())
@@ -607,7 +604,7 @@ async fn announce(
     connection: &mut PgConnection,
     user_id: Uuid,
     search: &StoredSearch,
-    now: DateTime<Utc>,
+    now: OffsetDateTime,
 ) -> CoreResult<Option<Notification>> {
     let unseen: Vec<UnseenOffer> = sqlx::query_as(
         "SELECT o.id, o.title, o.company, r.distance_km, o.announced \

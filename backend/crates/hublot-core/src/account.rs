@@ -99,7 +99,7 @@ pub async fn export(pool: &PgPool, user: &User) -> CoreResult<AccountExport> {
         job_searches: job_search::export(pool, user.id).await?,
         notifications: repo::notifications::list_all(pool, user.id).await?,
         alert_settings: AlertSettingsExport {
-            email: repo::email_alerts::status(pool, user.id, Utc::now()).await?,
+            email: repo::email_alerts::status(pool, user.id, OffsetDateTime::now_utc()).await?,
             devices: repo::push::list(pool, user.id).await?,
         },
     })
