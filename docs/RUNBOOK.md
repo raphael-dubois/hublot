@@ -67,7 +67,7 @@ sudo docker exec hublot-db-1 psql -U hublot -d hublot -c \
 
 Une alerte attend normalement la nuit, une recherche faite il y a moins de douze heures, ou le retour d'une personne absente depuis plus de trente jours.
 
-**Les arrêter pour tout le serveur** : dans Portainer (**Stacks → hublot → Environment variables**), mettez `JOB_SEARCH_ACCESS` à `off`, puis **Update the stack**. La page Offres se ferme aussi ; les recherches et leurs offres restent en base, et reviennent avec l'ancienne valeur. Pour une seule recherche, l'interrupteur de la page Offres suffit.
+**Les arrêter pour tout le serveur** : dans Portainer, mettez `JOB_SEARCH_ACCESS` à `off` ([changer une variable](DEPLOYMENT.md#changer-une-variable-plus-tard)). La page Offres se ferme aussi ; les recherches et leurs offres restent en base, et reviennent avec l'ancienne valeur. Pour une seule recherche, l'interrupteur de la page Offres suffit.
 
 ### Les e-mails et les notifications du téléphone
 
@@ -90,7 +90,7 @@ sudo docker exec hublot-db-1 psql -U hublot -d hublot -c \
 
 **Les e-mails partent mais n'arrivent pas** : regardez les indésirables, puis les enregistrements SPF et DKIM du domaine ([guide de déploiement](DEPLOYMENT.md), étape 8).
 
-**Couper les e-mails pour tout le serveur** : videz `SMTP_HOST` dans Portainer, puis **Update the stack**. Les choix des personnes restent, et reprennent avec lui.
+**Couper les e-mails pour tout le serveur** : videz `SMTP_HOST` dans Portainer ([changer une variable](DEPLOYMENT.md#changer-une-variable-plus-tard)). Les choix des personnes restent, et reprennent avec lui.
 
 ---
 
@@ -112,8 +112,8 @@ sudo docker exec hublot-db-1 psql -U hublot -d hublot -c \
 ### Cas de secours local (si GitHub est injoignable)
 
 1. Connectez-vous à Portainer via le tunnel SSH (`https://localhost:9443`).
-2. Ouvrez **Stacks → hublot → Editor / Environment variables**.
-3. Ajoutez temporairement la variable `HUBLOT_TAG=sha-xxxxxxx`, puis cliquez sur **Update the stack** (*Re-pull image and redeploy* coché).
+2. Ouvrez les réglages de **Stacks → hublot** ([changer une variable](DEPLOYMENT.md#changer-une-variable-plus-tard)).
+3. Ajoutez temporairement la variable `HUBLOT_TAG=sha-xxxxxxx`, enregistrez, puis redéployez (*Re-pull image and redeploy* coché).
 4. **Important :** une fois l'incident résolu et le correctif publié sur `production`, **supprimez** la variable `HUBLOT_TAG` de Portainer pour rendre le pilotage au GitOps automatique.
 
 > **Attention aux migrations SQLx :** les migrations embarquées dans `hublot-api` ne s'annulent pas automatiquement. Si la version fautive a appliqué une nouvelle migration SQL incompatible avec le code précédent, restaurez également la sauvegarde prise par `db-backup` juste avant ce déploiement (section 4).
@@ -174,11 +174,39 @@ curl -fsS https://hublot.rdubois.eu/api/health
 ## 5. Rotation des secrets et réinitialisation du cache GitOps
 
 - **Jeton du tunnel Cloudflare (`TUNNEL_TOKEN`)** : régénérez le jeton dans Cloudflare Zero Trust, mettez à jour `/etc/cloudflared/cloudflared.env` (`chmod 600`), puis recréez le conteneur `cloudflared` (`sudo docker rm -f cloudflared` puis relancez la commande `docker run` du guide de déploiement).
-- **Secrets LinkedIn** : modifiez la variable dans Portainer (**Stacks → hublot**), puis cliquez sur **Update the stack**.
-- **Mot de passe de la boîte d'envoi (`SMTP_PASSWORD`)** : changez-le chez l'hébergeur de courrier, puis dans Portainer, et cliquez sur **Update the stack**. Un e-mail refusé entre les deux repart tout seul.
+- **Secrets LinkedIn** : modifiez la variable dans Portainer ([changer une variable](DEPLOYMENT.md#changer-une-variable-plus-tard)).
+- **Mot de passe de la boîte d'envoi (`SMTP_PASSWORD`)** : changez-le chez l'hébergeur de courrier, puis dans Portainer ([changer une variable](DEPLOYMENT.md#changer-une-variable-plus-tard)). Un e-mail refusé entre les deux repart tout seul.
 - **Clé de chiffrement (`ENCRYPTION_KEY`)** : la changer rend illisibles les clés Gemini, que chacun devra saisir à nouveau, et oublie les téléphones, à ajouter de nouveau dans *Paramètres → Alertes*.
 - **Mot de passe PostgreSQL (`POSTGRES_PASSWORD`)** : changez d'abord le mot de passe SQL dans le conteneur (`sudo docker exec hublot-db-1 psql -U hublot -d hublot -c "ALTER USER hublot WITH PASSWORD 'NOUVEAU_MDP';"`), puis mettez immédiatement à jour `POSTGRES_PASSWORD` dans Portainer et redéployez la stack.
-- **Cache Git de Portainer bloqué** (après une anomalie réseau ou un force-push accidentel sur `production`) : dans Portainer (**Stacks → hublot**), désactivez **GitOps updates**, enregistrez, puis réactivez **GitOps updates** (`Polling`, `1m`, *Re-pull image* activé).
+
+### Portainer ne suit plus GitHub
+
+Le workflow `deploy` échoue sur « Wait for Portainer to deploy the new version », et `/version.json` montre une ancienne version. Le site, lui, fonctionne. Dans **Stacks → hublot** :
+
+**Le bouton *Pull and redeploy* est là** : le lien existe, il est seulement bloqué.
+
+1. Supprimez la variable `HUBLOT_TAG` si elle existe : elle fixe la version.
+2. Cliquez sur **Pull and redeploy**, cochez **Re-pull image and redeploy**, puis cliquez sur **Update**.
+3. Coupez puis remettez la surveillance automatique (`Polling`, `1m`). Elle est dans **App Delivery → Sources** depuis Portainer 2.44, et avant dans **GitOps updates**, avec la stack.
+
+**Il y a un onglet *Editor* à la place** : la stack a été détachée de Git, et ne suivra plus rien toute seule.
+
+### Rétablir le lien avec GitHub
+
+Portainer ne sait pas rattacher une stack détachée : il faut la recréer. La base vit dans le volume `hublot_prod_pgdata`, qui reste quand les conteneurs partent. Le site est coupé quelques minutes.
+
+1. Copiez toutes les variables de la stack dans un endroit sûr. Sans `POSTGRES_PASSWORD`, la base ne s'ouvre plus ; sans `ENCRYPTION_KEY`, les clés Gemini enregistrées sont perdues.
+2. Faites une sauvegarde, et vérifiez qu'elle n'est pas vide :
+   ```bash
+   sudo docker exec hublot-db-backup-1 /bin/bash /tmp/hublot-backup.sh
+   ls -lh /var/backups/hublot | tail -n 3
+   ```
+3. Supprimez la stack `hublot`. Si Portainer propose de supprimer aussi les volumes, **refusez**.
+4. Vérifiez que la base est toujours là :
+   ```bash
+   sudo docker volume inspect hublot_prod_pgdata --format '{{.Name}} {{.CreatedAt}}'
+   ```
+5. Recréez la stack avec les mêmes variables, sans `HUBLOT_TAG` ([guide de déploiement](DEPLOYMENT.md), étape 5, points 3 à 5).
 
 ---
 

@@ -196,6 +196,14 @@ sudo docker run -d \
 
 5. Cliquez sur **Deploy the stack**.
 
+### Changer une variable plus tard
+
+1. Dans Portainer, ouvrez **Stacks → hublot**, puis les réglages de la stack : le bouton **Edit stack settings**, ou directement la page, selon la version.
+2. Modifiez **Environment variables**, puis cliquez sur **Save settings**.
+3. Cliquez sur **Pull and redeploy**, puis sur **Update**.
+
+> **Ne cliquez jamais sur *Detach from Git*.** Portainer cesserait de suivre `production`, et ce choix ne s'annule pas. L'onglet *Editor* n'existe que sur une stack détachée : s'il est là, le lien avec GitHub est coupé ([le rétablir](RUNBOOK.md#rétablir-le-lien-avec-github)).
+
 ---
 
 ## 6. Vérifier le déploiement et la persistance
@@ -260,7 +268,7 @@ git show origin/production:deploy/docker-compose.yml | grep 'HUBLOT_TAG:-'
 - **Alertes par e-mail** :
   1. Chez votre hébergeur de courrier, créez une boîte qui ne sert qu'à Hublot, par exemple `alertes@example.com`, avec un long mot de passe.
   2. Relevez son serveur d'envoi (SMTP) et son port : 465 de préférence, sinon 587. La réception (IMAP) ne sert à rien ici.
-  3. Dans Portainer, remplissez `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME` et `SMTP_PASSWORD`, puis **Update the stack**. `MAIL_FROM` ne sert que si l'identifiant n'est pas l'adresse d'envoi.
+  3. Dans Portainer, remplissez ensemble `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME` et `SMTP_PASSWORD` ([comment faire](#changer-une-variable-plus-tard)). `MAIL_FROM` ne sert que si l'identifiant n'est pas l'adresse d'envoi.
   4. Vérifiez que le domaine a les enregistrements **SPF** et **DKIM** donnés par l'hébergeur : sans eux, les messages finissent dans les indésirables.
   5. Dans Hublot, *Paramètres → Alertes* : activez l'e-mail. Le code doit arriver dans la minute ; sinon, voir le [guide d'exploitation](RUNBOOK.md), section 2.
 - **LinkedIn** : déclarez `https://hublot.rdubois.eu/api/auth/linkedin/callback` dans le portail développeur LinkedIn ([guide](LINKEDIN_SETUP.md)), puis ajoutez `LINKEDIN_CLIENT_ID` et `LINKEDIN_CLIENT_SECRET` dans les variables de la stack Portainer.
@@ -271,7 +279,7 @@ Le service public de l'alternance réunit les offres de France Travail, de sites
 
 1. Ouvrez [votre compte](https://api.apprentissage.beta.gouv.fr/fr/compte/profil) sur l'espace développeurs de La bonne alternance. Une adresse e-mail suffit : un lien de connexion y arrive.
 2. Créez une clé de type **Production** (une clé « bac à sable » ne donne que des offres de test), puis copiez-la.
-3. Dans Portainer, **Stacks → hublot → Editor → Environment variables**, ajoutez `LA_BONNE_ALTERNANCE_KEY` avec cette clé, sans `Bearer`, puis **Update the stack**. En développement, elle va dans `backend/.env`, avec `JOB_SEARCH_DEMO=false`.
+3. Dans Portainer, ajoutez la variable `LA_BONNE_ALTERNANCE_KEY` avec cette clé, sans `Bearer` ([comment faire](#changer-une-variable-plus-tard)). En développement, elle va dans `backend/.env`, avec `JOB_SEARCH_DEMO=false`.
 4. Vérifiez : `sudo docker logs hublot-api-1 2>&1 | grep la_bonne_alternance` affiche `la_bonne_alternance: true`. La clé elle-même n'apparaît jamais.
 
 Une clé fausse ou expirée ne bloque rien : freehire répond seul, et les journaux disent `one of the job services failed` avec `401`. Il suffit alors d'en créer une autre.
@@ -285,10 +293,10 @@ Une clé fausse ou expirée ne bloque rien : freehire répond seul, et les journ
 | `no matching manifest for linux/arm64/v8` | L'image sur GHCR date d'avant le build multi-architecture. Attendez la fin du workflow `docker` sur `main`, puis redéployez la stack dans Portainer. |
 | `pull access denied` / `unauthorized` sur `ghcr.io` | Les paquets `hublot-api` ou `hublot-web` sont restés **privés** sur GHCR. Passez-les en **Public** dans *Package settings → Change visibility*. |
 | `hublot-db-backup-1` est `unhealthy` et `hublot-api-1` ne démarre pas | Échec de la sauvegarde pré-migration (droits de `/var/backups/hublot` ou disque plein). Vérifiez `sudo docker logs hublot-db-backup-1` et `sudo chown 70:70 /var/backups/hublot && sudo chmod 750 /var/backups/hublot`. |
-| Portainer ne prend plus les nouveaux commits de `production` | Un `git push --force` a fait diverger le cache Git interne de Portainer, ou `HUBLOT_TAG` a été fixée en dur dans Portainer. Dans la stack Portainer, désactivez *GitOps updates*, enregistrez, puis réactivez-les. |
+| Portainer ne prend plus les nouveaux commits de `production` | La surveillance de GitHub est coupée ou bloquée, `HUBLOT_TAG` a été fixée dans Portainer, ou la stack a été détachée de Git. Le [guide d'exploitation](RUNBOOK.md#portainer-ne-suit-plus-github) dit comment le savoir et le réparer. |
 | Le job `Publish on the production branch` échoue sur `Image introuvable sur GHCR` | Le tag demandé n'a pas été construit : le workflow `docker` a échoué sur ce commit, ou le tag saisi à la main est faux. Relevez un tag existant dans l'historique de `production` ou dans **Packages**. |
 | Le job `Publish on the production branch` échoue au `git push` | Une règle de protection de `production` exige une Pull Request ou des vérifications. Gardez seulement le blocage du force-push et de la suppression (étape 8). |
-| Le job `Check the public site` attend 10 minutes puis échoue | Portainer n'a pas pris le nouveau commit (voir la ligne ci-dessus sur le cache Git), l'image `arm64` est encore en téléchargement, ou Cloudflare présente un défi aux runners GitHub (exception *Bot Fight Mode*, étape 8). Vérifiez `/version.json` à la main. |
+| Le job `Check the public site` attend 10 minutes puis échoue | Portainer n'a pas pris le nouveau commit ([guide d'exploitation](RUNBOOK.md#portainer-ne-suit-plus-github)), l'image `arm64` est encore en téléchargement, ou Cloudflare présente un défi aux runners GitHub (exception *Bot Fight Mode*, étape 8). Vérifiez `/version.json` à la main. |
 | « Trop de tentatives en peu de temps » à la connexion ou à l'inscription | Limite par visiteur de nginx (`frontend/nginx/default.conf`) ou règle Cloudflare de l'étape 8. nginx accepte 40 demandes d'un coup depuis une même adresse (une classe derrière la box de l'école), puis 30 connexions et 2 inscriptions par minute. `sudo docker logs hublot-web-1 \| grep ' 429 '` montre les adresses refusées. |
 | Erreur Cloudflare `502` ou `1033` | `cloudflared` ne joint pas `hublot-web:8080`. Vérifiez `sudo docker logs cloudflared` et `sudo docker network inspect cloudflare-net` (`cloudflared` et `hublot-web-1` doivent s'y trouver). |
 | « Entrer dans la salle » tourne longtemps puis affiche « Le serveur a renvoyé une réponse inattendue » | Cloudflare a coupé la requête au bout de 100 s (page `524` qui n'est pas au format de l'API). Lisez `sudo docker logs hublot-api-1` : chaque ligne `ai call finished` donne l'étape (`first_question`, `next_question`, `speech`, `evaluation`) et sa durée `elapsed_ms`. Depuis #43, l'API répond avant 100 s : une question trop lente devient « Réessayer », une voix trop lente laisse place à la voix du navigateur. |
