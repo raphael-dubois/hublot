@@ -75,8 +75,8 @@ pub async fn pass(state: &AppState, now: DateTime<Utc>) -> CoreResult<Report> {
 }
 
 /// Porte une nouvelle sur les téléphones de la personne, et rend le nombre d'appareils
-/// joints. Si aucun ne l'est à cause d'une panne, elle repartira plus tard ; un seul
-/// suffit pour que la personne soit prévenue.
+/// joints. Un seul suffit pour que la personne soit prévenue. Si aucun ne l'est, la
+/// nouvelle repartira quand l'un d'eux sera prêt.
 async fn push(state: &AppState, news: &News, now: DateTime<Utc>) -> CoreResult<usize> {
     let pool = &state.pool;
     let devices = repo::push::list_ready(pool, news.user_id, news.created_at, now).await?;
@@ -90,7 +90,7 @@ async fn push(state: &AppState, news: &News, now: DateTime<Utc>) -> CoreResult<u
         link: news.link.clone(),
     };
     repo::notifications::note_push(pool, news.user_id, news.id, Some(now)).await?;
-    let (mut reached, mut failed) = (0, false);
+    let mut reached = 0;
     for device in devices {
         match state
             .pusher
@@ -104,12 +104,11 @@ async fn push(state: &AppState, news: &News, now: DateTime<Utc>) -> CoreResult<u
             Delivery::DeviceGone => repo::push::forget(pool, device.id).await?,
             Delivery::Failed(reason) => {
                 tracing::warn!(%reason, "notification not sent, the device will be tried again");
-                failed = true;
                 repo::push::note_failure(pool, device.id, now).await?;
             }
         }
     }
-    if failed && reached == 0 {
+    if reached == 0 {
         repo::notifications::note_push(pool, news.user_id, news.id, None).await?;
     }
     Ok(reached)

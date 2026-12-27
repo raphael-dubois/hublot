@@ -268,6 +268,24 @@ async fn one_phone_reached_is_enough(pool: PgPool) {
     assert!(setup.desk.take().is_empty());
 }
 
+/// Le seul téléphone prêt n'existe plus : la nouvelle attend celui qui est en pause.
+#[sqlx::test(migrator = "hublot_core::repo::MIGRATOR")]
+async fn a_phone_in_pause_keeps_its_turn(pool: PgPool) {
+    let setup = setup(pool).await;
+    let paused = setup.add_phone(&setup.alex, "paused").await;
+    let lost = setup.add_phone(&setup.alex, "lost").await;
+    let outage = Delivery::Failed("the service answered 500".to_owned());
+    setup.desk.answer(&paused, outage);
+    setup.write(&setup.alex, "Paie", 2, paris(5, 7, 10)).await;
+    assert_eq!(setup.pass(paris(5, 7, 11)).await.pushes, 1);
+
+    setup.desk.answer(&paused, Delivery::Accepted);
+    setup.desk.answer(&lost, Delivery::DeviceGone);
+    setup.write(&setup.alex, "Audit", 1, paris(5, 7, 11)).await;
+    assert_eq!(setup.pass(paris(5, 7, 12)).await, NOTHING);
+    assert_eq!(setup.pass(paris(5, 7, 13)).await.pushes, 1);
+}
+
 #[sqlx::test(migrator = "hublot_core::repo::MIGRATOR")]
 async fn one_mail_leaves_in_the_morning(pool: PgPool) {
     let setup = setup(pool).await;
