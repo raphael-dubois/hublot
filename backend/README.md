@@ -60,6 +60,7 @@ Toutes sont documentées dans [`.env.example`](.env.example). Une variable vide 
 | `GEMINI_TTS_MODEL` | Flash-Lite TTS d'abord (voir `config.rs`) | modèles de synthèse vocale, même principe |
 | `JOB_SEARCH_ACCESS` | `owner` | qui peut chercher des offres d'emploi : le premier compte, des adresses e-mail, `everyone` ou `off` ([guide](../docs/JOB_SEARCH_EXPLAINED.md)) |
 | `JOB_SEARCH_DEMO` | `true` en développement, `false` en production | offres inventées, sans contacter le service ; `true` est refusé en production |
+| `LA_BONNE_ALTERNANCE_KEY` | vide | clé de La bonne alternance, interrogée en plus pour une alternance ([pas à pas](../docs/DEPLOYMENT.md#la-bonne-alternance)) |
 | `LINKEDIN_CLIENT_ID` / `_SECRET` / `_REDIRECT_URI` | vides | vide = LinkedIn désactivé ([guide](../docs/LINKEDIN_SETUP.md)) |
 
 ## Mode démo IA
@@ -232,6 +233,7 @@ Les énumérations du contrat sont stockées en `text` avec une contrainte `CHEC
 | `tests/offer_reading.rs` | annonce collée lue sans rien enregistrer, texte refusé avant tout appel à l'IA, `409` sans clé ; candidatures semblables (forme exacte du contrat, isolation, cinq au plus) |
 | `tests/offer_comparison.rs` | un avis par paire, dans les deux sens ; aucune préférence entre deux annonces jumelles ; périmé après une modification, même pendant l'appel ; ce que l'IA lit ; `422`, `404` et `409` sans rien enregistrer ; compte plein, export, suppression, isolation |
 | `tests/job_search.rs` | recherche gardée et rejouée sans redemander, nouvelles offres jusqu'à la visite, panne sans perte, offre écartée qui ne revient pas, candidature créée une seule fois ; accès selon `JOB_SEARCH_ACCESS`, export, suppression, isolation |
+| `tests/towns.rs` | communes proposées à toute personne connectée, recherche enregistrée avant elles qui trouve la sienne au passage suivant, réponse incomplète qui ne retire aucune offre déjà trouvée |
 | `tests/notes.rs` | CRUD, valeurs par défaut, filtres, tri, lien interdit vers la candidature d'un autre utilisateur |
 | `tests/certifications.rs` | recherche, conseils tirés du seul catalogue, choix définitifs, isolation, export et suppression, compte plein, `409` sans clé, mise à jour du registre tout ou rien |
 | `tests/storage_limit.rs` | compte plein : `409` à la création et à l'ajout de texte, même avec des requêtes simultanées ; raccourcir, supprimer et exporter reste possible ; aucun appel à l'IA |

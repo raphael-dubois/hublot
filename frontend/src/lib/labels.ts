@@ -67,6 +67,9 @@ export const jobSiteLabels: Record<JobSite, string> = {
   other: 'Autres sites',
 };
 
+/** Distance autour d'une commune, dans la liste du champ « Lieu ». */
+export const radiusLabel = (km: number) => (km === 0 ? 'Dans la ville' : `${km} km`);
+
 export const experienceLevelLabels: Record<ExperienceLevel, string> = {
   none: 'Sans expérience',
   junior: 'Junior',

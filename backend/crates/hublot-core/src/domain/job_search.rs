@@ -12,6 +12,7 @@ use crate::domain::serde_ext::{utc_seconds, utc_seconds_opt};
 use crate::domain::skill::unaccented;
 use crate::domain::validate::{optional_text, required_text};
 use crate::error::{CoreResult, Validator};
+use crate::job_search::{domains, towns};
 use crate::messages::field as msg;
 
 /// Offres gardées au plus pour une personne : au-delà, personne ne les lit.
@@ -24,7 +25,7 @@ pub const POSTED_WITHIN_DAYS: [i32; 3] = [1, 7, 30];
 /// Zéro : la commune seulement.
 pub const RADII_KM: [i32; 6] = [0, 10, 20, 30, 50, 100];
 /// Distance prise quand la personne ne choisit qu'une commune.
-const DEFAULT_RADIUS_KM: i32 = 30;
+pub(crate) const DEFAULT_RADIUS_KM: i32 = 30;
 const QUERY_MAX: usize = 120;
 const PLACE_MAX: usize = 80;
 /// Après une demi-journée, Hublot cherche de nouveau quand la personne revient.
@@ -97,32 +98,26 @@ impl JobCriteriaInput {
         // Une commune a toujours un nom : sans lieu, il n'y a plus de commune.
         let town_code = self.town_code.filter(|_| place.is_some());
         v.check(
-            town_code.as_deref().is_none_or(is_town_code),
+            town_code
+                .as_deref()
+                .is_none_or(|code| towns::find(code).is_some()),
             "town_code",
             msg::INVALID_VALUE,
         );
         let radius = self.radius_km.unwrap_or(DEFAULT_RADIUS_KM);
         v.check(RADII_KM.contains(&radius), "radius_km", msg::INVALID_VALUE);
-        let criteria = JobCriteria {
+        let criteria = towns::locate(JobCriteria {
             query,
             place,
-            radius_km: town_code.is_some().then_some(radius),
+            radius_km: Some(radius),
             town_code,
             contract_type: self.contract_type,
             posted_within_days: days,
             sites: chosen_sites(&self.sites),
-        };
+        });
         v.finish()?;
         Ok(criteria)
     }
-}
-
-/// Vrai pour un code INSEE : « 38185 », « 2A004 ».
-fn is_town_code(code: &str) -> bool {
-    code.len() == 5
-        && code
-            .bytes()
-            .all(|c| c.is_ascii_digit() || matches!(c, b'A' | b'B'))
 }
 
 /// Sites choisis, sans doublon et toujours dans le même ordre : deux choix égaux
@@ -205,7 +200,7 @@ impl JobSearch {
     pub fn new(last: LastSearch, items: Vec<JobOffer>) -> Self {
         Self {
             access: JobSearchAccess::Open,
-            domain: None,
+            domain: domains::name(&last.criteria.query),
             criteria: Some(last.criteria),
             searched_at: Some(last.searched_at),
             refresh_due: is_stale(last.searched_at, Utc::now()),
@@ -303,7 +298,7 @@ mod tests {
 
         for (body, field) in [
             (
-                serde_json::json!({ "query": "dev", "place": "Lyon", "town_code": "Lyon!" }),
+                serde_json::json!({ "query": "dev", "place": "Lyon", "town_code": "69999" }),
                 "town_code",
             ),
             (
@@ -344,6 +339,11 @@ mod tests {
                                     "radius_km": 0 })
             ),
             (lyon, Some(0))
+        );
+        // Écrite en toutes lettres, la commune est reconnue, et sa distance gardée.
+        assert_eq!(
+            read(serde_json::json!({ "query": "dev", "place": "grenoble", "radius_km": 50 })),
+            (Some("38185".to_owned()), Some(50))
         );
         // « Bretagne », ou un champ vidé : ni commune, ni distance.
         assert_eq!(

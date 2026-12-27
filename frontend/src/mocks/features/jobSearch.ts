@@ -17,7 +17,7 @@ import type {
   RemotePolicy,
 } from '../../api/types';
 import { highlighted } from '../../features/offers/offerText';
-import { CONTRACT_TYPES, JOB_SITES } from '../../lib/enums';
+import { CONTRACT_TYPES, DEFAULT_RADIUS_KM, JOB_SITES, RADII_KM } from '../../lib/enums';
 import { db, defaultProfile, type StoredJobOffer, uuid } from '../db';
 import { addDays, nowIso, todayIso } from '../time';
 import {
@@ -32,10 +32,10 @@ import {
   strip,
 } from '../toolkit';
 import { Validator } from '../validation';
+import { domainOf } from './domains';
+import { isTown, locate, neighbour } from './towns';
 
 const PERIODS = [1, 7, 30];
-const RADII = [0, 10, 20, 30, 50, 100];
-const DEFAULT_RADIUS = 30;
 const REFRESH_HOURS = 12;
 
 interface Model {
@@ -50,8 +50,8 @@ interface Model {
   salary: string | null;
   tools: string;
   days: number;
-  /** Distance de la commune cherchée, en kilomètres. */
-  distance: number;
+  /** Distance de la commune cherchée, en kilomètres : au moins, au plus. */
+  distance: readonly [number, number];
   exact?: false;
   /** N'arrive qu'à la recherche suivante. */
   late?: true;
@@ -69,7 +69,7 @@ const MODELS: Model[] = [
     salary: '42 000 à 50 000 € par an',
     tools: 'Rust, PostgreSQL et Docker',
     days: 0,
-    distance: 0,
+    distance: [0, 0],
   },
   {
     company: 'Comète Énergie',
@@ -82,7 +82,7 @@ const MODELS: Model[] = [
     salary: null,
     tools: 'Rust, Kubernetes et SQL',
     days: 0,
-    distance: 3,
+    distance: [3, 5],
     late: true,
   },
   {
@@ -96,7 +96,7 @@ const MODELS: Model[] = [
     salary: '38 000 à 44 000 € par an',
     tools: 'Java, SQL et la gestion de projet',
     days: 1,
-    distance: 8,
+    distance: [6, 10],
   },
   {
     company: 'Maison Colibri',
@@ -109,7 +109,7 @@ const MODELS: Model[] = [
     salary: null,
     tools: 'Python, Excel et Git',
     days: 3,
-    distance: 14,
+    distance: [12, 16],
   },
   {
     company: 'Studio Marée',
@@ -122,7 +122,7 @@ const MODELS: Model[] = [
     salary: '55 000 à 65 000 € par an',
     tools: 'TypeScript, React et Kubernetes',
     days: 6,
-    distance: 27,
+    distance: [25, 29],
   },
   {
     company: 'Coopérative du Vallon',
@@ -135,7 +135,7 @@ const MODELS: Model[] = [
     salary: null,
     tools: 'Excel et la relation client',
     days: 12,
-    distance: 22,
+    distance: [21, 24],
   },
   {
     company: 'Groupe Septentrion',
@@ -148,7 +148,7 @@ const MODELS: Model[] = [
     salary: null,
     tools: 'Agile, Jira et Git',
     days: 2,
-    distance: 5,
+    distance: [3, 5],
     exact: false,
   },
 ];
@@ -171,28 +171,35 @@ Offre de démonstration : ce poste n'existe pas.`;
 
 /** Offres qui répondent à ces critères, de la plus récente à la plus ancienne. */
 function invent(criteria: JobCriteria, again: boolean): StoredJobOffer[] {
-  const job = criteria.query.charAt(0).toUpperCase() + criteria.query.slice(1);
+  // Dans un domaine, un intitulé ne reprend pas le mot cherché.
+  const domain = domainOf(criteria.query);
+  const typed = criteria.query.charAt(0).toUpperCase() + criteria.query.slice(1);
+  const job = domain ? `Chargé de mission ${domain}` : typed;
   const [firstWord = job] = job.split(/\s+/);
-  const town = criteria.place ?? 'Lyon';
-  const { radius_km: radius, sites } = criteria;
+  const onlyExact = domain !== null || firstWord === job;
+  const { town_code: code, radius_km: radius, sites } = criteria;
+  /** Autour d'une commune, une vraie voisine. */
+  const spot = (model: Model) =>
+    code ? neighbour(code, model.distance) : { name: criteria.place ?? 'Lyon', distance_km: null };
   return MODELS.filter(
     (model) =>
       model.days <= criteria.posted_within_days &&
       (criteria.contract_type ?? model.contract) === model.contract &&
-      (radius === null || model.distance <= radius) &&
+      (spot(model).distance_km ?? 0) <= (radius ?? 0) &&
       (sites.length === 0 || sites.includes(model.site_key)) &&
-      (model.exact !== false || firstWord !== job) &&
+      (model.exact !== false || !onlyExact) &&
       (!model.late || again),
   )
     .toSorted((a, b) => a.days - b.days)
     .map((model) => {
+      const { name: town, distance_km } = spot(model);
       const title = `${model.exact === false ? firstWord : job} ${model.title}`;
       return {
         id: uuid(),
         title,
         company: model.company,
         location: town,
-        distance_km: radius === null ? null : model.distance,
+        distance_km,
         contract_type: model.contract,
         remote_policy: model.remote,
         salary: model.salary,
@@ -250,7 +257,7 @@ function view(userId: string): JobSearch {
   return {
     access,
     criteria: search?.criteria ?? null,
-    domain: null,
+    domain: search ? domainOf(search.criteria.query) : null,
     searched_at: search?.searched_at ?? null,
     refresh_due: age >= REFRESH_HOURS * 3_600_000,
     truncated: false,
@@ -292,8 +299,9 @@ export const jobSearchHandlers: HttpHandler[] = [
       const query = v.requiredString('query', 'Ce champ est obligatoire.', 120);
       const place = v.optionalString('place', 80) ?? null;
       const town_code = (place && v.optionalString('town_code', 5)) || null;
-      const radius = Number(body.radius_km ?? DEFAULT_RADIUS);
-      if (!RADII.includes(radius)) v.fail('radius_km', 'Valeur invalide.');
+      if (town_code && !isTown(town_code)) v.fail('town_code', 'Valeur invalide.');
+      const radius = Number(body.radius_km ?? DEFAULT_RADIUS_KM);
+      if (!RADII_KM.some((km) => km === radius)) v.fail('radius_km', 'Valeur invalide.');
       const contract_type =
         v.enumValue('contract_type', CONTRACT_TYPES, { nullable: true }) ?? null;
       const posted_within_days = Number(body.posted_within_days ?? 30);
@@ -307,9 +315,7 @@ export const jobSearchHandlers: HttpHandler[] = [
         user.id,
         {
           query,
-          place,
-          town_code,
-          radius_km: town_code ? radius : null,
+          ...locate(place, town_code, radius),
           contract_type,
           posted_within_days,
           // Tout cocher, c'est ne pas choisir.

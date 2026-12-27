@@ -131,15 +131,18 @@ pub async fn save(
     let kept = compare_with_known(found.offers, &known);
 
     let ids: Vec<&str> = kept.iter().map(|(o, _)| o.external_id.as_str()).collect();
-    sqlx::query(
-        "DELETE FROM job_offers WHERE user_id = $1 AND external_id <> ALL($2) \
-         AND (NOT hidden OR found_at < now() - make_interval(days => $3))",
-    )
-    .bind(user_id)
-    .bind(ids)
-    .bind(HIDDEN_DAYS)
-    .execute(&mut *tx)
-    .await?;
+    // Une partie du service n'a pas répondu : les offres de la même recherche restent.
+    if !found.partial || watched {
+        sqlx::query(
+            "DELETE FROM job_offers WHERE user_id = $1 AND external_id <> ALL($2) \
+             AND (NOT hidden OR found_at < now() - make_interval(days => $3))",
+        )
+        .bind(user_id)
+        .bind(ids)
+        .bind(HIDDEN_DAYS)
+        .execute(&mut *tx)
+        .await?;
+    }
     sqlx::query("UPDATE job_offers SET offer_text = '' WHERE user_id = $1 AND hidden")
         .bind(user_id)
         .execute(&mut *tx)

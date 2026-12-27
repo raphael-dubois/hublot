@@ -37,6 +37,7 @@ impl OfferSource for Script {
         Ok(Found {
             truncated: offers.len() > 2,
             offers,
+            ..Found::default()
         })
     }
 }
@@ -147,8 +148,8 @@ async fn a_search_keeps_its_offers(pool: PgPool) {
     assert_eq!(found["total"], 2);
     assert_eq!(
         found["criteria"],
-        json!({ "query": "Développeuse backend", "place": "Lyon", "town_code": null,
-                "radius_km": null, "contract_type": null, "posted_within_days": 30, "sites": [] })
+        json!({ "query": "Développeuse backend", "place": "Lyon", "town_code": "69123",
+                "radius_km": 30, "contract_type": null, "posted_within_days": 30, "sites": [] })
     );
     assert_eq!(found["refresh_due"], false);
     assert_eq!(found["truncated"], false);
@@ -202,6 +203,10 @@ async fn criteria_are_checked_before_asking_the_service(pool: PgPool) {
             "contract_type",
         ),
         (json!({ "query": "dev", "radius_km": 15 }), "radius_km"),
+        (
+            json!({ "query": "dev", "place": "Lyon", "town_code": "69999" }),
+            "town_code",
+        ),
     ] {
         let refused = client.put("/api/job-search", body).await;
         refused.assert_status(StatusCode::UNPROCESSABLE_ENTITY);

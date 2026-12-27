@@ -14,6 +14,7 @@ use hublot_core::ai::http::build_client;
 use hublot_core::ai::service::{AiService, KeyedProviderFactory};
 use hublot_core::crypto::SecretBox;
 use hublot_core::job_search::OfferSource;
+use hublot_core::job_search::alternance::{LaBonneAlternance, WithApprenticeships};
 use hublot_core::job_search::demo::DemoOffers;
 use hublot_core::job_search::freehire::Freehire;
 use sha2::{Digest, Sha512};
@@ -78,10 +79,13 @@ impl AppState {
         let linkedin = config.linkedin.clone().map(|linkedin| {
             Arc::new(LinkedInClient::new(http.clone(), linkedin)) as Arc<dyn OidcClient>
         });
-        let job_offers: Arc<dyn OfferSource> = if config.job_search_demo {
-            Arc::new(DemoOffers)
-        } else {
-            Arc::new(Freehire::new())
+        let job_offers: Arc<dyn OfferSource> = match config.la_bonne_alternance_key.clone() {
+            _ if config.job_search_demo => Arc::new(DemoOffers),
+            Some(key) => Arc::new(WithApprenticeships {
+                usual: Freehire::new(),
+                apprenticeships: LaBonneAlternance::new(key),
+            }),
+            None => Arc::new(Freehire::new()),
         };
         let cookie_key = derive_cookie_key(&config.encryption_key);
         Self {

@@ -91,6 +91,22 @@ pub fn read(id: &str, kind: &str) -> Site {
     }
 }
 
+/// Site d'une offre de La bonne alternance : celui de son partenaire si Hublot le nomme
+/// (« Hellowork »), sinon elle-même.
+pub fn partner(label: &str) -> Site {
+    let id = label.replace([' ', '-'], "").to_lowercase();
+    let site = read(&id, "");
+    if matches!(site.key, JobSite::Employer | JobSite::Other) {
+        Site {
+            key: JobSite::LaBonneAlternance,
+            name: "La bonne alternance".to_owned(),
+            source: ApplicationSource::Other,
+        }
+    } else {
+        site
+    }
+}
+
 pub fn copies_other_sites(site: &str) -> bool {
     COPIES.contains(&site)
 }
@@ -189,6 +205,10 @@ mod tests {
             );
         }
         assert!(copies_other_sites("Adzuna") && !copies_other_sites("LinkedIn"));
+        assert_eq!(partner("Hellowork").key, JobSite::HelloWork);
+        for own in ["offres_emploi_lba", "France Travail", "Meteojob", ""] {
+            assert_eq!(partner(own).name, "La bonne alternance", "{own}");
+        }
     }
 
     #[test]

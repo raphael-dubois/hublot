@@ -3,17 +3,23 @@
 //! Hublot ne dépend que du trait [`OfferSource`] : changer de service ne touche
 //! ni la base, ni les routes, ni l'écran.
 //! - [`freehire`] : le service utilisé, et la lecture de ses réponses ;
+//! - [`alternance`] : La bonne alternance, en plus pour une alternance ;
 //! - [`demo`] : des offres inventées, pour le développement et les tests.
 //!
 //! Seuls les critères de la recherche partent vers le service : jamais le nom,
 //! l'adresse e-mail ni le profil de la personne.
 
+pub mod alternance;
+mod calling;
 mod contract;
 pub mod demo;
+pub mod domains;
 pub mod freehire;
 mod place;
 mod reading;
 mod sites;
+pub mod towns;
+pub mod trades;
 mod words;
 
 use async_trait::async_trait;
@@ -46,6 +52,9 @@ pub struct Found {
     pub offers: Vec<FoundOffer>,
     /// Vrai s'il connaît d'autres offres, plus anciennes.
     pub truncated: bool,
+    /// Vrai si une partie n'a pas répondu : il manque peut-être des offres. Relancer la
+    /// même recherche n'efface alors aucune de celles déjà trouvées.
+    pub partial: bool,
 }
 
 /// Le service n'a pas répondu, ou sa réponse est illisible. Le détail va dans
@@ -178,6 +187,8 @@ pub async fn run(
     criteria: &JobCriteria,
     watched: bool,
 ) -> CoreResult<()> {
+    // Une recherche enregistrée avant que Hublot connaisse les communes.
+    let criteria = &towns::locate(criteria.clone());
     let found = source
         .search(criteria)
         .await
