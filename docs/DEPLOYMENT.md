@@ -188,6 +188,7 @@ sudo docker run -d \
    | `SESSION_TTL_DAYS` | `30` |
    | `BACKUP_RETENTION_DAYS` | `14` |
    | `JOB_SEARCH_ACCESS` | facultatif : qui peut chercher des offres d'emploi, alertes comprises. `owner` par défaut, le premier compte créé ([explications](JOB_SEARCH_EXPLAINED.md)) |
+   | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `MAIL_FROM` | facultatif : les alertes par e-mail (étape 8). Sans `SMTP_HOST`, elles ne sont pas proposées |
    | `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET` | facultatif (vide = bouton LinkedIn masqué) |
 
    > **Important :** ne définissez **pas** `HUBLOT_TAG` dans les variables Portainer. En la laissant absente, Portainer utilise automatiquement le tag immuable `${HUBLOT_TAG:-sha-xxxxxxx}` inscrit par le pipeline GitOps sur la branche `refs/heads/production`.
@@ -255,6 +256,12 @@ git show origin/production:deploy/docker-compose.yml | grep 'HUBLOT_TAG:-'
   - *Web Analytics* (injection automatique) et *Bot Fight Mode* peuvent rester actifs : la CSP de nginx autorise `https://static.cloudflareinsights.com` et un `nonce` par requête, que Cloudflare recopie sur le script en ligne de ses JavaScript Detections (#47) ;
   - *Security → Security rules → Create rule → Rate limiting rules* : ajoutez une règle qui bloque pendant 10 secondes une adresse IP au-delà de 20 requêtes en 10 secondes (assez pour une classe qui se connecte depuis la même adresse), avec l'expression `http.request.uri.path in {"/api/auth/login" "/api/auth/register"}`. L'offre gratuite permet une règle. Elle arrête un afflux avant le Raspberry Pi ; nginx et l'API gardent leurs propres limites ;
   - *Security → Bot Fight Mode* : ajoutez une exception pour `/api/health` et `/version.json` si les vérifications automatiques depuis GitHub Actions reçoivent un défi Cloudflare.
+- **Alertes par e-mail** :
+  1. Chez votre hébergeur de courrier, créez une boîte qui ne sert qu'à Hublot, par exemple `alertes@example.com`, avec un long mot de passe.
+  2. Relevez son serveur d'envoi (SMTP) et son port : 465 de préférence, sinon 587. La réception (IMAP) ne sert à rien ici.
+  3. Dans Portainer, remplissez `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME` et `SMTP_PASSWORD`, puis **Update the stack**. `MAIL_FROM` ne sert que si l'identifiant n'est pas l'adresse d'envoi.
+  4. Vérifiez que le domaine a les enregistrements **SPF** et **DKIM** donnés par l'hébergeur : sans eux, les messages finissent dans les indésirables.
+  5. Dans Hublot, *Paramètres → Alertes* : activez l'e-mail. Le code doit arriver dans la minute ; sinon, voir le [guide d'exploitation](RUNBOOK.md), section 2.
 - **LinkedIn** : déclarez `https://hublot.rdubois.eu/api/auth/linkedin/callback` dans le portail développeur LinkedIn ([guide](LINKEDIN_SETUP.md)), puis ajoutez `LINKEDIN_CLIENT_ID` et `LINKEDIN_CLIENT_SECRET` dans les variables de la stack Portainer.
 
 ---
@@ -277,7 +284,7 @@ git show origin/production:deploy/docker-compose.yml | grep 'HUBLOT_TAG:-'
 | Bandeau « Mode démo IA » alors qu'une clé Gemini personnelle est enregistrée | Version d'avant #43 : le bandeau suivait l'absence de `GEMINI_API_KEY` sur le serveur, pas les réglages de l'utilisateur. Les appels utilisaient pourtant bien sa clé. Mettez à jour la stack. |
 | Une analyse ou un entretien répond « Ajoutez votre clé Gemini… » | Normal depuis #49 : Hublot n'a plus de clé à lui. La personne crée sa clé gratuite dans Google AI Studio et l'ajoute dans *Paramètres → IA*. `GEMINI_API_KEY` et `AI_DAILY_QUOTA` peuvent être retirées de Portainer. |
 | « Check the public site » échoue sur `violates the following Content Security Policy directive` | Un réglage Cloudflare ajoute un script que la CSP ne connaît pas. Depuis #47, Web Analytics et les JavaScript Detections (Bot Fight Mode) sont autorisés. Pour un autre script (Rocket Loader, Zaraz…), coupez la fonction dans Cloudflare ou ajoutez sa source dans `frontend/nginx/security-headers.conf`, jamais `'unsafe-inline'`. |
-| `hublot-api-1` redémarre en boucle | Lisez `sudo docker logs hublot-api-1` : `ENCRYPTION_KEY` manquante/invalide (doit faire 32 octets décodés en base64) ou `POSTGRES_PASSWORD` différent de celui enregistré à l'initialisation du volume `hublot_prod_pgdata`, ou `AI_DEMO_MODE=true` définie dans Portainer (refusé en production depuis #49 : supprimez la variable), ou `JOB_SEARCH_ACCESS` mal écrite. |
+| `hublot-api-1` redémarre en boucle | Lisez `sudo docker logs hublot-api-1` : `ENCRYPTION_KEY` manquante/invalide (doit faire 32 octets décodés en base64) ou `POSTGRES_PASSWORD` différent de celui enregistré à l'initialisation du volume `hublot_prod_pgdata`, ou `AI_DEMO_MODE=true` définie dans Portainer (refusé en production depuis #49 : supprimez la variable), ou `JOB_SEARCH_ACCESS` mal écrite, ou `SMTP_HOST` sans `SMTP_USERNAME` ou `SMTP_PASSWORD`. |
 | « La recherche d'offres n'est pas ouverte à votre compte » alors que Hublot est à vous | Le premier compte créé sur le serveur n'est pas le vôtre. Dans les variables de la stack, mettez votre adresse e-mail dans `JOB_SEARCH_ACCESS` et redéployez ([explications](JOB_SEARCH_EXPLAINED.md)). |
 
 ## Reproduire la pile de production en local

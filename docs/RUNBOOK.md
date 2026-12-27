@@ -53,7 +53,7 @@ sudo docker logs --tail 100 cloudflared
 
 Une ligne `certification registry not updated` dans `hublot-api` n'appelle aucune action : le registre des certifications (data.gouv.fr) n'a pas répondu comme prévu, Hublot garde le sien et réessaie le lendemain. Si elle revient pendant des semaines, le format du registre a sans doute changé : voir [`ADVICE_EXPLAINED.md`](ADVICE_EXPLAINED.md), section 12.
 
-Une ligne `job search failed` non plus : le service d'offres d'emploi n'a pas répondu, et les dernières offres trouvées restent affichées. Si elle revient pendant des jours, voir [`JOB_SEARCH_EXPLAINED.md`](JOB_SEARCH_EXPLAINED.md), section 7.
+Une ligne `job search failed` non plus : le service d'offres d'emploi n'a pas répondu, et les dernières offres trouvées restent affichées. Si elle revient pendant des jours, voir [`JOB_SEARCH_EXPLAINED.md`](JOB_SEARCH_EXPLAINED.md), section 8.
 
 ### Les alertes sur les offres
 
@@ -68,6 +68,29 @@ sudo docker exec hublot-db-1 psql -U hublot -d hublot -c \
 Une alerte attend normalement la nuit, une recherche faite il y a moins de douze heures, ou le retour d'une personne absente depuis plus de trente jours.
 
 **Les arrêter pour tout le serveur** : dans Portainer (**Stacks → hublot → Environment variables**), mettez `JOB_SEARCH_ACCESS` à `off`, puis **Update the stack**. La page Offres se ferme aussi ; les recherches et leurs offres restent en base, et reviennent avec l'ancienne valeur. Pour une seule recherche, l'interrupteur de la page Offres suffit.
+
+### Les e-mails et les notifications du téléphone
+
+Chaque minute, le serveur porte les alertes à qui l'a demandé. Un passage qui a envoyé quelque chose laisse une ligne `alerts delivered`, avec leur nombre ; un échec laisse sa raison, jamais une adresse. L'e-mail ne part qu'entre 8 h et midi, une fois par jour, et seulement s'il y a du nouveau.
+
+```bash
+sudo docker logs --since 24h hublot-api-1 2>&1 | grep -E "alerts delivered|mail not sent|notification not sent|device cannot be reached"
+sudo docker exec hublot-db-1 psql -U hublot -d hublot -c \
+  "SELECT count(*) FILTER (WHERE enabled_at IS NOT NULL) AS actifs, count(*) FILTER (WHERE failures > 0) AS en_echec, max(sent_on) AS dernier_message FROM email_alerts;"
+```
+
+| Raison dans le journal | Que faire |
+|---|---|
+| `the mail server answered 535` | Identifiants refusés : vérifiez `SMTP_USERNAME` et `SMTP_PASSWORD` dans Portainer. |
+| `the mail server answered 550`, ou un autre code en 5 | Expéditeur ou destinataire refusé : `MAIL_FROM` doit être une adresse de cette boîte. |
+| `certificate or encryption was refused` | Le nom de `SMTP_HOST` n'est pas celui du certificat : prenez celui que donne l'hébergeur, pas un alias. |
+| `offers no encryption or no known login` | Ce port ne chiffre pas : essayez 465, sinon 587. |
+| `unreachable` ou `does not answer` | Nom ou port faux, ou panne chez l'hébergeur : Hublot réessaie tout seul jusqu'à midi. |
+| `the service answered` et un nombre | Le service de notifications du téléphone est en panne : Hublot réessaie, au plus toutes les heures. |
+
+**Les e-mails partent mais n'arrivent pas** : regardez les indésirables, puis les enregistrements SPF et DKIM du domaine ([guide de déploiement](DEPLOYMENT.md), étape 8).
+
+**Couper les e-mails pour tout le serveur** : videz `SMTP_HOST` dans Portainer, puis **Update the stack**. Les choix des personnes restent, et reprennent avec lui.
 
 ---
 
@@ -152,6 +175,8 @@ curl -fsS https://hublot.rdubois.eu/api/health
 
 - **Jeton du tunnel Cloudflare (`TUNNEL_TOKEN`)** : régénérez le jeton dans Cloudflare Zero Trust, mettez à jour `/etc/cloudflared/cloudflared.env` (`chmod 600`), puis recréez le conteneur `cloudflared` (`sudo docker rm -f cloudflared` puis relancez la commande `docker run` du guide de déploiement).
 - **Secrets LinkedIn** : modifiez la variable dans Portainer (**Stacks → hublot**), puis cliquez sur **Update the stack**.
+- **Mot de passe de la boîte d'envoi (`SMTP_PASSWORD`)** : changez-le chez l'hébergeur de courrier, puis dans Portainer, et cliquez sur **Update the stack**. Un e-mail refusé entre les deux repart tout seul.
+- **Clé de chiffrement (`ENCRYPTION_KEY`)** : la changer rend illisibles les clés Gemini, que chacun devra saisir à nouveau, et oublie les téléphones, à ajouter de nouveau dans *Paramètres → Alertes*.
 - **Mot de passe PostgreSQL (`POSTGRES_PASSWORD`)** : changez d'abord le mot de passe SQL dans le conteneur (`sudo docker exec hublot-db-1 psql -U hublot -d hublot -c "ALTER USER hublot WITH PASSWORD 'NOUVEAU_MDP';"`), puis mettez immédiatement à jour `POSTGRES_PASSWORD` dans Portainer et redéployez la stack.
 - **Cache Git de Portainer bloqué** (après une anomalie réseau ou un force-push accidentel sur `production`) : dans Portainer (**Stacks → hublot**), désactivez **GitOps updates**, enregistrez, puis réactivez **GitOps updates** (`Polling`, `1m`, *Re-pull image* activé).
 

@@ -317,6 +317,13 @@ Ce que Hublot a trouvé pendant que la personne était ailleurs. Un instrument, 
 - **La liste flotte** à côté du rail, sous la barre au téléphone, sans voile : la page reste utilisable. Un clic ailleurs ou Échap la referme.
 - **Une non lue** a un point Large et l'Encre ; une fois lue, elle passe en retrait et reste dans la liste. En ouvrir une mène à sa page.
 - **Aucun mouvement** quand une nouvelle arrive : le nombre change, et un lecteur d'écran l'entend.
+- **Ailleurs que dans Hublot**, tout se choisit dans *Paramètres → Alertes*, et rien n'est allumé d'avance. Une recherche dont l'alerte est active y mène, tant que la personne n'a que la cloche.
+
+### Les alertes (*Paramètres → Alertes*)
+
+- **Le code à six chiffres** se pose sur l'horizon : un seul champ, six traits, un chiffre au milieu de chacun. On voit combien il en manque sans compter. Le bloc est sur le Ciel, sous l'interrupteur qui l'a ouvert ; il s'en va une fois le code accepté.
+- **Une chose à faire à la fois.** Le téléphone n'affiche que l'étape possible : ajouter ce téléphone, poser d'abord Hublot sur l'écran d'accueil d'un iPhone, ou rouvrir une permission bloquée. Un ordinateur n'a qu'une phrase.
+- **Sur le téléphone**, l'icône est la bulle entière, dans la zone que chaque marque découpe à sa façon ; la barre d'état n'en garde que la silhouette.
 
 ### Les filtres des candidatures (`<FilterPanel>`)
 

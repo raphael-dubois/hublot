@@ -72,6 +72,7 @@ Le backend est un **workspace Cargo** avec deux « crates » (paquets Rust) :
 | `migrations/0013_job_search.sql` | Tables `job_searches` (alors une recherche par compte) et `job_offers` (les offres trouvées). |
 | `migrations/0014_job_search_place_and_sites.sql` | Commune, distance et sites d'une recherche ; distance et site d'une offre. |
 | `migrations/0015_saved_job_searches.sql` | Dix recherches par compte : celle d'avant devient la première. Tables `job_search_offers` (quelle recherche a trouvé quelle offre) et `notifications`, date de la dernière visite. |
+| `migrations/0017_alert_delivery.sql` | Alertes par e-mail et sur le téléphone : tables `email_alerts`, `push_devices` et `push_key`, et ce qui est déjà parti de chaque notification. |
 
 Les migrations sont **embarquées dans le binaire** et appliquées **automatiquement au démarrage** : rien à lancer
 à la main.
@@ -91,8 +92,9 @@ Les migrations sont **embarquées dans le binaire** et appliquées **automatique
 | `error.rs` | `CoreError` : **une variante par code d'erreur du contrat** (`NOT_FOUND`, `NOTE_PRIVATE`…). `Validator` collecte toutes les erreurs de champs d'un coup. |
 | `messages.rs` | **Tous les textes en français** visibles par l'utilisateur (messages d'erreur, libellés des critères, verdicts). Le code ne manipule que des constantes. |
 | `auth.rs` | Hachage des mots de passe (**Argon2id**) et jetons de session (32 octets aléatoires, on ne stocke que leur **SHA-256**). |
-| `crypto.rs` | Chiffrement **AES-256-GCM** des clés API personnelles (nonce aléatoire, identifiant de l'utilisateur en données associées). |
-| `account.rs` | Export RGPD : rassemble toutes les données de l'utilisateur, sans hash de mot de passe ni clé IA. |
+| `crypto.rs` | Chiffrement **AES-256-GCM** des clés gardées en base (nonce aléatoire, usage ou utilisateur en données associées), et empreinte des codes envoyés par e-mail (HMAC, avec la clé du serveur). |
+| `account.rs` | Export RGPD : rassemble toutes les données de l'utilisateur, sans hash de mot de passe, clé IA ni clé d'un téléphone. |
+| `alert_settings.rs` | Où la personne reçoit ses alertes : le code qui active l'e-mail, l'inscription d'un téléphone ([guide des offres](JOB_SEARCH_EXPLAINED.md), section 7). |
 | `build.rs` | Recompile quand une migration change (elles sont embarquées à la compilation). |
 
 **`domain/`** : les objets du contrat et les règles de validation.
@@ -120,6 +122,7 @@ Les migrations sont **embarquées dans le binaire** et appliquées **automatique
 | `dashboard.rs` | Forme de la réponse du tableau de bord. |
 | `job_search.rs` | Recherche d'offres : ce que la personne cherche, les recherches qu'elle enregistre, les offres gardées, et les compétences qu'elles citent ([guide des offres](JOB_SEARCH_EXPLAINED.md)). |
 | `notification.rs` | Notifications : un sujet, deux textes, une page à ouvrir. Rien n'y est propre aux offres. |
+| `alert_settings.rs` | Réglages des alertes : l'état de l'e-mail, les téléphones inscrits, et ce qu'un navigateur a le droit d'envoyer. |
 | `priority.rs` | Priorités du jour : les règles qui choisissent et classent trois actions au plus ([guide des conseils](ADVICE_EXPLAINED.md)). |
 | `mod.rs` | `Page<T>` (`{ items, total }`) et la pagination (50 par défaut, 200 au plus). |
 
@@ -139,7 +142,8 @@ qui peuvent agrandir un compte passent en plus par `storage.rs`, qui les annule 
 | `offer_comparisons.rs` | Avis sur deux candidatures. Savoir s'il est périmé se calcule à la lecture. |
 | `application_messages.rs` | Messages prêts à envoyer d'une candidature, versions précédentes comprises. |
 | `job_search.rs` | Les recherches de la personne et leurs offres, gardées une seule fois par compte ; celles dont l'alerte est due. |
-| `notifications.rs` | Écrire une notification à la place de celle qui n'est pas lue, lire les dernières, oublier les anciennes. |
+| `notifications.rs` | Écrire une notification à la place de celle qui n'est pas lue, lire les dernières, oublier les anciennes ; celles que le facteur doit encore porter. |
+| `email_alerts.rs`, `push.rs` | L'accord donné pour l'e-mail et le message du jour ; les téléphones, et la clé qui signe leurs notifications. |
 | `priorities.rs` | Ce qu'il faut lire pour choisir les priorités du jour : entretiens en attente, relances, candidatures à envoyer, nouvelles offres. |
 | `ai_settings.rs` | Réglages IA et clé Gemini chiffrée. |
 | `real_interviews.rs`, `mock_interviews.rs` | Entretiens réels et simulations (avec leurs tours). |
@@ -168,6 +172,23 @@ qui peuvent agrandir un compte passent en plus par `storage.rs`, qui les annule 
 
 **`job_search/`** : les offres d'emploi, demandées à un service extérieur derrière le trait `OfferSource`
 ([guide des offres](JOB_SEARCH_EXPLAINED.md)).
+
+**`mail/`** : les e-mails ([guide des offres](JOB_SEARCH_EXPLAINED.md), section 7).
+
+| Fichier | Rôle |
+|---|---|
+| `mod.rs` | Un message, et le trait `Mailer` : ce qui sait l'envoyer. |
+| `smtp.rs` | L'envoi par un serveur de courrier, avec `lettre` : chiffrement obligatoire, certificat vérifié. |
+| `letters.rs` | Les deux messages de Hublot : le code, et les nouvelles du matin. |
+
+**`push/`** : les notifications du téléphone (Web Push).
+
+| Fichier | Rôle |
+|---|---|
+| `mod.rs` | Chiffrer, signer, confier au service : l'envoi d'un message à un appareil. |
+| `encryption.rs` | Le chiffrement pour l'appareil (RFC 8291), vérifié avec l'exemple de la RFC. |
+| `server_key.rs` | La clé du serveur et sa signature (RFC 8292). |
+| `service.rs` | Les seuls services joints, et ce que veut dire leur réponse. |
 
 **`registry/`** : le catalogue des certifications, que le serveur tient à jour lui-même
 ([guide des conseils](ADVICE_EXPLAINED.md), section 12).
@@ -211,13 +232,14 @@ qui peuvent agrandir un compte passent en plus par `storage.rs`, qui les annule 
 | `startup.rs` | Connexion à la base avec nouvelles tentatives, migrations, puis certifications embarquées. |
 | `error.rs` | Le **seul** endroit qui associe un code d'erreur à un statut HTTP, et produit `{ "error": { code, message, details } }`. |
 | `alerts.rs` | Les alertes : une tâche de fond relance les recherches enregistrées deux fois par jour ([guide des offres](JOB_SEARCH_EXPLAINED.md), section 6). |
+| `postman.rs` | Le facteur : chaque minute, il porte les nouvelles notifications sur les téléphones et, le matin, par e-mail (même guide, section 7). |
 | `gate.rs` | La file d'attente devant les opérations coûteuses : deux calculs Argon2, deux exports (JSON ou Excel) et huit lectures de CV à la fois, les autres attendent leur tour (10 s au plus, puis `429 RATE_LIMITED`). |
 | `upload.rs` | Lit un fichier envoyé (réponse orale, CV) sans jamais l'écrire, et jusqu'au bout même s'il est trop lourd (piège 14). |
 | `extract.rs` | Extracteurs : `AuthUser` (session obligatoire), `JsonBody` (erreurs 422 qui nomment le champ), `QueryParams`, `ResourceId` (UUID invalide → 404). |
 | `session.rs` | Le cookie `hublot_session` (`HttpOnly`, `SameSite=Lax`, `Path=/`, `Secure` en production, 30 jours). |
 | `linkedin.rs` | Client OpenID Connect de LinkedIn (URL d'autorisation, échange du code, `id_token`, `userinfo`). |
 | `routes/mod.rs` | **La table de routage** : chaque URL du contrat et son handler ; limites de taille (1 Mo, 12 Mo pour l'audio, 6 Mo pour un CV), CORS, traces. |
-| `routes/*.rs` | Un fichier par groupe de routes : `system`, `auth`, `profile`, `profile_import`, `account`, `linkedin`, `ai_settings`, `applications`, `notes`, `stories`, `real_interviews`, `mock_interviews`, `dashboard`, `stats`, `skills`, `certifications`, `saved_filters`, `offer_reading`, `offer_comparison`, `application_messages`, `job_search`, `notifications`. |
+| `routes/*.rs` | Un fichier par groupe de routes : `system`, `auth`, `profile`, `profile_import`, `account`, `linkedin`, `ai_settings`, `applications`, `notes`, `stories`, `real_interviews`, `mock_interviews`, `dashboard`, `stats`, `skills`, `certifications`, `saved_filters`, `offer_reading`, `offer_comparison`, `application_messages`, `job_search`, `notifications`, `alert_settings`. |
 
 ### `crates/hublot-api/tests/` — les tests d'intégration
 
