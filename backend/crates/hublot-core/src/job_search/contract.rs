@@ -48,6 +48,14 @@ const IN_TEXT: &[(&str, ContractType)] = &[
 /// Mots qui relient deux contrats dans une énumération.
 const LINKS: &[&str] = &["et", "ou", "en", "de", "des", "un", "l"];
 
+/// Contrat que ces mots nomment : « Alternance développeur web » cherche une alternance,
+/// même si la personne n'a pas choisi de contrat.
+pub fn named(query: &str) -> Option<ContractType> {
+    plain_words(query)
+        .split(' ')
+        .find_map(|word| find(IN_TITLE, word))
+}
+
 /// Contrat de l'offre, `None` si elle ne le dit pas clairement. Quand un
 /// intitulé en propose plusieurs (« Stage ou alternance »), celui que la
 /// personne cherche est retenu.
@@ -117,6 +125,16 @@ mod tests {
         assert_eq!(read("Comptable CDD 6 mois"), Some(ContractType::Cdd));
         assert_eq!(read("Cariste - Intérim"), Some(ContractType::Other));
         assert_eq!(read("Comptable"), Some(ContractType::Cdi));
+    }
+
+    #[test]
+    fn a_search_can_name_its_contract() {
+        assert_eq!(
+            named("Alternance développeur web"),
+            Some(ContractType::Apprenticeship)
+        );
+        assert_eq!(named("Stagiaire RH"), Some(ContractType::Internship));
+        assert_eq!(named("Développeur web"), None);
     }
 
     #[test]

@@ -9,6 +9,10 @@ describe('frenchSpacing', () => {
     expect(frenchSpacing('Prêt ? Oui ! Note : 72')).toBe('Prêt ? Oui ! Note : 72');
   });
 
+  it('keeps a number with its unit', () => {
+    expect(frenchSpacing('Comptable chez Acme, à 9 km.')).toBe('Comptable chez Acme, à 9\u00a0km.');
+  });
+
   it('keeps URLs and times untouched', () => {
     expect(frenchSpacing('https://hublot.app à 14:05')).toBe('https://hublot.app à 14:05');
   });

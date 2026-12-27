@@ -128,6 +128,13 @@ services:
       GEMINI_TEXT_MODEL: ${GEMINI_TEXT_MODEL:-}
       GEMINI_TTS_MODEL: ${GEMINI_TTS_MODEL:-}
       JOB_SEARCH_ACCESS: ${JOB_SEARCH_ACCESS:-owner}
+      LA_BONNE_ALTERNANCE_KEY: ${LA_BONNE_ALTERNANCE_KEY:-}
+      # Alertes par e-mail : sans SMTP_HOST, elles ne sont pas proposées.
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-465}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-}
       LINKEDIN_CLIENT_ID: ${LINKEDIN_CLIENT_ID:-}
       LINKEDIN_CLIENT_SECRET: ${LINKEDIN_CLIENT_SECRET:-}
       LINKEDIN_REDIRECT_URI: ${PUBLIC_URL:-https://hublot.rdubois.eu}/api/auth/linkedin/callback
@@ -177,7 +184,7 @@ networks:
   # PostgreSQL, db-backup et l'API : réseau interne, sans accès à Internet.
   database:
     internal: true
-  # nginx et l'API ; l'API sort par ce réseau vers Gemini et LinkedIn.
+  # nginx et l'API ; l'API sort par ce réseau vers Gemini, LinkedIn et les services d'offres.
   app: {}
   # Partagé avec le conteneur dédié cloudflared, créé une fois pour toutes.
   cloudflare-net:

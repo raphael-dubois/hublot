@@ -1,5 +1,5 @@
 /**
- * Paramètres (`/app/settings`) : profil, IA, apparence, compte et données
+ * Paramètres (`/app/settings`) : profil, IA, alertes, apparence, compte et données
  * personnelles.
  * Un lien `/app/settings?section=ai` ouvre directement la section IA (par
  * exemple depuis le message « Ajouter ma clé Gemini »).
@@ -15,18 +15,22 @@ import { useDocumentTitle } from '../../lib/useDocumentTitle';
 import { AutoAnalysisSetting } from '../ai/AutoAnalysisSetting';
 import { GeminiKeyGuide } from '../ai/GeminiKeyGuide';
 import { AccountSection } from './AccountSection';
+import { AlertsSection } from './AlertsSection';
 import { AppearanceSection } from './AppearanceSection';
 import { DataSection } from './DataSection';
 import { ProfileSection } from './ProfileSection';
 import styles from './Settings.module.css';
+import { useCurrentSection } from './useCurrentSection';
 
 const SECTIONS = [
   { id: 'profile', label: 'Profil' },
   { id: 'ai', label: 'IA' },
+  { id: 'alerts', label: 'Alertes' },
   { id: 'appearance', label: 'Apparence' },
   { id: 'account', label: 'Compte' },
   { id: 'data', label: 'Données' },
 ] as const;
+const SECTION_IDS = SECTIONS.map(({ id }) => id);
 
 /** Fait défiler jusqu'à une section et y place le focus. */
 function openSection(id: string) {
@@ -41,6 +45,7 @@ export function SettingsPage() {
   const requested = params.get('section');
   const { data: user } = useMe();
   const profile = useProfile();
+  const current = useCurrentSection(SECTION_IDS);
 
   // Ouvre la section demandée dans l'URL.
   useEffect(() => {
@@ -51,14 +56,19 @@ export function SettingsPage() {
     <>
       <PageHeader
         title="Paramètres"
-        description="Votre profil, votre IA, l'apparence, votre compte et vos données."
+        description="Votre profil, votre IA, vos alertes, l'apparence, votre compte et vos données."
       />
       <div className={styles.layout}>
         <nav aria-label="Sections des paramètres" className={styles.nav}>
           <ul>
             {SECTIONS.map((section) => (
               <li key={section.id}>
-                <a href={`#settings-${section.id}`}>{section.label}</a>
+                <a
+                  href={`#settings-${section.id}`}
+                  aria-current={current === section.id || undefined}
+                >
+                  {section.label}
+                </a>
               </li>
             ))}
           </ul>
@@ -96,6 +106,13 @@ export function SettingsPage() {
             </p>
             <GeminiKeyGuide />
             <AutoAnalysisSetting />
+          </section>
+
+          <section className={styles.section} aria-labelledby="settings-alerts">
+            <h2 id="settings-alerts" tabIndex={-1} className={styles.sectionTitle}>
+              Alertes
+            </h2>
+            <AlertsSection />
           </section>
 
           <section className={styles.section} aria-labelledby="settings-appearance">

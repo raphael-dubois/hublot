@@ -48,6 +48,9 @@ pub enum CoreError {
     JobSearchUnavailable(String),
     #[error("job search is not open to this account")]
     JobSearchReserved,
+    /// Comme [`Self::AiProvider`] : le détail reste dans les journaux.
+    #[error("mail service error: {0}")]
+    MailUnavailable(String),
     #[error("payload too large")]
     PayloadTooLarge,
     #[error("unsupported media type")]
@@ -86,6 +89,7 @@ impl CoreError {
             Self::AiProvider(_) => "AI_PROVIDER_ERROR",
             Self::JobSearchUnavailable(_) => "JOB_SEARCH_UNAVAILABLE",
             Self::JobSearchReserved => "JOB_SEARCH_RESERVED",
+            Self::MailUnavailable(_) => "MAIL_UNAVAILABLE",
             Self::PayloadTooLarge => "PAYLOAD_TOO_LARGE",
             Self::UnsupportedMedia => "UNSUPPORTED_MEDIA",
             Self::RateLimited => "RATE_LIMITED",
@@ -113,6 +117,7 @@ impl CoreError {
             Self::AiProvider(_) => m::AI_PROVIDER_ERROR,
             Self::JobSearchUnavailable(_) => m::JOB_SEARCH_UNAVAILABLE,
             Self::JobSearchReserved => m::JOB_SEARCH_RESERVED,
+            Self::MailUnavailable(_) => m::MAIL_UNAVAILABLE,
             Self::PayloadTooLarge => m::PAYLOAD_TOO_LARGE,
             Self::UnsupportedMedia => m::UNSUPPORTED_MEDIA,
             Self::RateLimited => m::RATE_LIMITED,

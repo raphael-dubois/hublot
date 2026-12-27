@@ -3,9 +3,10 @@
  * à agir ; une erreur dit ce qui s'est passé et propose de réessayer.
  */
 import type { ReactNode } from 'react';
-import { Porthole } from '../../components/Porthole';
-import type { PortholeHour } from '../../components/portholeHours';
+import { LogoScene } from '../../components/LogoScene';
+import { HOURS, type PortholeHour } from '../../components/portholeHours';
 import { Button } from './Button';
+import { AlertIcon } from './icons';
 import { Spinner } from './Spinner';
 import styles from './States.module.css';
 
@@ -31,7 +32,10 @@ export function ErrorState({
 }: ErrorStateProps) {
   return (
     <div className={styles.error} role="alert">
-      <p className={styles.errorTitle}>{title}</p>
+      <p className={styles.errorTitle}>
+        <AlertIcon size={20} />
+        {title}
+      </p>
       <p>{message}</p>
       {onRetry && (
         <Button variant="secondary" size="sm" onClick={onRetry}>
@@ -46,14 +50,15 @@ interface EmptyStateProps {
   title: string;
   children?: ReactNode;
   action?: ReactNode;
+  /** L'heure du hublot : la hauteur du soleil dans la bulle. */
   hour?: PortholeHour;
 }
 
 export function EmptyState({ title, children, action, hour = 'morning' }: EmptyStateProps) {
   return (
     <div className={styles.empty}>
-      <div className={styles.emptyPorthole}>
-        <Porthole hour={hour} />
+      <div className={styles.emptyScene}>
+        <LogoScene sun={HOURS[hour].elevation} />
       </div>
       <div className={styles.emptyText}>
         <p className={styles.emptyTitle}>{title}</p>

@@ -9,6 +9,9 @@
 //! et le renvoie à chaque requête. Deux clients = deux utilisateurs distincts.
 #![allow(dead_code)]
 
+pub mod delivery;
+pub mod offers;
+
 use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::sync::{Arc, Mutex};

@@ -81,9 +81,26 @@ export const CloseIcon = (p: IconProps) => (
   </Icon>
 );
 
-export const MenuIcon = (p: IconProps) => (
+/** Un point d'exclamation dans un cercle : quelque chose n'a pas marché. */
+export const AlertIcon = (p: IconProps) => (
   <Icon {...p}>
-    <path d="M4 7h16M4 12h16M4 17h16" />
+    <circle cx="12" cy="12" r="8.75" />
+    <path d="M12 7.5v5.25M12 16.25h.01" />
+  </Icon>
+);
+
+/** Un « i » dans un cercle : bon à savoir. */
+export const InfoIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <circle cx="12" cy="12" r="8.75" />
+    <path d="M12 11.25v5.25M12 7.75h.01" />
+  </Icon>
+);
+
+/** Trois points : la suite des pages. */
+export const MoreIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path strokeWidth="2.75" d="M5.5 12h.01M12 12h.01M18.5 12h.01" />
   </Icon>
 );
 
@@ -167,5 +184,12 @@ export const MailIcon = (p: IconProps) => (
   <Icon {...p}>
     <rect x="3.5" y="5.5" width="17" height="13" rx="2" />
     <path d="m4 7.5 8 6 8-6" />
+  </Icon>
+);
+
+/** Cloche : une nouvelle attend. */
+export const BellIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M5.5 17.5h13l-1.5-2.5v-4.5a5 5 0 0 0-10 0V15l-1.5 2.5ZM12 3v2.5M10 20.5h4" />
   </Icon>
 );

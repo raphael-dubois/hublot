@@ -33,7 +33,7 @@ use crate::domain::assistant::{
     AssistantAsk, AssistantConversation, AssistantMessage, conversation_title,
 };
 use crate::domain::interview::MockInterviewDetail;
-use crate::domain::job_search::JobSearch;
+use crate::domain::job_search::{JobOffer, JobSearchDetail};
 use crate::domain::offer_comparison::OfferPair;
 use crate::domain::skill::Skill;
 use crate::domain::user::User;
@@ -49,8 +49,10 @@ pub const HISTORY_LIMIT: i64 = 20;
 const PIPELINE_LIMIT: usize = 40;
 /// Nombre maximal de compétences citées : en cours, puis à développer.
 const SKILLS_LIMIT: usize = 10;
-/// Nombre maximal d'offres citées, dans l'ordre de la page.
+/// Nombre maximal d'offres citées, dans l'ordre de la page. Plusieurs recherches se le
+/// partagent, avec un minimum pour chacune.
 const OFFERS_LIMIT: usize = 30;
+const OFFERS_PER_SEARCH: usize = 5;
 
 /// Message enregistré, prêt à recevoir sa réponse.
 pub struct PreparedTurn {
@@ -226,7 +228,7 @@ async fn system_prompt(pool: &PgPool, user: &User, ask: &AssistantAsk) -> CoreRe
             render_pipeline(&mut data, &applications);
         }
         (AssistantPage::Offers, _) => {
-            render_offers(&mut data, &job_search::overview(pool, user.id).await?);
+            render_offers(&mut data, &job_search::details(pool, user.id).await?);
         }
         (AssistantPage::InterviewResults, Some(id)) => {
             // Une simulation d'un autre compte, ou supprimée, est ignorée.
@@ -316,41 +318,51 @@ fn render_pipeline(out: &mut String, applications: &[Application]) {
     }
 }
 
-/// Offres trouvées, sans leur texte : de quoi conseiller lesquelles lire.
-fn render_offers(out: &mut String, search: &JobSearch) {
-    let Some(criteria) = &search.criteria else {
+/// Offres trouvées par chaque recherche, sans leur texte : de quoi conseiller
+/// lesquelles lire.
+fn render_offers(out: &mut String, searches: &[JobSearchDetail]) {
+    if searches.is_empty() {
         let _ = writeln!(
             out,
             "\n## Offres d'emploi\n- Aucune recherche pour l'instant."
         );
         return;
-    };
-    let place = criteria.place.as_deref().unwrap_or("toute la France");
-    let _ = writeln!(
-        out,
-        "\n## Offres d'emploi trouvées pour « {} », {place} ({})",
-        criteria.query, search.total
-    );
-    for offer in search.items.iter().take(OFFERS_LIMIT) {
-        let _ = write!(out, "- {} : {}", offer.company, offer.title);
-        let known = [&offer.location, &offer.salary];
-        for detail in known.into_iter().flatten() {
-            let _ = write!(out, ", {detail}");
-        }
-        if let Some(contract) = offer.contract_type {
-            let _ = write!(out, ", {}", context::contract_label(contract, Language::Fr));
-        }
-        if let Some(posted_on) = offer.posted_on {
-            let _ = write!(out, ", publiée le {posted_on}");
-        }
-        if !offer.skills.is_empty() {
-            let _ = write!(out, ", cite dans le profil : {}", offer.skills.join(", "));
-        }
-        if offer.application_id.is_some() {
-            let _ = write!(out, ", déjà dans les candidatures");
-        }
-        let _ = writeln!(out);
     }
+    let limit = (OFFERS_LIMIT / searches.len()).max(OFFERS_PER_SEARCH);
+    for JobSearchDetail { search, offers } in searches {
+        let place = search.criteria.place.as_deref();
+        let _ = writeln!(
+            out,
+            "\n## Offres d'emploi trouvées pour « {} », {} ({})",
+            search.criteria.query,
+            place.unwrap_or("toute la France"),
+            offers.len()
+        );
+        for offer in offers.iter().take(limit) {
+            render_offer(out, offer);
+        }
+    }
+}
+
+fn render_offer(out: &mut String, offer: &JobOffer) {
+    let _ = write!(out, "- {} : {}", offer.company, offer.title);
+    let known = [&offer.location, &offer.salary];
+    for detail in known.into_iter().flatten() {
+        let _ = write!(out, ", {detail}");
+    }
+    if let Some(contract) = offer.contract_type {
+        let _ = write!(out, ", {}", context::contract_label(contract, Language::Fr));
+    }
+    if let Some(posted_on) = offer.posted_on {
+        let _ = write!(out, ", publiée le {posted_on}");
+    }
+    if !offer.skills.is_empty() {
+        let _ = write!(out, ", cite dans le profil : {}", offer.skills.join(", "));
+    }
+    if offer.application_id.is_some() {
+        let _ = write!(out, ", déjà dans les candidatures");
+    }
+    let _ = writeln!(out);
 }
 
 /// Suivi des compétences : celles en cours avec leur plan, puis les plus

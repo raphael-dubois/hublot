@@ -23,13 +23,21 @@
   display: block;
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-surface);
-  color: var(--ink);
-  font-weight: 700;
+  color: var(--ink-muted);
+  font-weight: 500;
   text-decoration: none;
 }
 
 .nav a:hover {
   background: var(--sky);
+  color: var(--ink);
+}
+
+/* La section que l'on lit. */
+.nav a[aria-current] {
+  background: var(--sky);
+  color: var(--ink);
+  font-weight: 700;
 }
 
 .sections {
@@ -44,12 +52,14 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  scroll-margin-top: var(--space-5);
 }
 
+/* Ouvert par l'adresse ou le sommaire, un titre garde de l'air au-dessus de lui. */
 .sectionTitle {
+  scroll-margin-top: var(--space-5);
   padding-bottom: var(--space-2);
-  border-bottom: 2px solid var(--ink);
+  scroll-margin-top: var(--space-5);
+  background: var(--horizon) bottom / 100% 1px no-repeat;
   font-family: var(--font-voice);
   font-size: var(--step-3);
   font-weight: 500;
@@ -86,6 +96,11 @@
 }
 
 @media (max-width: 56rem) {
+  /* Sous la barre du téléphone, qui reste en haut de l'écran. */
+  .sectionTitle {
+    scroll-margin-top: 6rem;
+  }
+
   .layout {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-5);
@@ -115,6 +130,7 @@
 
 .subTitle {
   font-size: var(--step-1);
+  outline: none;
 }
 
 .subTitleRow {
@@ -146,8 +162,7 @@
 
 .danger {
   padding: var(--space-4);
-  border-left: 4px solid var(--port);
-  border-radius: 0 var(--radius-surface) var(--radius-surface) 0;
+  border-radius: var(--radius-surface);
   background: var(--port-soft);
 }
 

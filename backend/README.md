@@ -60,6 +60,10 @@ Toutes sont documentées dans [`.env.example`](.env.example). Une variable vide 
 | `GEMINI_TTS_MODEL` | Flash-Lite TTS d'abord (voir `config.rs`) | modèles de synthèse vocale, même principe |
 | `JOB_SEARCH_ACCESS` | `owner` | qui peut chercher des offres d'emploi : le premier compte, des adresses e-mail, `everyone` ou `off` ([guide](../docs/JOB_SEARCH_EXPLAINED.md)) |
 | `JOB_SEARCH_DEMO` | `true` en développement, `false` en production | offres inventées, sans contacter le service ; `true` est refusé en production |
+| `LA_BONNE_ALTERNANCE_KEY` | vide | clé de La bonne alternance, interrogée en plus pour une alternance ([pas à pas](../docs/DEPLOYMENT.md#la-bonne-alternance)) |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD` | – (port `465`) | compte de courrier des alertes par e-mail ; sans `SMTP_HOST`, elles ne sont pas proposées ([guide](../docs/JOB_SEARCH_EXPLAINED.md), section 7) |
+| `MAIL_FROM` | `SMTP_USERNAME` | adresse d'où partent les e-mails |
+| `PUSH_DEMO` | `true` en développement, `false` en production | notifications du téléphone acceptées sans rien envoyer ; `true` est refusé en production |
 | `LINKEDIN_CLIENT_ID` / `_SECRET` / `_REDIRECT_URI` | vides | vide = LinkedIn désactivé ([guide](../docs/LINKEDIN_SETUP.md)) |
 
 ## Mode démo IA
@@ -201,8 +205,13 @@ backend/
 | `saved_filters` | filtres de candidatures enregistrés sous un nom, unique par compte | `user_id` → `users` (cascade) |
 | `offer_comparisons` | avis de Hublot sur deux candidatures, une ligne par paire (critères en JSONB) | `user_id` → `users`, `first_id` et `second_id` → `applications` (cascade) |
 | `application_messages` | lettres, relances et remerciements, une ligne par version | `user_id` → `users` (cascade), `application_id` → `applications` (cascade) |
-| `job_searches` | critères et date de la dernière recherche d'offres (1-1) | `user_id` → `users` (cascade) |
-| `job_offers` | offres trouvées, remplacées à chaque recherche ; les écartées restent deux mois, sans leur texte | `user_id` → `users` (cascade) |
+| `job_searches` | recherches d'offres enregistrées, dix au plus par compte : nom, critères, alerte, dernière date | `user_id` → `users` (cascade) |
+| `job_offers` | offres trouvées, une seule fois par compte ; les écartées restent deux mois, sans leur texte | `user_id` → `users` (cascade) |
+| `job_search_offers` | quelle recherche a trouvé quelle offre : lieu affiché, distance, exacte ou proche | `search_id` → `job_searches`, `offer_id` → `job_offers` (cascade) |
+| `notifications` | ce que Hublot a à dire à la personne, effacé après deux mois ; ce qui en est déjà parti par e-mail ou sur un téléphone | `user_id` → `users` (cascade) |
+| `email_alerts` | alertes par e-mail (1-1) : adresse confirmée, empreinte du code en attente, jour du dernier message | `user_id` → `users` (cascade) |
+| `push_devices` | téléphones inscrits, dix au plus par compte : adresse et clés données par le navigateur | `user_id` → `users` (cascade) |
+| `push_key` | clé qui signe les notifications du serveur, chiffrée (une seule ligne) | – |
 | `notes` | journal de bord (`is_private` : jamais envoyée à l'IA, tags `text[]`) | `user_id` → `users` (cascade), `application_id` → `applications` (mis à NULL) |
 | `ai_settings` | fournisseur IA, clé personnelle chiffrée (nonce + texte chiffré), 4 derniers caractères | `user_id` → `users` (cascade) |
 | `career_stories` | mémoire de carrière au format STAR | `user_id` → `users` (cascade), `source_note_id` → `notes` (mis à NULL) |
@@ -231,7 +240,11 @@ Les énumérations du contrat sont stockées en `text` avec une contrainte `CHEC
 | `tests/application_messages.rs` | écrire, corriger, supprimer ; ce que l'IA lit (rien de privé, le dernier entretien, la version précédente) ; réponse à trous redemandée une fois ; compte plein, export, suppression avec la candidature ou le compte, isolation, `409` sans clé |
 | `tests/offer_reading.rs` | annonce collée lue sans rien enregistrer, texte refusé avant tout appel à l'IA, `409` sans clé ; candidatures semblables (forme exacte du contrat, isolation, cinq au plus) |
 | `tests/offer_comparison.rs` | un avis par paire, dans les deux sens ; aucune préférence entre deux annonces jumelles ; périmé après une modification, même pendant l'appel ; ce que l'IA lit ; `422`, `404` et `409` sans rien enregistrer ; compte plein, export, suppression, isolation |
-| `tests/job_search.rs` | recherche gardée et rejouée sans redemander, nouvelles offres jusqu'à la visite, panne sans perte, offre écartée qui ne revient pas, candidature créée une seule fois ; accès selon `JOB_SEARCH_ACCESS`, export, suppression, isolation |
+| `tests/job_search.rs` | dix recherches au plus, relancées seulement si leurs critères changent ; offre partagée gardée une fois, vue, écartée ou suivie partout ; panne sans perte, candidature créée une seule fois ; accès selon `JOB_SEARCH_ACCESS`, export, suppression, isolation, recherche d'avant la migration 0015 |
+| `tests/job_alerts.rs` | un passage des alertes à l'heure choisie : offres nouvelles, offre ancienne qui prend une place libre, rien de neuf, panne, nuit, accès retiré, absence d'un mois ; notification remplacée ou lue, oubli après deux mois, isolation |
+| `tests/towns.rs` | communes proposées à toute personne connectée, recherche enregistrée avant elles qui trouve la sienne au passage suivant, réponse incomplète qui ne retire aucune offre déjà trouvée, sans les laisser s'accumuler |
+| `tests/alert_settings.rs` | code à six chiffres (trente minutes, cinq essais, trois par jour), panne du courrier, téléphone inscrit et joint, adresse inconnue refusée sans appel, clé de chiffrement changée, export, suppression, isolation |
+| `tests/postman.rs` | un passage du facteur à l'heure choisie : rien de neuf, avant 8 h, deux fois le même jour, déjà lu, appareil disparu, panne puis retour, adresse sans accord, isolation ; de la recherche de fond au téléphone |
 | `tests/notes.rs` | CRUD, valeurs par défaut, filtres, tri, lien interdit vers la candidature d'un autre utilisateur |
 | `tests/certifications.rs` | recherche, conseils tirés du seul catalogue, choix définitifs, isolation, export et suppression, compte plein, `409` sans clé, mise à jour du registre tout ou rien |
 | `tests/storage_limit.rs` | compte plein : `409` à la création et à l'ajout de texte, même avec des requêtes simultanées ; raccourcir, supprimer et exporter reste possible ; aucun appel à l'IA |

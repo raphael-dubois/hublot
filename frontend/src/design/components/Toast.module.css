@@ -9,9 +9,16 @@
   pointer-events: none;
 }
 
-/* L'orbe de Hublot flotte en bas à droite : les notifications passent au-dessus d'elle. */
+/* La bulle de Hublot flotte en bas à droite : les notifications passent au-dessus d'elle. */
 :global(body:has([data-assistant='launcher'])) .viewport {
-  bottom: calc(var(--assistant-orb) + 2 * var(--space-5));
+  bottom: calc(var(--assistant-launcher) + 2 * var(--space-5));
+}
+
+/* Téléphone et tablette : au-dessus de la barre d'onglets. */
+@media (max-width: 64rem) {
+  :global(body:has([data-assistant])) .viewport {
+    bottom: calc(var(--shell-tabs) + var(--space-3) + env(safe-area-inset-bottom, 0px));
+  }
 }
 
 .toast {
@@ -19,7 +26,6 @@
   align-items: flex-start;
   gap: var(--space-3);
   padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
-  border-left: 4px solid var(--starboard);
   border-radius: var(--radius-surface);
   background: var(--solid);
   color: var(--on-solid);
@@ -28,19 +34,11 @@
   animation: rise var(--dur-panel) var(--ease-tide);
 }
 
-.toast[data-tone='error'] {
-  border-left-color: var(--port);
-}
-
-.toast[data-tone='info'] {
-  border-left-color: var(--cire);
-}
-
 .toast p {
   flex: 1;
 }
 
-/* La coche ou l'orbe de l'erreur, centrée sur la première ligne du message. */
+/* La coche, la bulle de l'erreur ou le « i », centrés sur la première ligne du message. */
 .sign {
   margin-top: 0.15rem;
   color: var(--on-solid);

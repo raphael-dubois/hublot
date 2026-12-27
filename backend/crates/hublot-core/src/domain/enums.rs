@@ -321,6 +321,41 @@ text_enum! {
     }
 }
 
+text_enum! {
+    /// Site d'emploi que la personne peut choisir pour sa recherche.
+    pub enum JobSite {
+        Linkedin => "linkedin",
+        HelloWork => "hellowork",
+        WelcomeToTheJungle => "welcome_to_the_jungle",
+        Cadremploi => "cadremploi",
+        JobTeaser => "jobteaser",
+        FreeWork => "free_work",
+        PublicService => "public_service",
+        Eures => "eures",
+        LaBonneAlternance => "la_bonne_alternance",
+        /// Page de recrutement d'un employeur.
+        Employer => "company_site",
+        Other => "other",
+    }
+}
+
+text_enum! {
+    /// Sujet d'une notification.
+    pub enum NotificationKind {
+        NewOffers => "new_offers",
+    }
+}
+
+text_enum! {
+    /// Où en sont les alertes par e-mail d'un compte.
+    pub enum EmailAlertStatus {
+        Off => "off",
+        /// Un code est parti : la personne doit le recopier.
+        Pending => "pending",
+        On => "on",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

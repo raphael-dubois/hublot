@@ -2,11 +2,11 @@
  * Au-dessus de l'horizon : ce qu'il y a à faire maintenant, dit en une phrase
  * par Hublot. La compétence en cours et son plan, sinon celle à commencer.
  *
- * Dans le hublot, le soleil se lève à mesure que les étapes sont cochées.
+ * Dans la bulle, le soleil se lève à mesure que les étapes sont cochées.
  */
 import { type ReactNode, type RefObject, useEffect, useRef } from 'react';
 import type { Skill, SkillsOverview } from '../../api/types';
-import { Porthole } from '../../components/Porthole';
+import { LogoScene } from '../../components/LogoScene';
 import { Button, ButtonLink } from '../../design/components/Button';
 import { frenchSpacing } from '../../lib/typography';
 import { useAutoReading } from '../ai/autoReadingContext';
@@ -128,8 +128,8 @@ interface PanelProps {
 function Panel({ titleRef, title, sun, thinking = false, children }: PanelProps) {
   return (
     <section className={styles.focus} aria-labelledby="skills-focus">
-      <div className={styles.porthole}>
-        <Porthole sunElevation={sun} state={thinking ? 'thinking' : 'idle'} />
+      <div className={styles.scene}>
+        <LogoScene sun={sun} busy={thinking} />
       </div>
       <h2 id="skills-focus" ref={titleRef} tabIndex={-1} className={styles.focusTitle}>
         {frenchSpacing(title)}

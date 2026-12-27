@@ -144,7 +144,7 @@ export function ChatbotDemo() {
           onChange={set('welcome')}
         />
         <Control
-          legend="Orbe repliée, au survol"
+          legend="Bulle repliée, au survol"
           name="hover"
           value={motion.hover}
           list={LAUNCHER_HOVERS}

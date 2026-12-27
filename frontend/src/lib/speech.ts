@@ -3,7 +3,7 @@
  * (`window.speechSynthesis`), utilisée quand le backend n'envoie pas d'audio
  * (`question_audio: null`, notamment en mode démo).
  *
- * Fournit aussi un niveau sonore approximatif pour animer le hublot : la
+ * Fournit aussi un niveau sonore approximatif pour animer l'orbe : la
  * synthèse vocale ne donne pas accès au signal, mais elle signale chaque mot
  * (`boundary`) ; on en tire une pulsation qui suit le rythme de la phrase.
  */
@@ -15,7 +15,7 @@ export interface SpeechHandle {
   done: Promise<void>;
   /** Interrompt la lecture. */
   cancel: () => void;
-  /** Niveau entre 0 et 1, lu à chaque image par le hublot. */
+  /** Niveau entre 0 et 1, lu à chaque image par l'orbe. */
   getLevel: () => number;
 }
 

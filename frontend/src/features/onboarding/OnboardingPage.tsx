@@ -26,7 +26,7 @@ import {
 import type { Profile, User } from '../../api/types';
 import { FullPageLoader } from '../../components/FullPageLoader';
 import { Logo } from '../../components/Logo';
-import { Porthole } from '../../components/Porthole';
+import { LogoScene } from '../../components/LogoScene';
 import { Button } from '../../design/components/Button';
 import { FormAlert } from '../../design/components/Field';
 import { CheckIcon } from '../../design/components/icons';
@@ -205,7 +205,7 @@ function OnboardingWizard({ user, profile }: { user: User; profile: Profile }) {
 
   const name = firstNameOf(methods.getValues('display_name') || user.display_name);
   // Le soleil se lève d'une étape à l'autre.
-  const elevation = 0.06 + (stepIndex / (STEPS.length - 1)) * 0.8;
+  const elevation = stepIndex / (STEPS.length - 1);
 
   return (
     <div className={styles.page}>
@@ -218,8 +218,8 @@ function OnboardingWizard({ user, profile }: { user: User; profile: Profile }) {
 
       <div className={styles.layout}>
         <aside className={styles.aside}>
-          <div className={styles.asidePorthole}>
-            <Porthole hour="morning" sunElevation={elevation} />
+          <div className={styles.asideScene}>
+            <LogoScene sun={elevation} />
           </div>
           <ol className={styles.steps} aria-label="Étapes de l'inscription">
             {STEPS.map((s, i) => {

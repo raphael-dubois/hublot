@@ -3,16 +3,16 @@
  * Annoncées aux lecteurs d'écran par une région `aria-live`.
  *
  * Une confirmation trace sa coche, avec quelques étincelles Ciré ; une erreur
- * montre le soleil de l'orbe qui rougit et s'enfonce, sans secousse
+ * montre la bulle de Hublot, sa dernière ligne réduite à un point rouge, sans secousse
  * (DESIGN.md, section 7).
  * Ces signes sont décoratifs : le message dit tout.
  */
 import { type ReactNode, useCallback, useMemo, useRef, useState } from 'react';
 import { DrawnCheck } from '../../components/DrawnCheck';
-import { Orb } from '../../components/Orb';
+import { SpeechMark } from '../../components/SpeechMark';
 import styles from './Toast.module.css';
 import { ToastContext, type ToastApi } from './toastContext';
-import { CloseIcon } from './icons';
+import { CloseIcon, InfoIcon } from './icons';
 
 type ToastTone = 'success' | 'error' | 'info';
 
@@ -59,8 +59,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           <div key={toast.id} className={styles.toast} data-tone={toast.tone}>
             {toast.tone === 'success' && <DrawnCheck size={20} className={styles.sign} />}
             {toast.tone === 'error' && (
-              <Orb state="error" tone="night" size={26} fit="tight" className={styles.sign} />
+              <SpeechMark state="error" tone="solid" size={26} className={styles.sign} />
             )}
+            {toast.tone === 'info' && <InfoIcon size={20} className={styles.sign} />}
             <p>{toast.message}</p>
             <button
               type="button"

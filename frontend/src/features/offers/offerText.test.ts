@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { JobOffer } from '../../api/types';
+import type { JobCriteria, JobOffer } from '../../api/types';
 import {
   advertBlocks,
   answerText,
@@ -10,6 +10,8 @@ import {
   inOrder,
   seenText,
   siteLinks,
+  sitesText,
+  whereText,
 } from './offerText';
 
 function offer(change: Partial<JobOffer> = {}): JobOffer {
@@ -18,10 +20,12 @@ function offer(change: Partial<JobOffer> = {}): JobOffer {
     title: 'Développeuse backend',
     company: 'Acme',
     location: 'Lyon',
+    distance_km: null,
     contract_type: 'cdi',
     remote_policy: 'hybrid',
     salary: '42 000 à 50 000 € par an',
     site: 'LinkedIn',
+    site_key: 'linkedin',
     url: 'https://example.com',
     posted_on: '2026-12-25',
     exact: true,
@@ -65,6 +69,13 @@ describe('the lines of an offer', () => {
     );
   });
 
+  it('says how far the job is', () => {
+    expect(whereText(offer({ location: 'Voiron', distance_km: 22 }))).toBe('Acme, Voiron, à 22 km');
+    // Dans la commune cherchée, la distance n'apprend rien.
+    expect(whereText(offer({ distance_km: 0 }))).toBe('Acme, Lyon');
+    expect(whereText(offer({ location: null }))).toBe('Acme');
+  });
+
   it('says when and where it was seen', () => {
     expect(seenText(offer())).toBe('Hier sur LinkedIn');
     expect(seenText(offer({ posted_on: '2026-12-27' }))).toBe('Aujourd’hui sur LinkedIn');
@@ -81,17 +92,32 @@ describe('the lines of an offer', () => {
 });
 
 describe('criteriaText', () => {
-  it('sums a search up in one line', () => {
-    const criteria = {
-      query: 'Comptable',
-      place: 'Lyon',
-      contract_type: 'cdi',
-      posted_within_days: 7,
-    } as const;
-    expect(criteriaText(criteria)).toBe('Comptable, Lyon, CDI, depuis 7 jours');
-    expect(
-      criteriaText({ ...criteria, place: null, contract_type: null, posted_within_days: 30 }),
-    ).toBe('Comptable, toute la France');
+  const criteria = {
+    query: 'Comptable',
+    place: 'Rennes',
+    town_code: '35238',
+    radius_km: 20,
+    contract_type: 'cdi' as const,
+    posted_within_days: 7,
+    sites: [],
+  };
+
+  it('says in one line what the name does not', () => {
+    const read = (name: string, change: Partial<JobCriteria> = {}) =>
+      criteriaText({ name, criteria: { ...criteria, ...change } });
+    expect(read('Comptable')).toBe('CDI, Rennes, 20 km, depuis 7 jours');
+    expect(read('Mon cap', { radius_km: 0 })).toBe('Comptable, CDI, Rennes, depuis 7 jours');
+    const anywhere = { place: null, town_code: null, radius_km: null, contract_type: null };
+    expect(read('Comptable', { ...anywhere, posted_within_days: 30 })).toBe('Toute la France');
+    expect(read('Comptable', { ...anywhere, posted_within_days: 1, sites: ['linkedin'] })).toBe(
+      'Toute la France, depuis hier, LinkedIn',
+    );
+  });
+
+  it('names one site, and counts several', () => {
+    expect(sitesText([])).toBe('Tous les sites');
+    expect(sitesText(['company_site'])).toBe('Sites des employeurs');
+    expect(sitesText(['linkedin', 'hellowork'])).toBe('2 sites');
   });
 });
 
@@ -135,6 +161,16 @@ describe('inOrder', () => {
     const ids = (order: 'recent' | 'match') => inOrder(offers, order).map(({ id }) => id);
     expect(ids('recent')).toEqual(['a', 'b', 'c', 'd']);
     expect(ids('match')).toEqual(['c', 'b', 'd', 'a']);
+  });
+
+  it('puts the nearest offers first, and those of unknown distance last', () => {
+    const offers = [
+      offer({ id: 'unknown' }),
+      offer({ id: 'far', distance_km: 40 }),
+      offer({ id: 'here', distance_km: 0 }),
+      offer({ id: 'near', distance_km: 8 }),
+    ];
+    expect(inOrder(offers, 'near').map(({ id }) => id)).toEqual(['here', 'near', 'far', 'unknown']);
   });
 });
 
