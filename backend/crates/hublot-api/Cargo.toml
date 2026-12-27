@@ -36,3 +36,4 @@ uuid.workspace = true
 [dev-dependencies]
 calamine.workspace = true
 http-body-util.workspace = true
+ring.workspace = true

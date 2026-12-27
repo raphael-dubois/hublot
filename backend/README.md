@@ -61,6 +61,9 @@ Toutes sont documentées dans [`.env.example`](.env.example). Une variable vide 
 | `JOB_SEARCH_ACCESS` | `owner` | qui peut chercher des offres d'emploi : le premier compte, des adresses e-mail, `everyone` ou `off` ([guide](../docs/JOB_SEARCH_EXPLAINED.md)) |
 | `JOB_SEARCH_DEMO` | `true` en développement, `false` en production | offres inventées, sans contacter le service ; `true` est refusé en production |
 | `LA_BONNE_ALTERNANCE_KEY` | vide | clé de La bonne alternance, interrogée en plus pour une alternance ([pas à pas](../docs/DEPLOYMENT.md#la-bonne-alternance)) |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD` | – (port `465`) | compte de courrier des alertes par e-mail ; sans `SMTP_HOST`, elles ne sont pas proposées ([guide](../docs/JOB_SEARCH_EXPLAINED.md), section 7) |
+| `MAIL_FROM` | `SMTP_USERNAME` | adresse d'où partent les e-mails |
+| `PUSH_DEMO` | `true` en développement, `false` en production | notifications du téléphone acceptées sans rien envoyer ; `true` est refusé en production |
 | `LINKEDIN_CLIENT_ID` / `_SECRET` / `_REDIRECT_URI` | vides | vide = LinkedIn désactivé ([guide](../docs/LINKEDIN_SETUP.md)) |
 
 ## Mode démo IA
@@ -205,7 +208,10 @@ backend/
 | `job_searches` | recherches d'offres enregistrées, dix au plus par compte : nom, critères, alerte, dernière date | `user_id` → `users` (cascade) |
 | `job_offers` | offres trouvées, une seule fois par compte ; les écartées restent deux mois, sans leur texte | `user_id` → `users` (cascade) |
 | `job_search_offers` | quelle recherche a trouvé quelle offre : lieu affiché, distance, exacte ou proche | `search_id` → `job_searches`, `offer_id` → `job_offers` (cascade) |
-| `notifications` | ce que Hublot a à dire à la personne, effacé après deux mois | `user_id` → `users` (cascade) |
+| `notifications` | ce que Hublot a à dire à la personne, effacé après deux mois ; ce qui en est déjà parti par e-mail ou sur un téléphone | `user_id` → `users` (cascade) |
+| `email_alerts` | alertes par e-mail (1-1) : adresse confirmée, empreinte du code en attente, jour du dernier message | `user_id` → `users` (cascade) |
+| `push_devices` | téléphones inscrits, dix au plus par compte : adresse et clés données par le navigateur | `user_id` → `users` (cascade) |
+| `push_key` | clé qui signe les notifications du serveur, chiffrée (une seule ligne) | – |
 | `notes` | journal de bord (`is_private` : jamais envoyée à l'IA, tags `text[]`) | `user_id` → `users` (cascade), `application_id` → `applications` (mis à NULL) |
 | `ai_settings` | fournisseur IA, clé personnelle chiffrée (nonce + texte chiffré), 4 derniers caractères | `user_id` → `users` (cascade) |
 | `career_stories` | mémoire de carrière au format STAR | `user_id` → `users` (cascade), `source_note_id` → `notes` (mis à NULL) |
@@ -237,6 +243,8 @@ Les énumérations du contrat sont stockées en `text` avec une contrainte `CHEC
 | `tests/job_search.rs` | dix recherches au plus, relancées seulement si leurs critères changent ; offre partagée gardée une fois, vue, écartée ou suivie partout ; panne sans perte, candidature créée une seule fois ; accès selon `JOB_SEARCH_ACCESS`, export, suppression, isolation, recherche d'avant la migration 0015 |
 | `tests/job_alerts.rs` | un passage des alertes à l'heure choisie : offres nouvelles, rien de neuf, panne, nuit, accès retiré, absence d'un mois ; notification remplacée ou lue, oubli après deux mois, isolation |
 | `tests/towns.rs` | communes proposées à toute personne connectée, recherche enregistrée avant elles qui trouve la sienne au passage suivant, réponse incomplète qui ne retire aucune offre déjà trouvée |
+| `tests/alert_settings.rs` | code à six chiffres (trente minutes, cinq essais, trois par jour), panne du courrier, téléphone inscrit et joint, adresse inconnue refusée sans appel, clé de chiffrement changée, export, suppression, isolation |
+| `tests/postman.rs` | un passage du facteur à l'heure choisie : rien de neuf, avant 8 h, deux fois le même jour, déjà lu, appareil disparu, panne puis retour, adresse sans accord, isolation ; de la recherche de fond au téléphone |
 | `tests/notes.rs` | CRUD, valeurs par défaut, filtres, tri, lien interdit vers la candidature d'un autre utilisateur |
 | `tests/certifications.rs` | recherche, conseils tirés du seul catalogue, choix définitifs, isolation, export et suppression, compte plein, `409` sans clé, mise à jour du registre tout ou rien |
 | `tests/storage_limit.rs` | compte plein : `409` à la création et à l'ajout de texte, même avec des requêtes simultanées ; raccourcir, supprimer et exporter reste possible ; aucun appel à l'IA |

@@ -6,6 +6,7 @@
 //! et exposent une méthode `validate()`/`apply()` qui renvoie des champs propres.
 
 pub mod ai;
+pub mod alert_settings;
 pub mod application;
 pub mod application_filter;
 pub mod application_message;

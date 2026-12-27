@@ -270,6 +270,7 @@ pub fn announcement(search: &StoredSearch, unseen: &[UnseenOffer]) -> Option<New
             unseen.len() - 1,
         ),
         link: search_link(search.id),
+        count: i32::try_from(unseen.len()).unwrap_or(i32::MAX),
     })
 }
 

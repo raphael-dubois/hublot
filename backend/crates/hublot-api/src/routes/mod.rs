@@ -3,6 +3,7 @@
 
 pub mod account;
 pub mod ai_settings;
+pub mod alert_settings;
 pub mod application_messages;
 pub mod applications;
 pub mod assistant;
@@ -167,6 +168,7 @@ pub fn router(state: AppState) -> Router {
         .merge(job_search::routes())
         .merge(towns::routes())
         .merge(notifications::routes())
+        .merge(alert_settings::routes())
         .layer(DefaultBodyLimit::max(DEFAULT_BODY_LIMIT))
         .layer(RequestBodyLimitLayer::new(DEFAULT_BODY_LIMIT));
 

@@ -346,6 +346,16 @@ text_enum! {
     }
 }
 
+text_enum! {
+    /// Où en sont les alertes par e-mail d'un compte.
+    pub enum EmailAlertStatus {
+        Off => "off",
+        /// Un code est parti : la personne doit le recopier.
+        Pending => "pending",
+        On => "on",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

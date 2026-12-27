@@ -59,9 +59,9 @@ pub fn status_for(err: &CoreError) -> StatusCode {
         CoreError::AiNotConfigured => StatusCode::CONFLICT,
         // 503 et pas 502 : Cloudflare remplace les 502 de l'origine par sa
         // propre page HTML, et le message JSON n'arrivait plus au navigateur.
-        CoreError::AiProvider(_) | CoreError::JobSearchUnavailable(_) => {
-            StatusCode::SERVICE_UNAVAILABLE
-        }
+        CoreError::AiProvider(_)
+        | CoreError::JobSearchUnavailable(_)
+        | CoreError::MailUnavailable(_) => StatusCode::SERVICE_UNAVAILABLE,
         CoreError::PayloadTooLarge => StatusCode::PAYLOAD_TOO_LARGE,
         CoreError::RateLimited => StatusCode::TOO_MANY_REQUESTS,
         CoreError::UnsupportedMedia => StatusCode::UNSUPPORTED_MEDIA_TYPE,
@@ -82,6 +82,9 @@ impl IntoResponse for ApiError {
             }
             CoreError::JobSearchUnavailable(_) => {
                 tracing::warn!(error = %err, "job search failed");
+            }
+            CoreError::MailUnavailable(_) => {
+                tracing::warn!(error = %err, "mail not sent");
             }
             _ => {}
         }

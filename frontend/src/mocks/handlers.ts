@@ -76,6 +76,7 @@ import { cvImportHandlers } from './features/cvImport';
 import { insightHandlers } from './features/insights';
 import { exportedSearches, jobSearchHandlers } from './features/jobSearch';
 import { messageHandlers } from './features/messages';
+import { alertHandlers, exportedAlerts } from './features/alerts';
 import { notificationHandlers } from './features/notifications';
 import { offerReadingHandlers } from './features/offerReading';
 import { savedFilterHandlers } from './features/savedFilters';
@@ -494,6 +495,7 @@ export const handlers = [
   ...jobSearchHandlers,
   ...townHandlers,
   ...notificationHandlers,
+  ...alertHandlers,
 
   // --- Système -------------------------------------------------------------
   http.get('/api/health', () => json({ status: 'ok', database: 'ok' })),
@@ -1686,6 +1688,7 @@ export const handlers = [
         offer_comparisons: comparisonsOf(user.id),
         job_searches: exportedSearches(user.id),
         notifications: mine(s.notifications ?? []),
+        alert_settings: exportedAlerts(user),
       };
       return new HttpResponse(JSON.stringify(payload, null, 2), {
         status: 200,
@@ -1727,6 +1730,8 @@ export const handlers = [
       s.savedSearches = s.savedSearches?.filter((x) => x.user_id !== user.id);
       s.jobOffers = s.jobOffers?.filter((x) => x.user_id !== user.id);
       s.notifications = s.notifications?.filter((x) => x.user_id !== user.id);
+      delete s.emailAlerts?.[user.id];
+      s.pushDevices = s.pushDevices?.filter((x) => x.user_id !== user.id);
       for (const [token, userId] of Object.entries(s.sessions))
         if (userId === user.id) delete s.sessions[token];
       return noContent(headers);
