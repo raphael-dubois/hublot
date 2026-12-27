@@ -20,6 +20,35 @@ pub fn title(text: &str, max: usize) -> String {
     line(text.trim_start_matches(decoration), max)
 }
 
+/// Texte d'une ligne de notification : sans « (H/F) », et coupé entre deux mots.
+pub fn headline(text: &str, max: usize) -> String {
+    let words: Vec<&str> = text
+        .split_whitespace()
+        .filter(|word| !is_gender_mark(word))
+        .collect();
+    let whole = words.join(" ");
+    let loose = |c: char| c.is_whitespace() || "-–|,/:".contains(c);
+    let whole = whole.trim_end_matches(loose);
+    let short = shorten(whole, max);
+    if short.len() == whole.len() {
+        return short;
+    }
+    let end = short.rfind(' ').unwrap_or(short.len());
+    format!("{}…", short[..end].trim_end_matches(loose))
+}
+
+/// Vrai pour « (H/F) », « F/H », « (h/f/x) »…
+fn is_gender_mark(word: &str) -> bool {
+    let word = word.trim_matches(|c: char| !c.is_alphanumeric());
+    word.contains('/')
+        && word.split('/').all(|part| {
+            matches!(
+                part,
+                "H" | "F" | "X" | "M" | "D" | "h" | "f" | "x" | "m" | "d"
+            )
+        })
+}
+
 /// Nom de l'entreprise. Certains sites donnent celui de sa page : « mazars »,
 /// « fr/groupe-douaud ». Il est alors écrit comme un nom.
 pub fn company(text: &str, max: usize) -> String {
@@ -141,6 +170,22 @@ fn amount(value: f64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_headline_is_short_and_neutral() {
+        for (title, expected) in [
+            ("Assistante de gestion (H/F)", "Assistante de gestion"),
+            ("Comptable F/H - ", "Comptable"),
+            ("Développeur (h/f/x) confirmé", "Développeur confirmé"),
+            ("Technicien CVC/plomberie", "Technicien CVC/plomberie"),
+            (
+                "Responsable administratif et financier",
+                "Responsable administratif…",
+            ),
+        ] {
+            assert_eq!(headline(title, 28), expected);
+        }
+    }
 
     #[test]
     fn a_text_is_cut_between_two_letters() {

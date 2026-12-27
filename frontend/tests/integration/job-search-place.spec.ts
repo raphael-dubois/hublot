@@ -29,6 +29,7 @@ test('offers are searched around a town, and stay within the distance', async ({
 
   // Gardée sur le serveur, avec sa commune et sa distance.
   await page.reload();
+  await page.getByRole('button', { name: 'Modifier « Compta »' }).click();
   await expect(place).toHaveValue('Vitré');
   await expect(distance).toHaveValue('20');
 

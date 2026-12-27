@@ -5,7 +5,7 @@ use std::io::IsTerminal;
 use std::net::SocketAddr;
 use std::process::ExitCode;
 
-use hublot_api::{AppState, Config, routes, startup};
+use hublot_api::{AppState, Config, alerts, routes, startup};
 use hublot_core::registry;
 use tokio::net::TcpListener;
 use tracing_subscriber::EnvFilter;
@@ -42,15 +42,17 @@ async fn main() -> ExitCode {
     };
     tracing::info!("database ready, migrations applied");
 
-    // En production, le serveur tient lui-même le registre des certifications à
-    // jour. Ailleurs, la liste embarquée suffit : ni les tests ni le
-    // développement ne contactent data.gouv.fr.
-    if config.is_production() {
-        tokio::spawn(registry::keep_fresh(pool.clone()));
+    let address = SocketAddr::new(config.api_host, config.api_port);
+    let state = AppState::new(pool.clone(), config);
+    // En production, le serveur travaille aussi quand Hublot est fermé : il tient le
+    // registre des certifications à jour et relance les recherches d'offres. Ailleurs,
+    // rien de tout cela : ni les tests ni le développement ne contactent un service.
+    if state.config.is_production() {
+        tokio::spawn(registry::keep_fresh(pool));
+        tokio::spawn(alerts::watch(state.clone()));
     }
 
-    let address = SocketAddr::new(config.api_host, config.api_port);
-    let app = routes::router(AppState::new(pool, config));
+    let app = routes::router(state);
     let listener = match TcpListener::bind(address).await {
         Ok(listener) => listener,
         Err(err) => {

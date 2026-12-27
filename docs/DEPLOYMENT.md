@@ -187,7 +187,7 @@ sudo docker run -d \
    | `ENCRYPTION_KEY` | valeur générée par `openssl rand -base64 32` (**gardez-en une copie hors du Raspberry Pi**) |
    | `SESSION_TTL_DAYS` | `30` |
    | `BACKUP_RETENTION_DAYS` | `14` |
-   | `JOB_SEARCH_ACCESS` | facultatif : qui peut chercher des offres d'emploi. `owner` par défaut, le premier compte créé ([explications](JOB_SEARCH_EXPLAINED.md)) |
+   | `JOB_SEARCH_ACCESS` | facultatif : qui peut chercher des offres d'emploi, alertes comprises. `owner` par défaut, le premier compte créé ([explications](JOB_SEARCH_EXPLAINED.md)) |
    | `LA_BONNE_ALTERNANCE_KEY` | facultatif : plus d'offres en alternance ([pas à pas](#la-bonne-alternance)) |
    | `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET` | facultatif (vide = bouton LinkedIn masqué) |
 

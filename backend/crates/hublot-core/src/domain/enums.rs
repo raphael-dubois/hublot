@@ -339,6 +339,13 @@ text_enum! {
     }
 }
 
+text_enum! {
+    /// Sujet d'une notification.
+    pub enum NotificationKind {
+        NewOffers => "new_offers",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

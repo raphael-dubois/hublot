@@ -69,7 +69,9 @@ Le backend est un **workspace Cargo** avec deux « crates » (paquets Rust) :
 | `migrations/0010_offer_comparisons.sql` | Table `offer_comparisons` : l'avis de Hublot, une ligne par paire de candidatures. |
 | `migrations/0011_application_messages.sql` | Table `application_messages` : les messages prêts à envoyer. |
 | `migrations/0012_targeted_practice.sql` | Compétences visées par une simulation (`mock_interviews.focus_skills`), vides pour celles d'avant. |
-| `migrations/0013_job_search.sql` | Tables `job_searches` (une recherche par compte) et `job_offers` (les offres trouvées). |
+| `migrations/0013_job_search.sql` | Tables `job_searches` (alors une recherche par compte) et `job_offers` (les offres trouvées). |
+| `migrations/0014_job_search_place_and_sites.sql` | Commune, distance et sites d'une recherche ; distance et site d'une offre. |
+| `migrations/0015_saved_job_searches.sql` | Dix recherches par compte : celle d'avant devient la première. Tables `job_search_offers` (quelle recherche a trouvé quelle offre) et `notifications`, date de la dernière visite. |
 
 Les migrations sont **embarquées dans le binaire** et appliquées **automatiquement au démarrage** : rien à lancer
 à la main.
@@ -118,7 +120,8 @@ Les migrations sont **embarquées dans le binaire** et appliquées **automatique
 | `ai.rs` | Réglages IA renvoyés au frontend (fournisseur, fin de la clé, mode démo). |
 | `interview.rs` | Entretiens réels, simulations, tours, évaluation, progression. |
 | `dashboard.rs` | Forme de la réponse du tableau de bord. |
-| `job_search.rs` | Recherche d'offres : ce que la personne cherche, les offres gardées, et les compétences qu'elles citent ([guide des offres](JOB_SEARCH_EXPLAINED.md)). |
+| `job_search.rs` | Recherche d'offres : ce que la personne cherche, les recherches qu'elle enregistre, les offres gardées, et les compétences qu'elles citent ([guide des offres](JOB_SEARCH_EXPLAINED.md)). |
+| `notification.rs` | Notifications : un sujet, deux textes, une page à ouvrir. Rien n'y est propre aux offres. |
 | `priority.rs` | Priorités du jour : les règles qui choisissent et classent trois actions au plus ([guide des conseils](ADVICE_EXPLAINED.md)). |
 | `mod.rs` | `Page<T>` (`{ items, total }`) et la pagination (50 par défaut, 200 au plus). |
 
@@ -137,7 +140,8 @@ qui peuvent agrandir un compte passent en plus par `storage.rs`, qui les annule 
 | `saved_filters.rs` | Filtres enregistrés : 20 par compte, un seul par nom. |
 | `offer_comparisons.rs` | Avis sur deux candidatures. Savoir s'il est périmé se calcule à la lecture. |
 | `application_messages.rs` | Messages prêts à envoyer d'une candidature, versions précédentes comprises. |
-| `job_search.rs` | La recherche de la personne et ses offres, remplacées à chaque recherche sauf celles qu'elle a écartées. |
+| `job_search.rs` | Les recherches de la personne et leurs offres, gardées une seule fois par compte ; celles dont l'alerte est due. |
+| `notifications.rs` | Écrire une notification à la place de celle qui n'est pas lue, lire les dernières, oublier les anciennes. |
 | `priorities.rs` | Ce qu'il faut lire pour choisir les priorités du jour : entretiens en attente, relances, candidatures à envoyer, nouvelles offres. |
 | `ai_settings.rs` | Réglages IA et clé Gemini chiffrée. |
 | `real_interviews.rs`, `mock_interviews.rs` | Entretiens réels et simulations (avec leurs tours). |
@@ -208,13 +212,14 @@ communes où les chercher ([guide des offres](JOB_SEARCH_EXPLAINED.md), section 
 | `state.rs` | `AppState` : pool PostgreSQL, configuration, service IA, client LinkedIn, clé de signature des cookies. |
 | `startup.rs` | Connexion à la base avec nouvelles tentatives, migrations, puis certifications embarquées. |
 | `error.rs` | Le **seul** endroit qui associe un code d'erreur à un statut HTTP, et produit `{ "error": { code, message, details } }`. |
+| `alerts.rs` | Les alertes : une tâche de fond relance les recherches enregistrées deux fois par jour ([guide des offres](JOB_SEARCH_EXPLAINED.md), section 6). |
 | `gate.rs` | La file d'attente devant les opérations coûteuses : deux calculs Argon2, deux exports (JSON ou Excel) et huit lectures de CV à la fois, les autres attendent leur tour (10 s au plus, puis `429 RATE_LIMITED`). |
 | `upload.rs` | Lit un fichier envoyé (réponse orale, CV) sans jamais l'écrire, et jusqu'au bout même s'il est trop lourd (piège 14). |
 | `extract.rs` | Extracteurs : `AuthUser` (session obligatoire), `JsonBody` (erreurs 422 qui nomment le champ), `QueryParams`, `ResourceId` (UUID invalide → 404). |
 | `session.rs` | Le cookie `hublot_session` (`HttpOnly`, `SameSite=Lax`, `Path=/`, `Secure` en production, 30 jours). |
 | `linkedin.rs` | Client OpenID Connect de LinkedIn (URL d'autorisation, échange du code, `id_token`, `userinfo`). |
 | `routes/mod.rs` | **La table de routage** : chaque URL du contrat et son handler ; limites de taille (1 Mo, 12 Mo pour l'audio, 6 Mo pour un CV), CORS, traces. |
-| `routes/*.rs` | Un fichier par groupe de routes : `system`, `auth`, `profile`, `profile_import`, `account`, `linkedin`, `ai_settings`, `applications`, `notes`, `stories`, `real_interviews`, `mock_interviews`, `dashboard`, `stats`, `skills`, `certifications`, `saved_filters`, `offer_reading`, `offer_comparison`, `application_messages`, `job_search`, `towns`. |
+| `routes/*.rs` | Un fichier par groupe de routes : `system`, `auth`, `profile`, `profile_import`, `account`, `linkedin`, `ai_settings`, `applications`, `notes`, `stories`, `real_interviews`, `mock_interviews`, `dashboard`, `stats`, `skills`, `certifications`, `saved_filters`, `offer_reading`, `offer_comparison`, `application_messages`, `job_search`, `towns`, `notifications`. |
 
 ### `crates/hublot-api/tests/` — les tests d'intégration
 

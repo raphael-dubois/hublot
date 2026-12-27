@@ -10,6 +10,7 @@ import {
   inOrder,
   seenText,
   siteLinks,
+  sitesText,
   whereText,
 } from './offerText';
 
@@ -91,23 +92,32 @@ describe('the lines of an offer', () => {
 });
 
 describe('criteriaText', () => {
-  it('sums a search up in one line', () => {
-    const criteria = {
-      query: 'Comptable',
-      place: 'Lyon',
-      town_code: '69123',
-      radius_km: 20,
-      contract_type: 'cdi',
-      posted_within_days: 7,
-      sites: [],
-    } satisfies JobCriteria;
-    expect(criteriaText(criteria)).toBe('Comptable, 20 km autour de Lyon, CDI, depuis 7 jours');
-    expect(criteriaText({ ...criteria, radius_km: 0 })).toBe(
-      'Comptable, Lyon, CDI, depuis 7 jours',
+  const criteria = {
+    query: 'Comptable',
+    place: 'Rennes',
+    town_code: '35238',
+    radius_km: 20,
+    contract_type: 'cdi' as const,
+    posted_within_days: 7,
+    sites: [],
+  };
+
+  it('says in one line what the name does not', () => {
+    const read = (name: string, change: Partial<JobCriteria> = {}) =>
+      criteriaText({ name, criteria: { ...criteria, ...change } });
+    expect(read('Comptable')).toBe('CDI, Rennes, 20 km, depuis 7 jours');
+    expect(read('Mon cap', { radius_km: 0 })).toBe('Comptable, CDI, Rennes, depuis 7 jours');
+    const anywhere = { place: null, town_code: null, radius_km: null, contract_type: null };
+    expect(read('Comptable', { ...anywhere, posted_within_days: 30 })).toBe('Toute la France');
+    expect(read('Comptable', { ...anywhere, posted_within_days: 1, sites: ['linkedin'] })).toBe(
+      'Toute la France, depuis hier, LinkedIn',
     );
-    expect(
-      criteriaText({ ...criteria, place: null, contract_type: null, posted_within_days: 30 }),
-    ).toBe('Comptable, toute la France');
+  });
+
+  it('names one site, and counts several', () => {
+    expect(sitesText([])).toBe('Tous les sites');
+    expect(sitesText(['company_site'])).toBe('Sites des employeurs');
+    expect(sitesText(['linkedin', 'hellowork'])).toBe('2 sites');
   });
 });
 

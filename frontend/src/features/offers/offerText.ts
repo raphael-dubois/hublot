@@ -3,9 +3,16 @@
  * lignes d'une offre, les mots surlignés de l'annonce et les adresses des autres
  * sites. Fonctions pures.
  */
-import type { ContractType, JobCriteria, JobOffer, Profile } from '../../api/types';
+import type {
+  ContractType,
+  JobCriteria,
+  JobOffer,
+  JobSearch,
+  JobSite,
+  Profile,
+} from '../../api/types';
 import { daysFromToday, formatRelativeDay, todayValue } from '../../lib/dates';
-import { contractTypeLabels } from '../../lib/labels';
+import { contractTypeLabels, jobSiteLabels } from '../../lib/labels';
 import { listFr } from '../../lib/typography';
 import { splitBlocks } from '../assistant/answerBlocks';
 
@@ -18,6 +25,8 @@ export const offerContractLabels: Record<ContractType, string> = {
 /** Ordres de la liste. Dans l'adresse, le premier est celui par défaut. */
 export const OFFER_ORDERS = ['recent', 'near', 'match'] as const;
 export type OfferOrder = (typeof OFFER_ORDERS)[number];
+
+const plural = (count: number, one: string, many: string) => (count === 1 ? one : many);
 
 /** Première recherche : le cap de la personne. Plusieurs contrats visés : tous. */
 export function criteriaFrom(profile: Profile): JobCriteria {
@@ -33,23 +42,38 @@ export function criteriaFrom(profile: Profile): JobCriteria {
   };
 }
 
-/** « Développeur backend, 30 km autour de Lyon, CDI » : la recherche en une ligne. */
-export function criteriaText(criteria: JobCriteria): string {
+/** « CDI, Rennes, 20 km, depuis 7 jours, 2 sites » : ce que le nom ne dit pas. */
+export function criteriaText({ name, criteria }: Pick<JobSearch, 'name' | 'criteria'>): string {
   const { query, place, radius_km: radius, contract_type, posted_within_days: days } = criteria;
   return [
-    query,
-    place && radius ? `${radius} km autour de ${place}` : (place ?? 'toute la France'),
+    name !== query && query,
     contract_type && offerContractLabels[contract_type],
+    place ?? 'toute la France',
+    radius && `${radius} km`,
     days === 1 ? 'depuis hier' : days < 30 && `depuis ${days} jours`,
+    criteria.sites.length > 0 && sitesText(criteria.sites),
   ]
     .filter(Boolean)
-    .join(', ');
+    .join(', ')
+    .replace(/^./, (first) => first.toUpperCase());
+}
+
+/** « Comptable, 2 nouvelles offres, CDI, Rennes, 20 km » : la recherche, à l'oreille. */
+export function spokenText(search: JobSearch): string {
+  const { name, new_offers: fresh } = search;
+  const news = fresh > 0 && `${fresh} ${plural(fresh, 'nouvelle offre', 'nouvelles offres')}`;
+  return [name, news, criteriaText(search)].filter(Boolean).join(', ');
+}
+
+/** « Tous les sites », « LinkedIn », « 2 sites ». */
+export function sitesText(sites: readonly JobSite[]): string {
+  const [only, another] = sites;
+  if (!only) return 'Tous les sites';
+  return another ? `${sites.length} sites` : jobSiteLabels[only];
 }
 
 /** Bouton qui ouvre une offre : la lecture y ramène le focus. */
 export const offerButtonId = (id: string) => `offre-${id}`;
-
-const plural = (count: number, one: string, many: string) => (count === 1 ? one : many);
 
 /**
  * Réponse à la recherche : « 12 offres répondent à votre recherche, 26 s'en

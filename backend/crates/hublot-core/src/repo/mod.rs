@@ -21,6 +21,7 @@ pub mod certifications;
 pub mod job_search;
 pub mod mock_interviews;
 pub mod notes;
+pub mod notifications;
 pub mod offer_comparisons;
 pub mod pg_types;
 pub mod priorities;

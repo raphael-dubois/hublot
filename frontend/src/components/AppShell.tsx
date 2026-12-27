@@ -3,8 +3,8 @@
  * temps du produit (Chercher, Décrocher, Évoluer), barre supérieure et menu
  * en panneau sur mobile, bandeau « Mode démo IA », zone de contenu et Hublot,
  * l'assistant, dans la colonne de droite (ou en orbe sur écran plus étroit).
- * C'est aussi elle qui fait lire les annonces toute seule (`AutoReading`) et qui
- * cherche les nouvelles offres (`useFreshOffers`).
+ * C'est aussi elle qui fait lire les annonces toute seule (`AutoReading`) et qui dit
+ * ce qui est arrivé entre-temps (`NotificationBell`).
  */
 import { useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router';
@@ -17,9 +17,10 @@ import { AutoReadingProvider } from '../features/ai/AutoReading';
 import { AutoReadingStatus } from '../features/ai/AutoReadingStatus';
 import { Assistant } from '../features/assistant/Assistant';
 import { useAssistantDock } from '../features/assistant/useAssistantDock';
-import { useFreshOffers } from '../features/offers/useFreshOffers';
 import styles from './AppShell.module.css';
 import { Logo } from './Logo';
+import { NotificationBell } from './NotificationBell';
+import { useArrival } from './useArrival';
 
 interface NavItem {
   to: string;
@@ -126,7 +127,7 @@ export function AppShell() {
   // simulées.
   const { data: aiSettings } = useAiSettings();
   const [menuOpen, setMenuOpen] = useState(false);
-  useFreshOffers();
+  const arrival = useArrival();
   // Hublot, l'assistant : colonne de droite sur grand écran, orbe ailleurs.
   const assistant = useAssistantDock();
   // Le menu mobile se referme dès qu'une page est choisie.
@@ -142,9 +143,12 @@ export function AppShell() {
         </a>
 
         <aside className={styles.rail}>
-          <Link to="/app" className={styles.brand} aria-label="Hublot, tableau de bord">
-            <Logo />
-          </Link>
+          <div className={styles.railHead}>
+            <Link to="/app" className={styles.brand} aria-label="Hublot, tableau de bord">
+              <Logo />
+            </Link>
+            <NotificationBell />
+          </div>
           <Navigation />
           <div className={styles.railFoot}>
             <AutoReadingStatus />
@@ -157,6 +161,7 @@ export function AppShell() {
             <Logo size={28} />
           </Link>
           <AutoReadingStatus compact />
+          <NotificationBell />
           <button
             type="button"
             className={styles.menuButton}
@@ -174,6 +179,9 @@ export function AppShell() {
           </div>
         </Drawer>
 
+        <p className="visually-hidden" role="status">
+          {arrival}
+        </p>
         <main id="contenu" className={styles.main} tabIndex={-1}>
           {aiSettings?.mock_mode && (
             <p className={styles.demo}>

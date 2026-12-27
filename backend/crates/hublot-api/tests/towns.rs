@@ -67,22 +67,28 @@ fn found(companies: &[&str], partial: bool) -> Found {
 
 async fn search(client: &Client, place: &str) -> TestResponse {
     let body = json!({ "query": "Comptable", "place": place });
-    client.put("/api/job-search", body).await
+    client.post("/api/job-searches", body).await
+}
+
+fn path(search: &Value) -> String {
+    format!("/api/job-searches/{}", search["id"].as_str().unwrap())
 }
 
 /// Relance la recherche, comme si la dernière datait d'une demi-journée.
-async fn refresh(app: &TestApp, client: &Client) -> Value {
+async fn refresh(app: &TestApp, client: &Client, search: &Value) -> Value {
     sqlx::query("UPDATE job_searches SET searched_at = now() - interval '13 hours'")
         .execute(&app.pool)
         .await
         .unwrap();
-    let refreshed = client.post_empty("/api/job-search/refresh").await;
+    let refreshed = client
+        .post_empty(&format!("{}/refresh", path(search)))
+        .await;
     refreshed.assert_status(StatusCode::OK);
     refreshed.json()
 }
 
 fn companies(search: &Value) -> Vec<&str> {
-    let items = search["items"].as_array().unwrap().iter();
+    let items = search["offers"].as_array().unwrap().iter();
     let mut companies: Vec<&str> = items.filter_map(|item| item["company"].as_str()).collect();
     companies.sort_unstable();
     companies
@@ -134,7 +140,7 @@ async fn a_search_saved_before_the_towns_finds_its_own(pool: PgPool) {
         .execute(&app.pool)
         .await
         .unwrap();
-    let refreshed = refresh(&app, &client).await;
+    let refreshed = refresh(&app, &client, &searched).await;
     assert_eq!(refreshed["criteria"], searched["criteria"]);
     let around_rennes = (Some("35238".to_owned()), Some(30));
     assert_eq!(
@@ -155,12 +161,15 @@ async fn an_incomplete_answer_keeps_the_offers_already_found(pool: PgPool) {
     let (app, _) = app(pool, answers);
     let client = app.client();
     client.register("alex@example.com").await;
-    search(&client, "Rennes")
-        .await
-        .assert_status(StatusCode::OK);
-    let refreshed = refresh(&app, &client).await;
+    let created = search(&client, "Rennes").await;
+    created.assert_status(StatusCode::CREATED);
+    let created = created.json();
+    let refreshed = refresh(&app, &client, &created).await;
     assert_eq!(companies(&refreshed), ["Acme", "Boréal", "Cirrus"]);
-    assert_eq!(companies(&refresh(&app, &client).await), ["Acme"]);
-    // Une autre recherche : les offres d'avant n'y répondent pas.
-    assert_eq!(companies(&search(&client, "Brest").await.json()), ["Delta"]);
+    assert_eq!(companies(&refresh(&app, &client, &created).await), ["Acme"]);
+    // D'autres critères : les offres d'avant n'y répondent pas.
+    let moved = client
+        .patch(&path(&created), json!({ "place": "Brest" }))
+        .await;
+    assert_eq!(companies(&moved.json()), ["Delta"]);
 }

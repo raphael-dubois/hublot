@@ -169,3 +169,10 @@ export const MailIcon = (p: IconProps) => (
     <path d="m4 7.5 8 6 8-6" />
   </Icon>
 );
+
+/** Cloche : une nouvelle attend. */
+export const BellIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M5.5 17.5h13l-1.5-2.5v-4.5a5 5 0 0 0-10 0V15l-1.5 2.5ZM12 3v2.5M10 20.5h4" />
+  </Icon>
+);
