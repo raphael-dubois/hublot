@@ -1,8 +1,8 @@
 //! Certifications d'une personne : tables `user_certifications` et
 //! `certification_advice`, toujours filtrées par `user_id`.
 
-use chrono::{DateTime, Utc};
 use sqlx::PgPool;
+use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::domain::certification::{
@@ -45,14 +45,15 @@ pub async fn list(pool: &PgPool, user_id: Uuid) -> CoreResult<Vec<UserCertificat
 /// Réponse de `GET /api/certifications`.
 pub async fn overview(pool: &PgPool, user_id: Uuid) -> CoreResult<CertificationsOverview> {
     let items = list(pool, user_id).await?;
-    let last: Option<(Vec<u8>, DateTime<Utc>)> =
+    let last: Option<(Vec<u8>, OffsetDateTime)> =
         sqlx::query_as("SELECT basis, recommended_at FROM certification_advice WHERE user_id = $1")
             .bind(user_id)
             .fetch_optional(pool)
             .await?;
     let outdated = match last {
         Some((basis, at)) => {
-            advice_expired(at, Utc::now()) || basis != current_basis(pool, user_id).await?
+            advice_expired(at, OffsetDateTime::now_utc())
+                || basis != current_basis(pool, user_id).await?
         }
         None => true,
     };

@@ -1,7 +1,7 @@
 //! Compte utilisateur (`User` du contrat) et saisies liées à l'authentification.
 
-use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
+use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::domain::serde_ext::utc_seconds;
@@ -27,7 +27,7 @@ pub struct User {
     pub linkedin_connected: bool,
     pub onboarding_completed: bool,
     #[serde(serialize_with = "utc_seconds")]
-    pub created_at: DateTime<Utc>,
+    pub created_at: OffsetDateTime,
 }
 
 /// Corps de `POST /api/auth/register`.

@@ -10,6 +10,7 @@ use std::net::{IpAddr, Ipv4Addr};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as BASE64;
 use hublot_core::domain::validate::is_valid_email;
+use hublot_core::mail::smtp::{Mailbox, SmtpSettings, TLS_PORT};
 
 /// Modèles texte multimodaux (acceptent l'audio), dans l'ordre d'essai :
 /// les Flash-Lite d'abord, rapides et au quota gratuit le plus large, puis le
@@ -83,6 +84,14 @@ pub struct Config {
     /// Offres d'emploi inventées (`JOB_SEARCH_DEMO`). Développement et tests
     /// uniquement : ils ne contactent jamais le vrai service.
     pub job_search_demo: bool,
+    /// Clé de La bonne alternance (`LA_BONNE_ALTERNANCE_KEY`), le service public de
+    /// l'alternance. Facultative : sans elle, freehire cherche seul.
+    pub la_bonne_alternance_key: Option<String>,
+    /// Compte chez un hébergeur de courrier ; `None` : Hublot n'envoie pas d'e-mails.
+    pub smtp: Option<SmtpSettings>,
+    /// Notifications acceptées sans rien envoyer (`PUSH_DEMO`). Développement et tests
+    /// uniquement.
+    pub push_demo: bool,
 }
 
 /// Variable absente ou invalide : l'API refuse de démarrer.
@@ -170,6 +179,50 @@ impl Config {
             });
         }
 
+        let la_bonne_alternance_key = get("LA_BONNE_ALTERNANCE_KEY");
+        if let Some(key) = &la_bonne_alternance_key
+            && !key.bytes().all(|c| c.is_ascii_graphic())
+        {
+            return Err(ConfigError::Invalid {
+                name: "LA_BONNE_ALTERNANCE_KEY",
+                reason: "expected the key alone, without `Bearer` nor space".to_owned(),
+            });
+        }
+
+        let push_demo = parse_or(
+            "PUSH_DEMO",
+            get("PUSH_DEMO"),
+            app_env == AppEnv::Development,
+        )?;
+        if push_demo && app_env == AppEnv::Production {
+            return Err(ConfigError::Invalid {
+                name: "PUSH_DEMO",
+                reason: "simulated notifications are not allowed in production".to_owned(),
+            });
+        }
+
+        let smtp = match get("SMTP_HOST") {
+            None => None,
+            Some(host) => {
+                // Une adresse web ou un port collé échoueraient à chaque envoi, sans bruit.
+                if host.contains(['/', ':', '@']) || host.contains(char::is_whitespace) {
+                    return Err(ConfigError::Invalid {
+                        name: "SMTP_HOST",
+                        reason: "expected a host name only (the port goes in SMTP_PORT)".to_owned(),
+                    });
+                }
+                let username = get("SMTP_USERNAME").ok_or(ConfigError::Missing("SMTP_USERNAME"))?;
+                let password = get("SMTP_PASSWORD").ok_or(ConfigError::Missing("SMTP_PASSWORD"))?;
+                Some(SmtpSettings {
+                    host,
+                    port: parse_or("SMTP_PORT", get("SMTP_PORT"), TLS_PORT)?,
+                    from: sender(get("MAIL_FROM").as_deref().unwrap_or(&username))?,
+                    username,
+                    password,
+                })
+            }
+        };
+
         let linkedin = match get("LINKEDIN_CLIENT_ID") {
             None => None,
             Some(client_id) => Some(LinkedInConfig {
@@ -196,6 +249,9 @@ impl Config {
             linkedin,
             job_search_audience: job_search_audience(get("JOB_SEARCH_ACCESS"))?,
             job_search_demo,
+            la_bonne_alternance_key,
+            smtp,
+            push_demo,
         })
     }
 
@@ -207,6 +263,11 @@ impl Config {
     /// Mode démo IA : réponses simulées pour qui n'a pas de clé personnelle.
     pub fn ai_mock_mode(&self) -> bool {
         self.ai_demo_mode
+    }
+
+    /// Vrai si La bonne alternance est interrogée, en plus, pour une alternance.
+    pub fn la_bonne_alternance(&self) -> bool {
+        self.la_bonne_alternance_key.is_some()
     }
 }
 
@@ -236,6 +297,17 @@ fn job_search_audience(value: Option<String>) -> Result<JobSearchAudience, Confi
     })
 }
 
+/// Lit l'adresse d'où partent les e-mails : `alertes@example.com`, ou
+/// `Nom <alertes@example.com>`. Sans nom, c'est « Hublot » qui écrit.
+fn sender(value: &str) -> Result<Mailbox, ConfigError> {
+    let mut sender: Mailbox = value.parse().map_err(|_| ConfigError::Invalid {
+        name: "MAIL_FROM",
+        reason: "expected an e-mail address (by default, SMTP_USERNAME)".to_owned(),
+    })?;
+    sender.name.get_or_insert_with(|| "Hublot".to_owned());
+    Ok(sender)
+}
+
 /// Lit une liste de modèles séparés par des virgules (« a, b ,c »), sans
 /// doublon ni entrée vide ; une valeur absente ou vide donne la liste par
 /// défaut. Un seul nom reste accepté, comme avant.
@@ -261,8 +333,8 @@ fn model_list(value: Option<String>, default: &str) -> Vec<String> {
     }
 }
 
-/// N'affiche jamais les secrets (clé de chiffrement, secret LinkedIn,
-/// mot de passe contenu dans `DATABASE_URL`).
+/// N'affiche jamais les secrets (clé de chiffrement, secret LinkedIn, clé de La bonne
+/// alternance, compte de courrier, mot de passe contenu dans `DATABASE_URL`).
 impl fmt::Debug for Config {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Config")
@@ -277,6 +349,9 @@ impl fmt::Debug for Config {
             .field("gemini_tts_model", &self.gemini_tts_model)
             .field("linkedin_enabled", &self.linkedin.is_some())
             .field("job_search_demo", &self.job_search_demo)
+            .field("la_bonne_alternance", &self.la_bonne_alternance())
+            .field("smtp_enabled", &self.smtp.is_some())
+            .field("push_demo", &self.push_demo)
             .finish_non_exhaustive()
     }
 }
@@ -479,16 +554,86 @@ mod tests {
         assert!(dev.job_search_demo);
     }
 
+    /// Le serveur de courrier est facultatif, mais jamais à moitié réglé.
+    #[test]
+    fn a_mail_server_needs_its_login() {
+        let smtp = |pairs: &[(&str, &str)]| {
+            let database = [("DATABASE_URL", "postgres://localhost/hublot")];
+            config_from(&[&database[..], pairs].concat()).map(|config| config.smtp)
+        };
+        let host = ("SMTP_HOST", "smtp.example.com");
+        let username = ("SMTP_USERNAME", "alertes@example.com");
+        let password = ("SMTP_PASSWORD", "MailSecretValue");
+        assert!(smtp(&[]).unwrap().is_none());
+        assert!(smtp(&[("SMTP_HOST", ""), username]).unwrap().is_none());
+        assert!(matches!(
+            smtp(&[host, password]),
+            Err(ConfigError::Missing("SMTP_USERNAME"))
+        ));
+        assert!(matches!(
+            smtp(&[host, username]),
+            Err(ConfigError::Missing("SMTP_PASSWORD"))
+        ));
+
+        let account = smtp(&[host, username, password]).unwrap().unwrap();
+        assert_eq!(account.port, 465);
+        assert_eq!(account.from.to_string(), "Hublot <alertes@example.com>");
+        let from = ("MAIL_FROM", "Mes offres <offres@example.com>");
+        let account = smtp(&[host, username, password, ("SMTP_PORT", "587"), from])
+            .unwrap()
+            .unwrap();
+        assert_eq!(account.port, 587);
+        assert_eq!(account.from.to_string(), "Mes offres <offres@example.com>");
+        for wrong in ["https://smtp.example.com", "smtp.example.com:465"] {
+            assert!(matches!(
+                smtp(&[("SMTP_HOST", wrong), username, password]),
+                Err(ConfigError::Invalid {
+                    name: "SMTP_HOST",
+                    ..
+                })
+            ));
+        }
+        // Un identifiant qui n'est pas une adresse demande un `MAIL_FROM`.
+        assert!(matches!(
+            smtp(&[host, ("SMTP_USERNAME", "login"), password]),
+            Err(ConfigError::Invalid {
+                name: "MAIL_FROM",
+                ..
+            })
+        ));
+    }
+
     #[test]
     fn debug_output_hides_secrets() {
         let config = config_from(&[
             ("DATABASE_URL", "postgres://user:secret@localhost/hublot"),
             ("LINKEDIN_CLIENT_ID", "client"),
             ("LINKEDIN_CLIENT_SECRET", "LinkedInSecretValue"),
+            ("LA_BONNE_ALTERNANCE_KEY", "ApprenticeshipSecretValue"),
+            ("SMTP_HOST", "smtp.example.com"),
+            ("SMTP_USERNAME", "alertes@example.com"),
+            ("SMTP_PASSWORD", "MailSecretValue"),
         ])
         .unwrap();
         let printed = format!("{config:?}");
-        assert!(!printed.contains("LinkedInSecretValue"));
+        assert!(!printed.contains("SecretValue"));
         assert!(!printed.contains("secret@"));
+        assert!(!printed.contains("alertes@example.com"));
+        assert!(printed.contains("la_bonne_alternance: true"));
+        assert!(printed.contains("smtp_enabled: true"));
+    }
+
+    #[test]
+    fn the_apprenticeship_key_is_optional() {
+        let read = |key: &str| {
+            config_from(&[
+                ("DATABASE_URL", "postgres://localhost/hublot"),
+                ("LA_BONNE_ALTERNANCE_KEY", key),
+            ])
+        };
+        assert!(!read("").unwrap().la_bonne_alternance());
+        assert!(read(" a-key ").unwrap().la_bonne_alternance());
+        let err = read("Bearer a-key").unwrap_err();
+        assert!(!err.to_string().contains("a-key"), "{err}");
     }
 }

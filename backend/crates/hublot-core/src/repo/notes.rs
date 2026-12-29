@@ -1,7 +1,7 @@
 //! Table `notes` : journal de bord, toujours filtré par `user_id`.
 
-use chrono::{DateTime, Utc};
 use sqlx::{PgPool, Postgres, QueryBuilder};
+use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::domain::note::{Note, NoteFields, NoteQuery};
@@ -142,7 +142,7 @@ pub async fn delete(pool: &PgPool, user_id: Uuid, id: Uuid) -> CoreResult<()> {
 pub async fn count_created_since(
     pool: &PgPool,
     user_id: Uuid,
-    since: DateTime<Utc>,
+    since: OffsetDateTime,
 ) -> CoreResult<i64> {
     Ok(sqlx::query_scalar::<_, i64>(
         "SELECT count(*) FROM notes WHERE user_id = $1 AND created_at >= $2",

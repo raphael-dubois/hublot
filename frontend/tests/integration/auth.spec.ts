@@ -7,7 +7,7 @@ import { api, expect, PASSWORD, registerAndOnboard, test, uniqueEmail } from './
 test('the landing page leads to registration', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-    'Toutes vos opportunités, une seule fenêtre.',
+    "Votre parcours n'est pas une ligne droite.",
   );
   await page.getByRole('main').getByRole('link', { name: 'Créer mon compte' }).first().click();
   await expect(page).toHaveURL(/\/register$/);

@@ -5,8 +5,8 @@
 //! compte. Seuls les messages de la personne et les réponses de Hublot sont
 //! enregistrés, jamais le contexte envoyé à l'IA.
 
-use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
+use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::domain::enums::{AssistantPage, AssistantRole};
@@ -25,9 +25,9 @@ pub struct AssistantConversation {
     pub id: Uuid,
     pub title: String,
     #[serde(serialize_with = "utc_seconds")]
-    pub created_at: DateTime<Utc>,
+    pub created_at: OffsetDateTime,
     #[serde(serialize_with = "utc_seconds")]
-    pub updated_at: DateTime<Utc>,
+    pub updated_at: OffsetDateTime,
 }
 
 /// Message d'une conversation.
@@ -40,7 +40,7 @@ pub struct AssistantMessage {
     /// Page ouverte quand la personne a écrit (`null` pour les réponses).
     pub page: Option<AssistantPage>,
     #[serde(serialize_with = "utc_seconds")]
-    pub created_at: DateTime<Utc>,
+    pub created_at: OffsetDateTime,
 }
 
 /// Conversation complète : `GET /api/assistant/conversations/{id}` et export.

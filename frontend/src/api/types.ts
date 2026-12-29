@@ -65,6 +65,7 @@ export type ErrorCode =
   | 'AI_PROVIDER_ERROR'
   | 'JOB_SEARCH_RESERVED'
   | 'JOB_SEARCH_UNAVAILABLE'
+  | 'MAIL_UNAVAILABLE'
   | 'PAYLOAD_TOO_LARGE'
   | 'UNSUPPORTED_MEDIA'
   | 'RATE_LIMITED'
@@ -542,13 +543,45 @@ export interface Priority {
 // Recherche d'offres (contrat, section 4.15)
 // ---------------------------------------------------------------------------
 
-/** Corps de `PUT /api/job-search`. */
+/** Sites d'emploi que l'on peut choisir. */
+export type JobSite =
+  | 'linkedin'
+  | 'hellowork'
+  | 'welcome_to_the_jungle'
+  | 'cadremploi'
+  | 'jobteaser'
+  | 'free_work'
+  | 'public_service'
+  | 'eures'
+  | 'la_bonne_alternance'
+  | 'company_site'
+  | 'other';
+
+/** Commune, ou arrondissement de Paris, Lyon ou Marseille. */
+export interface Town {
+  /** Code INSEE. */
+  code: string;
+  name: string;
+  postal_codes: string[];
+  department: string;
+  department_code: string;
+}
+
 export interface JobCriteria {
   query: string;
-  /** Ville, région ou « télétravail » ; `null` : toute la France. */
+  /**
+   * Lieu tel qu'il s'affiche ; `null` : toute la France. Sans `town_code`, un
+   * texte libre : une région, plusieurs villes, « télétravail ».
+   */
   place: string | null;
+  /** Code INSEE de la commune autour de laquelle chercher. */
+  town_code: string | null;
+  /** Distance autour d'elle ; `null` sans commune. */
+  radius_km: number | null;
   contract_type: ContractType | null;
   posted_within_days: number;
+  /** Aucun : tous les sites. */
+  sites: JobSite[];
 }
 
 export interface JobOffer {
@@ -556,11 +589,15 @@ export interface JobOffer {
   title: string;
   company: string;
   location: string | null;
+  /** Distance de la commune cherchée, quand l'annonce dit où est le poste. */
+  distance_km: number | null;
   contract_type: ContractType | null;
   remote_policy: RemotePolicy | null;
   salary: string | null;
   /** Site où l'annonce a été vue, prêt à afficher. */
   site: string;
+  /** Le même site, parmi ceux que l'on peut choisir. */
+  site_key: JobSite;
   url: string;
   /** Date seule, format `YYYY-MM-DD`. */
   posted_on: string | null;
@@ -578,16 +615,103 @@ export interface JobOfferDetail extends JobOffer {
   text: string;
 }
 
+/** Recherche enregistrée. */
 export interface JobSearch {
-  access: JobSearchAccess;
-  criteria: JobCriteria | null;
-  searched_at: string | null;
+  id: string;
+  /** Nom choisi par la personne, sinon les mots cherchés. */
+  name: string;
+  criteria: JobCriteria;
+  /**
+   * Domaine reconnu dans les mots cherchés (« compta » : la comptabilité). Toutes ses
+   * offres répondent alors à la recherche, quel que soit leur intitulé.
+   */
+  domain: string | null;
+  /** Hublot la relance deux fois par jour et prévient des nouvelles offres. */
+  alerts: boolean;
+  /** Offres exactes arrivées depuis la dernière visite. */
+  new_offers: number;
+  searched_at: string;
   /** Il est temps de chercher de nouveau. */
   refresh_due: boolean;
   /** Il existe d'autres offres, plus anciennes, que Hublot ne garde pas. */
   truncated: boolean;
-  items: JobOffer[];
-  total: number;
+  created_at: string;
+}
+
+export interface JobSearchDetail extends JobSearch {
+  /** Les exactes d'abord, puis les plus récentes. */
+  offers: JobOffer[];
+}
+
+/** Réponse de `GET /api/job-searches`, de la plus ancienne à la plus récente. */
+export interface JobSearchesOverview extends Paginated<JobSearch> {
+  access: JobSearchAccess;
+  /** Le serveur interroge aussi La bonne alternance. */
+  la_bonne_alternance: boolean;
+}
+
+/** Corps de `POST /api/job-searches`. */
+export interface JobSearchCreate extends JobCriteria {
+  name?: string | null;
+  alerts?: boolean;
+}
+
+/** Corps de `PATCH /api/job-searches/{id}` : seulement ce qui change. */
+export type JobSearchPatch = Partial<JobSearchCreate>;
+
+// ---------------------------------------------------------------------------
+// Notifications (contrat, section 4.16)
+// ---------------------------------------------------------------------------
+
+export type NotificationKind = 'new_offers';
+
+/** Écrite par le serveur, prête à afficher. */
+export interface Notification {
+  id: string;
+  kind: NotificationKind;
+  title: string;
+  body: string;
+  /** Page à ouvrir dans Hublot, qui commence par `/app/`. */
+  link: string;
+  created_at: string;
+  read_at: string | null;
+}
+
+/** Les trente dernières, et le nombre total de non lues. */
+export interface NotificationsOverview {
+  items: Notification[];
+  unread: number;
+}
+
+// ---------------------------------------------------------------------------
+// Recevoir ses alertes ailleurs (contrat, section 4.17)
+// ---------------------------------------------------------------------------
+
+export interface AlertSettings {
+  email: {
+    /** Faux quand ce serveur n'envoie pas d'e-mails. */
+    available: boolean;
+    /** `pending` : un code vient de partir à cette adresse. */
+    status: 'off' | 'pending' | 'on';
+    address: string;
+  };
+  push: {
+    /** Clé du serveur, à donner au navigateur qui s'inscrit. */
+    public_key: string;
+    devices: AlertDevice[];
+  };
+}
+
+export interface AlertDevice {
+  id: string;
+  label: string;
+  created_at: string;
+}
+
+/** Ce que donne le navigateur d'un téléphone inscrit. */
+export interface PhoneSubscription {
+  endpoint: string;
+  keys: { p256dh: string; auth: string };
 }
 
 // ---------------------------------------------------------------------------

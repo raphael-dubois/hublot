@@ -2,13 +2,14 @@
 //!
 //! L'export contient **toutes** les données de l'utilisateur (y compris ses
 //! notes privées : ce sont ses données), mais **jamais** le hash du mot de
-//! passe ni la clé API personnelle (même chiffrée).
+//! passe, la clé API personnelle (même chiffrée) ni les clés d'un téléphone.
 
-use chrono::{DateTime, SubsecRound, Utc};
 use serde::Serialize;
 use sqlx::PgPool;
+use time::OffsetDateTime;
 
 use crate::domain::AiProviderKind;
+use crate::domain::alert_settings::AlertSettingsExport;
 use crate::domain::application::Application;
 use crate::domain::application_message::ApplicationMessage;
 use crate::domain::assistant::AssistantConversationDetail;
@@ -16,6 +17,7 @@ use crate::domain::certification::UserCertification;
 use crate::domain::interview::{MockInterviewDetail, RealInterview};
 use crate::domain::job_search::JobSearchExport;
 use crate::domain::note::Note;
+use crate::domain::notification::Notification;
 use crate::domain::offer_comparison::OfferComparison;
 use crate::domain::profile::Profile;
 use crate::domain::saved_filter::SavedFilter;
@@ -33,7 +35,7 @@ use crate::repo;
 pub struct AccountExport {
     pub format: &'static str,
     #[serde(serialize_with = "utc_seconds")]
-    pub exported_at: DateTime<Utc>,
+    pub exported_at: OffsetDateTime,
     pub user: User,
     pub profile: Option<Profile>,
     pub ai_settings: ExportedAiSettings,
@@ -51,8 +53,11 @@ pub struct AccountExport {
     pub saved_filters: Vec<SavedFilter>,
     pub offer_comparisons: Vec<OfferComparison>,
     pub application_messages: Vec<ApplicationMessage>,
-    /// Recherche d'offres et offres gardées ; `null` si rien n'a été cherché.
-    pub job_search: Option<JobSearchExport>,
+    /// Recherches d'offres enregistrées, avec leurs offres et le texte de chacune.
+    pub job_searches: Vec<JobSearchExport>,
+    pub notifications: Vec<Notification>,
+    /// Où la personne reçoit ses alertes : jamais l'adresse ni les clés d'un appareil.
+    pub alert_settings: AlertSettingsExport,
 }
 
 /// Réglages IA exportés : jamais la clé, même chiffrée.
@@ -72,7 +77,7 @@ pub async fn export(pool: &PgPool, user: &User) -> CoreResult<AccountExport> {
     }
     Ok(AccountExport {
         format: "hublot-export-v1",
-        exported_at: Utc::now().trunc_subsecs(0),
+        exported_at: OffsetDateTime::now_utc().truncate_to_second(),
         user: user.clone(),
         profile: repo::profiles::get(pool, user.id).await.ok(),
         ai_settings: ExportedAiSettings {
@@ -91,6 +96,11 @@ pub async fn export(pool: &PgPool, user: &User) -> CoreResult<AccountExport> {
         saved_filters: repo::saved_filters::list(pool, user.id).await?,
         offer_comparisons: repo::offer_comparisons::list_all(pool, user.id).await?,
         application_messages: repo::application_messages::list_all(pool, user.id).await?,
-        job_search: job_search::export(pool, user.id).await?,
+        job_searches: job_search::export(pool, user.id).await?,
+        notifications: repo::notifications::list_all(pool, user.id).await?,
+        alert_settings: AlertSettingsExport {
+            email: repo::email_alerts::status(pool, user.id, OffsetDateTime::now_utc()).await?,
+            devices: repo::push::list(pool, user.id).await?,
+        },
     })
 }

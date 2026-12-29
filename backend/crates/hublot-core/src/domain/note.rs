@@ -4,8 +4,8 @@
 //! l'IA. Ce module ne fait que la stocker ; le filtrage est appliqué dans
 //! `repo::notes` (requêtes de contexte) et dans le constructeur de contexte IA.
 
-use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
+use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::domain::enums::NoteKind;
@@ -27,11 +27,11 @@ pub struct Note {
     pub is_private: bool,
     pub tags: Vec<String>,
     #[serde(serialize_with = "utc_seconds_opt")]
-    pub stories_extracted_at: Option<DateTime<Utc>>,
+    pub stories_extracted_at: Option<OffsetDateTime>,
     #[serde(serialize_with = "utc_seconds")]
-    pub created_at: DateTime<Utc>,
+    pub created_at: OffsetDateTime,
     #[serde(serialize_with = "utc_seconds")]
-    pub updated_at: DateTime<Utc>,
+    pub updated_at: OffsetDateTime,
 }
 
 /// Champs modifiables d'une note, déjà validés.

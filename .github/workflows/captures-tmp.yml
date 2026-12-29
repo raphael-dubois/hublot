@@ -10,25 +10,20 @@ concurrency:
 jobs:
   captures:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 20
     defaults: { run: { working-directory: frontend } }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with: { node-version: 24, cache: npm, cache-dependency-path: frontend/package-lock.json }
       - run: npm ci
-      - run: npx playwright install --with-deps --only-shell chromium
+      - run: npx playwright install --with-deps chromium firefox webkit
       - name: Captures
-        run: npx playwright test zz-captures
         continue-on-error: true
-      - name: Tests de bout en bout
-        id: e2e
-        continue-on-error: true
-        run: npx playwright test --grep-invert "captures (light|dark) " --reporter=list 2>&1 | tee captures/e2e.txt
-      # Les images vont sur une branche jetable, pour pouvoir les relire.
+        run: mkdir -p captures && npx playwright test -c playwright.captures.config.ts 2>&1 | tee captures/journal.txt
+      # Les images s'ajoutent à la branche jetable, sans effacer les précédentes.
       - name: Images
         run: |
-          mkdir -p /tmp/out/readme && cp -r captures/* /tmp/out/ && cp ../assets/screenshot-*.png /tmp/out/readme/
-          for f in test-results/*/test-failed-1.png; do [ -f "$f" ] && cp "$f" "/tmp/out/echec-$(basename "$(dirname "$f")").png"; done || true
-          cd /tmp/out && git init -q -b images && git add . && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm images
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" images:design/interface-refresh-captures-images
+          git clone -q --depth 1 -b design/interface-refresh-captures-images "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" /tmp/out
+          rm -rf /tmp/out/la-ligne && cp -r captures /tmp/out/la-ligne
+          cd /tmp/out && git add . && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "images: la ligne" && git push -q

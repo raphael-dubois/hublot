@@ -1,7 +1,7 @@
 //! Filtres enregistrés : une recherche de candidatures gardée sous un nom.
 
-use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
+use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::domain::serde_ext::utc_seconds;
@@ -22,9 +22,9 @@ pub struct SavedFilter {
     /// `contract_type=cdi&remote_policy=remote`.
     pub query: String,
     #[serde(serialize_with = "utc_seconds")]
-    pub created_at: DateTime<Utc>,
+    pub created_at: OffsetDateTime,
     #[serde(serialize_with = "utc_seconds")]
-    pub updated_at: DateTime<Utc>,
+    pub updated_at: OffsetDateTime,
 }
 
 /// Nom et filtres, déjà vérifiés.

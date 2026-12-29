@@ -69,7 +69,10 @@ Le backend est un **workspace Cargo** avec deux « crates » (paquets Rust) :
 | `migrations/0010_offer_comparisons.sql` | Table `offer_comparisons` : l'avis de Hublot, une ligne par paire de candidatures. |
 | `migrations/0011_application_messages.sql` | Table `application_messages` : les messages prêts à envoyer. |
 | `migrations/0012_targeted_practice.sql` | Compétences visées par une simulation (`mock_interviews.focus_skills`), vides pour celles d'avant. |
-| `migrations/0013_job_search.sql` | Tables `job_searches` (une recherche par compte) et `job_offers` (les offres trouvées). |
+| `migrations/0013_job_search.sql` | Tables `job_searches` (alors une recherche par compte) et `job_offers` (les offres trouvées). |
+| `migrations/0014_job_search_place_and_sites.sql` | Commune, distance et sites d'une recherche ; distance et site d'une offre. |
+| `migrations/0015_saved_job_searches.sql` | Dix recherches par compte : celle d'avant devient la première. Tables `job_search_offers` (quelle recherche a trouvé quelle offre) et `notifications`, date de la dernière visite. |
+| `migrations/0016_alert_delivery.sql` | Alertes par e-mail et sur le téléphone : tables `email_alerts`, `push_devices` et `push_key`, et ce qui est déjà parti de chaque notification. |
 
 Les migrations sont **embarquées dans le binaire** et appliquées **automatiquement au démarrage** : rien à lancer
 à la main.
@@ -79,7 +82,9 @@ Les migrations sont **embarquées dans le binaire** et appliquées **automatique
 | Fichier | Rôle |
 |---|---|
 | `data/*.csv` | Les certifications embarquées dans le binaire : le registre national et la liste mondiale de Hublot. |
+| `data/communes.csv`, `departements.csv`, `metiers.csv` | Les communes, les départements et les métiers du ROME, embarqués aussi ([guide des offres](JOB_SEARCH_EXPLAINED.md)). |
 | `examples/refresh_certifications.rs` | Le petit outil qui régénère l'extrait du registre. |
+| `examples/refresh_towns.rs`, `refresh_trades.rs` | Les mêmes, pour les communes et pour les métiers. |
 
 ### `crates/hublot-core/src/` — le métier
 
@@ -89,8 +94,9 @@ Les migrations sont **embarquées dans le binaire** et appliquées **automatique
 | `error.rs` | `CoreError` : **une variante par code d'erreur du contrat** (`NOT_FOUND`, `NOTE_PRIVATE`…). `Validator` collecte toutes les erreurs de champs d'un coup. |
 | `messages.rs` | **Tous les textes en français** visibles par l'utilisateur (messages d'erreur, libellés des critères, verdicts). Le code ne manipule que des constantes. |
 | `auth.rs` | Hachage des mots de passe (**Argon2id**) et jetons de session (32 octets aléatoires, on ne stocke que leur **SHA-256**). |
-| `crypto.rs` | Chiffrement **AES-256-GCM** des clés API personnelles (nonce aléatoire, identifiant de l'utilisateur en données associées). |
-| `account.rs` | Export RGPD : rassemble toutes les données de l'utilisateur, sans hash de mot de passe ni clé IA. |
+| `crypto.rs` | Chiffrement **AES-256-GCM** des clés gardées en base (nonce aléatoire, usage ou utilisateur en données associées), et empreinte des codes envoyés par e-mail (HMAC, avec la clé du serveur). |
+| `account.rs` | Export RGPD : rassemble toutes les données de l'utilisateur, sans hash de mot de passe, clé IA ni clé d'un téléphone. |
+| `alert_settings.rs` | Où la personne reçoit ses alertes : le code qui active l'e-mail, l'inscription d'un téléphone ([guide des offres](JOB_SEARCH_EXPLAINED.md), section 7). |
 | `build.rs` | Recompile quand une migration change (elles sont embarquées à la compilation). |
 
 **`domain/`** : les objets du contrat et les règles de validation.
@@ -98,7 +104,7 @@ Les migrations sont **embarquées dans le binaire** et appliquées **automatique
 | Fichier | Rôle |
 |---|---|
 | `enums.rs` | Toutes les énumérations du contrat (`application_status`, `mock_kind`…), générées par une petite macro. |
-| `serde_ext.rs` | Format des dates (`2026-11-30T14:05:00Z`), PATCH partiel (champ absent ≠ champ à `null`), paramètres de requête vides. |
+| `serde_ext.rs` | Écriture et lecture des dates (`2026-11-30T14:05:00Z`, `2026-11-30`), PATCH partiel (champ absent ≠ champ à `null`), paramètres de requête vides. |
 | `validate.rs` | Fonctions de nettoyage : texte obligatoire, longueur maximale, liste sans doublon, e-mail, URL, mois `AAAA-MM`. |
 | `user.rs` | `User` (sans jamais le hash), inscription, connexion, changement de mot de passe, confirmation de suppression. |
 | `profile.rs` | Profil professionnel (expériences, formation, emploi actuel). |
@@ -116,7 +122,9 @@ Les migrations sont **embarquées dans le binaire** et appliquées **automatique
 | `ai.rs` | Réglages IA renvoyés au frontend (fournisseur, fin de la clé, mode démo). |
 | `interview.rs` | Entretiens réels, simulations, tours, évaluation, progression. |
 | `dashboard.rs` | Forme de la réponse du tableau de bord. |
-| `job_search.rs` | Recherche d'offres : ce que la personne cherche, les offres gardées, et les compétences qu'elles citent ([guide des offres](JOB_SEARCH_EXPLAINED.md)). |
+| `job_search.rs` | Recherche d'offres : ce que la personne cherche, les recherches qu'elle enregistre, les offres gardées, et les compétences qu'elles citent ([guide des offres](JOB_SEARCH_EXPLAINED.md)). |
+| `notification.rs` | Notifications : un sujet, deux textes, une page à ouvrir. Rien n'y est propre aux offres. |
+| `alert_settings.rs` | Réglages des alertes : l'état de l'e-mail, les téléphones inscrits, et ce qu'un navigateur a le droit d'envoyer. |
 | `priority.rs` | Priorités du jour : les règles qui choisissent et classent trois actions au plus ([guide des conseils](ADVICE_EXPLAINED.md)). |
 | `mod.rs` | `Page<T>` (`{ items, total }`) et la pagination (50 par défaut, 200 au plus). |
 
@@ -135,7 +143,9 @@ qui peuvent agrandir un compte passent en plus par `storage.rs`, qui les annule 
 | `saved_filters.rs` | Filtres enregistrés : 20 par compte, un seul par nom. |
 | `offer_comparisons.rs` | Avis sur deux candidatures. Savoir s'il est périmé se calcule à la lecture. |
 | `application_messages.rs` | Messages prêts à envoyer d'une candidature, versions précédentes comprises. |
-| `job_search.rs` | La recherche de la personne et ses offres, remplacées à chaque recherche sauf celles qu'elle a écartées. |
+| `job_search.rs` | Les recherches de la personne et leurs offres, gardées une seule fois par compte ; celles dont l'alerte est due. |
+| `notifications.rs` | Écrire une notification à la place de celle qui n'est pas lue, lire les dernières, oublier les anciennes ; celles que le facteur doit encore porter. |
+| `email_alerts.rs`, `push.rs` | L'accord donné pour l'e-mail et le message du jour ; les téléphones, et la clé qui signe leurs notifications. |
 | `priorities.rs` | Ce qu'il faut lire pour choisir les priorités du jour : entretiens en attente, relances, candidatures à envoyer, nouvelles offres. |
 | `ai_settings.rs` | Réglages IA et clé Gemini chiffrée. |
 | `real_interviews.rs`, `mock_interviews.rs` | Entretiens réels et simulations (avec leurs tours). |
@@ -162,8 +172,25 @@ qui peuvent agrandir un compte passent en plus par `storage.rs`, qui les annule 
 | `certifications.rs` | Conseils de certifications, choisies dans le catalogue. |
 | `http.rs` | Client HTTPS partagé (rustls). |
 
-**`job_search/`** : les offres d'emploi, demandées à un service extérieur derrière le trait `OfferSource`
-([guide des offres](JOB_SEARCH_EXPLAINED.md)).
+**`job_search/`** : les offres d'emploi, demandées à des services extérieurs derrière le trait `OfferSource`, et les
+communes où les chercher ([guide des offres](JOB_SEARCH_EXPLAINED.md), section 4 : le rôle de chaque fichier).
+
+**`mail/`** : les e-mails ([guide des offres](JOB_SEARCH_EXPLAINED.md), section 7).
+
+| Fichier | Rôle |
+|---|---|
+| `mod.rs` | Un message, et le trait `Mailer` : ce qui sait l'envoyer. |
+| `smtp.rs` | L'envoi par un serveur de courrier, avec `lettre` : chiffrement obligatoire, certificat vérifié. |
+| `letters.rs` | Les deux messages de Hublot : le code, et les nouvelles du matin. |
+
+**`push/`** : les notifications du téléphone (Web Push).
+
+| Fichier | Rôle |
+|---|---|
+| `mod.rs` | Chiffrer, signer, confier au service : l'envoi d'un message à un appareil. |
+| `encryption.rs` | Le chiffrement pour l'appareil (RFC 8291), vérifié avec l'exemple de la RFC. |
+| `server_key.rs` | La clé du serveur et sa signature (RFC 8292). |
+| `service.rs` | Les seuls services joints, et ce que veut dire leur réponse. |
 
 **`registry/`** : le catalogue des certifications, que le serveur tient à jour lui-même
 ([guide des conseils](ADVICE_EXPLAINED.md), section 12).
@@ -206,13 +233,15 @@ qui peuvent agrandir un compte passent en plus par `storage.rs`, qui les annule 
 | `state.rs` | `AppState` : pool PostgreSQL, configuration, service IA, client LinkedIn, clé de signature des cookies. |
 | `startup.rs` | Connexion à la base avec nouvelles tentatives, migrations, puis certifications embarquées. |
 | `error.rs` | Le **seul** endroit qui associe un code d'erreur à un statut HTTP, et produit `{ "error": { code, message, details } }`. |
+| `alerts.rs` | Les alertes : une tâche de fond relance les recherches enregistrées deux fois par jour ([guide des offres](JOB_SEARCH_EXPLAINED.md), section 6). |
+| `postman.rs` | Le facteur : chaque minute, il porte les nouvelles notifications sur les téléphones et, le matin, par e-mail (même guide, section 7). |
 | `gate.rs` | La file d'attente devant les opérations coûteuses : deux calculs Argon2, deux exports (JSON ou Excel) et huit lectures de CV à la fois, les autres attendent leur tour (10 s au plus, puis `429 RATE_LIMITED`). |
 | `upload.rs` | Lit un fichier envoyé (réponse orale, CV) sans jamais l'écrire, et jusqu'au bout même s'il est trop lourd (piège 14). |
 | `extract.rs` | Extracteurs : `AuthUser` (session obligatoire), `JsonBody` (erreurs 422 qui nomment le champ), `QueryParams`, `ResourceId` (UUID invalide → 404). |
 | `session.rs` | Le cookie `hublot_session` (`HttpOnly`, `SameSite=Lax`, `Path=/`, `Secure` en production, 30 jours). |
 | `linkedin.rs` | Client OpenID Connect de LinkedIn (URL d'autorisation, échange du code, `id_token`, `userinfo`). |
 | `routes/mod.rs` | **La table de routage** : chaque URL du contrat et son handler ; limites de taille (1 Mo, 12 Mo pour l'audio, 6 Mo pour un CV), CORS, traces. |
-| `routes/*.rs` | Un fichier par groupe de routes : `system`, `auth`, `profile`, `profile_import`, `account`, `linkedin`, `ai_settings`, `applications`, `notes`, `stories`, `real_interviews`, `mock_interviews`, `dashboard`, `stats`, `skills`, `certifications`, `saved_filters`, `offer_reading`, `offer_comparison`, `application_messages`, `job_search`. |
+| `routes/*.rs` | Un fichier par groupe de routes : `system`, `auth`, `profile`, `profile_import`, `account`, `linkedin`, `ai_settings`, `applications`, `notes`, `stories`, `real_interviews`, `mock_interviews`, `dashboard`, `stats`, `skills`, `certifications`, `saved_filters`, `offer_reading`, `offer_comparison`, `application_messages`, `job_search`, `towns`, `notifications`, `alert_settings`. |
 
 ### `crates/hublot-api/tests/` — les tests d'intégration
 
@@ -414,3 +443,10 @@ Claude, et la façon dont ils ont été corrigés.
     mémoire. L'API rend au système la place des gros blocs dès qu'ils ne servent plus : par défaut, la bibliothèque
     C (glibc) la garde pour elle, et l'API restait à plusieurs centaines de Mo après une séance. Règle retenue :
     mesurer l'usage principal avant de fixer une limite.
+16. **`chrono`, une bibliothèque de dates abandonnée.** L'avis RUSTSEC-2026-0543 signale qu'elle n'est plus maintenue.
+    Ce n'est pas une faille, mais plus personne ne la corrigera. `time` la remplace, parce que SQLx lit et écrit ses
+    types directement ; avec `jiff`, il aurait fallu convertir chaque date. Trois différences auraient changé les
+    réponses sans que le compilateur ne dise rien. `time` n'écrit pas un horodatage comme le contrat (d'où
+    `utc_seconds`). Il refuse `2026-1-5`, que l'API acceptait (d'où `parse_date`). Et il ne compte pas les jours depuis
+    la même origine, ce qui décalait la candidature proposée chaque jour. Vérification : les deux versions ont reçu les
+    mêmes mille requêtes, puis chacune a lu la base écrite par l'autre.

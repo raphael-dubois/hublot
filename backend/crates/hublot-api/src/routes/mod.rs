@@ -3,6 +3,7 @@
 
 pub mod account;
 pub mod ai_settings;
+pub mod alert_settings;
 pub mod application_messages;
 pub mod applications;
 pub mod assistant;
@@ -13,6 +14,7 @@ pub mod job_search;
 pub mod linkedin;
 pub mod mock_interviews;
 pub mod notes;
+pub mod notifications;
 pub mod offer_comparison;
 pub mod offer_reading;
 pub mod profile;
@@ -23,6 +25,7 @@ pub mod skills;
 pub mod stats;
 pub mod stories;
 pub mod system;
+pub mod towns;
 
 use axum::Router;
 use axum::extract::DefaultBodyLimit;
@@ -161,8 +164,11 @@ pub fn router(state: AppState) -> Router {
         .merge(certifications::routes())
         .merge(saved_filters::routes())
         .merge(application_messages::routes())
-        // Offres d'emploi (sprint P10)
+        // Offres d'emploi (sprint P10), et ce que Hublot en annonce (sprint P11)
         .merge(job_search::routes())
+        .merge(towns::routes())
+        .merge(notifications::routes())
+        .merge(alert_settings::routes())
         .layer(DefaultBodyLimit::max(DEFAULT_BODY_LIMIT))
         .layer(RequestBodyLimitLayer::new(DEFAULT_BODY_LIMIT));
 

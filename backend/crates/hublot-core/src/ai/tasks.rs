@@ -9,8 +9,8 @@
 //! 4. appeler le fournisseur, puis `settle` (conversion de l'erreur) ;
 //! 5. nettoyer la réponse de l'IA et l'enregistrer.
 
-use chrono::{SubsecRound, Utc};
 use sqlx::PgPool;
+use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::ai::context::{self, ContextSources, wrap_untrusted};
@@ -92,7 +92,7 @@ pub async fn analyze_application(
         likely_questions: clean_list(draft.likely_questions),
         advice: clean_list(draft.advice),
         skills: clean_offer_skills(draft.skills, &skills),
-        analyzed_at: Utc::now().trunc_subsecs(0),
+        analyzed_at: OffsetDateTime::now_utc().truncate_to_second(),
     };
     repo::applications::set_match_analysis(
         pool,

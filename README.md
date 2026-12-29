@@ -8,7 +8,7 @@
 
 Hublot accompagne votre vie professionnelle, quel que soit votre contrat (CDI, CDD, stage, alternance, freelance), à chaque étape :
 
-1. **Chercher** : la page *Offres* réunit les annonces de plusieurs sites, surligne vos compétences dans chacune et guette les nouvelles. Suivez vos candidatures sur un tableau, du premier repérage à la réponse. Collez une annonce trouvée ailleurs : Hublot remplit la fiche et la compare à votre profil (score de compatibilité, forces, manques, questions probables, conseils). Filtrez vos candidatures, comparez deux offres côte à côte, faites écrire une lettre, une relance ou un remerciement, et voyez lesquelles obtiennent un entretien.
+1. **Chercher** : la page *Offres* réunit les annonces de plusieurs sites autour de votre ville et surligne vos compétences dans chacune. Gardez jusqu'à dix recherches : Hublot les relance deux fois par jour et vous prévient, dans l'application, par e-mail ou sur votre téléphone. Suivez vos candidatures sur un tableau, du premier repérage à la réponse. Collez une annonce trouvée ailleurs : Hublot remplit la fiche et la compare à votre profil (score de compatibilité, forces, manques, questions probables, conseils). Filtrez vos candidatures, comparez deux offres côte à côte, faites écrire une lettre, une relance ou un remerciement, et voyez lesquelles obtiennent un entretien.
 2. **Décrocher** : entraînez-vous à l'oral face à un recruteur IA (RH, technique, mixte). Il vous pose ses questions à voix haute, vous répondez au micro, puis il vous note critère par critère, avec une réponse suggérée pour chaque question. Vous pouvez viser les compétences qui vous manquent, et déclarer vos vrais entretiens pour que la simulation suivante vise le bon tour.
 3. **Progresser** : la page *Compétences* relève ce que vos annonces demandent et ce que vous avez déjà. Hublot propose un plan pour chaque compétence à développer, et des certifications réelles, tirées du répertoire officiel de France compétences. Un fichier Excel réunit le tout, à montrer à un conseiller.
 4. **Évoluer** : en poste, notez vos réussites dans le journal de bord. Hublot en tire des réalisations au format STAR (la *mémoire de carrière*), réutilisées pour l'entretien annuel ou une négociation de salaire. Une note marquée privée n'est **jamais** envoyée à l'IA.
@@ -17,7 +17,7 @@ L'expérience est personnalisée : votre CV remplit votre profil, le tableau de 
 
 L'IA travaille sans qu'on le lui demande : une annonce ajoutée est lue et comparée à votre profil aussitôt. *Paramètres → IA* permet de couper cet automatisme.
 
-La recherche d'offres passe par [freehire](https://freehire.me), gratuit pour sa propre recherche : elle est réservée à la personne qui installe Hublot, sauf réglage contraire ([explications](docs/JOB_SEARCH_EXPLAINED.md)).
+La recherche d'offres passe par [freehire](https://freehire.me), gratuit pour sa propre recherche : elle est réservée à la personne qui installe Hublot, sauf réglage contraire ([explications](docs/JOB_SEARCH_EXPLAINED.md)). Pour une alternance, elle peut aussi interroger La bonne alternance, le service public, avec une clé gratuite.
 
 Hublot suit le thème clair ou sombre de votre appareil ; *Paramètres → Apparence* permet de choisir l'un ou l'autre. Le thème sombre, « Pleine mer », est décrit dans [`frontend/DESIGN.md`](frontend/DESIGN.md).
 
@@ -139,7 +139,8 @@ flowchart LR
   Proxy --> API["API Rust / Axum<br/>(localhost:8080)"]
   API --> DB[("PostgreSQL<br/>volume hublot_pgdata")]
   API -. "clé Gemini de chaque utilisateur" .-> Gemini[("Google Gemini<br/>texte, voix, évaluation")]
-  API -. "poste et lieu cherchés" .-> Offres[("freehire<br/>offres d'emploi")]
+  API -. "poste et lieu cherchés" .-> Offres[("freehire, La bonne alternance<br/>offres d'emploi")]
+  API -. "alertes, si on les demande" .-> Alertes[("courrier SMTP,<br/>notifications du téléphone")]
   API -. "une visite par semaine" .-> Registre[("data.gouv.fr<br/>certifications officielles")]
   SPA -. "mode simulé" .-> MSW
 ```
@@ -158,7 +159,9 @@ flowchart LR
 | `profiles` | profil professionnel : situation, cap, expériences, formations, compétences |
 | `applications` | candidatures, avec l'analyse IA de l'offre |
 | `offer_comparisons`, `application_messages`, `saved_filters` | avis sur deux offres, messages prêts à envoyer, filtres enregistrés |
-| `job_searches`, `job_offers` | dernière recherche d'offres et ses résultats, cent au plus |
+| `job_searches`, `job_offers`, `job_search_offers` | recherches d'offres enregistrées, dix au plus, et leurs offres, cent au plus par recherche |
+| `notifications` | ce que Hublot a trouvé pendant que la personne était ailleurs |
+| `email_alerts`, `push_devices`, `push_key` | où envoyer ces nouvelles : adresse confirmée, téléphones inscrits, clé qui les signe |
 | `notes` | journal de bord (`is_private` : jamais envoyée à l'IA) |
 | `career_stories` | mémoire de carrière au format STAR, liée à la note d'origine |
 | `real_interviews` | entretiens réels déclarés (tour, questions posées, ressenti, issue) |
@@ -169,7 +172,7 @@ flowchart LR
 | `assistant_conversations`, `assistant_messages` | conversations avec l'assistant |
 | `ai_settings` | clé Gemini personnelle chiffrée (AES-256-GCM), IA automatique ou non |
 
-Chaque table est rattachée à `users` (suppression en cascade), sauf le catalogue des certifications, commun à tous. Le détail des colonnes et des relations est dans [`backend/README.md`](backend/README.md).
+Chaque table est rattachée à `users` (suppression en cascade), sauf le catalogue des certifications et la clé qui signe les notifications, communs à tous. Le détail des colonnes et des relations est dans [`backend/README.md`](backend/README.md).
 
 ## Organisation GitHub
 
@@ -204,6 +207,7 @@ Chaque table est rattachée à `users` (suppression en cascade), sauf le catalog
 | P8 Sécurité | Limites de débit et de place, connexion LinkedIn, dépendances ([#67](https://github.com/raphael-dubois/hublot/pull/67) à [#77](https://github.com/raphael-dubois/hublot/pull/77)) | – |
 | P9 Compétences et recherche | Jalon [Sprint P9](https://github.com/raphael-dubois/hublot/milestone/4?closed=1), une Issue et une PR par sujet vers `sprint/p9` | |
 | P10 Offres d'emploi | Recherche, tri et accès réservé ([#122](https://github.com/raphael-dubois/hublot/issues/122)) | Page *Offres*, annonce surlignée, nouvelles offres ([#122](https://github.com/raphael-dubois/hublot/issues/122)) |
+| P11 Offres sur mesure | Communes, distances et domaines ([#124](https://github.com/raphael-dubois/hublot/issues/124)), recherches enregistrées et alertes ([#125](https://github.com/raphael-dubois/hublot/issues/125)), e-mail et téléphone ([#126](https://github.com/raphael-dubois/hublot/issues/126)) | Ville complétée, sites au choix, cloche, section *Alertes*, dans les mêmes Issues |
 
 > **À relire et personnaliser par le binôme** : précisez ici qui a relu et fusionné chaque PR, et ajoutez les éventuels échanges ou ajustements faits à la main.
 

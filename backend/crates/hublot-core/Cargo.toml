@@ -11,10 +11,11 @@ aes-gcm.workspace = true
 argon2.workspace = true
 async-trait.workspace = true
 base64.workspace = true
-chrono.workspace = true
 csv.workspace = true
+lettre.workspace = true
 rand.workspace = true
 reqwest.workspace = true
+ring.workspace = true
 rust_xlsxwriter.workspace = true
 rustls.workspace = true
 serde.workspace = true
@@ -22,6 +23,7 @@ serde_json.workspace = true
 sha2.workspace = true
 sqlx.workspace = true
 thiserror.workspace = true
+time.workspace = true
 # Délais des appels à l'IA (`tokio::time::timeout`, moteur d'entretien).
 tokio.workspace = true
 tracing.workspace = true
@@ -30,3 +32,4 @@ zip.workspace = true
 
 [dev-dependencies]
 calamine.workspace = true
+tokio-rustls.workspace = true

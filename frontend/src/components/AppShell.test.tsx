@@ -60,33 +60,6 @@ describe('AppShell automatic reading', () => {
   });
 });
 
-describe('AppShell job search', () => {
-  const lastSearch = () => db().jobSearches![db().users[0]!.id]!;
-  const searchHoursAgo = async (hours: number) => {
-    await api.put('/job-search', { query: 'Comptable', place: 'Lyon' });
-    const at = new Date(Date.now() - hours * 3_600_000).toISOString();
-    lastSearch().searched_at = at;
-    return at;
-  };
-
-  it('looks for new offers when the person comes back', async () => {
-    const before = await searchHoursAgo(13);
-    renderWithProviders(<AppShell />, { route: '/app' });
-    await waitFor(() => expect(lastSearch().searched_at).not.toBe(before));
-    expect(lastSearch().offers.filter((offer) => offer.is_new)).toHaveLength(1);
-  });
-
-  it('leaves a recent search alone', async () => {
-    const before = await searchHoursAgo(11);
-    const { queryClient } = renderWithProviders(<AppShell />, { route: '/app' });
-    await waitFor(() =>
-      expect(queryClient.getQueryState(queryKeys.jobSearch)?.status).toBe('success'),
-    );
-    expect(queryClient.isMutating()).toBe(0);
-    expect(lastSearch().searched_at).toBe(before);
-  });
-});
-
 describe('AppShell navigation', () => {
   const rail = () => screen.findByRole('navigation', { name: 'Navigation principale' });
 
@@ -113,8 +86,13 @@ describe('AppShell navigation', () => {
     first!.follow_up_at = '2020-01-06';
     const due = (await api.get<{ total: number }>('/applications', { query: { follow_up: 'due' } }))
       .total;
-    await api.put('/job-search', { query: 'Comptable', place: 'Lyon' });
-    db().jobSearches![db().users[0]!.id]!.offers[0]!.is_new = true;
+    const search = await api.post<{ id: string }>('/job-searches', {
+      query: 'Comptable',
+      place: 'Lyon',
+    });
+    const stored = db().savedSearches!.find(({ id }) => id === search.id)!;
+    stored.searched_at = new Date(Date.now() - 13 * 3_600_000).toISOString();
+    await api.post(`/job-searches/${search.id}/refresh`);
     renderWithProviders(<AppShell />, { route: '/app' });
 
     const nav = within(await rail());

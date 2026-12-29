@@ -294,7 +294,7 @@ En ouvrant Hublot, la personne doit savoir quoi faire dans l'heure : trois actio
 | 3 | relancer | à la date prévue, la plus en retard d'abord | message écrit, relance reportée, entretien déclaré, ou après un mois |
 | 4 | compléter un profil sans compétence | tout de suite, sauf pour une personne en poste | à la première compétence |
 | 5 | envoyer une candidature | compatibilité de 70 ou plus, trois jours après son ajout | une fois envoyée, ou après un mois |
-| 6 | lire les nouvelles offres | trouvées depuis la dernière visite de la page Offres ([guide](JOB_SEARCH_EXPLAINED.md)) | dès que la page est ouverte |
+| 6 | lire les nouvelles offres | trouvées depuis la dernière visite, toutes recherches confondues ([guide](JOB_SEARCH_EXPLAINED.md)) | dès que leurs recherches sont ouvertes |
 | 7 | travailler une compétence | demandée par deux annonces, ou commencée et sans progrès depuis trois jours | acquise, écartée, une étape cochée ou une simulation |
 
 **L'ordre** place d'abord ce qui a une date, puis ce qui prépare la suite. Le profil passe avant la candidature et la compétence, qui en dépendent : sans compétence au profil, tout paraît manquer.

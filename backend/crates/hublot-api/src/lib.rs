@@ -8,11 +8,13 @@
 //! Le code est exposé comme bibliothèque pour que les tests d'intégration
 //! (`tests/`) construisent l'application exactement comme `main.rs`.
 
+pub mod alerts;
 pub mod config;
 pub mod error;
 pub mod extract;
 pub mod gate;
 pub mod linkedin;
+pub mod postman;
 pub mod routes;
 pub mod session;
 pub mod startup;

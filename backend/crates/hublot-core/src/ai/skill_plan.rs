@@ -8,10 +8,10 @@
 
 use std::fmt::Write;
 
-use chrono::{SubsecRound, Utc};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use sqlx::PgPool;
+use time::OffsetDateTime;
 
 use crate::ai::context::{self, ContextSources, excerpt};
 use crate::ai::reply_guard;
@@ -64,7 +64,7 @@ pub async fn write_plan(
     let draft: PlanDraft = handle.ask(&request(&skill, &offers, &sources)).await?;
     let plan = SkillPlan {
         steps: clean_steps(draft.steps, &skill.name)?,
-        generated_at: Utc::now().trunc_subsecs(0),
+        generated_at: OffsetDateTime::now_utc().truncate_to_second(),
     };
 
     // L'IA met plusieurs secondes : si la personne a changé le statut entre-temps
@@ -299,7 +299,7 @@ mod tests {
                     done: false,
                 },
             ],
-            generated_at: Utc::now(),
+            generated_at: OffsetDateTime::now_utc(),
         });
         let offers = [AskingOffer {
             job_title: "Développeuse Rust".to_owned(),

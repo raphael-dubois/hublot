@@ -1,7 +1,7 @@
 //! Table `sessions` : sessions côté serveur, identifiées par le hash du jeton.
 
-use chrono::{DateTime, Utc};
 use sqlx::{PgExecutor, PgPool};
+use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::domain::user::User;
@@ -13,7 +13,7 @@ pub async fn create(
     executor: impl PgExecutor<'_>,
     token_hash: &[u8],
     user_id: Uuid,
-    expires_at: DateTime<Utc>,
+    expires_at: OffsetDateTime,
 ) -> CoreResult<()> {
     sqlx::query("INSERT INTO sessions (token_hash, user_id, expires_at) VALUES ($1, $2, $3)")
         .bind(token_hash)

@@ -12,6 +12,7 @@
  */
 import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import styles from './InfoTip.module.css';
+import { useDismiss } from './useDismiss';
 
 /** Délais du survol : pas d'ouverture au passage, le temps de rejoindre la bulle. */
 const HOVER_OPEN_MS = 120;
@@ -84,30 +85,10 @@ export function InfoTip({ label, children }: InfoTipProps) {
     };
   }, [open]);
 
-  useEffect(() => {
-    if (!open) return;
-    const close = () => {
-      pinned.current = false;
-      setOpen(false);
-    };
-    const onPointerDown = (event: PointerEvent) => {
-      if (!root.current?.contains(event.target as Node)) close();
-    };
-    // En premier (phase de capture) : Échap ferme la bulle, pas le panneau
-    // latéral qui la contient.
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      event.preventDefault();
-      event.stopPropagation();
-      close();
-    };
-    document.addEventListener('pointerdown', onPointerDown);
-    document.addEventListener('keydown', onKeyDown, true);
-    return () => {
-      document.removeEventListener('pointerdown', onPointerDown);
-      document.removeEventListener('keydown', onKeyDown, true);
-    };
-  }, [open]);
+  useDismiss(open, root, () => {
+    pinned.current = false;
+    setOpen(false);
+  });
 
   return (
     <span

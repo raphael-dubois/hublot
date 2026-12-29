@@ -74,11 +74,14 @@ import { certificationHandlers } from './features/certifications';
 import { comparisonHandlers, comparisonsOf } from './features/comparison';
 import { cvImportHandlers } from './features/cvImport';
 import { insightHandlers } from './features/insights';
-import { jobSearchHandlers } from './features/jobSearch';
+import { exportedSearches, jobSearchHandlers } from './features/jobSearch';
 import { messageHandlers } from './features/messages';
+import { alertHandlers, exportedAlerts } from './features/alerts';
+import { notificationHandlers } from './features/notifications';
 import { offerReadingHandlers } from './features/offerReading';
 import { savedFilterHandlers } from './features/savedFilters';
 import { skillHandlers } from './features/skills';
+import { townHandlers } from './features/towns';
 import { MAX_FOCUS_SKILLS, uniqueSkills } from './targetedPractice';
 import { nowIso, todayIso } from './time';
 import {
@@ -490,6 +493,9 @@ export const handlers = [
   ...certificationHandlers,
   ...insightHandlers,
   ...jobSearchHandlers,
+  ...townHandlers,
+  ...notificationHandlers,
+  ...alertHandlers,
 
   // --- Système -------------------------------------------------------------
   http.get('/api/health', () => json({ status: 'ok', database: 'ok' })),
@@ -1680,7 +1686,9 @@ export const handlers = [
         saved_filters: mine(s.savedFilters ?? []),
         application_messages: mine(s.messages ?? []),
         offer_comparisons: comparisonsOf(user.id),
-        job_search: s.jobSearches?.[user.id] ?? null,
+        job_searches: exportedSearches(user.id),
+        notifications: mine(s.notifications ?? []),
+        alert_settings: exportedAlerts(user),
       };
       return new HttpResponse(JSON.stringify(payload, null, 2), {
         status: 200,
@@ -1719,7 +1727,11 @@ export const handlers = [
       s.savedFilters = s.savedFilters?.filter((x) => x.user_id !== user.id);
       s.messages = s.messages?.filter((x) => x.user_id !== user.id);
       s.comparisons = s.comparisons?.filter((x) => x.user_id !== user.id);
-      delete s.jobSearches?.[user.id];
+      s.savedSearches = s.savedSearches?.filter((x) => x.user_id !== user.id);
+      s.jobOffers = s.jobOffers?.filter((x) => x.user_id !== user.id);
+      s.notifications = s.notifications?.filter((x) => x.user_id !== user.id);
+      delete s.emailAlerts?.[user.id];
+      s.pushDevices = s.pushDevices?.filter((x) => x.user_id !== user.id);
       for (const [token, userId] of Object.entries(s.sessions))
         if (userId === user.id) delete s.sessions[token];
       return noContent(headers);

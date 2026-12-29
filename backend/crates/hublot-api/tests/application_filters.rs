@@ -3,10 +3,10 @@
 mod common;
 
 use axum::http::StatusCode;
-use chrono::{Duration, Utc};
 use common::{Client, TestApp};
 use serde_json::{Value, json};
 use sqlx::PgPool;
+use time::{OffsetDateTime, SignedDuration};
 
 /// Crée une candidature. `analysis` : score et compétences demandées (clé, nom),
 /// écrits directement en base pour ne pas dépendre de l'IA de démonstration.
@@ -43,7 +43,7 @@ async fn add(
 
 /// Date au format du contrat, à `days` jours d'aujourd'hui (UTC, comme l'API).
 fn day(days: i64) -> String {
-    (Utc::now().date_naive() + Duration::days(days)).to_string()
+    (OffsetDateTime::now_utc().date() + SignedDuration::days(days)).to_string()
 }
 
 /// Quatre candidatures qui se distinguent sur chaque filtre.

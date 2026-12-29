@@ -1,7 +1,7 @@
 //! Table `real_interviews` : entretiens réels déclarés, filtrés par `user_id`.
 
-use chrono::NaiveDate;
 use sqlx::{PgPool, Postgres, QueryBuilder};
+use time::Date;
 use uuid::Uuid;
 
 use crate::domain::interview::{RealInterview, RealInterviewFields, RealInterviewQuery};
@@ -80,7 +80,7 @@ pub async fn round_to_prepare(
     pool: &PgPool,
     user_id: Uuid,
     application_id: Uuid,
-    today: NaiveDate,
+    today: Date,
 ) -> CoreResult<i32> {
     Ok(sqlx::query_scalar(
         "WITH declared AS (SELECT round_number, date, outcome FROM real_interviews \
@@ -102,7 +102,7 @@ pub async fn round_to_prepare(
 pub async fn upcoming(
     pool: &PgPool,
     user_id: Uuid,
-    today: NaiveDate,
+    today: Date,
     limit: i64,
 ) -> CoreResult<Vec<RealInterview>> {
     Ok(sqlx::query_as::<_, RealInterview>(concat!(

@@ -96,7 +96,7 @@ Le sombre impose des **jetons de rôle** : ce qui se pose sur une couleur pleine
 Règles propres au sombre :
 
 - **La marque ne change pas de couleur.** Le logo et l'orbe lisent les couleurs fixes `--brand-sky`, `--brand-sun`, `--brand-sea`, `--brand-sea-deep` et `--brand-glint`. Seul le cadre du logo suit l'Encre, donc devient clair, comme `assets/logo-on-dark.svg`. L'orbe et la bulle de Hublot gardent partout leur lumière Ciré ; leurs traits fins, qui disparaîtraient sur un fond sombre, passent à un bleu clair.
-- **L'accueil descend sur l'Écume** au lieu du Papier : la bande de la salle d'entretien, plus sombre, s'en détache, comme dans l'application.
+- **La page d'accueil prend le Ciel** au lieu du Papier, trop clair pour une page entière sans surface.
 - **Le Ciré n'est pas éclairci** : il est déjà la lumière. Il reste rare, un par écran au maximum.
 
 ### Les heures du jour
@@ -133,7 +133,8 @@ Règle simple : si la phrase pourrait être prononcée à voix haute par Hublot,
 | `--step-3` | 1,5 rem (24 px) | 1,3 | Sous-titres de l'entretien (Spectral italique) |
 | `--step-4` | clamp(1,875 rem, 3vw, 2,25 rem) (30 à 36 px) | 1,15 | Titres de page (Spectral 500) |
 | `--step-5` | clamp(2,5 rem, 5vw, 3 rem) (40 à 48 px) | 1,08 | Salutation du tableau de bord |
-| `--step-6` | clamp(3 rem, 8vw, 4,5 rem) (48 à 72 px) | 1 | Titre de l'accueil, score central |
+| `--step-6` | clamp(3 rem, 8vw, 4,5 rem) (48 à 72 px) | 1 | Score central, dernier titre de l'accueil |
+| `--step-7` | clamp(3 rem, 0,3 rem + 6,6vw, 6 rem) (48 à 96 px) | 0,98 | Titre de l'accueil, et lui seul (Spectral 300) |
 
 - Longueur de ligne : 65 caractères en moyenne (`max-width: 66ch`), 72 au maximum pour Spectral.
 - Pas de capitales pour les étiquettes. Casse de phrase partout.
@@ -175,11 +176,12 @@ Alignement à gauche partout (texte en drapeau). Seule la salle d'entretien et l
 └──────────────────┴───────────────────────────────────────────────┘
 ```
 
-- La navigation a **deux chapitres** (`<Navigation>`) : « Votre recherche » (Offres, Candidatures, Entretiens), ce qui bouge en ce moment ; « Votre parcours » (Compétences, Journal de bord, Mémoire de carrière), ce qui suit la personne d'un poste à l'autre. Leurs titres sont en Spectral italique : c'est Hublot qui range. « Chercher, Décrocher, Évoluer » reste le récit de la page d'accueil, pas un classement de pages.
+- La navigation a **deux chapitres** (`<Navigation>`) : « Votre recherche » (Offres, Candidatures, Entretiens), ce qui bouge en ce moment ; « Votre parcours » (Compétences, Journal de bord, Mémoire de carrière), ce qui suit la personne d'un poste à l'autre. Leurs titres sont en Spectral italique : c'est Hublot qui range.
 - **Chaque page a son pictogramme** (`<NavIcon>`), dessiné à la main : trait de 1,6, extrémités rondes, et **une pièce qui prend la lumière** (le soleil, la ligne surlignée de l'annonce, le signet du carnet…). Elle est Ciel au repos, s'éclaire au survol, et passe au Ciré sur la page ouverte, posée sur un fond Ciel. Pas de barre colorée au bord.
 - **Un nombre n'apparaît que s'il appelle un geste** : de nouvelles offres à lire, des relances à faire. Un lecteur d'écran entend « Offres, 5 nouvelles offres ».
 - **En bas** : la personne, ses réglages, la sortie, sur une ligne.
-- **Sous 1024 px**, une **barre d'onglets** en bas, sous le pouce : Aujourd'hui, Offres, Candidatures, Entretiens et « Plus », qui ouvre le reste. En haut, une barre avec le logo, Hublot replié et le compte. À 360 px, tout tient sur une colonne.
+- **La cloche** est dans le rail face au logo et dans la barre du téléphone, avec le compte.
+- **Sous 1024 px**, une **barre d'onglets** en bas, sous le pouce : Aujourd'hui, Offres, Candidatures, Entretiens et « Plus », qui ouvre le reste. En haut, une barre avec le logo, Hublot replié, la cloche et le compte. À 360 px, tout tient sur une colonne.
 - Contenu : largeur maximale de 1120 px, marges de `--space-7`, ramenées à `--space-4` sur mobile.
 
 ### Hublot, l'assistant
@@ -228,13 +230,24 @@ Sur le tableau de bord, un seul filet horizontal (l'horizon) sépare **ce qui vi
 
 ### La bulle, en grand (`<LogoScene>`)
 
-Là où Hublot accueille, attend ou raconte une progression (page d'accueil, connexion, premiers pas, états vides, compétence en cours, pages d'erreur), c'est son logo qui s'ouvre en grand : même dessin que `LogoMark`, avec un soleil entier qui se lève derrière la mer. Un seul logo, partout.
+Là où Hublot accueille, attend ou raconte une progression (connexion, premiers pas, états vides, compétence en cours, pages d'erreur), c'est son logo qui s'ouvre en grand : même dessin que `LogoMark`, avec un soleil entier qui se lève derrière la mer. Un seul logo, partout.
 
-- **La hauteur du soleil dit où on en est** (`sun`, de 0 à 1) : au ras de l'eau quand rien n'est fait, levé quand tout l'est. Sur la page d'accueil, il monte d'un temps à l'autre, sans numéro.
+- **La hauteur du soleil dit où on en est** (`sun`, de 0 à 1) : au ras de l'eau quand rien n'est fait, levé quand tout l'est.
 - **`sunrise`** : il se lève une fois, à l'inscription et à la connexion. **`busy`** : il respire au-dessus de l'eau pendant que Hublot travaille.
 - Décorative (`aria-hidden`), sans `id` ni masque. Avec `prefers-reduced-motion`, le soleil change de hauteur sans glisser.
 
-L'image des recruteurs et de la page d'accueil qui parle, c'est l'orbe (voir « L'orbe dans la salle d'entretien »).
+La page d'accueil ne l'emploie pas : le logo y paraît une seule fois, dans l'en-tête, et les étapes ont leurs dessins (voir « La ligne »). L'image des recruteurs, c'est l'orbe (voir « L'orbe dans la salle d'entretien »).
+
+### La ligne (`<JourneyLine>`)
+
+« Votre parcours n'est pas une ligne droite. » La page d'accueil est **un seul trait**, celui de l'horizon et de L'Aube : il part du titre, fait trois détours, dessine sept étapes et finit autour du bouton. Rien d'autre ne décore la page : ni carte, ni bande de couleur, ni icône.
+
+- **Sept étapes, sept dessins** : une annonce et sa loupe, un avion en papier, une voix, deux chaises, des marches, un carnet, un sommet. Aucun ne sert deux fois. Une nouvelle étape veut un nouveau dessin : une ligne continue, qui entre à gauche et sort à droite à hauteur du sol (`landing/line/drawings.ts`).
+- **Un soleil par dessin**, le même disque Ciré à une place différente : dans la loupe, derrière l'avion, au bout des marches. C'est la seule exception à « un Ciré par écran ».
+- **Le texte se pose sur la ligne**, à côté du dessin, à droite puis à gauche. Au téléphone, il passe sous le dessin et la ligne descend dans la marge.
+- **Elle suit le regard** : un tracé pâle montre tout le trajet d'emblée ; l'encre le rejoint au défilement, une lueur Ciré à la pointe, et chaque soleil se lève à son passage. Remonter la page efface la ligne.
+- **Décorative** (`aria-hidden`) : les textes disent tout. Mouvement réduit : la ligne est entière et les soleils sont levés.
+- **La page ne promet que ce que tout compte peut faire** : la recherche d'offres, réservée par défaut à la personne qui installe Hublot, n'y figure pas, et la clé Gemini y est dite.
 
 ### La jauge des résultats
 
@@ -242,7 +255,7 @@ Le cadre du hublot se remplit en arc (de 0 à 100), le score s'affiche au centre
 
 ### Le guide de la clé Gemini (`<GeminiKeyGuide>`)
 
-Hublot n'héberge pas d'IA : chacun crée sa clé Gemini. Le guide est un vrai parcours, donc des étapes numérotées (ouvrir Google AI Studio, créer la clé, la coller), reliées par un filet vertical comme une route sur une carte marine. L'étape en cours porte la lumière Ciré cerclée d'Encre, comme le repère actif de la navigation ; une étape faite passe au Large avec une coche. Le parcours avance avec ce que fait la personne (ouvrir le lien, coller une clé), sans bouton « Suivant ». Une fois la clé enregistrée, le guide laisse place à un panneau Ciel sobre : la fin de la clé, « Remplacer ma clé », « Supprimer ma clé ». Partout ailleurs, une action IA sans clé mène à « Ajouter ma clé Gemini ».
+Hublot n'héberge pas d'IA : chacun crée sa clé Gemini. Le guide est un vrai parcours, donc des étapes numérotées (ouvrir Google AI Studio, créer la clé, la coller), reliées par un filet vertical comme une route sur une carte marine. L'étape en cours porte la lumière Ciré cerclée d'Encre ; une étape faite passe au Large avec une coche. Le parcours avance avec ce que fait la personne (ouvrir le lien, coller une clé), sans bouton « Suivant ». Une fois la clé enregistrée, le guide laisse place à un panneau Ciel sobre : la fin de la clé, « Remplacer ma clé », « Supprimer ma clé ». Partout ailleurs, une action IA sans clé mène à « Ajouter ma clé Gemini ».
 
 ### L'import du CV (`<CvImport>`)
 
@@ -299,14 +312,36 @@ Quand Hublot travaille sans qu'on le lui demande, il le dit une fois, là où la
 
 ### Les offres d'emploi (`features/offers/`)
 
-La recherche sur le Ciel, la réponse en dessous, dans la voix de Hublot : « 12 offres répondent à votre recherche, 26 s'en approchent. » La première fois, il pose la question : « Que cherchez-vous ? »
+Les recherches sur le Ciel, la réponse en dessous, dans la voix de Hublot : « 12 offres répondent à votre recherche, 26 s'en approchent. » La première fois, il pose la question : « Que cherchez-vous ? »
 
-- **Le surligneur.** Les compétences de la personne sont surlignées dans l'annonce, comme sur une annonce de papier : on voit en deux secondes si elle est pour soi. C'est le seul Ciré de la page. Le feutre est du Ciré transparent, pour garder sa lumière de nuit. La légende, au-dessus du texte, dit la même chose en mots.
-- **L'horizon** sépare ce que la personne cherche, au-dessus, de ce qui s'en approche, en dessous.
+- **Toutes les recherches sont visibles**, à un clic, avec leurs critères en une ligne et le nombre de leurs nouvelles offres. En ouvrir une referme l'autre : elles ont la forme d'un contrôle segmenté, sur deux lignes, et ne changent jamais de place. Celle qui est ouverte porte un crayon ; le formulaire se déplie sous elle.
+- **On ne demande pas de nom** : une recherche porte les mots cherchés, tant que la personne n'en choisit pas un.
+- **Les sites** sont des puces, comme les filtres des candidatures, derrière un bouton qui dit le choix : « Tous les sites », « LinkedIn », « 2 sites ». La liste suit tout de suite, la recherche un instant plus tard.
+- **Le lieu est un seul champ, en deux segments** : la commune, puis sa distance. La distance n'apparaît qu'avec une commune et prend sa place dans le champ, pas à côté : aucun autre ne bouge. Sur la ligne du libellé, Hublot dit ce qu'il a compris : « Ille-et-Vilaine », ou « texte libre » pour une région ou du télétravail. Rien n'est refusé.
+- **Les communes proposées** se lisent en registre : le nom, puis le code postal et le département, alignés d'une ligne à l'autre. Au téléphone, l'un sous l'autre. La liste flotte (ombre portée) et ne pousse rien. Le focus reste dans le champ.
+- **Un domaine se dit en une ligne** sous la réponse, sans encadré : « Tout le domaine « comptabilité » », et l'infobulle dit comment viser un métier.
+- **Le surligneur.** Les compétences de la personne sont surlignées dans l'annonce, comme sur une annonce de papier : on voit en deux secondes si elle est pour soi. C'est, avec l'interrupteur de l'alerte, le seul Ciré de la page. Le feutre est du Ciré transparent, pour garder sa lumière de nuit. La légende, au-dessus du texte, dit la même chose en mots.
+- **L'horizon** sépare ce que la personne cherche, au-dessus, de ce qui s'en approche, en dessous. C'est le seul trait appuyé.
 - **La liste et la lecture côte à côte** à partir de 1200 px : l'annonce reste à l'écran et défile seule. Plus étroit, elle s'ouvre dans un panneau. Au clavier, le focus suit la lecture, et « Revenir à la liste » le ramène.
 - **Trois gestes** : « Suivre cette offre » (le seul bouton plein), « Voir l'annonce », « Écarter ». Une offre écartée laisse à sa place « Offre écartée. Annuler » : la liste ne saute pas.
-- **Au téléphone**, la recherche faite se replie en une ligne : les offres arrivent d'abord.
+- **Au téléphone**, les recherches se replient sur celle qui est ouverte, en une ligne : les offres arrivent d'abord. Les sites et l'ordre tiennent sur une ligne qui défile au doigt.
 - **Un compte sans accès** lit pourquoi en deux phrases, et trouve deux sorties : freehire, ou son propre Hublot. Rien n'est grisé.
+
+### La cloche (`<NotificationBell>`)
+
+Ce que Hublot a trouvé pendant que la personne était ailleurs. Un instrument, donc un cercle, avec le nombre de nouvelles non lues dans le même compteur Large que les filtres.
+
+- **C'est Hublot qui parle** : chaque nouvelle est une phrase en Spectral, son détail en Atkinson. Ce sont les textes que recevrait un téléphone : ils se comprennent seuls.
+- **La liste flotte** à côté du rail, sous la barre au téléphone, sans voile : la page reste utilisable. Un clic ailleurs ou Échap la referme.
+- **Une non lue** a un point Large et l'Encre ; une fois lue, elle passe en retrait et reste dans la liste. En ouvrir une mène à sa page.
+- **Aucun mouvement** quand une nouvelle arrive : le nombre change, et un lecteur d'écran l'entend.
+- **Ailleurs que dans Hublot**, tout se choisit dans *Paramètres → Alertes*, et rien n'est allumé d'avance. Une recherche dont l'alerte est active y mène, tant que la personne n'a que la cloche.
+
+### Les alertes (*Paramètres → Alertes*)
+
+- **Le code à six chiffres** se pose sur l'horizon : un seul champ, six traits, un chiffre au milieu de chacun. On voit combien il en manque sans compter. Le bloc est sur le Ciel, sous l'interrupteur qui l'a ouvert ; il s'en va une fois le code accepté.
+- **Une chose à faire à la fois.** Le téléphone n'affiche que l'étape possible : ajouter ce téléphone, poser d'abord Hublot sur l'écran d'accueil d'un iPhone, ou rouvrir une permission bloquée. Un ordinateur n'a qu'une phrase.
+- **Sur le téléphone**, l'icône est la bulle entière, dans la zone que chaque marque découpe à sa façon ; la barre d'état n'en garde que la silhouette.
 
 ### Les filtres des candidatures (`<FilterPanel>`)
 
@@ -314,7 +349,7 @@ Un critère par ligne, son nom à gauche et ses choix à la suite, comme un regi
 
 - **Des puces** (stade) pour les choix qui s'ajoutent, chacune avec son nombre ; **un contrôle segmenté** pour ceux qui s'excluent. La forme dit la règle. Un choix sans candidature s'efface mais garde sa place.
 - **Au repos, rien de plus** que la recherche et le bouton « Filtres ». Un filtre actif ajoute une seule ligne : le nombre de candidatures, une étiquette Ciel par filtre à retirer d'un clic, « Tout effacer » et « Enregistrer ces filtres ».
-- **Les filtres enregistrés** sont des vues nommées, à un clic. Celle qui est appliquée passe à l'Encre, comme une puce cochée.
+- **Les filtres enregistrés** sont des vues nommées, à un clic. Celle qui est appliquée passe au Large, comme une puce ou une case cochée.
 - **Dans le tableau**, une colonne écartée par le filtre de statut reste en place (« Hors de vos filtres ») : on peut toujours y déposer une carte.
 - **Sur téléphone**, le panneau devient un panneau latéral dont le bouton dit ce qu'il va montrer : « Voir 12 candidatures ».
 
@@ -381,7 +416,7 @@ Une bulle de dialogue ronde, cerclée d'Encre, avec une petite queue arrondie en
 
 ### Deux rôles, deux signes
 
-Hublot parle de deux façons, et on doit savoir à qui l'on s'adresse sans lire. **L'Aube** (`<Orb>`) est une voix : celle des recruteurs, en entretien et sur la page d'accueil. **Le Mot** (`<SpeechMark>`) est une bulle qui écrit : Hublot l'assistant, partout où il lit, répond ou prévient. Jamais l'un à la place de l'autre.
+Hublot parle de deux façons, et on doit savoir à qui l'on s'adresse sans lire. **L'Aube** (`<Orb>`) est une voix : celle des recruteurs, en entretien. **Le Mot** (`<SpeechMark>`) est une bulle qui écrit : Hublot l'assistant, partout où il lit, répond ou prévient. Jamais l'un à la place de l'autre.
 
 ### Le Mot (`<SpeechMark>`)
 
@@ -448,13 +483,13 @@ L'orbe incarne le recruteur, sur fond Nuit. Son état suit le vrai déroulé de 
 | Marc, entretien annuel | Fin de journée, `evening` | posé | descend | à droite | 0,8 | 0,75 | `#FFB547` |
 | Isabelle, négociation de salaire | Crépuscule, `dusk` | mesurée | touche l'eau | à droite, presque à l'horizon | 0,7 | 0,55 | `#FF9F5A` |
 
-- **Tailles** : l'orbe occupe `min(19rem, 40vh, 72vw)` dans la salle, 11rem pendant la délibération. Sur la page d'accueil, l'aperçu de la salle montre l'orbe de Thomas qui écoute une voix simulée (inerte, `aria-hidden`).
+- **Tailles** : l'orbe occupe `min(19rem, 40vh, 72vw)` dans la salle, 11rem pendant la délibération.
 - **Mouvement réduit** : chaque état garde sa pose fixe et la ligne apparaît sans fondu ; la coche « Bilan prêt » ne reste que 0,5 s.
 
 ## 7. Mouvement
 
-- Une seule séquence orchestrée par écran au maximum : sur l'accueil, l'horizon se trace puis le soleil se lève ; sur les résultats, la jauge se remplit.
-- Tout le reste répond à une action : ouverture d'un panneau (320 ms), confirmation, déplacement d'une carte.
+- Une seule séquence orchestrée par écran au maximum : sur l'accueil, la ligne trace ses détours et le premier soleil se lève ; sur les résultats, la jauge se remplit.
+- Tout le reste répond à une action : ouverture d'un panneau (320 ms), confirmation, déplacement d'une carte, défilement de l'accueil.
 - Pas d'apparition en fondu glissé sur chaque section, ni d'effet au survol sur chaque carte.
 - Courbe `--ease-tide: cubic-bezier(0.2, 0.7, 0.2, 1)` ; durées `--dur-quick` 160 ms, `--dur-panel` 320 ms, `--dur-signature` 1200 ms.
 - `prefers-reduced-motion: reduce` : animations signature désactivées, transitions ramenées à 0 ms.

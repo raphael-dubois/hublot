@@ -8,6 +8,7 @@
  */
 import type {
   AiProvider,
+  AlertDevice,
   Application,
   ApplicationMessage,
   ApplicationSource,
@@ -16,9 +17,11 @@ import type {
   CareerStory,
   Evaluation,
   JobCriteria,
+  JobOffer,
   JobOfferDetail,
   MockInterview,
   Note,
+  Notification,
   OfferComparison,
   Profile,
   RealInterview,
@@ -50,15 +53,32 @@ export type StoredSkill = Pick<Skill, 'key' | 'name' | 'status' | 'plan'> & {
 /** Avis sur deux candidatures, avec ce qu'il a lu (pour savoir s'il est périmé). */
 export type StoredComparison = Omit<OfferComparison, 'outdated'> & { read: string };
 
-/** Offre gardée : ce qui la relie à la personne se calcule à la lecture. */
-export type StoredJobOffer = Omit<JobOfferDetail, 'skills' | 'application_id'> & {
+/** Ce qu'une recherche sait d'une offre, et pas les autres. */
+export type JobMatch = Pick<JobOffer, 'location' | 'distance_km' | 'exact'> & { offer_id: string };
+
+/**
+ * Offre gardée une seule fois par compte. Ce qui la relie à la personne se calcule à la
+ * lecture ; `location` aide à reconnaître le même poste sur un autre site.
+ */
+export type StoredJobOffer = Omit<
+  JobOfferDetail,
+  'skills' | 'application_id' | 'distance_km' | 'exact' | 'is_new'
+> & {
   source: ApplicationSource;
+  seen: boolean;
+  /** Une notification l'a déjà annoncée. */
+  announced: boolean;
 };
 
 export interface StoredJobSearch {
+  id: string;
+  /** Nom choisi par la personne ; `null` : la recherche porte ses mots. */
+  name: string | null;
   criteria: JobCriteria;
+  alerts: boolean;
   searched_at: string;
-  offers: StoredJobOffer[];
+  created_at: string;
+  found: JobMatch[];
 }
 
 export type Owned<T> = T & { user_id: string };
@@ -74,6 +94,20 @@ export interface MockSettings {
   linkedinEnabled: boolean;
   /** Mode démo (`AI_DEMO_MODE`) : réponses simulées pour qui n'a pas de clé. */
   mockMode: boolean;
+}
+
+export interface StoredEmailAlerts {
+  enabled: boolean;
+  /** Adresse qui a recopié son code. */
+  confirmed: string | null;
+  code_sent_at: string | null;
+  code_tries: number;
+  codes_on: string | null;
+  codes_sent: number;
+}
+
+export interface StoredDevice extends AlertDevice {
+  endpoint: string;
 }
 
 export interface MockDbState {
@@ -97,8 +131,13 @@ export interface MockDbState {
   savedFilters?: Owned<SavedFilter>[];
   messages?: Owned<ApplicationMessage>[];
   comparisons?: Owned<StoredComparison>[];
-  /** Recherche d'offres de chaque personne (absente d'un état plus ancien). */
-  jobSearches?: Record<string, StoredJobSearch>;
+  /** Recherches d'offres et ce qu'elles donnent (absentes d'un état plus ancien). */
+  savedSearches?: Owned<StoredJobSearch>[];
+  jobOffers?: Owned<StoredJobOffer>[];
+  notifications?: Owned<Notification>[];
+  /** Où recevoir ses alertes : l'e-mail par personne, et les téléphones. */
+  emailAlerts?: Record<string, StoredEmailAlerts>;
+  pushDevices?: Owned<StoredDevice>[];
   /** Jeton de session → identifiant utilisateur. */
   sessions: Record<string, string>;
   /**

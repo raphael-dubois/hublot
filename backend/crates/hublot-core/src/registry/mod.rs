@@ -18,11 +18,12 @@ pub mod shortlist;
 use std::io::Cursor;
 use std::time::Duration;
 
-use chrono::{NaiveDate, Utc};
 use serde::Deserialize;
 use sqlx::PgPool;
+use time::{Date, OffsetDateTime};
 
 use crate::domain::CertificationSource;
+use crate::domain::serde_ext::optional_date;
 use crate::error::{CoreError, CoreResult};
 use crate::repo::catalogue;
 
@@ -41,8 +42,8 @@ pub struct Entry {
     pub issuer: Option<String>,
     #[serde(deserialize_with = "lists::topics")]
     pub topics: Vec<String>,
-    #[serde(default)]
-    pub valid_until: Option<NaiveDate>,
+    #[serde(default, deserialize_with = "optional_date")]
+    pub valid_until: Option<Date>,
     /// Nombre d'organismes habilités à y préparer.
     pub partners: i32,
     /// Page officielle ; pour une fiche du registre, elle se déduit du numéro.
@@ -63,7 +64,7 @@ impl Entry {
 /// Contenu d'une source à une date donnée.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Extract {
-    pub published_on: NaiveDate,
+    pub published_on: Date,
     pub certifications: Vec<Entry>,
 }
 
@@ -122,7 +123,7 @@ pub async fn keep_fresh(pool: PgPool) {
 /// serveur dix fois ne fait pas dix téléchargements.
 async fn visit_if_due(pool: &PgPool) -> CoreResult<Duration> {
     let due = catalogue::next_check(pool).await?;
-    if let Ok(left) = (due - Utc::now()).to_std() {
+    if let Ok(left) = Duration::try_from(due - OffsetDateTime::now_utc()) {
         // Un jour au plus : l'horloge d'un Raspberry Pi peut se corriger après
         // le démarrage.
         return Ok(left.min(DAY));
@@ -138,7 +139,7 @@ async fn visit_if_due(pool: &PgPool) -> CoreResult<Duration> {
         },
         Err(err) => keep_catalogue(&err),
     };
-    catalogue::plan_check(pool, Utc::now() + pause).await?;
+    catalogue::plan_check(pool, OffsetDateTime::now_utc() + pause).await?;
     Ok(pause.min(DAY))
 }
 

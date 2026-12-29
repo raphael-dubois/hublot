@@ -1,4 +1,5 @@
-//! Chiffrement des clés API personnelles (AES-256-GCM).
+//! Ce que protège la clé du serveur : le chiffrement des clés gardées en base
+//! (AES-256-GCM) et l'empreinte des codes envoyés par e-mail.
 //!
 //! - La clé de chiffrement (32 octets) vient de `ENCRYPTION_KEY`.
 //! - Chaque chiffrement utilise un **nonce aléatoire** de 12 octets, stocké à
@@ -9,6 +10,7 @@
 
 use aes_gcm::Aes256Gcm;
 use aes_gcm::aead::{Aead, KeyInit, Nonce, Payload};
+use ring::hmac;
 
 use crate::error::{CoreError, CoreResult};
 
@@ -26,14 +28,30 @@ pub struct Sealed {
 #[derive(Clone)]
 pub struct SecretBox {
     cipher: Aes256Gcm,
+    fingerprints: hmac::Key,
 }
 
 impl SecretBox {
     /// Construit le coffre à partir de la clé de 32 octets.
     pub fn new(key: &[u8; 32]) -> Self {
+        // Une clé par usage : celle des empreintes est tirée de la première.
+        let server_key = hmac::Key::new(hmac::HMAC_SHA256, key);
+        let for_fingerprints = hmac::sign(&server_key, b"hublot/fingerprints/v1");
         Self {
             cipher: Aes256Gcm::new(key.into()),
+            fingerprints: hmac::Key::new(hmac::HMAC_SHA256, for_fingerprints.as_ref()),
         }
+    }
+
+    /// Empreinte d'un secret trop court pour un simple hachage : un code à six chiffres
+    /// se devinerait en une seconde. Sans la clé du serveur, elle n'apprend rien.
+    /// `use_for` la rattache à un usage précis.
+    pub fn fingerprint(&self, use_for: &str, secret: &str) -> Vec<u8> {
+        // L'octet nul sépare les deux textes sans ambiguïté.
+        let text = format!("{use_for}\0{secret}");
+        hmac::sign(&self.fingerprints, text.as_bytes())
+            .as_ref()
+            .to_vec()
     }
 
     /// Chiffre `plaintext` ; `associated_data` doit être fourni à l'identique
@@ -113,5 +131,16 @@ mod tests {
         let mut tampered = sealed.clone();
         tampered.ciphertext[0] ^= 1;
         assert!(secret_box.open(&tampered, b"user-1").is_err());
+    }
+
+    #[test]
+    fn a_fingerprint_depends_on_the_server_key_and_the_use() {
+        let secret_box = SecretBox::new(&KEY);
+        let expected = secret_box.fingerprint("user-1", "012345");
+        assert_eq!(secret_box.fingerprint("user-1", "012345"), expected);
+        assert_ne!(secret_box.fingerprint("user-1", "012346"), expected);
+        assert_ne!(secret_box.fingerprint("user-2", "012345"), expected);
+        let other = SecretBox::new(&[8; 32]);
+        assert_ne!(other.fingerprint("user-1", "012345"), expected);
     }
 }

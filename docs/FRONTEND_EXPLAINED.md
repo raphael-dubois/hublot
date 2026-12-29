@@ -44,7 +44,8 @@ npm run e2e:smoke   # vérification d'une instance en ligne, en lecture seule
 frontend/
 ├── DESIGN.md              la direction artistique « Ligne d'horizon »
 ├── index.html             page unique de l'application (langue fr, favicon)
-├── public/                fichiers servis tels quels : logo, favicons, mockServiceWorker.js
+├── public/                fichiers servis tels quels : logo, icônes, manifest.webmanifest (Hublot sur
+│                          l'écran d'accueil), sw.js (notifications du téléphone), mockServiceWorker.js
 ├── scripts/build-logo.mjs export reproductible du logo (npm run build:logo, depuis assets/logo.svg)
 ├── src/
 │   ├── main.tsx           point d'entrée : styles, MSW si VITE_USE_MOCKS=true, rendu
@@ -75,7 +76,7 @@ frontend/
 | `client.ts` | `request()` et ses raccourcis `api.get/post/put/patch/delete/postForm`. Ajoute `credentials: 'include'` (cookie de session), sérialise le JSON, et transforme toute réponse non 2xx en `ApiError { status, code, message, details }`. Un 401 hors connexion appelle le gestionnaire de session expirée. `download()` sert à l'export RGPD. |
 | `keys.ts` | clés de cache de TanStack Query, toutes au même endroit. |
 | `queryClient.ts` | réglages du cache : nouvelle tentative seulement pour les erreurs passagères (réseau, 5xx). |
-| `auth.ts`, `profile.ts`, `ai.ts`, `applications.ts`, `offerReading.ts`, `notes.ts`, `stories.ts`, `interviews.ts`, `dashboard.ts`, `skills.ts`, `certifications.ts`, `savedFilters.ts`, `comparison.ts`, `messages.ts`, `jobSearch.ts`, `account.ts`, `system.ts` | un fichier par ressource du contrat, avec ses hooks `useQuery` (lecture) et `useMutation` (écriture). |
+| `auth.ts`, `profile.ts`, `ai.ts`, `applications.ts`, `offerReading.ts`, `notes.ts`, `stories.ts`, `interviews.ts`, `dashboard.ts`, `skills.ts`, `certifications.ts`, `savedFilters.ts`, `comparison.ts`, `messages.ts`, `jobSearch.ts`, `towns.ts`, `notifications.ts`, `alerts.ts`, `account.ts`, `system.ts` | un fichier par ressource du contrat, avec ses hooks `useQuery` (lecture) et `useMutation` (écriture). |
 
 ### `src/mocks/` : le backend simulé
 
@@ -95,10 +96,11 @@ frontend/
 
 - `design/tokens.css` : toutes les couleurs, tailles, espacements et durées (les « jetons »), en clair puis en sombre (`:root[data-theme='dark']`, le thème « Pleine mer »). `tokens.test.ts` mesure les contrastes des deux thèmes. `global.css` : remise à zéro, focus visible, réduction des animations.
 - `design/theme.ts` : le thème clair ou sombre. La préférence (`auto`, `light` ou `dark`) est gardée dans le navigateur ; le thème résolu est posé sur `<html>` (`data-theme`) et suit le réglage de l'appareil en mode automatique. `public/theme-init.js`, chargé par `index.html`, applique la même règle avant le premier rendu, sans quoi un écran clair clignoterait avant le sombre.
-- `design/components/` : boutons, champs de formulaire, interrupteur, cartes de choix, saisie de tags, panneau latéral (`<dialog>` natif), infobulle « ? » (`InfoTip`, dans la couche supérieure du navigateur), confirmation, toasts, états de chargement, d'erreur et vides.
+- `design/components/` : boutons, champs de formulaire, interrupteur, cartes de choix, saisie de tags, panneau latéral (`<dialog>` natif), infobulle « ? » (`InfoTip`, dans la couche supérieure du navigateur), fermeture au clic ailleurs ou avec Échap (`useDismiss`), confirmation, toasts, états de chargement, d'erreur et vides.
 - `components/LogoScene.tsx` : **la bulle, en grand**. Le dessin du logo, avec un soleil dont la hauteur (`sun`, de 0 à 1) dit où en est la personne. La géométrie vient de `logoArt.ts`, partagée avec `LogoMark` et les fichiers `assets/logo*.svg` ; le mouvement est en CSS.
 - `components/Orb.tsx` : **l'orbe**, la voix des recruteurs (section 13). `components/SpeechMark.tsx` : **la bulle qui écrit**, le signe de Hublot l'assistant (section 14). `components/Logo.tsx` : le logo « La bulle », dont la géométrie (`logoArt.ts`) est partagée avec `assets/logo.svg`.
 - `components/AppShell.tsx` : la coque des pages connectées. `components/Navigation.tsx` : la navigation en deux chapitres (« Votre recherche », « Votre parcours »), écrite une fois et montrée trois fois : dans le rail, dans la barre d'onglets du téléphone et dans son panneau « Plus ». `components/NavIcon.tsx` : ses pictogrammes. `components/useNavCounts.ts` : les nombres, seulement ceux qui appellent un geste.
+- `components/NotificationBell.tsx` : la cloche de la coque, avec les dernières notifications. `components/useArrival.ts` : met à jour les recherches et annonce les nouvelles notifications aux lecteurs d'écran.
 - `components/ScoreLevel.tsx` : une note sur 100, en petit hublot dont la mer monte avec elle (compatibilité d'une candidature, note d'une compétence).
 - `components/ScoreRing.tsx`, `StatusBar.tsx`, `AiKeyStatus.tsx`, `AiErrorNotice.tsx` : jauge de score, répartition des candidatures, rappel « L'IA a besoin de votre clé Gemini », erreurs IA avec la bonne sortie (« Ajouter ma clé Gemini »…).
 - `components/AtWork.tsx` : « Hublot lit cette annonce… », ce que Hublot est en train de faire, avec le trait qui s'écrit.
@@ -107,18 +109,18 @@ frontend/
 
 | Dossier | Contenu |
 |---|---|
-| `landing/` | page d'accueil, avec l'orbe d'un recruteur qui lit une question à voix haute |
+| `landing/` | page d'accueil, « La ligne » : un trait continu qui dessine sept étapes au fil du défilement (`line/`, section 16) |
 | `auth/` | connexion, inscription, bouton LinkedIn, page de retour LinkedIn, gardes de navigation |
 | `onboarding/` | assistant en 5 étapes (`schema.ts` : schéma zod et conversion vers `PUT /api/profile`), import du CV (`CvImport.tsx`, `cvMerge.ts`), aussi utilisé par les paramètres ([guide des conseils](ADVICE_EXPLAINED.md)) |
 | `dashboard/` | tableau de bord selon la situation : priorités du jour (`Priorities.tsx`, `priorityText.ts`, [guide des conseils](ADVICE_EXPLAINED.md)), phrases personnalisées (`personalization.ts`) |
 | `applications/` | kanban, liste, filtres dans l'adresse (`filters.ts`, `FilterPanel.tsx`) et filtres enregistrés, formulaire en panneau latéral, annonce collée (`OfferReader`, `useAutoFill`), doublons (`SimilarApplications`), détail, analyse IA, comparaison de deux annonces (`comparison/`), bilan de la recherche (`review/`), messages à envoyer (`messages/`, [guide des conseils](ADVICE_EXPLAINED.md)) |
-| `offers/` | recherche d'offres : formulaire parti du profil, liste et son horizon, annonce surlignée, nouvelles offres (`useFreshOffers`), invitation des comptes sans accès ([guide des offres](JOB_SEARCH_EXPLAINED.md)) |
+| `offers/` | recherches d'offres enregistrées : passer de l'une à l'autre (`SearchSwitcher`), leurs critères, avec un lieu complété pendant la frappe et sa distance (`PlaceField`, `TownInput`), leur alerte (`SearchAlert`) et leurs sites (`SiteChoices`), la réponse et sa liste (`OfferResults`), l'annonce surlignée, l'invitation des comptes sans accès ([guide des offres](JOB_SEARCH_EXPLAINED.md)) |
 | `journal/` | journal de bord, éditeur, note privée, extraction STAR |
 | `memory/` | mémoire de carrière (cartes STAR) |
 | `skills/` | suivi des compétences, certifications et export Excel ([guide des conseils](ADVICE_EXPLAINED.md)) |
 | `interviews/` | préparation, salle d'entretien (`room/`), audio (`audio/`), résultats, progression, entretiens réels, compétences à travailler (`FocusSkills`) et leur note (`SkillScores`) ([guide des conseils](ADVICE_EXPLAINED.md)) |
 | `ai/` | clé Gemini (partagée par l'onboarding et les paramètres), lecture automatique des annonces et son réglage |
-| `settings/` | paramètres : profil, IA, compte, données |
+| `settings/` | paramètres : profil, IA, alertes (`AlertsSection` : l'e-mail et son code, les téléphones), apparence, compte, données |
 | `studio/` | le Studio (`/studio`), atelier interne présent seulement en développement : logo, orbe, variantes, et les emplacements de l'entretien, du chatbot et des micro-interactions |
 
 ## 4. Le trajet d'un clic : ajouter une candidature
@@ -145,6 +147,7 @@ TanStack Query garde en **cache** les données du serveur. Chaque lecture a une 
 **MSW** (Mock Service Worker) intercepte les requêtes `fetch` au niveau du réseau : l'application ne sait pas qu'elle parle à un faux backend.
 
 - Dans le navigateur, un service worker (`public/mockServiceWorker.js`) reçoit les requêtes et les fait traiter par `src/mocks/handlers.ts`. Il ne démarre que si `VITE_USE_MOCKS=true`, et le code des mocks n'est pas inclus dans le build de production (import dynamique éliminé par Vite).
+- Un navigateur n'a qu'un service worker à la fois pour une même adresse. Avec l'API simulée, celui de MSW occupe la place : `lib/phone.ts` n'installe donc pas `public/sw.js`, celui des notifications, et joue l'accord du téléphone.
 - Dans les tests Vitest, les **mêmes handlers** tournent dans Node (`src/mocks/node.ts`).
 - La base simulée vit dans `sessionStorage` : elle survit à un rechargement et disparaît à la fermeture de l'onglet.
 - Pour essayer le parcours LinkedIn sans configuration, exécutez `sessionStorage.setItem('hublot.mock-linkedin', 'true')` dans la console du navigateur, rechargez, puis ouvrez `/login` : le bouton apparaît et une connexion LinkedIn est simulée.
@@ -336,6 +339,7 @@ Pièges du rafraîchissement (menu, « Pleine mer », « Le Mot ») :
 45. **Un ancien logo qui survivait.** Le hublot rond d'origine (`Porthole`) avait été remplacé dans la salle, pas ailleurs. Il est supprimé : tout ce qui montre la marque passe par la géométrie de `logoArt.ts` (`LogoMark`, `LogoScene`).
 46. **Une bulle qui cachait encore du contenu.** Réserver une place en bas ne suffit que pour la fin de la page : au milieu, la bulle flottante recouvrait un score. Le contenu lui laisse maintenant une colonne sur ordinateur ; sur téléphone et tablette, elle est dans la barre du haut.
 47. **Une feuille de style vide dans Vitest.** `tokens.test.ts` lit `tokens.css?raw`, mais Vitest remplace le CSS par une chaîne vide par défaut. Il faut le nommer dans `test.css.include`.
+48. **Des éléments cachés derrière les barres du téléphone.** Une barre collée au bas de la page passait sous les onglets, et un titre ouvert par son adresse sous la barre du haut. `global.css` donne un `scroll-padding-block` à la page sous 64rem, et ce qui se colle en bas s'ajoute à `--shell-tabs`.
 
 ## 13. L'orbe et le Studio
 
@@ -371,7 +375,7 @@ La salle (`features/interviews/room/`) affiche le recruteur avec `RecruiterOrb` 
 | `useRecruiterLevel.ts` | le niveau lu à chaque image : audio mesuré du recruteur, ou voix simulée si le navigateur ne fournit pas de signal ; micro pendant la réponse |
 | `RecruiterOrb.tsx` | l'orbe et sa ligne, qui garde son dernier texte le temps de s'effacer |
 
-Le Studio montre les cinq recruteurs dans la section « Entretien », avec un entretien simulé (`/studio?recruiter=dusk#interview`) qui utilise la même `roomOrbView` que la salle. L'aperçu de la salle sur la page d'accueil (`RoomPreview`) montre l'orbe de Thomas qui écoute.
+Le Studio montre les cinq recruteurs dans la section « Entretien », avec un entretien simulé (`/studio?recruiter=dusk#interview`) qui utilise la même `roomOrbView` que la salle.
 
 Les autres écrans qui accueillent ou font patienter (connexion, premiers pas, états vides, pages d'erreur) montrent la bulle du logo, `LogoScene`.
 
@@ -402,3 +406,18 @@ Hublot, l'assistant, est découpé en deux : `Assistant` lit les données (page 
 | `components/LogoLoader.tsx`, `components/DrawnCheck.tsx` | le soleil qui se lève dans la bulle, la coche tracée |
 
 L'écran de démarrage vit dans `index.html` (HTML et CSS seulement, avant tout JavaScript) ; un test vérifie qu'il dessine bien le logo de `logoArt.ts`.
+
+## 16. La ligne de la page d'accueil
+
+La page d'accueil (`features/landing/`) est du texte ordinaire, posé autour d'emplacements vides. `JourneyLine` mesure ces emplacements et trace par-dessus une seule ligne, du titre au dernier bouton ([direction artistique](../frontend/DESIGN.md), « La ligne »).
+
+| Fichier | Rôle |
+|---|---|
+| `line/pen.ts` | le crayon : des courbes de Bézier bout à bout, donc réversibles et faciles à agrandir |
+| `line/drawings.ts` | les détours du haut de page et les sept dessins, chacun dans une boîte de 400 × 300, avec la place de son soleil |
+| `line/route.ts` | le trajet entier d'après les boîtes mesurées, la longueur atteinte à une hauteur de page (`reachedAt`), la vitesse du tracé (`advance`) |
+| `line/JourneyLine.tsx` | la mesure (`ResizeObserver`), le suivi du défilement et l'écriture des attributs |
+
+- **Une étape sur deux se dessine à l'envers.** La ligne arrive par la droite puis par la gauche ; `reversed` parcourt alors le même dessin dans l'autre sens.
+- **Aucun rendu React au défilement** : `stroke-dasharray` est écrit directement, et la boucle `requestAnimationFrame` s'arrête dès que la ligne a rejoint le regard. React ne repasse que si la page change de taille ; la part déjà tracée est gardée.
+- **Ajouter une étape** : son texte dans `STEPS` (`LandingPage.tsx`) et son dessin dans `DRAWINGS`. `route.test.ts` vérifie qu'il ne se coupe pas et se raccorde aux autres ; le bouton est entouré du bon côté, que le nombre d'étapes soit pair ou impair.

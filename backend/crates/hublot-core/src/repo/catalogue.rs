@@ -1,8 +1,8 @@
 //! Catalogue des certifications, commun à tous les comptes : tables
 //! `certifications` et `certification_sources`.
 
-use chrono::{DateTime, NaiveDate, Utc};
 use sqlx::PgPool;
+use time::{Date, OffsetDateTime};
 use uuid::Uuid;
 
 use crate::domain::certification::{Certification, search_text};
@@ -116,7 +116,7 @@ pub async fn store(
         entries
             .iter()
             .map(|entry| entry.valid_until)
-            .collect::<Vec<Option<NaiveDate>>>(),
+            .collect::<Vec<Option<Date>>>(),
     )
     .bind(
         entries
@@ -148,10 +148,7 @@ pub async fn store(
 }
 
 /// Date des données du registre ; `None` tant que rien n'est enregistré.
-pub async fn published_on(
-    pool: &PgPool,
-    source: CertificationSource,
-) -> CoreResult<Option<NaiveDate>> {
+pub async fn published_on(pool: &PgPool, source: CertificationSource) -> CoreResult<Option<Date>> {
     Ok(
         sqlx::query_scalar("SELECT published_on FROM certification_sources WHERE source = $1")
             .bind(source)
@@ -161,17 +158,17 @@ pub async fn published_on(
 }
 
 /// Prochaine visite au registre : tout de suite s'il n'a jamais été lu.
-pub async fn next_check(pool: &PgPool) -> CoreResult<DateTime<Utc>> {
-    let planned: Option<DateTime<Utc>> = sqlx::query_scalar(
+pub async fn next_check(pool: &PgPool) -> CoreResult<OffsetDateTime> {
+    let planned: Option<OffsetDateTime> = sqlx::query_scalar(
         "SELECT next_check_at FROM certification_sources WHERE source = 'france_competences'",
     )
     .fetch_optional(pool)
     .await?;
-    Ok(planned.unwrap_or(DateTime::UNIX_EPOCH))
+    Ok(planned.unwrap_or(OffsetDateTime::UNIX_EPOCH))
 }
 
 /// Note la prochaine visite au registre.
-pub async fn plan_check(pool: &PgPool, at: DateTime<Utc>) -> CoreResult<()> {
+pub async fn plan_check(pool: &PgPool, at: OffsetDateTime) -> CoreResult<()> {
     sqlx::query(
         "UPDATE certification_sources SET next_check_at = $1 WHERE source = 'france_competences'",
     )

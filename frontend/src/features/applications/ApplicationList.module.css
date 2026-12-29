@@ -100,6 +100,8 @@
   width: fit-content;
   margin-top: var(--space-4);
   padding: var(--space-3) var(--space-4);
+  /* Un bord : posée sur une ligne cochée, du même Papier, elle s'en détache. */
+  border: 1px solid var(--control);
   border-radius: var(--radius-surface);
   background: var(--paper);
   box-shadow: var(--shadow-float);

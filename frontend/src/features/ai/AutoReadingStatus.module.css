@@ -7,11 +7,16 @@
   font-size: var(--step--1);
 }
 
-/* Barre du téléphone : à droite, contre le bouton « Menu ». */
+/* Barre du téléphone : tout tient sur une ligne, à côté de la cloche. */
 .status[data-compact] {
-  gap: var(--space-3);
-  margin-left: auto;
-  padding: 0 var(--space-3) 0 0;
+  flex-wrap: nowrap;
+  padding: 0;
+}
+
+/* Arrêtée, elle demande un geste : son bouton passe sous la barre. */
+.status[data-compact][data-stopped] {
+  flex-basis: 100%;
+  order: 1;
 }
 
 .glyph {

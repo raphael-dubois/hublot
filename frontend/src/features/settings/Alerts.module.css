@@ -1,0 +1,87 @@
+.email,
+.phones,
+.add {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+
+.phones {
+  align-items: stretch;
+}
+
+/* Le code répond à l'interrupteur : il se tient sous son libellé, sur le Ciel. */
+.code {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-surface);
+  background: var(--sky);
+}
+
+/* Six chiffres, chacun au milieu de son bout d'horizon. */
+.digits.digits {
+  --slot: 2.25rem;
+  /* Largeur d'un chiffre gras d'Atkinson : `1ch` mesure un autre zéro que celui-ci. */
+  --digit: 0.6465em;
+  --edge: var(--space-4);
+
+  width: calc(6 * var(--slot) + 2 * var(--edge));
+  min-height: 3.5rem;
+  padding: 0 0 0 calc(var(--edge) + (var(--slot) - var(--digit)) / 2);
+  background-image: repeating-linear-gradient(
+    to right,
+    var(--control) 0 calc(var(--slot) - var(--space-2)),
+    transparent 0 var(--slot)
+  );
+  background-repeat: no-repeat;
+  background-position: calc(var(--edge) + var(--space-1)) calc(100% - var(--space-2));
+  background-size: calc(6 * var(--slot)) 2px;
+  font-size: var(--step-2);
+  font-variant-numeric: tabular-nums lining-nums;
+  font-weight: 700;
+  letter-spacing: calc(var(--slot) - var(--digit));
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.devices {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.device {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-height: 3.75rem;
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.since {
+  display: block;
+  color: var(--ink-muted);
+  font-size: var(--step--1);
+}
+
+.advice {
+  max-width: 34rem;
+}
+
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0;
+  padding-left: var(--space-5);
+}
