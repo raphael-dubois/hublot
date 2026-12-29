@@ -89,6 +89,19 @@ describe('buildRoute', () => {
     expect(Math.max(...ys)).toBeGreaterThan(goal.y + goal.height);
   });
 
+  it('is cut from one drawing to the next, without a gap', () => {
+    const { sections, length } = buildRoute(page(1440));
+    expect(sections).toHaveLength(9);
+    let [from, joint] = [0, pointsOf(sections[0]!.path)[0]!];
+    for (const section of sections) {
+      const points = pointsOf(section.path);
+      expect(section.from).toBeCloseTo(from);
+      expect(points[0]).toEqual(joint);
+      [from, joint] = [from + section.length, points.at(-1)!];
+    }
+    expect(from).toBeCloseTo(length);
+  });
+
   it('raises the suns one after the other', () => {
     const from = buildRoute(page(1440)).suns.map((sun) => sun.from);
     expect(from).toEqual([...from].sort((a, b) => a - b));

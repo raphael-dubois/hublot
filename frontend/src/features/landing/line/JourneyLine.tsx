@@ -5,21 +5,44 @@
  *
  * Le trajet est recalculé d'après la place réelle des dessins et du bouton dès que l'un
  * d'eux, ou la page, change de taille. Pendant le défilement, aucun rendu React : les attributs sont écrits
- * directement, et la boucle s'arrête quand la ligne a rejoint le regard.
+ * directement, et la boucle s'arrête quand la ligne a rejoint le regard. L'encre et la
+ * lueur sont coupées d'un dessin au suivant : le navigateur ne repeint que le tronçon qui
+ * bouge, pas toute la page.
  *
  * Décorative (`aria-hidden`). Mouvement réduit : la ligne est entière, soleils levés.
  */
 import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { clamp } from '../../../motion/math';
 import { MAX_FRAME_DELTA } from '../../../motion/useFrameLoop';
 import { usePrefersReducedMotion } from '../../../motion/usePrefersReducedMotion';
 import { type DrawingName, DRAWINGS } from './drawings';
 import styles from './JourneyLine.module.css';
-import { advance, type Box, buildRoute, reachedAt, type Route } from './route';
+import { advance, type Box, buildRoute, reachedAt, type Route, type Section } from './route';
 
 /** Le regard se pose un peu au-dessus du bas de l'écran : c'est là que la ligne s'écrit. */
 const EYE = 0.78;
 /** Longueur de la lueur, en pixels. */
 const GLOW = 120;
+
+/** N'écrit que ce qui change : un attribut récrit à l'identique ferait repeindre. */
+function write(element: Element, name: string, value: string) {
+  if (element.getAttribute(name) !== value) element.setAttribute(name, value);
+}
+
+/** Montre la part de ligne entre `start` et `end`, répartie sur les tronçons. */
+function reveal(group: SVGGElement, sections: readonly Section[], start: number, end: number) {
+  sections.forEach(({ from, length }, index) => {
+    const path = group.children[index];
+    if (!path) return;
+    const first = clamp(start - from, 0, length);
+    const shown = clamp(end - from, 0, length) - first;
+    write(path, 'visibility', shown > 0 ? 'visible' : 'hidden');
+    if (shown <= 0) return;
+    write(path, 'stroke-dasharray', `${shown} ${length}`);
+    // Un décalage d'un motif entier, moins `first` : jamais négatif, Safari les lit mal.
+    write(path, 'stroke-dashoffset', `${first > 0 ? shown + length - first : 0}`);
+  });
+}
 
 interface JourneyLineProps {
   /** Le bloc que la ligne traverse ; il contient tous les autres. */
@@ -40,8 +63,8 @@ export function JourneyLine({
 }: JourneyLineProps) {
   const [route, setRoute] = useState<Route | null>(null);
   const still = usePrefersReducedMotion();
-  const inkRef = useRef<SVGPathElement>(null);
-  const glowRef = useRef<SVGPathElement>(null);
+  const inkRef = useRef<SVGGElement>(null);
+  const glowRef = useRef<SVGGElement>(null);
   const sunsRef = useRef<SVGGElement>(null);
   /** Part déjà tracée, de 0 à 1 : elle survit à un changement de taille. */
   const shareRef = useRef(0);
@@ -84,9 +107,9 @@ export function JourneyLine({
       glowRef.current,
       sunsRef.current,
     ];
-    if (still) ink?.removeAttribute('stroke-dasharray');
+    if (still && route && ink) reveal(ink, route.sections, 0, route.length);
     if (still || !route || !page || !ink || !glow || !suns) return undefined;
-    const { length, opening } = route;
+    const { length, opening, sections } = route;
     let drawn = shareRef.current * length;
     let target = drawn;
     let frame = 0;
@@ -94,10 +117,9 @@ export function JourneyLine({
 
     const paint = () => {
       shareRef.current = drawn / length;
-      const tip = Math.min(GLOW, drawn);
-      ink.setAttribute('stroke-dasharray', `${drawn} ${length}`);
-      glow.setAttribute('stroke-dasharray', `0 ${drawn - tip} ${tip} ${length}`);
-      glow.setAttribute('opacity', drawn > length - 2 ? '0' : '1');
+      reveal(ink, sections, 0, drawn);
+      reveal(glow, sections, Math.max(0, drawn - GLOW), drawn);
+      write(glow, 'opacity', drawn > length - 2 ? '0' : '1');
       route.suns.forEach((sun, index) => {
         suns.children[index]?.toggleAttribute('data-up', drawn > sun.from);
       });
@@ -143,22 +165,18 @@ export function JourneyLine({
         ))}
       </g>
       <path className={styles.trace} data-part="trace" d={route.path} />
-      <path
-        ref={inkRef}
-        className={styles.ink}
-        data-part="ink"
-        d={route.path}
-        pathLength={route.length}
-      />
+      <g ref={inkRef} className={styles.ink} data-part="ink">
+        <Sections of={route.sections} />
+      </g>
       {!still && (
-        <path
-          ref={glowRef}
-          className={styles.glow}
-          data-part="glow"
-          d={route.path}
-          pathLength={route.length}
-        />
+        <g ref={glowRef} className={styles.glow} data-part="glow">
+          <Sections of={route.sections} />
+        </g>
       )}
     </svg>
   );
+}
+
+function Sections({ of }: { of: readonly Section[] }) {
+  return of.map(({ path, length }, index) => <path key={index} d={path} pathLength={length} />);
 }

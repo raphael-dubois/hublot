@@ -117,9 +117,15 @@ describe('LandingPage line', () => {
     expect(part(container, 'trace')?.closest('svg')).toHaveAttribute('aria-hidden', 'true');
 
     play(6);
+    const inks = [...part(container, 'ink')!.children];
+    const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
     const drawn = () =>
-      Number(part(container, 'ink')!.getAttribute('stroke-dasharray')!.split(' ')[0]);
-    const length = Number(part(container, 'ink')!.getAttribute('pathLength'));
+      sum(
+        inks
+          .filter((ink) => ink.getAttribute('visibility') === 'visible')
+          .map((ink) => parseFloat(ink.getAttribute('stroke-dasharray')!)),
+      );
+    const length = sum(inks.map((ink) => Number(ink.getAttribute('pathLength'))));
     const hero = drawn();
     expect(hero).toBeGreaterThan(1000);
     expect(hero).toBeLessThan(length / 2);
@@ -141,11 +147,11 @@ describe('LandingPage line', () => {
     const { container } = renderWithProviders(<LandingPage />);
     await screen.findByRole('heading', { level: 1 });
     const goal = [...observed.keys()].find((element) => element.tagName === 'SPAN');
-    const before = part(container, 'ink')!.getAttribute('d');
+    const before = part(container, 'trace')!.getAttribute('d');
 
     goalWidth = 168;
     act(() => observed.get(goal!)?.());
-    expect(part(container, 'ink')!.getAttribute('d')).not.toBe(before);
+    expect(part(container, 'trace')!.getAttribute('d')).not.toBe(before);
   });
 
   it('is complete at once when motion is reduced', async () => {
@@ -153,8 +159,13 @@ describe('LandingPage line', () => {
     const { container } = renderWithProviders(<LandingPage />);
     await screen.findByRole('heading', { level: 1 });
 
-    expect(part(container, 'ink')).toBeInTheDocument();
-    expect(part(container, 'ink')).not.toHaveAttribute('stroke-dasharray');
+    const inks = [...part(container, 'ink')!.children];
+    expect(inks).toHaveLength(9);
+    for (const ink of inks) {
+      expect(ink).toHaveAttribute('visibility', 'visible');
+      const [shown] = ink.getAttribute('stroke-dasharray')!.split(' ');
+      expect(shown).toBe(ink.getAttribute('pathLength'));
+    }
     expect(part(container, 'glow')).not.toBeInTheDocument();
     expect(part(container, 'ink')!.closest('svg')).toHaveAttribute('data-still');
     expect(frames).toHaveLength(0);

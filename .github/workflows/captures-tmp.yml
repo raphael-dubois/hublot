@@ -21,14 +21,14 @@ jobs:
       - uses: actions/setup-node@v7
         with: { node-version: 24, cache: npm, cache-dependency-path: frontend/package-lock.json }
       - run: npm ci
-      - run: npx playwright install --with-deps ${{ matrix.os == 'macos-latest' && 'webkit' || 'chromium firefox webkit' }}
+      - run: npx playwright install --with-deps ${{ matrix.os == 'macos-latest' && 'webkit' || 'chromium firefox' }}
       - name: Captures
         continue-on-error: true
-        run: mkdir -p captures && npx playwright test -c playwright.captures.config.ts ${{ matrix.os == 'macos-latest' && '--project=webkit --workers=1' || '' }} 2>&1 | tee captures/journal.txt
+        run: mkdir -p captures && npx playwright test -c playwright.captures.config.ts ${{ matrix.os == 'macos-latest' && '--project=webkit --workers=1' || '--project=chromium --project=firefox' }} 2>&1 | tee captures/journal.txt
       # Les images s'ajoutent à la branche jetable, sans effacer les précédentes.
       - name: Images
-        if: matrix.os == 'ubuntu-latest'
         run: |
           git clone -q --depth 1 -b design/interface-refresh-captures-images "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" /tmp/out
-          rm -rf /tmp/out/la-ligne && cp -r captures /tmp/out/la-ligne
-          cd /tmp/out && git add . && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "images: la ligne" && git push -q
+          mkdir -p /tmp/out/la-ligne && rm -rf "/tmp/out/la-ligne/$RUNNER_OS" && cp -r captures "/tmp/out/la-ligne/$RUNNER_OS"
+          cd /tmp/out && git add . && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "images: la ligne ($RUNNER_OS)"
+          for i in 1 2 3; do git push -q && break; git -c user.name=ci -c user.email=ci@users.noreply.github.com pull -q --rebase; done

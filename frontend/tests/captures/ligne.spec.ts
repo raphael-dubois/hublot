@@ -11,11 +11,13 @@ const SIZES = {
 /** Où en est la pointe de la ligne, et combien de soleils sont levés. */
 const state = (page: Page) =>
   page.evaluate(() => {
-    const ink = document.querySelector<SVGPathElement>('[data-part="ink"]')!;
-    const total = ink.getTotalLength();
-    const dash = parseFloat(getComputedStyle(ink).strokeDasharray);
-    const drawn = Number.isNaN(dash) ? total : Math.min(dash, total);
-    const tip = ink.getPointAtLength(drawn);
+    const all = [...document.querySelectorAll<SVGPathElement>('[data-part="ink"] path')];
+    const seen = all.filter((path) => getComputedStyle(path).visibility === 'visible');
+    const dash = (path: SVGPathElement) => parseFloat(getComputedStyle(path).strokeDasharray);
+    const total = all.reduce((sum, path) => sum + path.getTotalLength(), 0);
+    const drawn = seen.reduce((sum, path) => sum + dash(path), 0);
+    const ink = seen.at(-1) ?? all[0]!;
+    const tip = ink.getPointAtLength(seen.length ? dash(ink) : 0);
     const top = ink.ownerSVGElement!.getBoundingClientRect().top;
     return {
       scroll: Math.round(scrollY),
@@ -129,7 +131,7 @@ test('anneau', async ({ page, browserName }) => {
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(600);
   const gap = await page.evaluate(() => {
-    const ink = document.querySelector<SVGPathElement>('[data-part="ink"]')!;
+    const ink = document.querySelector<SVGPathElement>('[data-part="trace"]')!;
     const end = ink.getPointAtLength(ink.getTotalLength());
     const links = document.querySelectorAll('main a');
     const box = [...links].filter((a) => a.textContent === 'Créer mon compte').at(-1)!
