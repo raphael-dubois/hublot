@@ -1,0 +1,19 @@
+
+Running 10 tests using 1 worker
+
+  ✓   1 [webkit] › tests/captures/ligne.spec.ts:33:5 › fixe light ordi (4.7s)
+  ✓   2 [webkit] › tests/captures/ligne.spec.ts:33:5 › fixe light tel (1.5s)
+  ✓   3 [webkit] › tests/captures/ligne.spec.ts:33:5 › fixe dark ordi (1.9s)
+  ✓   4 [webkit] › tests/captures/ligne.spec.ts:33:5 › fixe dark tel (1.6s)
+  ✓   5 [webkit] › tests/captures/ligne.spec.ts:48:3 › mouvement ordi (16.5s)
+  ✓   6 [webkit] › tests/captures/ligne.spec.ts:48:3 › mouvement tel (14.2s)
+COUT webkit avec images/mediane/p95/max 172 17 18 22
+  ✓   7 [webkit] › tests/captures/ligne.spec.ts:99:3 › cout avec (6.1s)
+COUT webkit immobile images/mediane/p95/max 172 17 19 25
+  ✓   8 [webkit] › tests/captures/ligne.spec.ts:99:3 › cout immobile (6.2s)
+COUT webkit sans images/mediane/p95/max 172 17 18 75
+  ✓   9 [webkit] › tests/captures/ligne.spec.ts:99:3 › cout sans (6.2s)
+ANNEAU webkit ecart 0.0 px
+  ✓  10 [webkit] › tests/captures/ligne.spec.ts:128:1 › anneau (1.2s)
+
+  10 passed (1.1m)
