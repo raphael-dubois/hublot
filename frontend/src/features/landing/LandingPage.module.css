@@ -1,17 +1,28 @@
 .page {
-  --gutter: clamp(1rem, 4vw, 3rem);
-  --page-max: 76rem;
+  --gutter: clamp(1.5rem, 5.5vw, 5.25rem);
+  --page-max: 82.5rem;
 
+  position: relative;
   min-height: 100dvh;
+  overflow: clip;
   background: var(--paper);
 }
 
-/*
- * De nuit, l'accueil descend sur l'Écume, comme l'application : la bande de la
- * salle d'entretien, plus profonde, s'en détache et reste un lieu à part.
- */
+/* De nuit, le Papier est trop clair pour une page entière sans surface : le Ciel. */
 :global(:root[data-theme='dark']) .page {
-  background: var(--foam);
+  background: var(--sky);
+}
+
+/* La ligne passe dessous : chaque bloc se place devant elle. */
+.header,
+.hero,
+.steps,
+.closing,
+.footer {
+  position: relative;
+  max-width: var(--page-max);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
 }
 
 /* En-tête ------------------------------------------------------------------ */
@@ -21,9 +32,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-4);
-  max-width: var(--page-max);
-  margin: 0 auto;
-  padding: var(--space-5) var(--gutter);
+  padding-block: var(--space-5);
 }
 
 .home {
@@ -44,6 +53,7 @@
   text-decoration-color: var(--line);
   text-decoration-thickness: 2px;
   text-underline-offset: 0.3em;
+  white-space: nowrap;
 }
 
 .quietLink:hover {
@@ -55,344 +65,204 @@
 
 .hero {
   display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
-  align-items: center;
-  gap: var(--space-8);
-  max-width: var(--page-max);
-  margin: 0 auto;
-  padding: var(--space-8) var(--gutter);
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+  align-items: end;
+  column-gap: 2vw;
+}
+
+.heroText {
+  padding-bottom: clamp(3.5rem, 6vw, 5.25rem);
 }
 
 .heroTitle {
-  max-width: 15ch;
   font-weight: 300;
-  font-size: var(--step-6);
-  line-height: 1.02;
-  letter-spacing: -0.025em;
+  font-size: var(--step-7);
+  line-height: 0.98;
+  letter-spacing: -0.035em;
 }
 
 .lead {
-  max-width: 34rem;
+  max-width: 30rem;
   margin-top: var(--space-5);
-  color: var(--ink-muted);
   font-size: var(--step-1);
-  line-height: 1.55;
 }
 
 .actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-5);
+  gap: var(--space-4) var(--space-5);
   margin-top: var(--space-6);
 }
 
-/* La démonstration reprend la mise en page centrée de la salle d'entretien. */
-.demo {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-3);
-  width: 100%;
-  max-width: 25rem;
-  justify-self: end;
-  text-align: center;
+/* La place des trois boucles, dessinées par la ligne. */
+.detours {
+  aspect-ratio: 5 / 4;
 }
 
-.demoOrb {
-  width: 100%;
-  margin-bottom: var(--space-2);
-}
-
-.demoCaption {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-
-.demoName {
-  font-weight: 700;
-}
-
-.demoNote {
-  color: var(--ink-muted);
-  font-size: var(--step--1);
-}
-
-.demoQuote p {
-  font-family: var(--font-voice);
-  font-style: italic;
-  font-size: var(--step-2);
-  line-height: 1.35;
-}
+/* Les étapes ---------------------------------------------------------------- */
 
 /*
- * L'horizon : se trace une fois au chargement, de gauche à droite. D'un bord à
- * l'autre de l'écran, il s'efface des deux côtés.
+ * Le texte se pose au-dessus de la ligne, à côté du dessin qu'elle vient de faire :
+ * à gauche, puis à droite, comme elle.
  */
-.horizon {
-  height: 1px;
-  background: linear-gradient(to right, transparent, var(--horizon-line) 20% 80%, transparent);
-  transform-origin: left center;
-  animation: draw 900ms var(--ease-tide) both;
-}
+.steps {
+  --drawing: clamp(15.5rem, 32vw, 27rem);
 
-@keyframes draw {
-  from {
-    transform: scaleX(0);
-  }
-  to {
-    transform: scaleX(1);
-  }
-}
-
-/* Les trois temps -------------------------------------------------------- */
-
-.stages {
-  max-width: var(--page-max);
-  margin: 0 auto;
-  padding: var(--space-8) var(--gutter) var(--space-9);
-}
-
-.sectionTitle {
-  max-width: 22ch;
-  font-family: var(--font-voice);
-  font-size: var(--step-4);
-  font-weight: 500;
-  line-height: 1.15;
-  letter-spacing: -0.01em;
-}
-
-.stageList {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-7);
-  margin-top: var(--space-7);
-  padding: 0;
   list-style: none;
 }
 
-.stage p {
-  margin-top: var(--space-2);
+.step {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: clamp(1.75rem, 6vw, 5.5rem);
+  margin-top: clamp(3.5rem, 7vw, 6.5rem);
+}
+
+.step:nth-child(odd) {
+  flex-direction: row-reverse;
+}
+
+.drawing {
+  flex: none;
+  width: var(--drawing);
+  aspect-ratio: 4 / 3;
+}
+
+.stepText {
+  flex: 0 1 34rem;
+  min-width: 0;
+  padding-bottom: calc(var(--drawing) * 0.095 + var(--space-5));
+}
+
+.stepTitle {
+  font-family: var(--font-voice);
+  font-weight: 300;
+  font-size: var(--step-5);
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+}
+
+.stepText p {
+  max-width: 29rem;
+  margin-top: var(--space-3);
   color: var(--ink-muted);
-}
-
-.stageScene {
-  width: 5.5rem;
-}
-
-.stageTitle {
-  margin-top: var(--space-4);
-  font-family: var(--font-voice);
-  font-size: var(--step-3);
-  font-weight: 600;
-}
-
-/* La salle d'entretien, en mode nuit ----------------------------------------- */
-
-.room {
-  background: var(--night);
-  color: var(--night-text);
-}
-
-.roomInner {
-  display: grid;
-  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
-  align-items: center;
-  gap: var(--space-8);
-  max-width: var(--page-max);
-  margin: 0 auto;
-  padding: var(--space-9) var(--gutter);
-}
-
-.roomTitle {
-  font-family: var(--font-voice);
-  font-size: var(--step-4);
-  font-weight: 500;
-  letter-spacing: -0.01em;
-}
-
-.roomText > p {
-  margin-top: var(--space-4);
-  color: var(--night-muted);
   font-size: var(--step-1);
 }
 
-.roomList {
-  display: grid;
-  gap: var(--space-2);
-  margin-top: var(--space-5);
-  padding-left: 1.1em;
-}
+/* Assez de place : les étapes se décalent, la ligne ne fait pas de colonnes. */
+@media (min-width: 64rem) {
+  .step:nth-child(4n + 1) {
+    padding-right: 4vw;
+  }
 
-.roomList li::marker {
-  color: var(--cire);
-}
+  .step:nth-child(4n + 2) {
+    justify-content: flex-start;
+    padding-left: 7vw;
+  }
 
-.previewFigure {
-  width: 100%;
-}
-
-.preview {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-5) var(--space-5) var(--space-6);
-  border: 1px solid var(--night-line);
-  border-radius: var(--radius-surface);
-  background: var(--night-raised);
-  text-align: center;
-  user-select: none;
-}
-
-.previewTop {
-  display: flex;
-  justify-content: space-between;
-  align-self: stretch;
-  color: var(--night-muted);
-  font-size: var(--step--1);
-}
-
-.previewOrb {
-  width: min(13.5rem, 62%);
-  margin-top: var(--space-3);
-}
-
-.previewName {
-  font-weight: 700;
-}
-
-.previewState {
-  color: var(--cire);
-  font-size: var(--step--1);
-}
-
-.previewSubtitle {
-  max-width: 30ch;
-  margin-top: var(--space-3);
-  font-family: var(--font-voice);
-  font-style: italic;
-  font-size: var(--step-2);
-  line-height: 1.35;
-}
-
-.previewMeter {
-  display: flex;
-  align-items: flex-end;
-  gap: 3px;
-  height: 1.75rem;
-  margin-top: var(--space-4);
-}
-
-.previewMeter span {
-  width: 4px;
-  border-radius: 2px;
-  background: var(--cire);
-}
-
-.previewControls {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-2);
-  margin-top: var(--space-3);
-}
-
-.previewRecord {
-  display: inline-flex;
-  align-items: center;
-  min-height: 3rem;
-  padding: 0 var(--space-6);
-  border-radius: var(--radius-pill);
-  background: var(--cire);
-  color: var(--on-cire);
-  font-weight: 700;
-}
-
-.previewTimer {
-  color: var(--night-muted);
-  font-size: var(--step--1);
+  .step:nth-child(4n + 3) {
+    justify-content: flex-end;
+    padding-left: 5vw;
+  }
 }
 
 /* Appel final -------------------------------------------------------------- */
 
 .closing {
-  max-width: var(--page-max);
-  margin: 0 auto;
-  padding: var(--space-9) var(--gutter);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-5);
+  padding-block: clamp(7rem, 14vw, 13rem) clamp(3.5rem, 7vw, 6rem);
+  text-align: center;
 }
 
 .closingTitle {
   font-family: var(--font-voice);
-  font-size: var(--step-5);
   font-weight: 300;
-  letter-spacing: -0.015em;
+  font-size: var(--step-6);
+  line-height: 1;
+  letter-spacing: -0.03em;
 }
 
-.closingText {
-  margin: var(--space-4) 0 var(--space-6);
+/* La ligne s'enroule autour du bouton : elle a besoin d'air. */
+.goal {
+  display: inline-flex;
+  margin-block: clamp(3.5rem, 6vw, 5.5rem) var(--space-3);
+}
+
+.closing p {
+  max-width: 36rem;
   color: var(--ink-muted);
-  font-size: var(--step-1);
 }
 
 .footer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-4);
-  max-width: var(--page-max);
-  margin: 0 auto;
-  padding: var(--space-6) var(--gutter) var(--space-7);
-  border-top: 1px solid var(--line);
+  padding-block: var(--space-5) var(--space-6);
   color: var(--ink-muted);
   font-size: var(--step--1);
 }
 
-/* Adaptation aux petits écrans --------------------------------------------- */
+.footer p {
+  max-width: none;
+  text-align: center;
+}
 
-@media (max-width: 56rem) {
-  .hero,
-  .roomInner {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-7);
-  }
-
+/* Téléphone : le dessin, puis son texte sous la ligne. */
+@media (max-width: 47.5rem) {
   .hero {
-    padding-top: var(--space-6);
-  }
-
-  .demo {
-    justify-self: center;
-  }
-
-  .demoOrb {
-    max-width: 18rem;
-  }
-
-  .stageList {
     grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-6);
   }
 
-  .stage {
-    display: grid;
-    grid-template-columns: 4.5rem minmax(0, 1fr);
-    column-gap: var(--space-4);
+  .heroText {
+    padding-bottom: var(--space-2);
   }
 
-  .stageScene {
-    grid-row: span 2;
-    width: 4.5rem;
+  .detours {
+    width: 78%;
+    margin-left: 10%;
   }
 
-  .stageTitle {
-    margin-top: 0;
+  .steps {
+    --drawing: 62vw;
+  }
+
+  .step,
+  .step:nth-child(odd) {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+    margin-top: 2.75rem;
+  }
+
+  .step:nth-child(odd) .drawing {
+    align-self: flex-end;
+    margin-right: 4%;
+  }
+
+  .step:nth-child(even) .drawing {
+    margin-left: 4%;
+  }
+
+  .stepText {
+    flex: none;
+    max-width: 100%;
+    padding: var(--space-2) 0 0;
+  }
+
+  .stepTitle {
+    font-size: var(--step-4);
+  }
+
+  .closing {
+    padding-top: 5.5rem;
   }
 }
 
+/* Deux liens de compte ne tiennent pas côte à côte : « Se connecter » reste. */
 @media (max-width: 30rem) {
-  .account a[data-variant] {
+  .account a[data-variant]:not(:only-child) {
     display: none;
   }
 }
