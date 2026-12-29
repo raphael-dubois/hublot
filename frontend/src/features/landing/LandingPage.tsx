@@ -1,53 +1,98 @@
 /**
- * Page d'accueil publique (`/`) : la promesse, les trois temps du produit
- * (Chercher, Décrocher, Évoluer), un aperçu de la salle d'entretien et
- * l'appel à l'action. L'orbe du héros est une démonstration vivante :
- * elle lit une vraie question à voix haute.
+ * Page d'accueil publique (`/`), « La ligne » : un seul trait part du titre, dessine
+ * les sept étapes d'un parcours, de l'annonce repérée à la négociation de salaire,
+ * et finit autour du bouton (voir `line/JourneyLine`).
+ *
+ * Les textes se suffisent à eux-mêmes : la ligne est décorative.
  */
+import { useRef } from 'react';
 import { Link } from 'react-router';
 import { useMe } from '../../api/auth';
 import { Logo } from '../../components/Logo';
-import { LogoScene } from '../../components/LogoScene';
 import { ButtonLink } from '../../design/components/Button';
 import { useDocumentTitle } from '../../lib/useDocumentTitle';
-import { HeroDemo } from './HeroDemo';
 import styles from './LandingPage.module.css';
-import { RoomPreview } from './RoomPreview';
+import type { DrawingName } from './line/drawings';
+import { JourneyLine } from './line/JourneyLine';
 
-interface Stage {
+interface Step {
+  drawing: DrawingName;
   title: string;
   text: string;
-  /** Le soleil monte d'un temps à l'autre : la progression se lit sans numéro. */
-  sun: number;
 }
 
-const STAGES: Stage[] = [
+const STEPS: readonly Step[] = [
   {
-    title: 'Chercher',
-    text: "Suivez chaque candidature, du premier repérage à l'offre. L'IA compare l'offre à votre profil et vous dit ce qu'on attendra de vous.",
-    sun: 0.2,
+    drawing: 'offer',
+    title: 'Une annonce vous plaît.',
+    text: 'Collez-la. Hublot la lit, la compare à votre profil et vous dit ce qui vous manque.',
   },
   {
-    title: 'Décrocher',
-    text: 'Répétez vos entretiens à voix haute face à un recruteur IA. Il écoute, relance, puis vous note critère par critère.',
-    sun: 0.6,
+    drawing: 'application',
+    title: 'Vous envoyez votre candidature.',
+    text: 'Hublot écrit la lettre avec vous, garde la trace de chaque réponse et vous rappelle vos relances.',
   },
   {
-    title: 'Évoluer',
-    text: "En poste, notez vos réussites dans le journal de bord. Hublot en tire des réalisations prêtes pour l'entretien annuel ou une négociation de salaire.",
-    sun: 1,
+    drawing: 'practice',
+    title: 'Vous répétez à voix haute.',
+    text: 'Un recruteur IA vous questionne, vous relance et vous note, critère par critère.',
+  },
+  {
+    drawing: 'interview',
+    title: "Vous passez l'entretien.",
+    text: "Notez ce qu'on vous a demandé : la prochaine répétition en tiendra compte.",
+  },
+  {
+    drawing: 'skills',
+    title: 'Vous apprenez ce qui manquait.',
+    text: 'Les compétences que vos annonces demandent, et un plan, étape par étape.',
+  },
+  {
+    drawing: 'journal',
+    title: 'Vous êtes en poste, et ça continue.',
+    text: "Le journal de bord garde vos réussites. Une note privée n'est jamais envoyée à l'IA.",
+  },
+  {
+    drawing: 'raise',
+    title: 'Vous demandez ce que vous valez.',
+    text: "Vos réussites sont prêtes, pour l'entretien annuel ou une négociation de salaire.",
   },
 ];
+
+const DRAWINGS = STEPS.map((step) => step.drawing);
 
 export function LandingPage() {
   useDocumentTitle(null);
   const { data: user } = useMe();
+  const pageRef = useRef<HTMLDivElement>(null);
+  const detoursRef = useRef<HTMLDivElement>(null);
+  const stepsRef = useRef<(HTMLElement | null)[]>([]);
+  const goalRef = useRef<HTMLSpanElement>(null);
+
+  const start = (
+    <ButtonLink to={user ? '/app' : '/register'} size="lg">
+      {user ? 'Ouvrir mon espace' : 'Créer mon compte'}
+    </ButtonLink>
+  );
+  const signIn = !user && (
+    <Link to="/login" className={styles.quietLink}>
+      J'ai déjà un compte
+    </Link>
+  );
 
   return (
-    <div className={styles.page}>
+    <div className={styles.page} ref={pageRef}>
       <a className="skip-link" href="#contenu">
         Aller au contenu
       </a>
+      <JourneyLine
+        pageRef={pageRef}
+        detoursRef={detoursRef}
+        stepsRef={stepsRef}
+        goalRef={goalRef}
+        drawings={DRAWINGS}
+      />
+
       <header className={styles.header}>
         <Link to="/" className={styles.home} aria-label="Hublot, accueil">
           <Logo />
@@ -74,82 +119,56 @@ export function LandingPage() {
         <section className={styles.hero} aria-labelledby="hero-title">
           <div className={styles.heroText}>
             <h1 id="hero-title" className={styles.heroTitle}>
-              Toutes vos opportunités, une seule fenêtre.
+              Votre parcours n'est pas une ligne droite.
             </h1>
             <p className={styles.lead}>
-              Hublot suit vos candidatures, vous fait répéter vos entretiens à voix haute face à un
-              recruteur IA et garde la mémoire de vos réussites pour la suite.
+              Hublot le suit avec vous : l'annonce, la candidature, l'entretien, le poste, et ce qui
+              vient après.
             </p>
             <div className={styles.actions}>
-              <ButtonLink to={user ? '/app' : '/register'} size="lg">
-                {user ? 'Ouvrir mon espace' : 'Créer mon compte'}
-              </ButtonLink>
-              {!user && (
-                <Link to="/login" className={styles.quietLink}>
-                  J'ai déjà un compte
-                </Link>
-              )}
+              {start}
+              {signIn}
             </div>
           </div>
-          <HeroDemo />
+          <div className={styles.detours} ref={detoursRef} />
         </section>
 
-        <div className={styles.horizon} aria-hidden="true" />
-
-        <section className={styles.stages} aria-labelledby="stages-title">
-          <h2 id="stages-title" className={styles.sectionTitle}>
-            De la candidature au poste, et après
-          </h2>
-          <ol className={styles.stageList}>
-            {STAGES.map((stage) => (
-              <li key={stage.title} className={styles.stage}>
-                <LogoScene sun={stage.sun} className={styles.stageScene} />
-                <h3 className={styles.stageTitle}>{stage.title}</h3>
-                <p>{stage.text}</p>
-              </li>
-            ))}
-          </ol>
-        </section>
-
-        <section className={styles.room} aria-labelledby="room-title">
-          <div className={styles.roomInner}>
-            <div className={styles.roomText}>
-              <h2 id="room-title" className={styles.roomTitle}>
-                La salle d'entretien
-              </h2>
-              <p>
-                Une pièce calme, une question à la fois. Le recruteur vous parle, vous répondez à
-                voix haute ; si le micro vous fait défaut, vous répondez par écrit.
-              </p>
-              <ul className={styles.roomList}>
-                <li>Questions lues à voix haute, sous-titres toujours disponibles.</li>
-                <li>Relances quand une réponse reste trop vague.</li>
-                <li>Une note par critère et une réponse suggérée pour chaque question.</li>
-              </ul>
-            </div>
-            <RoomPreview />
-          </div>
-        </section>
+        <ol className={styles.steps} aria-label="Votre parcours avec Hublot">
+          {STEPS.map(({ drawing, title, text }, index) => (
+            <li key={drawing} className={styles.step} data-step={drawing}>
+              <div
+                className={styles.drawing}
+                ref={(element) => {
+                  stepsRef.current[index] = element;
+                }}
+              />
+              <div className={styles.stepText}>
+                <h2 className={styles.stepTitle}>{title}</h2>
+                <p>{text}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
 
         <section className={styles.closing} aria-labelledby="closing-title">
           <h2 id="closing-title" className={styles.closingTitle}>
-            Ouvrez votre hublot.
+            Et maintenant, la suite.
           </h2>
-          <p className={styles.closingText}>
-            Inscription gratuite, en une minute. Vos notes privées ne sont jamais envoyées à l'IA.
-          </p>
-          <ButtonLink to={user ? '/app' : '/register'} size="lg">
-            {user ? 'Ouvrir mon espace' : 'Créer mon compte'}
-          </ButtonLink>
+          <span className={styles.goal} ref={goalRef}>
+            {start}
+          </span>
+          {!user && (
+            <p>
+              L'inscription est gratuite. L'IA passe par votre propre clé Gemini, gratuite chez
+              Google, et Hublot vous guide pour la créer.
+            </p>
+          )}
+          {signIn}
         </section>
       </main>
 
       <footer className={styles.footer}>
-        <Logo size={24} />
-        <p>
-          Hublot accompagne votre vie professionnelle, en CDI, en CDD, en stage, en alternance ou en
-          freelance.
-        </p>
+        <p>Hublot vous accompagne en CDI, en CDD, en stage, en alternance ou en freelance.</p>
       </footer>
     </div>
   );

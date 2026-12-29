@@ -46,7 +46,7 @@ test('the application loads without errors and protects itself', async ({ page }
   expect(headers['content-security-policy']).not.toMatch(/script-src[^;]*'unsafe-inline'/);
   expect(headers['x-content-type-options']).toBe('nosniff');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-    'Toutes vos opportunités, une seule fenêtre.',
+    "Votre parcours n'est pas une ligne droite.",
   );
 
   // Chaque page finit ses requêtes (polices, `/api/auth/me`) avant la
