@@ -89,6 +89,19 @@ describe('buildRoute', () => {
     expect(Math.max(...ys)).toBeGreaterThan(goal.y + goal.height);
   });
 
+  it('is cut from one drawing to the next, without a gap', () => {
+    const { sections, length } = buildRoute(page(1440));
+    expect(sections).toHaveLength(9);
+    let [from, joint] = [0, pointsOf(sections[0]!.path)[0]!];
+    for (const section of sections) {
+      const points = pointsOf(section.path);
+      expect(section.from).toBeCloseTo(from);
+      expect(points[0]).toEqual(joint);
+      [from, joint] = [from + section.length, points.at(-1)!];
+    }
+    expect(from).toBeCloseTo(length);
+  });
+
   it('raises the suns one after the other', () => {
     const from = buildRoute(page(1440)).suns.map((sun) => sun.from);
     expect(from).toEqual([...from].sort((a, b) => a - b));
@@ -129,5 +142,21 @@ describe('advance', () => {
     }
     expect(drawn).toBe(to);
     expect(seconds).toBeLessThan(6);
+  });
+
+  it('stays on screen behind a quick reader', () => {
+    const route = buildRoute(page(1440));
+    let [drawn, y] = [route.opening, 700];
+    // 1 100 px par seconde : on parcourt la page sans s'arrêter.
+    while (y < 3400) {
+      y += 1100 / 60;
+      drawn = advance(drawn, reachedAt(route, y), 1 / 60, route.opening);
+      expect(drawn).toBeGreaterThan(reachedAt(route, y - 700));
+    }
+  });
+
+  it('draws the detours of the title without rushing', () => {
+    const [slow, fast] = [advance(0, 3000, 0.01, 1600), advance(1600, 4600, 0.01, 1600) - 1600];
+    expect(slow).toBeLessThan(fast / 2);
   });
 });

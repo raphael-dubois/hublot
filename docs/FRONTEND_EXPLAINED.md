@@ -419,5 +419,6 @@ La page d'accueil (`features/landing/`) est du texte ordinaire, posé autour d'e
 | `line/JourneyLine.tsx` | la mesure (`ResizeObserver`), le suivi du défilement et l'écriture des attributs |
 
 - **Une étape sur deux se dessine à l'envers.** La ligne arrive par la droite puis par la gauche ; `reversed` parcourt alors le même dessin dans l'autre sens.
-- **Aucun rendu React au défilement** : `stroke-dasharray` est écrit directement, et la boucle `requestAnimationFrame` s'arrête dès que la ligne a rejoint le regard. React ne repasse que si la page change de taille ; la part déjà tracée est gardée.
+- **Aucun rendu React au défilement** : `stroke-dasharray` est écrit directement, et la boucle `requestAnimationFrame` s'arrête dès que la ligne a rejoint le regard. React ne repasse que si la page, un dessin ou le bouton change de taille ; la part déjà tracée est gardée.
+- **La ligne est coupée en tronçons** (`sections`), d'un dessin au suivant. Avec un seul chemin, chaque image repeindrait toute la page, et le défilement saccade dans WebKit.
 - **Ajouter une étape** : son texte dans `STEPS` (`LandingPage.tsx`) et son dessin dans `DRAWINGS`. `route.test.ts` vérifie qu'il ne se coupe pas et se raccorde aux autres ; le bouton est entouré du bon côté, que le nombre d'étapes soit pair ou impair.

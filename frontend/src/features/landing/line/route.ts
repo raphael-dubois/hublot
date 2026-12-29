@@ -32,8 +32,18 @@ export interface Sun {
   from: number;
 }
 
+/** Un tronçon de la ligne, d'un dessin au suivant. */
+export interface Section {
+  path: string;
+  /** Longueur de ligne tracée avant lui. */
+  from: number;
+  length: number;
+}
+
 export interface Route {
   path: string;
+  /** La même ligne, coupée à la sortie de chaque dessin. */
+  sections: Section[];
   length: number;
   suns: Sun[];
   /** Longueur tracée d'emblée : les détours du héros. */
@@ -94,13 +104,14 @@ export function buildRoute({ width, detours, steps, goal }: Stops): Route {
   };
 
   draw(DETOURS, detours, false);
-  const openingCurves = pen.curves.length;
+  const cuts = [0, pen.curves.length];
 
   steps.forEach(({ drawing, box }, index) => {
     const ground = box.y + (drawing.ground * box.width) / drawing.width;
     const leftwards = index % 2 === 0;
     turn(leftwards ? 'right' : 'left', ground, leftwards ? box.x + box.width : box.x);
     draw(drawing, box, leftwards);
+    cuts.push(pen.curves.length);
   });
 
   const [left, right] = [goal.x - GOAL_GAP, goal.x + goal.width + GOAL_GAP];
@@ -117,13 +128,13 @@ export function buildRoute({ width, detours, steps, goal }: Stops): Route {
     pen.lineTo(right - r, bottom).arc(right - r, middle, r, 90, -90);
   }
 
-  return measured(pen.curves, suns, openingCurves);
+  return measured(pen.curves, suns, cuts);
 }
 
 function measured(
   curves: readonly Curve[],
   suns: readonly { at: number; x: number; y: number; radius: number }[],
-  openingCurves: number,
+  cuts: readonly number[],
 ): Route {
   let length = 0;
   let lowest = curves[0]?.[1] ?? 0;
@@ -140,11 +151,17 @@ function measured(
     }
     return from;
   });
+  const reached = (curve: number | undefined) => starts[curve ?? curves.length] ?? length;
   return {
     path: toPath(curves),
+    sections: cuts.map((cut, index) => ({
+      path: toPath(curves.slice(cut, cuts[index + 1])),
+      from: reached(cut),
+      length: reached(cuts[index + 1]) - reached(cut),
+    })),
     length,
-    suns: suns.map(({ at, ...sun }) => ({ ...sun, from: (starts[at] ?? 0) + SUN_DELAY })),
-    opening: starts[openingCurves] ?? length,
+    suns: suns.map(({ at, ...sun }) => ({ ...sun, from: reached(at) + SUN_DELAY })),
+    opening: reached(cuts[1]),
     marks,
   };
 }
@@ -161,13 +178,16 @@ export function reachedAt({ marks, opening }: Route, y: number): number {
 }
 
 /**
- * Avance le tracé vers `target` pendant `dt` secondes : d'un trait régulier s'il en
- * est loin, puis de plus en plus doucement.
+ * Avance le tracé vers `target` pendant `dt` secondes, de plus en plus doucement en
+ * approchant. Les détours du titre (`opening`) gardent un trait régulier ; ensuite, la
+ * ligne rattrape d'autant plus vite que le regard est loin, pour rester à l'écran même
+ * quand on parcourt la page d'une traite.
  */
-export function advance(drawn: number, target: number, dt: number): number {
+export function advance(drawn: number, target: number, dt: number, opening = 0): number {
   const gap = target - drawn;
   const distance = Math.abs(gap);
   if (distance < 0.6) return target;
-  const speed = Math.min(3.4 * distance, 1400 + 0.9 * distance);
+  const pace = 3.4 * distance;
+  const speed = drawn < opening ? Math.min(pace, 1400 + 0.9 * distance) : pace;
   return drawn + Math.sign(gap) * Math.min(distance, speed * dt);
 }

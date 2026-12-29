@@ -43,6 +43,8 @@ describe('LandingPage content', () => {
 describe('LandingPage line', () => {
   let reduced = false;
   let frames: FrameRequestCallback[] = [];
+  let goalWidth = 200;
+  let observed = new Map<Element, () => void>();
 
   /** Joue les images demandées, comme un écran à 60 Hz. */
   function play(seconds: number) {
@@ -58,6 +60,8 @@ describe('LandingPage line', () => {
   beforeEach(() => {
     reduced = false;
     frames = [];
+    goalWidth = 200;
+    observed = new Map();
     vi.stubGlobal('matchMedia', (query: string) => ({
       matches: reduced && query.includes('prefers-reduced-motion'),
       addEventListener: () => undefined,
@@ -74,7 +78,8 @@ describe('LandingPage line', () => {
         constructor(notify: () => void) {
           this.notify = notify;
         }
-        observe() {
+        observe(element: Element) {
+          observed.set(element, this.notify);
           this.notify();
         }
         disconnect() {}
@@ -89,7 +94,7 @@ describe('LandingPage line', () => {
         const index = [...step.parentElement!.children].indexOf(step);
         return new DOMRect(index % 2 === 0 ? 700 : 100, 900 + index * 400, 400, 300);
       }
-      if (this.tagName === 'SPAN') return new DOMRect(500, 4000, 200, 56);
+      if (this.tagName === 'SPAN') return new DOMRect(600 - goalWidth / 2, 4000, goalWidth, 56);
       if (this.querySelector('main')) return new DOMRect(0, -window.scrollY, 1200, 4300);
       return new DOMRect(600, 100, 500, 400);
     });
@@ -112,9 +117,15 @@ describe('LandingPage line', () => {
     expect(part(container, 'trace')?.closest('svg')).toHaveAttribute('aria-hidden', 'true');
 
     play(6);
+    const inks = [...part(container, 'ink')!.children];
+    const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
     const drawn = () =>
-      Number(part(container, 'ink')!.getAttribute('stroke-dasharray')!.split(' ')[0]);
-    const length = Number(part(container, 'ink')!.getAttribute('pathLength'));
+      sum(
+        inks
+          .filter((ink) => ink.getAttribute('visibility') === 'visible')
+          .map((ink) => parseFloat(ink.getAttribute('stroke-dasharray')!)),
+      );
+    const length = sum(inks.map((ink) => Number(ink.getAttribute('pathLength'))));
     const hero = drawn();
     expect(hero).toBeGreaterThan(1000);
     expect(hero).toBeLessThan(length / 2);
@@ -132,13 +143,29 @@ describe('LandingPage line', () => {
     expect(frames).toHaveLength(0);
   });
 
+  it('goes around the button again when only the button changes size', async () => {
+    const { container } = renderWithProviders(<LandingPage />);
+    await screen.findByRole('heading', { level: 1 });
+    const goal = [...observed.keys()].find((element) => element.tagName === 'SPAN');
+    const before = part(container, 'trace')!.getAttribute('d');
+
+    goalWidth = 168;
+    act(() => observed.get(goal!)?.());
+    expect(part(container, 'trace')!.getAttribute('d')).not.toBe(before);
+  });
+
   it('is complete at once when motion is reduced', async () => {
     reduced = true;
     const { container } = renderWithProviders(<LandingPage />);
     await screen.findByRole('heading', { level: 1 });
 
-    expect(part(container, 'ink')).toBeInTheDocument();
-    expect(part(container, 'ink')).not.toHaveAttribute('stroke-dasharray');
+    const inks = [...part(container, 'ink')!.children];
+    expect(inks).toHaveLength(9);
+    for (const ink of inks) {
+      expect(ink).toHaveAttribute('visibility', 'visible');
+      const [shown] = ink.getAttribute('stroke-dasharray')!.split(' ');
+      expect(shown).toBe(ink.getAttribute('pathLength'));
+    }
     expect(part(container, 'glow')).not.toBeInTheDocument();
     expect(part(container, 'ink')!.closest('svg')).toHaveAttribute('data-still');
     expect(frames).toHaveLength(0);

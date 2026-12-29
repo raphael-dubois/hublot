@@ -36,15 +36,14 @@ test('the line follows the scroll and ends around the button', async ({ page }) 
   // La ligne finit à l'endroit exact du bouton, tel que le navigateur l'a mis en page.
   const button = page.getByRole('main').getByRole('link', { name: 'Créer mon compte' }).last();
   const box = (await button.boundingBox())!;
-  const end = await page.locator('[data-part="ink"]').evaluate((element) => {
+  const end = await page.locator('[data-part="trace"]').evaluate((element) => {
     const path = element as SVGPathElement;
     const { x, y } = path.getPointAtLength(path.getTotalLength());
     const { left, top } = path.ownerSVGElement!.getBoundingClientRect();
     return { x: x + left, y: y + top };
   });
   expect(Math.abs(end.y - (box.y - 9))).toBeLessThan(2);
-  expect(end.x).toBeGreaterThan(box.x - 12);
-  expect(end.x).toBeLessThan(box.x + box.width);
+  expect(Math.abs(end.x - (box.x + box.height / 2))).toBeLessThan(2);
 });
 
 test('the landing page fits a phone, in both themes and without motion', async ({ page }) => {
