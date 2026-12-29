@@ -1,0 +1,23 @@
+
+Running 18 tests using 2 workers
+
+  ✓   1 [chromium] › tests/captures/ligne.spec.ts:31:5 › fixe light tel (1.6s)
+  ✓   2 [chromium] › tests/captures/ligne.spec.ts:31:5 › fixe light ordi (1.8s)
+  ✓   3 [chromium] › tests/captures/ligne.spec.ts:31:5 › fixe dark ordi (1.5s)
+  ✓   4 [chromium] › tests/captures/ligne.spec.ts:31:5 › fixe dark tel (1.3s)
+  ✓   6 [chromium] › tests/captures/ligne.spec.ts:46:3 › mouvement tel (13.4s)
+  ✓   5 [chromium] › tests/captures/ligne.spec.ts:46:3 › mouvement ordi (14.1s)
+  ✓   7 [firefox] › tests/captures/ligne.spec.ts:31:5 › fixe light ordi (3.5s)
+  ✓   8 [firefox] › tests/captures/ligne.spec.ts:31:5 › fixe light tel (4.1s)
+  ✓   9 [firefox] › tests/captures/ligne.spec.ts:31:5 › fixe dark ordi (1.9s)
+  ✓  10 [firefox] › tests/captures/ligne.spec.ts:31:5 › fixe dark tel (1.7s)
+  ✓  11 [firefox] › tests/captures/ligne.spec.ts:46:3 › mouvement ordi (16.6s)
+  ✓  12 [firefox] › tests/captures/ligne.spec.ts:46:3 › mouvement tel (15.7s)
+  ✓  14 [webkit] › tests/captures/ligne.spec.ts:31:5 › fixe light tel (2.2s)
+  ✓  13 [webkit] › tests/captures/ligne.spec.ts:31:5 › fixe light ordi (4.2s)
+  ✓  15 [webkit] › tests/captures/ligne.spec.ts:31:5 › fixe dark ordi (3.0s)
+  ✓  16 [webkit] › tests/captures/ligne.spec.ts:31:5 › fixe dark tel (2.1s)
+  ✓  18 [webkit] › tests/captures/ligne.spec.ts:46:3 › mouvement tel (26.1s)
+  ✓  17 [webkit] › tests/captures/ligne.spec.ts:46:3 › mouvement ordi (43.2s)
+
+  18 passed (1.6m)
