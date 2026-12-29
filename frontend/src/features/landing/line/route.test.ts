@@ -130,4 +130,20 @@ describe('advance', () => {
     expect(drawn).toBe(to);
     expect(seconds).toBeLessThan(6);
   });
+
+  it('stays on screen behind a quick reader', () => {
+    const route = buildRoute(page(1440));
+    let [drawn, y] = [route.opening, 700];
+    // 1 100 px par seconde : on parcourt la page sans s'arrêter.
+    while (y < 3400) {
+      y += 1100 / 60;
+      drawn = advance(drawn, reachedAt(route, y), 1 / 60, route.opening);
+      expect(drawn).toBeGreaterThan(reachedAt(route, y - 700));
+    }
+  });
+
+  it('draws the detours of the title without rushing', () => {
+    const [slow, fast] = [advance(0, 3000, 0.01, 1600), advance(1600, 4600, 0.01, 1600) - 1600];
+    expect(slow).toBeLessThan(fast / 2);
+  });
 });

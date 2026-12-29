@@ -3,8 +3,8 @@
  * bouton. Le tracé pâle est là d'emblée ; l'encre le suit au rythme du défilement, une
  * lueur Ciré à sa pointe, et le soleil de chaque dessin se lève à son passage.
  *
- * Le trajet est recalculé d'après la place réelle des dessins dès que la page change de
- * taille. Pendant le défilement, aucun rendu React : les attributs sont écrits
+ * Le trajet est recalculé d'après la place réelle des dessins et du bouton dès que l'un
+ * d'eux, ou la page, change de taille. Pendant le défilement, aucun rendu React : les attributs sont écrits
  * directement, et la boucle s'arrête quand la ligne a rejoint le regard.
  *
  * Décorative (`aria-hidden`). Mouvement réduit : la ligne est entière, soleils levés.
@@ -69,7 +69,10 @@ export function JourneyLine({
         }),
       );
     });
-    observer.observe(page);
+    // Le bouton aussi : l'arrivée des polices le rétrécit sans changer la hauteur de la page.
+    for (const element of [page, detoursRef.current, ...stepsRef.current, goalRef.current]) {
+      if (element) observer.observe(element);
+    }
     return () => observer.disconnect();
   }, [pageRef, detoursRef, stepsRef, goalRef, drawings]);
 
@@ -83,7 +86,7 @@ export function JourneyLine({
     ];
     if (still) ink?.removeAttribute('stroke-dasharray');
     if (still || !route || !page || !ink || !glow || !suns) return undefined;
-    const { length } = route;
+    const { length, opening } = route;
     let drawn = shareRef.current * length;
     let target = drawn;
     let frame = 0;
@@ -102,7 +105,7 @@ export function JourneyLine({
     const tick = (now: number) => {
       const dt = last === null ? 0 : Math.min(MAX_FRAME_DELTA, (now - last) / 1000);
       last = now;
-      drawn = advance(drawn, target, dt);
+      drawn = advance(drawn, target, dt, opening);
       paint();
       frame = drawn === target ? 0 : requestAnimationFrame(tick);
     };

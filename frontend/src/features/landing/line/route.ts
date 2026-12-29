@@ -161,13 +161,16 @@ export function reachedAt({ marks, opening }: Route, y: number): number {
 }
 
 /**
- * Avance le tracé vers `target` pendant `dt` secondes : d'un trait régulier s'il en
- * est loin, puis de plus en plus doucement.
+ * Avance le tracé vers `target` pendant `dt` secondes, de plus en plus doucement en
+ * approchant. Les détours du titre (`opening`) gardent un trait régulier ; ensuite, la
+ * ligne rattrape d'autant plus vite que le regard est loin, pour rester à l'écran même
+ * quand on parcourt la page d'une traite.
  */
-export function advance(drawn: number, target: number, dt: number): number {
+export function advance(drawn: number, target: number, dt: number, opening = 0): number {
   const gap = target - drawn;
   const distance = Math.abs(gap);
   if (distance < 0.6) return target;
-  const speed = Math.min(3.4 * distance, 1400 + 0.9 * distance);
+  const pace = 3.4 * distance;
+  const speed = drawn < opening ? Math.min(pace, 1400 + 0.9 * distance) : pace;
   return drawn + Math.sign(gap) * Math.min(distance, speed * dt);
 }

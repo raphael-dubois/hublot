@@ -9,7 +9,11 @@ concurrency:
   cancel-in-progress: true
 jobs:
   captures:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     defaults: { run: { working-directory: frontend } }
     steps:
@@ -17,12 +21,13 @@ jobs:
       - uses: actions/setup-node@v7
         with: { node-version: 24, cache: npm, cache-dependency-path: frontend/package-lock.json }
       - run: npm ci
-      - run: npx playwright install --with-deps chromium firefox webkit
+      - run: npx playwright install --with-deps ${{ matrix.os == 'macos-latest' && 'webkit' || 'chromium firefox webkit' }}
       - name: Captures
         continue-on-error: true
-        run: mkdir -p captures && npx playwright test -c playwright.captures.config.ts 2>&1 | tee captures/journal.txt
+        run: mkdir -p captures && npx playwright test -c playwright.captures.config.ts ${{ matrix.os == 'macos-latest' && '--project=webkit --workers=1' || '' }} 2>&1 | tee captures/journal.txt
       # Les images s'ajoutent à la branche jetable, sans effacer les précédentes.
       - name: Images
+        if: matrix.os == 'ubuntu-latest'
         run: |
           git clone -q --depth 1 -b design/interface-refresh-captures-images "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" /tmp/out
           rm -rf /tmp/out/la-ligne && cp -r captures /tmp/out/la-ligne

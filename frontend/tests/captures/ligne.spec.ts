@@ -91,3 +91,51 @@ for (const device of ['ordi', 'tel'] as const)
     writeFileSync(`${name}.json`, JSON.stringify({ frames, log, errors }, null, 1));
     expect(errors).toEqual([]);
   });
+
+/** Le coût de la ligne : même défilement, avec elle, immobile, puis sans elle. */
+for (const variant of ['avec', 'immobile', 'sans'] as const)
+  test(`cout ${variant}`, async ({ page, browserName }) => {
+    await page.setViewportSize(SIZES.ordi);
+    await page.emulateMedia({
+      reducedMotion: variant === 'immobile' ? 'reduce' : 'no-preference',
+      colorScheme: 'light',
+    });
+    await page.goto('/');
+    await expect(page.locator('[data-part="ink"]')).toBeAttached();
+    if (variant === 'sans')
+      await page.addStyleTag({ content: 'svg:has([data-part=ink]){display:none}' });
+    await page.waitForTimeout(2500);
+    const frames = await page.evaluate(async () => {
+      const end = document.documentElement.scrollHeight - innerHeight;
+      const times: number[] = [];
+      let last = performance.now();
+      while (scrollY < end - 1 && times.length < 400) {
+        window.scrollBy({ top: 20, behavior: 'instant' });
+        await new Promise((r) => requestAnimationFrame(r));
+        const now = performance.now();
+        times.push(now - last);
+        last = now;
+      }
+      times.sort((a, b) => a - b);
+      const at = (q: number) => Math.round(times[Math.floor((times.length - 1) * q)]!);
+      return [times.length, at(0.5), at(0.95), at(1)];
+    });
+    console.log(`COUT ${browserName} ${variant} images/mediane/p95/max ${frames.join(' ')}`);
+  });
+
+test('anneau', async ({ page, browserName }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  await page.evaluate(() => document.fonts.ready);
+  await page.waitForTimeout(600);
+  const gap = await page.evaluate(() => {
+    const ink = document.querySelector<SVGPathElement>('[data-part="ink"]')!;
+    const end = ink.getPointAtLength(ink.getTotalLength());
+    const links = document.querySelectorAll('main a');
+    const box = [...links].filter((a) => a.textContent === 'Créer mon compte').at(-1)!
+      .getBoundingClientRect();
+    const left = ink.ownerSVGElement!.getBoundingClientRect().left;
+    return end.x + left - (box.x + box.height / 2);
+  });
+  console.log(`ANNEAU ${browserName} ecart ${gap.toFixed(1)} px`);
+});

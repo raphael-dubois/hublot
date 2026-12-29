@@ -43,8 +43,7 @@ test('the line follows the scroll and ends around the button', async ({ page }) 
     return { x: x + left, y: y + top };
   });
   expect(Math.abs(end.y - (box.y - 9))).toBeLessThan(2);
-  expect(end.x).toBeGreaterThan(box.x - 12);
-  expect(end.x).toBeLessThan(box.x + box.width);
+  expect(Math.abs(end.x - (box.x + box.height / 2))).toBeLessThan(2);
 });
 
 test('the landing page fits a phone, in both themes and without motion', async ({ page }) => {

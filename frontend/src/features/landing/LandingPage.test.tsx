@@ -43,6 +43,8 @@ describe('LandingPage content', () => {
 describe('LandingPage line', () => {
   let reduced = false;
   let frames: FrameRequestCallback[] = [];
+  let goalWidth = 200;
+  let observed = new Map<Element, () => void>();
 
   /** Joue les images demandées, comme un écran à 60 Hz. */
   function play(seconds: number) {
@@ -58,6 +60,8 @@ describe('LandingPage line', () => {
   beforeEach(() => {
     reduced = false;
     frames = [];
+    goalWidth = 200;
+    observed = new Map();
     vi.stubGlobal('matchMedia', (query: string) => ({
       matches: reduced && query.includes('prefers-reduced-motion'),
       addEventListener: () => undefined,
@@ -74,7 +78,8 @@ describe('LandingPage line', () => {
         constructor(notify: () => void) {
           this.notify = notify;
         }
-        observe() {
+        observe(element: Element) {
+          observed.set(element, this.notify);
           this.notify();
         }
         disconnect() {}
@@ -89,7 +94,7 @@ describe('LandingPage line', () => {
         const index = [...step.parentElement!.children].indexOf(step);
         return new DOMRect(index % 2 === 0 ? 700 : 100, 900 + index * 400, 400, 300);
       }
-      if (this.tagName === 'SPAN') return new DOMRect(500, 4000, 200, 56);
+      if (this.tagName === 'SPAN') return new DOMRect(600 - goalWidth / 2, 4000, goalWidth, 56);
       if (this.querySelector('main')) return new DOMRect(0, -window.scrollY, 1200, 4300);
       return new DOMRect(600, 100, 500, 400);
     });
@@ -130,6 +135,17 @@ describe('LandingPage line', () => {
     expect(part(container, 'glow')).toHaveAttribute('opacity', '0');
     // Arrivée : plus aucune image demandée, la boucle dort.
     expect(frames).toHaveLength(0);
+  });
+
+  it('goes around the button again when only the button changes size', async () => {
+    const { container } = renderWithProviders(<LandingPage />);
+    await screen.findByRole('heading', { level: 1 });
+    const goal = [...observed.keys()].find((element) => element.tagName === 'SPAN');
+    const before = part(container, 'ink')!.getAttribute('d');
+
+    goalWidth = 168;
+    act(() => observed.get(goal!)?.());
+    expect(part(container, 'ink')!.getAttribute('d')).not.toBe(before);
   });
 
   it('is complete at once when motion is reduced', async () => {
