@@ -96,7 +96,7 @@ Le sombre impose des **jetons de rôle** : ce qui se pose sur une couleur pleine
 Règles propres au sombre :
 
 - **La marque ne change pas de couleur.** Le logo et l'orbe lisent les couleurs fixes `--brand-sky`, `--brand-sun`, `--brand-sea`, `--brand-sea-deep` et `--brand-glint`. Seul le cadre du logo suit l'Encre, donc devient clair, comme `assets/logo-on-dark.svg`. L'orbe et la bulle de Hublot gardent partout leur lumière Ciré ; leurs traits fins, qui disparaîtraient sur un fond sombre, passent à un bleu clair.
-- **L'accueil descend sur l'Écume** au lieu du Papier : la bande de la salle d'entretien, plus sombre, s'en détache, comme dans l'application.
+- **La page d'accueil prend le Ciel** au lieu du Papier, trop clair pour une page entière sans surface.
 - **Le Ciré n'est pas éclairci** : il est déjà la lumière. Il reste rare, un par écran au maximum.
 
 ### Les heures du jour
@@ -133,7 +133,8 @@ Règle simple : si la phrase pourrait être prononcée à voix haute par Hublot,
 | `--step-3` | 1,5 rem (24 px) | 1,3 | Sous-titres de l'entretien (Spectral italique) |
 | `--step-4` | clamp(1,875 rem, 3vw, 2,25 rem) (30 à 36 px) | 1,15 | Titres de page (Spectral 500) |
 | `--step-5` | clamp(2,5 rem, 5vw, 3 rem) (40 à 48 px) | 1,08 | Salutation du tableau de bord |
-| `--step-6` | clamp(3 rem, 8vw, 4,5 rem) (48 à 72 px) | 1 | Titre de l'accueil, score central |
+| `--step-6` | clamp(3 rem, 8vw, 4,5 rem) (48 à 72 px) | 1 | Score central, dernier titre de l'accueil |
+| `--step-7` | clamp(3 rem, 0,3 rem + 6,6vw, 6 rem) (48 à 96 px) | 0,98 | Titre de l'accueil, et lui seul (Spectral 300) |
 
 - Longueur de ligne : 65 caractères en moyenne (`max-width: 66ch`), 72 au maximum pour Spectral.
 - Pas de capitales pour les étiquettes. Casse de phrase partout.
@@ -175,7 +176,7 @@ Alignement à gauche partout (texte en drapeau). Seule la salle d'entretien et l
 └──────────────────┴───────────────────────────────────────────────┘
 ```
 
-- La navigation a **deux chapitres** (`<Navigation>`) : « Votre recherche » (Offres, Candidatures, Entretiens), ce qui bouge en ce moment ; « Votre parcours » (Compétences, Journal de bord, Mémoire de carrière), ce qui suit la personne d'un poste à l'autre. Leurs titres sont en Spectral italique : c'est Hublot qui range. « Chercher, Décrocher, Évoluer » reste le récit de la page d'accueil, pas un classement de pages.
+- La navigation a **deux chapitres** (`<Navigation>`) : « Votre recherche » (Offres, Candidatures, Entretiens), ce qui bouge en ce moment ; « Votre parcours » (Compétences, Journal de bord, Mémoire de carrière), ce qui suit la personne d'un poste à l'autre. Leurs titres sont en Spectral italique : c'est Hublot qui range.
 - **Chaque page a son pictogramme** (`<NavIcon>`), dessiné à la main : trait de 1,6, extrémités rondes, et **une pièce qui prend la lumière** (le soleil, la ligne surlignée de l'annonce, le signet du carnet…). Elle est Ciel au repos, s'éclaire au survol, et passe au Ciré sur la page ouverte, posée sur un fond Ciel. Pas de barre colorée au bord.
 - **Un nombre n'apparaît que s'il appelle un geste** : de nouvelles offres à lire, des relances à faire. Un lecteur d'écran entend « Offres, 5 nouvelles offres ».
 - **En bas** : la personne, ses réglages, la sortie, sur une ligne.
@@ -229,13 +230,24 @@ Sur le tableau de bord, un seul filet horizontal (l'horizon) sépare **ce qui vi
 
 ### La bulle, en grand (`<LogoScene>`)
 
-Là où Hublot accueille, attend ou raconte une progression (page d'accueil, connexion, premiers pas, états vides, compétence en cours, pages d'erreur), c'est son logo qui s'ouvre en grand : même dessin que `LogoMark`, avec un soleil entier qui se lève derrière la mer. Un seul logo, partout.
+Là où Hublot accueille, attend ou raconte une progression (connexion, premiers pas, états vides, compétence en cours, pages d'erreur), c'est son logo qui s'ouvre en grand : même dessin que `LogoMark`, avec un soleil entier qui se lève derrière la mer. Un seul logo, partout.
 
-- **La hauteur du soleil dit où on en est** (`sun`, de 0 à 1) : au ras de l'eau quand rien n'est fait, levé quand tout l'est. Sur la page d'accueil, il monte d'un temps à l'autre, sans numéro.
+- **La hauteur du soleil dit où on en est** (`sun`, de 0 à 1) : au ras de l'eau quand rien n'est fait, levé quand tout l'est.
 - **`sunrise`** : il se lève une fois, à l'inscription et à la connexion. **`busy`** : il respire au-dessus de l'eau pendant que Hublot travaille.
 - Décorative (`aria-hidden`), sans `id` ni masque. Avec `prefers-reduced-motion`, le soleil change de hauteur sans glisser.
 
-L'image des recruteurs et de la page d'accueil qui parle, c'est l'orbe (voir « L'orbe dans la salle d'entretien »).
+La page d'accueil ne l'emploie pas : le logo y paraît une seule fois, dans l'en-tête, et les étapes ont leurs dessins (voir « La ligne »). L'image des recruteurs, c'est l'orbe (voir « L'orbe dans la salle d'entretien »).
+
+### La ligne (`<JourneyLine>`)
+
+« Votre parcours n'est pas une ligne droite. » La page d'accueil est **un seul trait**, celui de l'horizon et de L'Aube : il part du titre, fait trois détours, dessine sept étapes et finit autour du bouton. Rien d'autre ne décore la page : ni carte, ni bande de couleur, ni icône.
+
+- **Sept étapes, sept dessins** : une annonce et sa loupe, un avion en papier, une voix, deux chaises, des marches, un carnet, un sommet. Aucun ne sert deux fois. Une nouvelle étape veut un nouveau dessin : une ligne continue, qui entre à gauche et sort à droite à hauteur du sol (`landing/line/drawings.ts`).
+- **Un soleil par dessin**, le même disque Ciré à une place différente : dans la loupe, derrière l'avion, au bout des marches. C'est la seule exception à « un Ciré par écran ».
+- **Le texte se pose sur la ligne**, à côté du dessin, à droite puis à gauche. Au téléphone, il passe sous le dessin et la ligne descend dans la marge.
+- **Elle suit le regard** : un tracé pâle montre tout le trajet d'emblée ; l'encre le rejoint au défilement, une lueur Ciré à la pointe, et chaque soleil se lève à son passage. Remonter la page efface la ligne.
+- **Décorative** (`aria-hidden`) : les textes disent tout. Mouvement réduit : la ligne est entière et les soleils sont levés.
+- **La page ne promet que ce que tout compte peut faire** : la recherche d'offres, réservée par défaut à la personne qui installe Hublot, n'y figure pas, et la clé Gemini y est dite.
 
 ### La jauge des résultats
 
@@ -404,7 +416,7 @@ Une bulle de dialogue ronde, cerclée d'Encre, avec une petite queue arrondie en
 
 ### Deux rôles, deux signes
 
-Hublot parle de deux façons, et on doit savoir à qui l'on s'adresse sans lire. **L'Aube** (`<Orb>`) est une voix : celle des recruteurs, en entretien et sur la page d'accueil. **Le Mot** (`<SpeechMark>`) est une bulle qui écrit : Hublot l'assistant, partout où il lit, répond ou prévient. Jamais l'un à la place de l'autre.
+Hublot parle de deux façons, et on doit savoir à qui l'on s'adresse sans lire. **L'Aube** (`<Orb>`) est une voix : celle des recruteurs, en entretien. **Le Mot** (`<SpeechMark>`) est une bulle qui écrit : Hublot l'assistant, partout où il lit, répond ou prévient. Jamais l'un à la place de l'autre.
 
 ### Le Mot (`<SpeechMark>`)
 
@@ -471,13 +483,13 @@ L'orbe incarne le recruteur, sur fond Nuit. Son état suit le vrai déroulé de 
 | Marc, entretien annuel | Fin de journée, `evening` | posé | descend | à droite | 0,8 | 0,75 | `#FFB547` |
 | Isabelle, négociation de salaire | Crépuscule, `dusk` | mesurée | touche l'eau | à droite, presque à l'horizon | 0,7 | 0,55 | `#FF9F5A` |
 
-- **Tailles** : l'orbe occupe `min(19rem, 40vh, 72vw)` dans la salle, 11rem pendant la délibération. Sur la page d'accueil, l'aperçu de la salle montre l'orbe de Thomas qui écoute une voix simulée (inerte, `aria-hidden`).
+- **Tailles** : l'orbe occupe `min(19rem, 40vh, 72vw)` dans la salle, 11rem pendant la délibération.
 - **Mouvement réduit** : chaque état garde sa pose fixe et la ligne apparaît sans fondu ; la coche « Bilan prêt » ne reste que 0,5 s.
 
 ## 7. Mouvement
 
-- Une seule séquence orchestrée par écran au maximum : sur l'accueil, l'horizon se trace puis le soleil se lève ; sur les résultats, la jauge se remplit.
-- Tout le reste répond à une action : ouverture d'un panneau (320 ms), confirmation, déplacement d'une carte.
+- Une seule séquence orchestrée par écran au maximum : sur l'accueil, la ligne trace ses détours et le premier soleil se lève ; sur les résultats, la jauge se remplit.
+- Tout le reste répond à une action : ouverture d'un panneau (320 ms), confirmation, déplacement d'une carte, défilement de l'accueil.
 - Pas d'apparition en fondu glissé sur chaque section, ni d'effet au survol sur chaque carte.
 - Courbe `--ease-tide: cubic-bezier(0.2, 0.7, 0.2, 1)` ; durées `--dur-quick` 160 ms, `--dur-panel` 320 ms, `--dur-signature` 1200 ms.
 - `prefers-reduced-motion: reduce` : animations signature désactivées, transitions ramenées à 0 ms.

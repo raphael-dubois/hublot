@@ -1,0 +1,58 @@
+/* La ligne couvre toute la page, sous les textes ; elle n'attrape aucun clic. */
+.line {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.line path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.trace {
+  stroke: var(--line);
+  stroke-width: 3px;
+}
+
+.ink {
+  stroke: var(--sea);
+  stroke-width: 3.4px;
+}
+
+.glow {
+  stroke: var(--cire);
+  stroke-width: 5.4px;
+}
+
+/* Le soleil se lève quand la ligne passe (`data-up`, posé par le composant). */
+.sun {
+  fill: var(--cire);
+  transform: scale(0);
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 900ms var(--ease-tide);
+}
+
+.sun[data-up],
+.line[data-still] .sun {
+  transform: none;
+}
+
+@media (max-width: 47.5rem) {
+  .trace {
+    stroke-width: 2.4px;
+  }
+
+  .ink {
+    stroke-width: 2.6px;
+  }
+
+  .glow {
+    stroke-width: 4px;
+  }
+}

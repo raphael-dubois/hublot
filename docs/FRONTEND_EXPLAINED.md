@@ -109,7 +109,7 @@ frontend/
 
 | Dossier | Contenu |
 |---|---|
-| `landing/` | page d'accueil, avec l'orbe d'un recruteur qui lit une question à voix haute |
+| `landing/` | page d'accueil, « La ligne » : un trait continu qui dessine sept étapes au fil du défilement (`line/`, section 16) |
 | `auth/` | connexion, inscription, bouton LinkedIn, page de retour LinkedIn, gardes de navigation |
 | `onboarding/` | assistant en 5 étapes (`schema.ts` : schéma zod et conversion vers `PUT /api/profile`), import du CV (`CvImport.tsx`, `cvMerge.ts`), aussi utilisé par les paramètres ([guide des conseils](ADVICE_EXPLAINED.md)) |
 | `dashboard/` | tableau de bord selon la situation : priorités du jour (`Priorities.tsx`, `priorityText.ts`, [guide des conseils](ADVICE_EXPLAINED.md)), phrases personnalisées (`personalization.ts`) |
@@ -375,7 +375,7 @@ La salle (`features/interviews/room/`) affiche le recruteur avec `RecruiterOrb` 
 | `useRecruiterLevel.ts` | le niveau lu à chaque image : audio mesuré du recruteur, ou voix simulée si le navigateur ne fournit pas de signal ; micro pendant la réponse |
 | `RecruiterOrb.tsx` | l'orbe et sa ligne, qui garde son dernier texte le temps de s'effacer |
 
-Le Studio montre les cinq recruteurs dans la section « Entretien », avec un entretien simulé (`/studio?recruiter=dusk#interview`) qui utilise la même `roomOrbView` que la salle. L'aperçu de la salle sur la page d'accueil (`RoomPreview`) montre l'orbe de Thomas qui écoute.
+Le Studio montre les cinq recruteurs dans la section « Entretien », avec un entretien simulé (`/studio?recruiter=dusk#interview`) qui utilise la même `roomOrbView` que la salle.
 
 Les autres écrans qui accueillent ou font patienter (connexion, premiers pas, états vides, pages d'erreur) montrent la bulle du logo, `LogoScene`.
 
@@ -406,3 +406,19 @@ Hublot, l'assistant, est découpé en deux : `Assistant` lit les données (page 
 | `components/LogoLoader.tsx`, `components/DrawnCheck.tsx` | le soleil qui se lève dans la bulle, la coche tracée |
 
 L'écran de démarrage vit dans `index.html` (HTML et CSS seulement, avant tout JavaScript) ; un test vérifie qu'il dessine bien le logo de `logoArt.ts`.
+
+## 16. La ligne de la page d'accueil
+
+La page d'accueil (`features/landing/`) est du texte ordinaire, posé autour d'emplacements vides. `JourneyLine` mesure ces emplacements et trace par-dessus une seule ligne, du titre au dernier bouton ([direction artistique](../frontend/DESIGN.md), « La ligne »).
+
+| Fichier | Rôle |
+|---|---|
+| `line/pen.ts` | le crayon : des courbes de Bézier bout à bout, donc réversibles et faciles à agrandir |
+| `line/drawings.ts` | les détours du haut de page et les sept dessins, chacun dans une boîte de 400 × 300, avec la place de son soleil |
+| `line/route.ts` | le trajet entier d'après les boîtes mesurées, la longueur atteinte à une hauteur de page (`reachedAt`), la vitesse du tracé (`advance`) |
+| `line/JourneyLine.tsx` | la mesure (`ResizeObserver`), le suivi du défilement et l'écriture des attributs |
+
+- **Une étape sur deux se dessine à l'envers.** La ligne arrive par la droite puis par la gauche ; `reversed` parcourt alors le même dessin dans l'autre sens.
+- **Aucun rendu React au défilement** : `stroke-dasharray` est écrit directement, et la boucle `requestAnimationFrame` s'arrête dès que la ligne a rejoint le regard. React ne repasse que si la page, un dessin ou le bouton change de taille ; la part déjà tracée est gardée.
+- **La ligne est coupée en tronçons** (`sections`), d'un dessin au suivant. Avec un seul chemin, chaque image repeindrait toute la page, et le défilement saccade dans WebKit.
+- **Ajouter une étape** : son texte dans `STEPS` (`LandingPage.tsx`) et son dessin dans `DRAWINGS`. `route.test.ts` vérifie qu'il ne se coupe pas et se raccorde aux autres ; le bouton est entouré du bon côté, que le nombre d'étapes soit pair ou impair.
