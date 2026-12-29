@@ -1,0 +1,33 @@
+
+Running 20 tests using 2 workers
+
+  ✓   1 [chromium] › tests/captures/ligne.spec.ts:33:5 › fixe light tel (1.8s)
+  ✓   2 [chromium] › tests/captures/ligne.spec.ts:33:5 › fixe light ordi (2.1s)
+  ✓   3 [chromium] › tests/captures/ligne.spec.ts:33:5 › fixe dark ordi (1.7s)
+  ✓   4 [chromium] › tests/captures/ligne.spec.ts:33:5 › fixe dark tel (1.4s)
+  ✓   6 [chromium] › tests/captures/ligne.spec.ts:48:3 › mouvement tel (13.7s)
+  ✓   5 [chromium] › tests/captures/ligne.spec.ts:48:3 › mouvement ordi (14.5s)
+COUT chromium avec images/mediane/p95/max 172 17 17 19
+  ✓   7 [chromium] › tests/captures/ligne.spec.ts:99:3 › cout avec (6.1s)
+COUT chromium immobile images/mediane/p95/max 172 17 18 22
+  ✓   8 [chromium] › tests/captures/ligne.spec.ts:99:3 › cout immobile (6.1s)
+ANNEAU chromium ecart 0.0 px
+  ✓  10 [chromium] › tests/captures/ligne.spec.ts:128:1 › anneau (1.0s)
+COUT chromium sans images/mediane/p95/max 172 17 18 22
+  ✓   9 [chromium] › tests/captures/ligne.spec.ts:99:3 › cout sans (6.2s)
+  ✓  11 [firefox] › tests/captures/ligne.spec.ts:33:5 › fixe light ordi (3.2s)
+  ✓  13 [firefox] › tests/captures/ligne.spec.ts:33:5 › fixe dark ordi (2.5s)
+  ✓  12 [firefox] › tests/captures/ligne.spec.ts:33:5 › fixe light tel (3.6s)
+  ✓  14 [firefox] › tests/captures/ligne.spec.ts:33:5 › fixe dark tel (2.0s)
+  ✓  15 [firefox] › tests/captures/ligne.spec.ts:48:3 › mouvement ordi (15.4s)
+  ✓  16 [firefox] › tests/captures/ligne.spec.ts:48:3 › mouvement tel (14.9s)
+COUT firefox avec images/mediane/p95/max 172 17 18 18
+  ✓  17 [firefox] › tests/captures/ligne.spec.ts:99:3 › cout avec (6.6s)
+COUT firefox immobile images/mediane/p95/max 172 17 18 22
+  ✓  18 [firefox] › tests/captures/ligne.spec.ts:99:3 › cout immobile (6.7s)
+ANNEAU firefox ecart -0.0 px
+  ✓  20 [firefox] › tests/captures/ligne.spec.ts:128:1 › anneau (1.6s)
+COUT firefox sans images/mediane/p95/max 172 17 18 18
+  ✓  19 [firefox] › tests/captures/ligne.spec.ts:99:3 › cout sans (6.6s)
+
+  20 passed (1.3m)

@@ -1,0 +1,116 @@
+{
+ "frames": {
+  "images": 246,
+  "mediane": 16.7,
+  "p95": 17,
+  "max": 18.1
+ },
+ "log": [
+  {
+   "scroll": 0,
+   "drawn": 1,
+   "tipInView": 65,
+   "suns": 0,
+   "overflow": 0
+  },
+  {
+   "scroll": 0,
+   "drawn": 7,
+   "tipInView": 48,
+   "suns": 1,
+   "overflow": 0
+  },
+  {
+   "scroll": 0,
+   "drawn": 11,
+   "tipInView": 30,
+   "suns": 1,
+   "overflow": 0
+  },
+  {
+   "scroll": 0,
+   "drawn": 13,
+   "tipInView": 65,
+   "suns": 1,
+   "overflow": 0
+  },
+  {
+   "scroll": 344,
+   "drawn": 8,
+   "tipInView": -10,
+   "suns": 1,
+   "overflow": 0
+  },
+  {
+   "scroll": 687,
+   "drawn": 14,
+   "tipInView": 6,
+   "suns": 1,
+   "overflow": 0
+  },
+  {
+   "scroll": 1031,
+   "drawn": 29,
+   "tipInView": 31,
+   "suns": 3,
+   "overflow": 0
+  },
+  {
+   "scroll": 1374,
+   "drawn": 42,
+   "tipInView": 51,
+   "suns": 4,
+   "overflow": 0
+  },
+  {
+   "scroll": 1718,
+   "drawn": 54,
+   "tipInView": 58,
+   "suns": 5,
+   "overflow": 0
+  },
+  {
+   "scroll": 2061,
+   "drawn": 64,
+   "tipInView": 58,
+   "suns": 6,
+   "overflow": 0
+  },
+  {
+   "scroll": 2405,
+   "drawn": 69,
+   "tipInView": 33,
+   "suns": 6,
+   "overflow": 0
+  },
+  {
+   "scroll": 2748,
+   "drawn": 79,
+   "tipInView": 24,
+   "suns": 7,
+   "overflow": 0
+  },
+  {
+   "scroll": 3092,
+   "drawn": 88,
+   "tipInView": 31,
+   "suns": 8,
+   "overflow": 0
+  },
+  {
+   "scroll": 3435,
+   "drawn": 95,
+   "tipInView": 59,
+   "suns": 8,
+   "overflow": 0
+  },
+  {
+   "scroll": 3435,
+   "drawn": 100,
+   "tipInView": 59,
+   "suns": 8,
+   "overflow": 0
+  }
+ ],
+ "errors": []
+}
