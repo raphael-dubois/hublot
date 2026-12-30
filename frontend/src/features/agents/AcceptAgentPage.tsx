@@ -23,7 +23,7 @@ import { leaveTo } from '../../lib/navigation';
 import { useDocumentTitle } from '../../lib/useDocumentTitle';
 import { AuthLayout } from '../auth/AuthLayout';
 import { NAME_MAX } from './AccessKey';
-import { AgentLimits, AgentRights } from './AgentRights';
+import { AgentLimits, AgentRights, type Rights } from './AgentRights';
 import { AgentSign } from './AgentSign';
 import agentStyles from './Agents.module.css';
 
@@ -61,9 +61,9 @@ function Question({ request, asked }: { request: string; asked: AgentRequest }) 
   const accept = useAcceptAgent(request);
   const refuse = useRefuseAgent(request);
   const [name, setName] = useState(known?.name ?? asked.name);
-  const [readsProfile, setReadsProfile] = useState(
-    known && !known.revoked_at ? known.can_read_profile : asked.can_read_profile,
-  );
+  // Ce que la personne avait choisi, sinon ce que l'agent demande.
+  const { can_write, can_read_profile } = known && !known.revoked_at ? known : asked;
+  const [rights, setRights] = useState<Rights>({ can_write, can_read_profile });
   const [error, setError] = useState<string | null>(null);
   const answered = accept.data ?? refuse.data;
   const busy = accept.isPending || refuse.isPending;
@@ -102,10 +102,10 @@ function Question({ request, asked }: { request: string; asked: AgentRequest }) 
   return (
     <AuthLayout
       title={`Laisser entrer ${asked.name} ?`}
-      intro="Cet agent veut lire vos offres. Il travaille avec sa propre IA, pas avec votre clé Gemini."
+      intro={`Cet agent veut lire vos offres${asked.can_write ? ' et vous laisser des mots' : ''}. Il travaille avec sa propre IA, pas avec votre clé Gemini.`}
       footer={<p>Vous coupez son accès quand vous voulez, dans Paramètres, Agents.</p>}
       home="/app"
-      line="Il passe, il lit, et il repart."
+      line="Il passe, laisse un mot, et repart."
       scene={
         <div className={agentStyles.visitor}>
           <LogoScene sunrise />
@@ -119,10 +119,7 @@ function Question({ request, asked }: { request: string; asked: AgentRequest }) 
         onSubmit={(event) => {
           event.preventDefault();
           setError(null);
-          accept.mutate(
-            { name: name.trim() || asked.name, can_write: false, can_read_profile: readsProfile },
-            answer,
-          );
+          accept.mutate({ name: name.trim() || asked.name, ...rights }, answer);
         }}
       >
         <div className={agentStyles.origin}>
@@ -155,7 +152,11 @@ function Question({ request, asked }: { request: string; asked: AgentRequest }) 
 
         <div>
           <h2>Ce qu'il pourra faire</h2>
-          <AgentRights readsProfile={readsProfile} disabled={busy} onChange={setReadsProfile} />
+          <AgentRights
+            rights={rights}
+            disabled={busy}
+            onChange={(change) => setRights({ ...rights, ...change })}
+          />
         </div>
 
         <Field label="Son nom dans Hublot" className={agentStyles.field}>

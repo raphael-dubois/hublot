@@ -78,6 +78,7 @@ pub async fn read_cv(ai: &AiHandle, pdf: Vec<u8>) -> CoreResult<ProfileDraft> {
 fn schema() -> Value {
     let text = json!({ "type": "string" });
     let optional = json!({ "type": ["string", "null"] });
+    let year = json!({ "type": ["integer", "null"] });
     json!({
         "type": "object",
         "properties": {
@@ -109,9 +110,10 @@ fn schema() -> Value {
                     "properties": {
                         "degree": text,
                         "school": optional,
-                        "year": { "type": ["integer", "null"] }
+                        "start_year": year,
+                        "year": year
                     },
-                    "required": ["degree", "school", "year"]
+                    "required": ["degree", "school", "start_year", "year"]
                 }
             },
             "summary": optional,
@@ -162,13 +164,13 @@ fn experience(item: &Value) -> Option<Experience> {
 }
 
 fn education(item: &Value) -> Option<Education> {
-    let year = item["year"]
-        .as_i64()
-        .and_then(|year| i32::try_from(year).ok());
+    let end = year(&item["year"]);
     Some(Education {
         degree: Some(line(&item["degree"], SHORT_TEXT_MAX)?),
         school: line(&item["school"], SHORT_TEXT_MAX),
-        year: year.filter(|year| EDUCATION_YEARS.contains(year)),
+        // Un début après la fin est une erreur de lecture : la fin suffit.
+        start_year: year(&item["start_year"]).filter(|start| end.is_none_or(|end| *start <= end)),
+        year: end,
     })
 }
 
@@ -198,6 +200,12 @@ fn month(value: &Value, if_missing: &str) -> Option<String> {
     let year = parts.next()?;
     let month = parts.next().unwrap_or(if_missing);
     Some(format!("{year}-{month:0>2}")).filter(|month| is_valid_month(month))
+}
+
+/// Année d'une formation. Illisible ou hors des bornes : `None`.
+fn year(value: &Value) -> Option<i32> {
+    let year = i32::try_from(value.as_i64()?).ok()?;
+    EDUCATION_YEARS.contains(&year).then_some(year)
 }
 
 /// Texte d'une seule ligne, coupé à `max` caractères. Vide : `None`.
@@ -266,11 +274,13 @@ fn demo_cv() -> Value {
             {
                 "degree": "Master 2 Informatique",
                 "school": "Université Lumière Lyon 2",
+                "start_year": 2024,
                 "year": 2026
             },
             {
                 "degree": "Licence Informatique",
                 "school": "Université Lumière Lyon 2",
+                "start_year": 2021,
                 "year": 2024
             }
         ],
@@ -339,6 +349,7 @@ mod tests {
             json!(true),
             json!(-3.5),
             json!(1949),
+            json!(2021),
             json!(99_999_999_999_i64),
             json!([]),
             json!({ "title": 3 }),
@@ -357,8 +368,8 @@ mod tests {
         for value in &values {
             let with_name = json!({
                 "title": "Poste", "degree": "Diplôme", "company": value, "school": value,
-                "start_date": value, "end_date": value, "since": value, "year": value,
-                "description": value
+                "start_date": value, "end_date": value, "since": value,
+                "start_year": value, "year": value, "description": value
             });
             let only_name = json!({ "title": value, "degree": value });
             for answer in [
@@ -398,7 +409,13 @@ mod tests {
                   "end_date": "2020", "description": "Voir https://exemple.fr/moi\n12 ventes par jour" },
                 { "title": "Bénévole", "start_date": "2021-3", "end_date": "à ce jour" }
             ],
-            "education": [{ "degree": "Bac", "year": 1949 }, { "school": "Lycée" }],
+            "education": [
+                { "degree": "Bac", "year": 1949 },
+                { "school": "Lycée" },
+                { "degree": "Licence", "start_year": 2021, "year": 2024 },
+                { "degree": "Master", "start_year": 2024, "year": null },
+                { "degree": "BTS", "start_year": 2020, "year": 2018 }
+            ],
             "current_job": { "title": null, "company": "Acme", "since": "2020" }
         }));
         assert_eq!(draft.target_role.as_deref(), Some("Cheffe de projet"));
@@ -420,7 +437,12 @@ mod tests {
         );
         assert_eq!(
             serde_json::to_value(&draft.education).unwrap(),
-            json!([{ "degree": "Bac", "school": null, "year": null }])
+            json!([
+                { "degree": "Bac", "school": null, "start_year": null, "year": null },
+                { "degree": "Licence", "school": null, "start_year": 2021, "year": 2024 },
+                { "degree": "Master", "school": null, "start_year": 2024, "year": null },
+                { "degree": "BTS", "school": null, "start_year": null, "year": 2018 }
+            ])
         );
     }
 

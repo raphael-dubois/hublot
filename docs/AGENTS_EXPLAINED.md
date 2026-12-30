@@ -49,7 +49,7 @@ Ces trois agents passent par Internet. Sur un Hublot sans adresse publique en HT
 
 ## 3. Ce qu'un agent peut faire
 
-**L'interface ne donne pour l'instant que des droits de lecture** (`can_write: false`), par l'accord comme par la clé. Le droit de laisser des mots existe dans l'API ; il s'ouvrira quand l'application saura les montrer.
+La personne donne ou retire les deux droits qui ne vont pas de soi, sur la page d'accord puis sur la carte de l'agent : **vous laisser des mots** et **lire votre profil et vos candidatures**. La page d'accord propose ce que l'agent demande. Une clé créée dans les paramètres permet les mots, pas le profil.
 
 | Outil | Droit | Ce qu'il fait |
 |---|---|---|
@@ -78,6 +78,16 @@ Un mot est court (280 caractères), sans adresse web, et porte sur une offre ou 
 - **Une offre écartée** emporte ses mots. L'agent l'apprend à son prochain passage (`dismissed`).
 - Couper un agent laisse ses mots ; le supprimer les efface.
 
+Où la personne les lit :
+
+| Page | Ce qu'elle montre |
+|---|---|
+| Aujourd'hui | « Pendant votre absence » : les mots pas encore lus, trois sujets d'abord. « Lire l'offre » l'ouvre sur place, car une offre gardée peut avoir quitté toutes les recherches. « C'est vu » retire le mot. |
+| Offres | Les offres gardées en tête de la recherche qui les contient, avec la raison. Les autres restent dessous : un agent ne cache rien. |
+| Annonce ouverte, candidature | Les mots en entier, signés et datés. Sur une candidature, ceux du dernier mois. |
+
+Un mot est lu dès qu'il est affiché à côté de son offre ou de sa candidature, ou d'un « C'est vu ». L'agent l'apprend avec `list_my_words`.
+
 Une **visite** réunit des demandes rapprochées : moins d'une demi-heure entre deux, deux heures au plus. Hublot garde les vingt dernières de chaque agent, avec le nombre d'offres lues et de mots laissés.
 
 ## 5. Ce qui protège le compte
@@ -99,18 +109,9 @@ Une demande d'accès ou un enregistrement n'écrit rien en base : ils circulent,
 
 Sans backend, avec les données de démonstration (`npm run dev` et `VITE_USE_MOCKS=true`), la page d'accord s'ouvre sur `/app/agents/accept?request=demo-claude`, ou `demo-local` pour un programme de l'ordinateur.
 
-Avec le backend, créez une clé dans les paramètres. Pour essayer aussi les mots, demandez-la dans la console du navigateur :
+Accepté, cet agent simulé passe aussitôt : il garde deux offres, s'il y a une recherche, et parle d'une candidature.
 
-```js
-const reponse = await fetch('/api/agents', {
-  method: 'POST',
-  headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify({ name: 'Essai', can_write: true, can_read_profile: true }),
-});
-(await reponse.json()).key;
-```
-
-Puis, avec Claude Code par exemple :
+Avec le backend, créez une clé dans *Paramètres → Agents → Un autre agent*. Puis, avec Claude Code par exemple :
 
 ```bash
 claude mcp add --transport http hublot http://localhost:5173/mcp \
@@ -138,6 +139,7 @@ ChatGPT et Claude sur le web ne joignent qu'un site public, en HTTPS. Derrière 
 | `hublot-api/src/routes/mcp.rs`, `agent_oauth.rs`, `agents.rs` | La porte des agents, leur accord, et les réglages de la personne. |
 | `frontend/src/features/agents/AcceptAgentPage.tsx` | La page d'accord. |
 | `frontend/src/features/agents/connections.ts` | Ce que chaque agent connu laisse ouvrir, et comment le reconnaître une fois relié. Son lien change ? C'est ici. |
-| `frontend/src/features/agents/` | La section des paramètres : connexions rapides, clé, une carte par agent. |
+| `frontend/src/features/agents/WhileAway.tsx`, `LeftWords.tsx` | Les mots, sur Aujourd'hui puis à côté de leur sujet. |
+| `frontend/src/features/agents/` | Le reste : la section des paramètres, avec ses connexions rapides, la clé et une carte par agent. |
 
 Hublot parle la version `2026-07-28` de MCP, sans session, et celles d'avant (`2025-11-25`, `2025-06-18`, `2025-03-26`), dont les agents se servent encore. Aucune bibliothèque n'a été ajoutée : le protocole tient dans un fichier.

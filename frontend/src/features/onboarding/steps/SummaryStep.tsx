@@ -34,6 +34,12 @@ function joined(...parts: string[]): string {
   return parts.filter(Boolean).join(', ');
 }
 
+/** « 2021 à 2024 », « depuis 2024 » pour des études en cours, ou la seule année connue. */
+function studyYears({ start_year: start, year: end }: OnboardingValues['education'][number]) {
+  if (start && !end) return `depuis ${start}`;
+  return start && start !== end ? `${start} à ${end}` : end;
+}
+
 export function SummaryStep({ onEdit }: SummaryStepProps) {
   const { getValues } = useFormContext<OnboardingValues>();
   const v = getValues();
@@ -115,7 +121,7 @@ export function SummaryStep({ onEdit }: SummaryStepProps) {
           />
           <Row
             label="Formations"
-            value={v.education.map((e) => joined(e.degree, e.school)).join(' ; ')}
+            value={v.education.map((e) => joined(e.degree, e.school, studyYears(e))).join(' ; ')}
           />
           <Row label="Compétences" value={v.skills.join(', ')} />
         </dl>

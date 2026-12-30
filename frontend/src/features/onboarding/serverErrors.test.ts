@@ -33,6 +33,7 @@ describe('placeProfileErrors', () => {
         skills: 'Ce texte est trop long.',
         target_role: 'Ce texte est trop long.',
         'education.0.year': 'Année invalide.',
+        'education.0.start_year': 'Année invalide.',
       },
       setError,
     );

@@ -3,8 +3,9 @@
  * à la fois. Lire chaque annonce, et ajouter les bonnes aux candidatures. La recherche
  * et l'offre ouvertes, et l'ordre de la liste, vivent dans l'adresse.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
+import { useAgentWords } from '../../api/agents';
 import { isApiError } from '../../api/client';
 import {
   useCreateSearch,
@@ -18,6 +19,7 @@ import {
 } from '../../api/jobSearch';
 import { useProfile } from '../../api/profile';
 import type {
+  AgentWord,
   JobCriteria,
   JobOffer,
   JobSearch,
@@ -36,6 +38,7 @@ import { useToast } from '../../design/components/toastContext';
 import { errorMessage } from '../../lib/errors';
 import { useDocumentTitle } from '../../lib/useDocumentTitle';
 import { useMediaQuery } from '../../lib/useMediaQuery';
+import { wordsByOffer } from '../agents/words';
 import styles from './Offers.module.css';
 import { OfferResults } from './OfferResults';
 import { OfferSearchForm } from './OfferSearchForm';
@@ -49,6 +52,9 @@ export function OffersPage() {
   useDocumentTitle('Offres');
   const searches = useJobSearches();
   const profile = useProfile();
+  // Attendus avec le reste : la liste ne change pas d'ordre après coup. Sans eux, en cas
+  // de panne, la page marche quand même.
+  const words = useAgentWords();
   const failed = [searches, profile].find((query) => query.isError);
   const closed = searches.data !== undefined && searches.data.access !== 'open';
   return (
@@ -66,18 +72,27 @@ export function OffersPage() {
       />
       {failed ? (
         <ErrorState message={errorMessage(failed.error)} onRetry={() => void failed.refetch()} />
-      ) : !searches.data || !profile.data ? (
+      ) : !searches.data || !profile.data || !words.isFetched ? (
         <LoadingState label="Chargement des offres…" />
       ) : closed ? (
         <ReservedSearch access={searches.data.access} profile={profile.data} />
       ) : (
-        <Searches opening={searches.data} profile={profile.data} />
+        <Searches opening={searches.data} profile={profile.data} words={words.data?.items} />
       )}
     </>
   );
 }
 
-function Searches({ opening, profile }: { opening: JobSearchesOverview; profile: Profile }) {
+function Searches({
+  opening,
+  profile,
+  words,
+}: {
+  opening: JobSearchesOverview;
+  profile: Profile;
+  /** Laissés par les agents. */
+  words: readonly AgentWord[] | undefined;
+}) {
   // Relue ici : une recherche qui vient d'être ajoutée est là quand l'adresse la nomme.
   const { data: overview = opening } = useJobSearches();
   const { items } = overview;
@@ -127,6 +142,7 @@ function Searches({ opening, profile }: { opening: JobSearchesOverview; profile:
     setEditingId(undefined);
   };
 
+  const reasons = useMemo(() => wordsByOffer(words ?? []), [words]);
   const detail = useJobSearch(openId);
   const create = useCreateSearch();
   const run = useRunSearch();
@@ -233,6 +249,7 @@ function Searches({ opening, profile }: { opening: JobSearchesOverview; profile:
           alternance={
             overview.la_bonne_alternance && detail.data.criteria.contract_type === 'apprenticeship'
           }
+          reasons={reasons}
           isNew={isNew}
           searching={searching}
           failed={failure !== null}

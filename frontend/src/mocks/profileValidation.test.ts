@@ -44,11 +44,21 @@ describe('PUT /api/profile (simulated backend)', () => {
   it('reports an invalid year on the education list, as the API does', async () => {
     const error = await rejection({
       ...base,
-      education: [{ degree: 'Master', school: 'Université de Lyon', year: 1949 }],
+      education: [{ degree: 'Master', school: 'Université de Lyon', start_year: null, year: 1949 }],
     });
     expect(isApiError(error, 'VALIDATION_ERROR')).toBe(true);
     expect(isApiError(error) && error.details).toEqual({
       education: "L'année doit être comprise entre 1950 et 2100.",
+    });
+  });
+
+  it('refuses studies that end before they start, as the API does', async () => {
+    const error = await rejection({
+      ...base,
+      education: [{ degree: 'Master', school: null, start_year: 2025, year: 2024 }],
+    });
+    expect(isApiError(error) && error.details).toEqual({
+      education: "L'année de fin ne peut pas précéder l'année de début.",
     });
   });
 
@@ -74,7 +84,7 @@ describe('PUT /api/profile (simulated backend)', () => {
       experiences: [
         { title: 'Développeur', company: ' ', start_date: null, end_date: null, description: '' },
       ],
-      education: [{ degree: 'Master', school: '', year: null }],
+      education: [{ degree: 'Master', school: '', start_year: null, year: null }],
       current_job: { title: 'Développeur', company: null, since: null },
     });
     expect(saved.experiences[0]).toEqual({
@@ -84,7 +94,12 @@ describe('PUT /api/profile (simulated backend)', () => {
       end_date: null,
       description: null,
     });
-    expect(saved.education[0]).toEqual({ degree: 'Master', school: null, year: null });
+    expect(saved.education[0]).toEqual({
+      degree: 'Master',
+      school: null,
+      start_year: null,
+      year: null,
+    });
     expect(saved.current_job).toEqual({ title: 'Développeur', company: null, since: null });
   });
 });

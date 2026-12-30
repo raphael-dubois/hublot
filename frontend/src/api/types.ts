@@ -119,7 +119,9 @@ export interface Experience {
 export interface Education {
   degree: string;
   school: string | null;
-  /** Entre 1950 et 2100. */
+  /** Année de début, entre 1950 et 2100. Sans `year`, les études sont en cours. */
+  start_year: number | null;
+  /** Année de fin ou d'obtention, même prévue, entre 1950 et 2100. */
   year: number | null;
 }
 
@@ -895,6 +897,23 @@ export interface AgentVisit {
   /** Offres différentes lues. */
   offers: number;
   words: number;
+}
+
+/** Un mot laissé par un agent, sur une offre ou sur une candidature. */
+export interface AgentWord {
+  id: string;
+  agent_id: string;
+  agent_name: string;
+  /** Texte simple, de 280 caractères au plus : jamais du HTML ni du Markdown. */
+  text: string;
+  created_at: string;
+  /** `null` tant que la personne ne l'a pas lu. */
+  seen_at: string | null;
+  /** L'un ou l'autre : ce dont il parle. */
+  offer_id: string | null;
+  application_id: string | null;
+  job_title: string;
+  company: string;
 }
 
 export interface AgentList extends Paginated<Agent> {

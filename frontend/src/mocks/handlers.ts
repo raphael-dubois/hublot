@@ -76,7 +76,7 @@ import { cvImportHandlers } from './features/cvImport';
 import { insightHandlers } from './features/insights';
 import { exportedSearches, jobSearchHandlers } from './features/jobSearch';
 import { messageHandlers } from './features/messages';
-import { agentHandlers } from './features/agents';
+import { agentHandlers, exportedAgents, forgetAgents } from './features/agents';
 import { alertHandlers, exportedAlerts } from './features/alerts';
 import { notificationHandlers } from './features/notifications';
 import { offerReadingHandlers } from './features/offerReading';
@@ -233,6 +233,7 @@ const PROFILE_MESSAGES = {
   tooMany: "Cette liste contient trop d'éléments.",
   month: 'Format attendu : AAAA-MM.',
   year: "L'année doit être comprise entre 1950 et 2100.",
+  endBeforeStart: "L'année de fin ne peut pas précéder l'année de début.",
 } as const;
 const PROFILE_MAX_ITEMS = 50;
 
@@ -306,15 +307,25 @@ function validateProfile(body: Record<string, unknown>): { profile?: Profile; de
     description: text('experiences', e.description, 5000),
   }));
 
-  const education: Education[] = items('education').map((e) => {
-    const year = e.year === null || e.year === undefined ? null : Number(e.year);
-    if (year !== null && !(Number.isInteger(year) && year >= 1950 && year <= 2100)) {
+  const studyYear = (value: unknown): number | null => {
+    if (value === null || value === undefined) return null;
+    const year = Number(value);
+    if (!(Number.isInteger(year) && year >= 1950 && year <= 2100)) {
       v.fail('education', PROFILE_MESSAGES.year);
+    }
+    return year;
+  };
+  const education: Education[] = items('education').map((e) => {
+    const start = studyYear(e.start_year);
+    const end = studyYear(e.year);
+    if (start !== null && end !== null && start > end) {
+      v.fail('education', PROFILE_MESSAGES.endBeforeStart);
     }
     return {
       degree: text('education', e.degree, 200, true) ?? '',
       school: text('education', e.school, 200),
-      year,
+      start_year: start,
+      year: end,
     };
   });
 
@@ -1691,7 +1702,7 @@ export const handlers = [
         job_searches: exportedSearches(user.id),
         notifications: mine(s.notifications ?? []),
         alert_settings: exportedAlerts(user),
-        agents: mine(s.agents ?? []).map((agent) => ({ ...agent, messages: [] })),
+        agents: exportedAgents(user.id),
       };
       return new HttpResponse(JSON.stringify(payload, null, 2), {
         status: 200,
@@ -1735,7 +1746,7 @@ export const handlers = [
       s.notifications = s.notifications?.filter((x) => x.user_id !== user.id);
       delete s.emailAlerts?.[user.id];
       s.pushDevices = s.pushDevices?.filter((x) => x.user_id !== user.id);
-      s.agents = s.agents?.filter((x) => x.user_id !== user.id);
+      forgetAgents(user.id);
       for (const [token, userId] of Object.entries(s.sessions))
         if (userId === user.id) delete s.sessions[token];
       return noContent(headers);

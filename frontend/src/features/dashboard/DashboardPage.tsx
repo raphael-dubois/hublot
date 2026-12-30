@@ -1,6 +1,6 @@
 /**
- * Tableau de bord personnalisé (`/app`). Les priorités du jour d'abord, puis il
- * s'adapte à la situation : en poste, le journal de bord et les raccourcis vers
+ * Tableau de bord personnalisé (`/app`). Les priorités du jour d'abord, puis ce
+ * que les agents ont laissé, puis il s'adapte à la situation : en poste, le journal de bord et les raccourcis vers
  * l'entretien annuel et la négociation de salaire.
  */
 import { Link } from 'react-router';
@@ -12,6 +12,7 @@ import { ErrorState, LoadingState } from '../../design/components/States';
 import { errorMessage } from '../../lib/errors';
 import { firstNameOf } from '../../lib/dates';
 import { useDocumentTitle } from '../../lib/useDocumentTitle';
+import { WhileAway } from '../agents/WhileAway';
 import styles from './Dashboard.module.css';
 import { ComingNext, LastScore, MemorySummary, Pipeline, QuickJournal } from './DashboardBlocks';
 import { capSentence, greeting } from './personalization';
@@ -83,6 +84,7 @@ export function DashboardPage() {
               </section>
             )}
           </div>
+          <WhileAway />
           <ComingNext dashboard={dashboard.data} priorities={actions} />
 
           <hr className={styles.horizon} />
