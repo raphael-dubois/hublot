@@ -96,7 +96,7 @@ frontend/
 
 - `design/tokens.css` : toutes les couleurs, tailles, espacements et durées (les « jetons »), en clair puis en sombre (`:root[data-theme='dark']`, le thème « Pleine mer »). `tokens.test.ts` mesure les contrastes des deux thèmes. `global.css` : remise à zéro, focus visible, réduction des animations.
 - `design/theme.ts` : le thème clair ou sombre. La préférence (`auto`, `light` ou `dark`) est gardée dans le navigateur ; le thème résolu est posé sur `<html>` (`data-theme`) et suit le réglage de l'appareil en mode automatique. `public/theme-init.js`, chargé par `index.html`, applique la même règle avant le premier rendu, sans quoi un écran clair clignoterait avant le sombre.
-- `design/components/` : boutons, champs de formulaire, interrupteur, cartes de choix, saisie de tags, panneau latéral (`<dialog>` natif), infobulle « ? » (`InfoTip`, dans la couche supérieure du navigateur), fermeture au clic ailleurs ou avec Échap (`useDismiss`), confirmation, toasts, états de chargement, d'erreur et vides.
+- `design/components/` : boutons, champs de formulaire, interrupteur, cartes de choix, saisie de tags, panneau latéral (`<dialog>` natif), infobulle « ? » (`InfoTip`, dans la couche supérieure du navigateur), fermeture au clic ailleurs ou avec Échap (`useDismiss`), étapes numérotées (`Steps`), texte à recopier avec son bouton (`CopyText`), confirmation, toasts, états de chargement, d'erreur et vides.
 - `components/LogoScene.tsx` : **la bulle, en grand**. Le dessin du logo, avec un soleil dont la hauteur (`sun`, de 0 à 1) dit où en est la personne. La géométrie vient de `logoArt.ts`, partagée avec `LogoMark` et les fichiers `assets/logo*.svg` ; le mouvement est en CSS.
 - `components/Orb.tsx` : **l'orbe**, la voix des recruteurs (section 13). `components/SpeechMark.tsx` : **la bulle qui écrit**, le signe de Hublot l'assistant (section 14). `components/Logo.tsx` : le logo « La bulle », dont la géométrie (`logoArt.ts`) est partagée avec `assets/logo.svg`.
 - `components/AppShell.tsx` : la coque des pages connectées. `components/Navigation.tsx` : la navigation en deux chapitres (« Votre recherche », « Votre parcours »), écrite une fois et montrée trois fois : dans le rail, dans la barre d'onglets du téléphone et dans son panneau « Plus ». `components/NavIcon.tsx` : ses pictogrammes. `components/useNavCounts.ts` : les nombres, seulement ceux qui appellent un geste.
@@ -120,7 +120,8 @@ frontend/
 | `skills/` | suivi des compétences, certifications et export Excel ([guide des conseils](ADVICE_EXPLAINED.md)) |
 | `interviews/` | préparation, salle d'entretien (`room/`), audio (`audio/`), résultats, progression, entretiens réels, compétences à travailler (`FocusSkills`) et leur note (`SkillScores`) ([guide des conseils](ADVICE_EXPLAINED.md)) |
 | `ai/` | clé Gemini (partagée par l'onboarding et les paramètres), lecture automatique des annonces et son réglage |
-| `settings/` | paramètres : profil, IA, alertes (`AlertsSection` : l'e-mail et son code, les téléphones), apparence, compte, données |
+| `agents/` | agents que la personne laisse entrer (ChatGPT, Claude…) : la section des paramètres (`AgentsSection`), les connexions rapides (`connections.ts`), la page d'accord hors de la coque (`AcceptAgentPage`) ([guide des agents](AGENTS_EXPLAINED.md)) |
+| `settings/` | paramètres : profil, IA, agents, alertes (`AlertsSection` : l'e-mail et son code, les téléphones), apparence, compte, données |
 | `studio/` | le Studio (`/studio`), atelier interne présent seulement en développement : logo, orbe, variantes, et les emplacements de l'entretien, du chatbot et des micro-interactions |
 
 ## 4. Le trajet d'un clic : ajouter une candidature
