@@ -24,7 +24,7 @@ export function CertificationList({ items, onAdd }: CertificationListProps) {
       {planned.length > 0 && <Group status="planned" items={planned} />}
       {passed.length > 0 && <Group status="passed" items={passed} />}
       {planned.length + passed.length === 0 && (
-        <p>Vous en avez déjà ? Ajoutez-les : Hublot en tiendra compte.</p>
+        <p>Vous en avez déjà ? Ajoutez-les : Hublot AI en tiendra compte.</p>
       )}
       <Button variant="secondary" size="sm" icon={<PlusIcon />} onClick={onAdd}>
         Ajouter une certification

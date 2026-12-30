@@ -102,8 +102,8 @@ frontend/
 - `components/AppShell.tsx` : la coque des pages connectées. `components/Navigation.tsx` : la navigation en deux chapitres (« Votre recherche », « Votre parcours »), écrite une fois et montrée trois fois : dans le rail, dans la barre d'onglets du téléphone et dans son panneau « Plus ». `components/NavIcon.tsx` : ses pictogrammes. `components/useNavCounts.ts` : les nombres, seulement ceux qui appellent un geste.
 - `components/NotificationBell.tsx` : la cloche de la coque, avec les dernières notifications. `components/useArrival.ts` : met à jour les recherches et annonce les nouvelles notifications aux lecteurs d'écran.
 - `components/ScoreLevel.tsx` : une note sur 100, en petit hublot dont la mer monte avec elle (compatibilité d'une candidature, note d'une compétence).
-- `components/ScoreRing.tsx`, `StatusBar.tsx`, `AiKeyStatus.tsx`, `AiErrorNotice.tsx` : jauge de score, répartition des candidatures, rappel « L'IA a besoin de votre clé Gemini », erreurs IA avec la bonne sortie (« Ajouter ma clé Gemini »…).
-- `components/AtWork.tsx` : « Hublot lit cette annonce… », ce que Hublot est en train de faire, avec le trait qui s'écrit.
+- `components/ScoreRing.tsx`, `StatusBar.tsx`, `AiKeyStatus.tsx`, `AiErrorNotice.tsx` : jauge de score, répartition des candidatures, rappel « Hublot AI a besoin de votre clé Gemini », erreurs IA avec la bonne sortie (« Ajouter ma clé Gemini »…).
+- `components/AtWork.tsx` : « Hublot AI lit cette annonce… », ce que Hublot est en train de faire, avec le trait qui s'écrit.
 
 ### `src/features/` : une page par dossier
 
@@ -379,25 +379,25 @@ Le Studio montre les cinq recruteurs dans la section « Entretien », avec un en
 
 Les autres écrans qui accueillent ou font patienter (connexion, premiers pas, états vides, pages d'erreur) montrent la bulle du logo, `LogoScene`.
 
-## 14. Hublot, l'assistant
+## 14. Hublot AI, l'assistant
 
 `features/assistant/` place Hublot dans la coque (`AppShell`) : colonne de droite sur grand écran (`useAssistantDock`, requête `(min-width: 100rem)`), bulle qui ouvre une fenêtre ailleurs, plein écran sur téléphone. La conversation est la même d'un mode à l'autre (`useAssistantChat`).
 
 - **Le flux** : `api/assistant.ts` envoie la question par `fetch` (un `EventSource` ne sait pas faire de `POST`) et lit le corps morceau par morceau. `parseSseChunk` découpe les événements ; un événement coupé entre deux morceaux attend le suivant. Les erreurs avant le flux gardent le format JSON habituel ; un événement `error` devient une `ApiError` ordinaire, affichée par `AiErrorNotice`.
 - **La bulle** (`components/SpeechMark.tsx`) suit l'échange : `thinking` jusqu'au premier morceau, `speaking` ensuite (chaque morceau fait monter un niveau qui retombe doucement), `done` à la fin, `error` en cas d'échec. Elle est décorative : une région `role="status"` annonce l'état et la réponse complète.
-- **La page lue** : `pageContextFor(pathname)` donne le type de page et, pour une candidature ou des résultats d'entretien, son identifiant. La bande « Hublot voit cette page » le dit à la personne.
+- **La page lue** : `pageContextFor(pathname)` donne le type de page et, pour une candidature ou des résultats d'entretien, son identifiant. La bande « Hublot AI voit cette page » le dit à la personne.
 - **Ce que garde le navigateur** : la colonne repliée ou non, et la dernière conversation ouverte (`localStorage`). Une conversation introuvable (supprimée, ou d'un autre compte) fait repartir d'une page blanche.
 - **Le backend simulé** imite le vrai, flux compris (`ReadableStream`), avec la réponse de démonstration du backend.
 ## 15. Le mouvement de Hublot et les micro-interactions
 
-Hublot, l'assistant, est découpé en deux : `Assistant` lit les données (page ouverte, conversation, clé Gemini, prénom) et `AssistantView` les montre, dans l'une des trois dispositions. C'est ce qui permet au Studio de montrer les vrais composants avec un faux échange (`features/studio/sections/chatbot/useFakeChat.ts`, même forme que `useAssistantChat`, aucun appel réseau).
+Hublot AI, l'assistant, est découpé en deux : `Assistant` lit les données (page ouverte, conversation, clé Gemini, prénom) et `AssistantView` les montre, dans l'une des trois dispositions. C'est ce qui permet au Studio de montrer les vrais composants avec un faux échange (`features/studio/sections/chatbot/useFakeChat.ts`, même forme que `useAssistantChat`, aucun appel réseau).
 
 | Fichier | Rôle |
 |---|---|
 | `motion/assistant/panelTransitions.ts` | ouvrir et fermer un panneau depuis un bouton rond (API Web Animations) : Horizon (celle de l'application), Métamorphose, Tracé, Marée ; rien avec le mouvement réduit |
 | `features/assistant/AssistantView.tsx` | les trois dispositions, la transition (seulement si la personne a ouvert), le focus, le signal « réponse prête » |
 | `features/assistant/AssistantLauncher.tsx` | la bulle repliée : repos, réaction au survol et au focus, signal « réponse prête » |
-| `features/assistant/LiveMark.tsx` | le signe de 56 px dans la conversation, et « Hublot réfléchit… » à côté |
+| `features/assistant/LiveMark.tsx` | le signe de 56 px dans la conversation, et « Hublot AI réfléchit… » à côté |
 | `features/assistant/AssistantWelcome.tsx` | l'accueil, animé une fois par ouverture |
 | `features/assistant/AnswerText.tsx` | les mots en fondu et la petite aube au bout pendant le flux |
 | `features/assistant/motionOptions.ts` | les variantes de chaque animation et le choix de l'application (`APP_MOTION`) |

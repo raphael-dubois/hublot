@@ -112,8 +112,8 @@ function Score({ offer }: { offer: Application }) {
   const last = useLastAnalysis(offer.id);
   const { waiting } = useAutoReading();
   if (offer.match_analysis) return <ScoreLevel score={offer.match_analysis.score} size="lg" />;
-  if (last?.status === 'pending') return quiet(<AtWork>Hublot lit cette annonce…</AtWork>);
-  if (waiting.some(({ id }) => id === offer.id)) return quiet('Hublot la lira dans un instant.');
+  if (last?.status === 'pending') return quiet(<AtWork>Hublot AI lit cette annonce…</AtWork>);
+  if (waiting.some(({ id }) => id === offer.id)) return quiet('Hublot AI la lira dans un instant.');
   // Sans texte, Hublot n'a rien à lire : la suite dépend de la personne.
   if (!offer.offer_text)
     return quiet(<Link to={`/app/applications/${offer.id}`}>Ajouter le texte de l'annonce</Link>);

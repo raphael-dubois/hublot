@@ -1,5 +1,5 @@
 /**
- * Les tempéraments de l'orbe. Hublot, l'assistant, en a un ; chaque recruteur
+ * Les tempéraments de l'orbe. Hublot AI, l'assistant, en a un ; chaque recruteur
  * a le sien, selon l'heure de son entretien (DESIGN.md, « Les heures du
  * hublot ») : la hauteur de son soleil et la place de la lumière sur le cadre
  * donnent l'heure, comme sur une horloge ; l'allure donne le caractère. La

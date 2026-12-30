@@ -1,6 +1,6 @@
 /**
  * Ouverture et fermeture d'un panneau qui naît d'un bouton rond : la fenêtre
- * ou la colonne de Hublot, l'assistant, qui sort de sa bulle. API Web
+ * ou la colonne de Hublot AI, l'assistant, qui sort de sa bulle. API Web
  * Animations, aucune dépendance, aucun React : les éléments sont donnés par
  * l'appelant (proposition pour la PR #57, essayée dans le Studio).
  *

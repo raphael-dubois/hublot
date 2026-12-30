@@ -38,7 +38,7 @@ test('a pasted offer fills the application, and a duplicate is pointed out', asy
   await page.goto('/app/applications');
   const drawer = await openAndPaste(page, OFFER);
 
-  await expect(drawer.getByText("Hublot lit l'annonce…")).toBeVisible();
+  await expect(drawer.getByText("Hublot AI lit l'annonce…")).toBeVisible();
   await expect(
     drawer.getByText("6 champs remplis. Relisez-les avant d'enregistrer."),
   ).toBeVisible();

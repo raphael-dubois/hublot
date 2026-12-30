@@ -40,14 +40,14 @@ import type { AssistantChat } from './useAssistantChat';
 function announcement(chat: AssistantChat): string {
   switch (chat.phase) {
     case 'thinking':
-      return 'Hublot réfléchit.';
+      return 'Hublot AI réfléchit.';
     case 'speaking':
-      return 'Hublot répond.';
+      return 'Hublot AI répond.';
     case 'done': {
       const last = chat.messages[chat.messages.length - 1];
       return last?.role === 'assistant'
-        ? `Hublot a répondu : ${last.content}`
-        : 'Hublot a répondu.';
+        ? `Hublot AI a répondu : ${last.content}`
+        : 'Hublot AI a répondu.';
     }
     default:
       return '';
@@ -191,9 +191,9 @@ export function AssistantView({
       </p>
 
       {mode === 'docked' && (
-        <aside ref={surfaceRef} className={styles.column} aria-label="Hublot, l'assistant">
+        <aside ref={surfaceRef} className={styles.column} aria-label="Hublot AI, l'assistant">
           {guides}
-          {panel('docked', 'Replier Hublot')}
+          {panel('docked', 'Replier Hublot AI')}
         </aside>
       )}
 
@@ -210,7 +210,7 @@ export function AssistantView({
           onKeyDown={onKeyDown}
         >
           {guides}
-          {panel('floating', 'Fermer Hublot')}
+          {panel('floating', 'Fermer Hublot AI')}
         </div>
       )}
 

@@ -131,7 +131,7 @@ export function AutoReadingProvider({ children }: { children: ReactNode }) {
   };
 
   let announcement = '';
-  if (current) announcement = 'Hublot lit vos annonces.';
+  if (current) announcement = 'Hublot AI lit vos annonces.';
   else if (stopped) announcement = 'La lecture de vos annonces est arrêtée.';
   else if (hasRead) announcement = 'Vos annonces sont lues.';
 

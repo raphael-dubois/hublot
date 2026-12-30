@@ -65,22 +65,24 @@ function Harness({ initial, phase }: { initial: AssistantMode; phase: ChatPhase 
 
 describe('the motion of Hublot', () => {
   it('names the folded orb after what Hublot is doing', () => {
-    expect(launcherLabel(false, false)).toBe("Ouvrir Hublot, l'assistant");
-    expect(launcherLabel(true, false)).toBe('Ouvrir Hublot, qui répond');
-    expect(launcherLabel(false, true)).toBe('Ouvrir Hublot, sa réponse est prête');
+    expect(launcherLabel(false, false)).toBe("Ouvrir Hublot AI, l'assistant");
+    expect(launcherLabel(true, false)).toBe('Ouvrir Hublot AI, qui répond');
+    expect(launcherLabel(false, true)).toBe('Ouvrir Hublot AI, sa réponse est prête');
   });
 
   it('signals an answer that arrived while the window was closed, until it opens', async () => {
     const user = userEvent.setup();
     const { rerender } = render(<Harness initial="launcher" phase="thinking" />);
-    expect(screen.getByRole('button', { name: 'Ouvrir Hublot, qui répond' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Ouvrir Hublot AI, qui répond' }),
+    ).toBeInTheDocument();
     rerender(<Harness initial="launcher" phase="done" />);
-    const orb = screen.getByRole('button', { name: 'Ouvrir Hublot, sa réponse est prête' });
+    const orb = screen.getByRole('button', { name: 'Ouvrir Hublot AI, sa réponse est prête' });
     expect(orb).toHaveAttribute('data-ready', 'light');
 
     await user.click(orb);
-    await user.click(screen.getByRole('button', { name: 'Fermer Hublot' }));
-    expect(screen.getByRole('button', { name: "Ouvrir Hublot, l'assistant" })).toHaveFocus();
+    await user.click(screen.getByRole('button', { name: 'Fermer Hublot AI' }));
+    expect(screen.getByRole('button', { name: "Ouvrir Hublot AI, l'assistant" })).toHaveFocus();
   });
 
   it('animates the welcome once the person opens Hublot, not on page load', async () => {
@@ -88,21 +90,21 @@ describe('the motion of Hublot', () => {
     const { container } = render(<Harness initial="docked" phase="idle" />);
     expect(container.querySelector('[data-welcome]')).not.toHaveAttribute('data-animate');
 
-    await user.click(screen.getByRole('button', { name: 'Replier Hublot' }));
-    await user.click(screen.getByRole('button', { name: "Ouvrir Hublot, l'assistant" }));
+    await user.click(screen.getByRole('button', { name: 'Replier Hublot AI' }));
+    await user.click(screen.getByRole('button', { name: "Ouvrir Hublot AI, l'assistant" }));
     expect(container.querySelector('[data-welcome]')).toHaveAttribute('data-animate');
-    expect(screen.getByRole('textbox', { name: 'Écrire à Hublot' })).toHaveFocus();
+    expect(screen.getByRole('textbox', { name: 'Écrire à Hublot AI' })).toHaveFocus();
   });
 
   it('thinks out loud next to the conversation orb', () => {
     const { rerender, container } = render(<LiveMark state="thinking" />);
-    expect(screen.getByText('Hublot réfléchit…')).toBeInTheDocument();
+    expect(screen.getByText('Hublot AI réfléchit…')).toBeInTheDocument();
     rerender(<LiveMark state="thinking" label="pill" />);
-    expect(screen.getByText('Hublot réfléchit')).toBeInTheDocument();
+    expect(screen.getByText('Hublot AI réfléchit')).toBeInTheDocument();
     rerender(<LiveMark state="thinking" label="writing" />);
     expect(container.querySelector('svg[data-glyph="writing"]')).not.toBeNull();
     rerender(<LiveMark state="done" />);
-    expect(screen.queryByText(/Hublot réfléchit/)).toBeNull();
+    expect(screen.queryByText(/Hublot AI réfléchit/)).toBeNull();
   });
 
   it('writes the answer word by word with a small dawn at its end, then settles', () => {

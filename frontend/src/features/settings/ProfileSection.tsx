@@ -30,7 +30,7 @@ import styles from './Settings.module.css';
 interface ProfileSectionProps {
   profile: Profile;
   user: User;
-  /** Mène à la section IA, où s'ajoute la clé Gemini. */
+  /** Mène à la section Hublot AI, où s'ajoute la clé Gemini. */
   onOpenKey: () => void;
 }
 

@@ -1,5 +1,5 @@
 /**
- * Le mouvement de Hublot, l'assistant, dans un vrai navigateur : la fenêtre
+ * Le mouvement de Hublot AI, l'assistant, dans un vrai navigateur : la fenêtre
  * s'ouvre à l'horizon de l'orbe (opaque, jamais en fondu) et s'y referme, l'orbe repliée ne
  * cache jamais la fin d'une page, et rien ne bouge avec le mouvement réduit.
  */
@@ -44,27 +44,27 @@ test.describe('on a laptop', () => {
     page,
   }) => {
     await loginAsDemo(page);
-    await page.getByRole('button', { name: "Ouvrir Hublot, l'assistant" }).click();
-    const dialog = page.getByRole('dialog', { name: 'Hublot' });
+    await page.getByRole('button', { name: "Ouvrir Hublot AI, l'assistant" }).click();
+    const dialog = page.getByRole('dialog', { name: 'Hublot AI' });
 
     // Une ligne à la hauteur de l'orbe qui s'ouvre, jamais un fondu de la surface.
     const opening = await animationsOf(dialog);
     expect(opening.some(({ clip }) => clip[0]?.startsWith('inset('))).toBe(true);
     expect(opening.every(({ opacity }) => opacity === 1)).toBe(true);
     await expect(dialog).toHaveCSS('opacity', '1');
-    await expect(page.getByRole('textbox', { name: 'Écrire à Hublot' })).toBeFocused();
+    await expect(page.getByRole('textbox', { name: 'Écrire à Hublot AI' })).toBeFocused();
 
     // L'accueil s'anime : l'orbe se dessine, puis les questions arrivent.
     await expect(dialog.getByRole('button', { name: /Par quoi commencer/ })).toBeVisible();
 
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
-    await expect(page.getByRole('button', { name: "Ouvrir Hublot, l'assistant" })).toBeFocused();
+    await expect(page.getByRole('button', { name: "Ouvrir Hublot AI, l'assistant" })).toBeFocused();
   });
 
   test('the folded orb never hides the end of the page', async ({ page }) => {
     await loginAsDemo(page);
-    const orb = page.getByRole('button', { name: "Ouvrir Hublot, l'assistant" });
+    const orb = page.getByRole('button', { name: "Ouvrir Hublot AI, l'assistant" });
     const link = page.getByRole('link', { name: 'Ouvrir le journal' });
     await page.mouse.wheel(0, 4000);
     await expect(link).toBeInViewport();
@@ -73,9 +73,9 @@ test.describe('on a laptop', () => {
 
   test('a question shows the conversation orb, then the answer', async ({ page }) => {
     await loginAsDemo(page);
-    await page.getByRole('button', { name: "Ouvrir Hublot, l'assistant" }).click();
-    const dialog = page.getByRole('dialog', { name: 'Hublot' });
-    await page.getByRole('textbox', { name: 'Écrire à Hublot' }).fill('Par quoi commencer ?');
+    await page.getByRole('button', { name: "Ouvrir Hublot AI, l'assistant" }).click();
+    const dialog = page.getByRole('dialog', { name: 'Hublot AI' });
+    await page.getByRole('textbox', { name: 'Écrire à Hublot AI' }).fill('Par quoi commencer ?');
     await page.keyboard.press('Enter');
     await expect(dialog.getByText(/Ceci est une réponse de démonstration/)).toBeVisible();
     // La coche se pose près du message, dans l'orbe de la conversation.
@@ -91,14 +91,14 @@ test.describe('on a phone', () => {
 
   test('the orb keeps clear of the content, and the window takes the screen', async ({ page }) => {
     await loginAsDemo(page);
-    const orb = page.getByRole('button', { name: "Ouvrir Hublot, l'assistant" });
+    const orb = page.getByRole('button', { name: "Ouvrir Hublot AI, l'assistant" });
     await page.mouse.wheel(0, 6000);
     const last = page.locator('#contenu a').last();
     await expect(last).toBeInViewport();
     expect(await overlaps(orb, last)).toBe(false);
 
     await orb.click();
-    const dialog = page.getByRole('dialog', { name: 'Hublot' });
+    const dialog = page.getByRole('dialog', { name: 'Hublot AI' });
     await expect(dialog).toBeVisible();
     const box = await dialog.boundingBox();
     expect(box?.width).toBe(390);
@@ -109,8 +109,8 @@ test('nothing moves with reduced motion', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 1280, height: 800 });
   await loginAsDemo(page);
-  await page.getByRole('button', { name: "Ouvrir Hublot, l'assistant" }).click();
-  const dialog = page.getByRole('dialog', { name: 'Hublot' });
+  await page.getByRole('button', { name: "Ouvrir Hublot AI, l'assistant" }).click();
+  const dialog = page.getByRole('dialog', { name: 'Hublot AI' });
   expect(await animationsOf(dialog)).toEqual([]);
   await expect(dialog.locator('[data-welcome]')).toBeVisible();
   await expect(dialog.locator('svg[data-motion="still"]').first()).toBeVisible();

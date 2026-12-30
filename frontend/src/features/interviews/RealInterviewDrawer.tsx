@@ -52,7 +52,7 @@ export function RealInterviewDrawer({
       onClose={onClose}
       size="lg"
       title={interview ? "Modifier l'entretien" : 'Déclarer un entretien'}
-      description="Notez-le à chaud : Hublot adaptera vos prochaines simulations au tour suivant."
+      description="Notez-le à chaud : Hublot AI adaptera vos prochaines simulations au tour suivant."
     >
       {open && (
         <RealInterviewForm

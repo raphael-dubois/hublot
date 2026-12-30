@@ -93,16 +93,16 @@ export const messageTexts: Record<MessageKind, { write: string; open: string; wr
   cover_letter: {
     write: 'Écrire ma lettre',
     open: 'Ouvrir ma lettre',
-    writing: 'Hublot écrit votre lettre…',
+    writing: 'Hublot AI écrit votre lettre…',
   },
   follow_up: {
     write: 'Écrire ma relance',
     open: 'Ouvrir ma relance',
-    writing: 'Hublot écrit votre relance…',
+    writing: 'Hublot AI écrit votre relance…',
   },
   thank_you: {
     write: 'Écrire mon remerciement',
     open: 'Ouvrir mon remerciement',
-    writing: 'Hublot écrit votre remerciement…',
+    writing: 'Hublot AI écrit votre remerciement…',
   },
 };

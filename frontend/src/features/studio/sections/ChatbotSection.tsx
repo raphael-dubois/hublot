@@ -1,5 +1,5 @@
 /**
- * Section « Chatbot » du Studio : Hublot, l'assistant, avec ses vrais
+ * Section « Chatbot » du Studio : Hublot AI, l'assistant, avec ses vrais
  * composants. D'abord une démonstration dans une fausse application (les
  * trois dispositions, un faux échange local, chaque animation réglable),
  * puis chaque état et chaque variante côte à côte.
@@ -19,7 +19,7 @@ export function ChatbotSection() {
   return (
     <>
       <p className={studio.lead}>
-        Hublot, l'assistant, tel qu'il est dans l'application, branché ici sur un faux échange
+        Hublot AI, l'assistant, tel qu'il est dans l'application, branché ici sur un faux échange
         (aucun appel réseau). Les réglages par défaut sont ceux de l'application.
       </p>
       <h3 className={studio.subheading}>Démonstration</h3>

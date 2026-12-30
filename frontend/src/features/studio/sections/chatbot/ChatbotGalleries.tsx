@@ -52,7 +52,7 @@ const LAUNCHER_CASES: readonly {
   { label: 'Survol : écoute', preview: 'hover', hover: 'listen' },
   { label: 'Survol : envol', preview: 'hover', hover: 'lift' },
   { label: 'Focus clavier', preview: 'focus' },
-  { label: 'Hublot répond, fenêtre fermée', state: 'speaking', busy: true },
+  { label: 'Hublot AI répond, fenêtre fermée', state: 'speaking', busy: true },
   ...READY_SIGNALS.filter(({ id }) => id !== 'none').map(({ id, label }) => ({
     label: `Réponse prête : ${label.toLowerCase()}${id === APP_MOTION.ready ? ' (application)' : ''}`,
     ready: true,
@@ -129,8 +129,8 @@ export function TransitionGallery() {
   return (
     <>
       <p className={styles.note}>
-        Cliquez sur la bulle de chaque scène pour ouvrir la fenêtre, puis sur « Fermer Hublot » (ou
-        Échap) pour la refermer.
+        Cliquez sur la bulle de chaque scène pour ouvrir la fenêtre, puis sur « Fermer Hublot AI »
+        (ou Échap) pour la refermer.
       </p>
       <div className={styles.row}>
         {PANEL_TRANSITIONS.map(({ id, label }) => (
@@ -164,7 +164,7 @@ function PanelBox({
           page={STUDIO_PAGE}
           variant="floating"
           titleId={titleId}
-          closeLabel="Fermer Hublot"
+          closeLabel="Fermer Hublot AI"
           onClose={noop}
           composerRef={composerRef}
           needsKey={needsKey}

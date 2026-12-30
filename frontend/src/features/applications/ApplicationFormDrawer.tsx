@@ -290,7 +290,7 @@ export function ApplicationForm({ application, onCancel, onSaved }: ApplicationF
         <div className={styles.offerField}>
           <Field
             label="Texte de l'offre"
-            hint="L'IA s'en sert pour mesurer votre compatibilité."
+            hint="Hublot AI s'en sert pour mesurer votre compatibilité."
             error={errors.offer_text?.message}
           >
             {(c) => <TextArea {...c} {...register('offer_text')} rows={6} />}

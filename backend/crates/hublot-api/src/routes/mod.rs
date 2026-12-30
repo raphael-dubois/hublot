@@ -148,7 +148,7 @@ pub fn router(state: AppState) -> Router {
             "/api/mock-interviews/{id}/finish",
             post(mock_interviews::finish),
         )
-        // Hublot, l'assistant de la colonne de droite
+        // Hublot AI, l'assistant de la colonne de droite
         .route("/api/assistant/conversations", get(assistant::list))
         .route(
             "/api/assistant/conversations/{id}",

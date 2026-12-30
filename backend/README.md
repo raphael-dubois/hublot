@@ -77,7 +77,7 @@ En production, le mode démo est refusé au démarrage.
 ## IA : une clé Gemini par utilisateur
 
 Hublot n'héberge pas d'IA et n'a pas de clé à lui : chacun crée gratuitement sa clé dans Google AI Studio et
-l'ajoute dans *Paramètres → IA* (ou à l'étape « Votre IA » de l'onboarding). Il n'y a pas de quota côté Hublot :
+l'ajoute dans *Paramètres → Hublot AI* (ou à l'étape « Votre IA » de l'onboarding). Il n'y a pas de quota côté Hublot :
 seules les limites de l'offre gratuite de Google s'appliquent, par clé.
 
 | Situation | Fournisseur |

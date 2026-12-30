@@ -47,7 +47,7 @@ describe('AppShell automatic reading', () => {
     const { user } = renderWithProviders(<AppShell />, { route: '/app' });
 
     // Dans le rail et dans la barre du téléphone ; le CSS n'en montre qu'un.
-    const [help] = await screen.findAllByRole('button', { name: /^Aide : Ce que Hublot fait/ });
+    const [help] = await screen.findAllByRole('button', { name: /^Aide : Ce que Hublot AI fait/ });
     const status = help!.closest('aside')!;
     expect(within(status).getByText('Océane Logistique')).toBeInTheDocument();
     await user.click(help!);

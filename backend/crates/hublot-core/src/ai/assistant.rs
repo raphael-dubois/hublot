@@ -1,4 +1,4 @@
-//! Hublot, l'assistant de la colonne de droite : de la question de la
+//! Hublot AI, l'assistant de la colonne de droite : de la question de la
 //! personne à la réponse enregistrée dans l'historique.
 //!
 //! Déroulé d'un message (`POST /api/assistant/messages`) :

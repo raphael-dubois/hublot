@@ -1,5 +1,5 @@
 /**
- * Réglage de l'IA automatique (*Paramètres → IA*) : un interrupteur, son effet
+ * Réglage de l'IA automatique (*Paramètres → Hublot AI*) : un interrupteur, son effet
  * en une phrase, et ce qui part chez Google dans l'infobulle.
  */
 import { useAiSettings, useSetAutoAnalysis } from '../../api/ai';
@@ -25,14 +25,14 @@ export function AutoAnalysisSetting() {
       label="IA automatique"
       info={
         <InfoTip label="Ce qui part chez Google, et quand">
-          Hublot envoie à Google chaque annonce ajoutée ou modifiée, avec votre profil et vos
+          Hublot AI envoie à Google chaque annonce ajoutée ou modifiée, avec votre profil et vos
           réalisations, sous votre clé. Il prépare de même vos comparaisons, vos certifications
           conseillées et vos plans. Une note privée ne part jamais.
         </InfoTip>
       }
       description={
         enabled
-          ? 'Hublot lit vos annonces et prépare ses conseils tout seul.'
+          ? 'Hublot AI lit vos annonces et prépare ses conseils tout seul.'
           : 'Rien ne part chez Google sans votre clic.'
       }
     />

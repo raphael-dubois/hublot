@@ -1,5 +1,5 @@
 /**
- * Hublot, l'assistant, dans la coque de l'application (DESIGN.md, section 5) :
+ * Hublot AI, l'assistant, dans la coque de l'application (DESIGN.md, section 5) :
  * - grand écran (≥ 100rem) : une colonne à droite, dans l'espace laissé libre
  *   par le contenu, que l'on peut replier en bulle ; le choix est retenu ;
  * - écran plus étroit : la bulle flotte en bas à droite et ouvre une fenêtre ;

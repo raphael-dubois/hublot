@@ -1,7 +1,7 @@
 /**
  * Plan d'apprentissage d'une compétence : le demander, cocher ses étapes, le
  * refaire. L'écriture continue si la personne change de page ; elle retrouve
- * alors « Hublot écrit votre plan… », puis le plan.
+ * alors « Hublot AI écrit votre plan… », puis le plan.
  *
  * `full` (dans la fiche) montre le détail de chaque étape ; sinon, seulement
  * celui de l'étape en cours.
@@ -42,7 +42,7 @@ export function LearningPlan({ skill, onStatus, full = false }: LearningPlanProp
     write.mutate(skill.key);
   };
 
-  // Le bouton cliqué laisse la place à « Hublot écrit… » : le focus reste ici.
+  // Le bouton cliqué laisse la place à « Hublot AI écrit… » : le focus reste ici.
   useEffect(() => {
     if (!writing || !asked.current) return;
     asked.current = false;
@@ -61,11 +61,11 @@ export function LearningPlan({ skill, onStatus, full = false }: LearningPlanProp
       className={styles.plan}
     >
       <p className="visually-hidden" role="status">
-        {writing && 'Hublot écrit votre plan.'}
+        {writing && 'Hublot AI écrit votre plan.'}
         {last?.status === 'success' && skill.plan && 'Votre plan est prêt.'}
       </p>
       {last?.status === 'error' && <AiErrorNotice error={last.error} onRetry={ask} />}
-      {writing && <AtWork>Hublot écrit votre plan…</AtWork>}
+      {writing && <AtWork>Hublot AI écrit votre plan…</AtWork>}
 
       {!writing && skill.plan && <Steps skill={skill} full={full} />}
       {!writing && complete && skill.status !== 'acquired' && (
@@ -95,7 +95,7 @@ export function LearningPlan({ skill, onStatus, full = false }: LearningPlanProp
                 Créer mon plan
               </Button>
               <InfoTip label="Le plan d'apprentissage">
-                De trois à six étapes, de vos premiers pas à une preuve pour l'entretien. Hublot
+                De trois à six étapes, de vos premiers pas à une preuve pour l'entretien. Hublot AI
                 envoie à Google votre profil, vos réalisations et les annonces qui demandent cette
                 compétence, jamais une note privée.
               </InfoTip>
@@ -116,7 +116,7 @@ export function LearningPlan({ skill, onStatus, full = false }: LearningPlanProp
           ask();
         }}
       >
-        Le nouveau plan remplace l'ancien et ses cases cochées. Hublot repart de ce que vous avez
+        Le nouveau plan remplace l'ancien et ses cases cochées. Hublot AI repart de ce que vous avez
         déjà fait.
       </ConfirmDialog>
     </div>

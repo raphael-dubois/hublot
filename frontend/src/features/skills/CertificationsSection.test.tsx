@@ -101,7 +101,9 @@ describe('CertificationsSection', () => {
       Object.assign(profile, { target_role: null, skills: [] });
     renderWithProviders(<CertificationsSection />);
 
-    expect(await screen.findByText(/Hublot ne connaît pas encore votre cap/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Hublot AI ne connaît pas encore votre cap/),
+    ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'votre profil' })).toHaveAttribute(
       'href',
       '/app/settings?section=profile',

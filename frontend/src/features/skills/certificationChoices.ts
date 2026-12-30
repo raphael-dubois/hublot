@@ -12,7 +12,7 @@ import { errorMessage } from '../../lib/errors';
 const CONFIRMATIONS: Record<CertificationChoice, string> = {
   planned: 'Ajoutée à vos certifications prévues.',
   passed: 'Ajoutée à vos certifications obtenues.',
-  dismissed: 'Hublot ne la conseillera plus.',
+  dismissed: 'Hublot AI ne la conseillera plus.',
 };
 
 export function useCertificationChoices() {

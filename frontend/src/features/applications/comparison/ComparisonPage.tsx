@@ -1,6 +1,6 @@
 /**
  * Comparaison de deux annonces (`/app/applications/compare?first=…&second=…`) : ce
- * qui les sépare d'un coup d'œil, puis l'avis de Hublot.
+ * qui les sépare d'un coup d'œil, puis l'avis de Hublot AI.
  *
  * Toute la page suit une seule grille : l'intitulé, une annonce, l'autre. La ligne
  * sous leurs noms est l'horizon ; le soleil s'y lève du côté que Hublot conseille.
@@ -55,7 +55,7 @@ export function ComparisonPage() {
       info={
         <InfoTip label="Le tableau">
           Ce qui sépare les deux annonces vient en premier, leurs points communs ensuite. Le tableau
-          se remplit avec vos candidatures ; seul l'avis de Hublot utilise l'IA.
+          se remplit avec vos candidatures ; seul l'avis vient de Hublot AI.
         </InfoTip>
       }
     />

@@ -60,7 +60,7 @@ describe('OfferAnalysis', () => {
       }),
     );
     const { user } = openAutomatic();
-    expect(await screen.findByText('Hublot lit cette annonce…')).toBeInTheDocument();
+    expect(await screen.findByText('Hublot AI lit cette annonce…')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: "Analyser l'offre" })).not.toBeInTheDocument();
 
     await user.type(screen.getByRole('textbox', { name: 'Ailleurs' }), 'Je tape');

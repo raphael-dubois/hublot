@@ -49,14 +49,14 @@ export function SkillFocus({ overview, skill, onBegin, onStatus }: SkillFocusPro
     return (
       <Panel
         titleRef={title}
-        title={reading ? 'Hublot lit vos annonces.' : "Quelle compétence travailler d'abord ?"}
+        title={reading ? 'Hublot AI lit vos annonces.' : "Quelle compétence travailler d'abord ?"}
         sun={0}
         thinking={reading}
       >
         <p>
           {reading
             ? 'La compétence à travailler en premier apparaîtra ici.'
-            : "Collez le texte d'une annonce dans une candidature : Hublot vous le dira."}
+            : "Collez le texte d'une annonce dans une candidature : Hublot AI vous le dira."}
         </p>
         {!reading && (
           <div className={styles.actions}>

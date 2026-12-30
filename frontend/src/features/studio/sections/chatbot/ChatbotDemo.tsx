@@ -29,7 +29,7 @@ import { useFakeChat } from './useFakeChat';
 export function StudioHistory() {
   return (
     <div className={styles.history}>
-      <p>Vos conversations avec Hublot apparaîtront ici.</p>
+      <p>Vos conversations avec Hublot AI apparaîtront ici.</p>
     </div>
   );
 }
@@ -101,7 +101,7 @@ export function ChatbotDemo() {
     <div className={styles.demo}>
       <form
         className={styles.controls}
-        aria-label="Réglages de Hublot"
+        aria-label="Réglages de Hublot AI"
         onSubmit={(event) => event.preventDefault()}
       >
         <Control

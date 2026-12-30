@@ -79,7 +79,7 @@ pub fn extract_stories_request(language: Language) -> &'static str {
     }
 }
 
-/// Prompt système de Hublot, l'assistant de la colonne de droite.
+/// Prompt système de Hublot AI, l'assistant de la colonne de droite.
 ///
 /// Seules des valeurs contrôlées par le serveur (libellé de la page ouverte,
 /// date du jour) sont insérées. Le prompt porte ses propres règles de

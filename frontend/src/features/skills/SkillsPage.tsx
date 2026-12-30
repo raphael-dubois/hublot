@@ -24,8 +24,8 @@ export function SkillsPage() {
         description="Ce que vos annonces demandent, et ce que vous avez déjà."
         info={
           <InfoTip label="Le suivi des compétences">
-            Hublot lit les annonces de vos candidatures en cours et les compare à votre profil et à
-            vos réalisations. Vous gardez le dernier mot sur chaque compétence. L'export Excel
+            Hublot AI lit les annonces de vos candidatures en cours et les compare à votre profil et
+            à vos réalisations. Vous gardez le dernier mot sur chaque compétence. L'export Excel
             réunit ce suivi, vos réalisations et vos candidatures, à montrer à un conseiller.
           </InfoTip>
         }
