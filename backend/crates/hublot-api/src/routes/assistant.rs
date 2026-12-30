@@ -1,4 +1,4 @@
-//! Hublot, l'assistant de la colonne de droite : historique des
+//! Hublot AI, l'assistant de la colonne de droite : historique des
 //! conversations et réponses en flux.
 
 use std::convert::Infallible;

@@ -228,7 +228,7 @@ text_enum! {
 }
 
 text_enum! {
-    /// Auteur d'un message échangé avec Hublot, l'assistant.
+    /// Auteur d'un message échangé avec Hublot AI, l'assistant.
     pub enum AssistantRole {
         User => "user",
         Assistant => "assistant",

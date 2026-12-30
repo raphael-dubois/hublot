@@ -1,4 +1,4 @@
-//! Conversations avec Hublot, l'assistant de la colonne de droite.
+//! Conversations avec Hublot AI, l'assistant de la colonne de droite.
 //!
 //! Les conversations sont gardées sur le compte : elles sont listées dans
 //! l'historique de la colonne, incluses dans l'export et supprimées avec le

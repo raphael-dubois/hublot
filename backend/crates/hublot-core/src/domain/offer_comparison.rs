@@ -1,4 +1,4 @@
-//! Comparaison de deux candidatures : l'avis de Hublot, critère par critère.
+//! Comparaison de deux candidatures : l'avis de Hublot AI, critère par critère.
 
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;

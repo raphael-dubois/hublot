@@ -24,7 +24,7 @@ pub mod error {
     pub const CANNOT_UNLINK_ONLY_LOGIN: &str = "Définissez d'abord un mot de passe : LinkedIn est actuellement votre seul moyen de connexion.";
     pub const LOCAL_AI_DESKTOP_ONLY: &str =
         "L'IA locale n'est disponible que dans l'application de bureau Hublot.";
-    pub const AI_NOT_CONFIGURED: &str = "Ajoutez votre clé Gemini dans les paramètres pour utiliser l'IA. Elle se crée gratuitement dans Google AI Studio.";
+    pub const AI_NOT_CONFIGURED: &str = "Ajoutez votre clé Gemini dans les paramètres pour utiliser Hublot AI. Elle se crée gratuitement dans Google AI Studio.";
     pub const AI_KEY_INVALID: &str =
         "Google a refusé cette clé API Gemini. Vérifiez-la puis réessayez.";
     pub const AI_PROVIDER_ERROR: &str =

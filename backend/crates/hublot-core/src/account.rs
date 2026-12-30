@@ -44,7 +44,7 @@ pub struct AccountExport {
     pub career_stories: Vec<CareerStory>,
     pub real_interviews: Vec<RealInterview>,
     pub mock_interviews: Vec<MockInterviewDetail>,
-    /// Conversations avec Hublot, l'assistant, avec tous leurs messages.
+    /// Conversations avec Hublot AI, l'assistant, avec tous leurs messages.
     pub assistant_conversations: Vec<AssistantConversationDetail>,
     /// Compétences dont la personne a choisi le statut, avec leur plan.
     pub tracked_skills: Vec<TrackedSkill>,

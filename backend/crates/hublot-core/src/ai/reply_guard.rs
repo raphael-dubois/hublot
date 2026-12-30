@@ -1,4 +1,4 @@
-//! Filet de sécurité sur les réponses de Hublot, l'assistant.
+//! Filet de sécurité sur les réponses de Hublot AI, l'assistant.
 //!
 //! Le prompt système interdit déjà à l'assistant d'écrire un lien ou de
 //! demander un secret. Mais ses données contiennent du texte copié par la
