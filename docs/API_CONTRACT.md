@@ -155,7 +155,7 @@ Ce nom est celui du champ **de premier niveau** du corps. Une erreur dans un él
     { "title": "Développeur stagiaire", "company": "Acme", "start_date": "2025-03", "end_date": "2025-08", "description": "API REST en Rust" }
   ],
   "education": [
-    { "degree": "Master 2 Informatique", "school": "Université X", "year": 2026 }
+    { "degree": "Master 2 Informatique", "school": "Université X", "start_year": 2024, "year": 2026 }
   ],
   "summary": null,
   "current_job": null,
@@ -177,7 +177,8 @@ Règles de `PUT /api/profile` (au-delà : `422 VALIDATION_ERROR`, sur le champ d
 | `experiences[].company`, `education[].school` | facultatif (`null`), 200 caractères au plus |
 | `experiences[].start_date`, `experiences[].end_date` | facultatif (`null`), `"YYYY-MM"` ; `end_date: null` = poste en cours |
 | `experiences[].description` | facultatif (`null`), 5 000 caractères au plus |
-| `education[].year` | facultatif (`null`), entier de 1950 à 2100 |
+| `education[].start_year` | facultatif (`null`), année de début, entier de 1950 à 2100 ; au plus `year` quand les deux sont donnés |
+| `education[].year` | facultatif (`null`), année de fin ou d'obtention, même prévue, entier de 1950 à 2100 ; `year: null` avec un `start_year` = études en cours |
 | `current_job.title` | **obligatoire** quand `current_job` n'est pas `null`, 200 caractères au plus |
 | `current_job.company` | facultatif (`null`), 200 caractères au plus |
 | `current_job.since` | facultatif (`null`), `"YYYY-MM"` |
