@@ -486,6 +486,39 @@ Un objet non concerné vaut `null`. Quand chaque action apparaît, et ce qui la 
 ```
 `email.available` : le serveur sait envoyer des e-mails (`SMTP_HOST`). `email.status` : `off`, `pending` (un code vient d'être envoyé à `address`) ou `on`. `push.public_key` : clé du serveur (VAPID, base64url) à donner au navigateur pour qu'il accepte ses notifications.
 
+### Agent (IA que la personne laisse entrer)
+```json
+{
+  "id": "uuid",
+  "name": "Claude",
+  "host": "claude.ai",
+  "can_write": true,
+  "can_read_profile": false,
+  "created_at": "...",
+  "revoked_at": null,
+  "visits": [ { "started_at": "...", "ended_at": "...", "offers": 14, "words": 2 } ],
+  "words": 2
+}
+```
+`name` : annoncé par l'agent, la personne peut le changer (40 caractères). `host` : site où Hublot a envoyé son accord, `localhost` pour un programme de l'ordinateur de la personne, `null` pour une clé d'accès. `can_write` : laisser des mots. `can_read_profile` : lire le profil et les candidatures. `created_at` : dernier accord. `revoked_at` : accès coupé. `visits` : les vingt dernières au plus, la plus récente d'abord, avec le nombre d'offres différentes lues et de mots laissés. `words` : ses mots encore présents.
+
+### AgentWord (mot laissé par un agent)
+```json
+{
+  "id": "uuid",
+  "agent_id": "uuid",
+  "agent_name": "Claude",
+  "text": "À 4 km de chez vous, et Rust est au cœur du poste.",
+  "created_at": "...",
+  "seen_at": null,
+  "offer_id": "uuid",
+  "application_id": null,
+  "job_title": "Développeuse backend",
+  "company": "Acme"
+}
+```
+Texte simple de 280 caractères au plus, sur une ligne : jamais du HTML ni du Markdown. Il porte sur une offre (`offer_id`) ou sur une candidature (`application_id`), dont `job_title` et `company` rappellent l'intitulé.
+
 ### SearchReview (bilan de la recherche)
 ```json
 {
@@ -629,7 +662,7 @@ Critères évalués selon `kind` :
 
 `overall_score` est calculé **par le backend** (moyenne des critères), pas recopié depuis la réponse de l'IA.
 
-### AssistantConversation (conversation avec Hublot, l'assistant)
+### AssistantConversation (conversation avec Hublot AI, l'assistant)
 ```json
 {
   "id": "uuid",
@@ -853,12 +886,12 @@ L'audio des réponses **n'est jamais stocké** : seules les transcriptions le so
 ### 4.11 Données personnelles (RGPD)
 | Méthode | Route | Réponse |
 |---|---|---|
-| GET | `/api/account/export` | `200` fichier JSON (`Content-Disposition: attachment; filename="hublot-export.json"`) contenant toutes les données de l'utilisateur, **sans** hash de mot de passe ni clé IA |
+| GET | `/api/account/export` | `200` fichier JSON (`Content-Disposition: attachment; filename="hublot-export.json"`) contenant toutes les données de l'utilisateur, **sans** hash de mot de passe, clé IA ni clé d'agent |
 | DELETE | `/api/account` | corps `{ "confirm": "SUPPRIMER" }` → `204`, toutes les données sont supprimées et le cookie est effacé |
 
-L'export contient aussi `assistant_conversations` : les conversations avec Hublot (`AssistantConversation` avec leurs `messages: AssistantMessage[]`), de la plus ancienne à la plus récente. La suppression du compte efface ces conversations et leurs messages.
+L'export contient aussi `assistant_conversations` : les conversations avec Hublot AI (`AssistantConversation` avec leurs `messages: AssistantMessage[]`), de la plus ancienne à la plus récente. La suppression du compte efface ces conversations et leurs messages.
 
-Il contient enfin `tracked_skills` (compétences dont la personne a choisi le statut, avec leur plan), `certifications` (`UserCertification[]`), `saved_filters`, `application_messages`, `offer_comparisons`, `job_searches` (`JobSearchDetail[]`, avec le texte de chaque offre) et `notifications`.
+Il contient enfin `tracked_skills` (compétences dont la personne a choisi le statut, avec leur plan), `certifications` (`UserCertification[]`), `saved_filters`, `application_messages`, `offer_comparisons`, `job_searches` (`JobSearchDetail[]`, avec le texte de chaque offre), `notifications` et `agents` (section 4.18).
 
 ### 4.12 Assistant (Hublot, dans la colonne de droite)
 | Méthode | Route | Corps / paramètres | Réponse |
@@ -950,6 +983,40 @@ Ouvrir une recherche (`seen`) lit aussi ses notifications.
 - **E-mail** : un seul par jour, le matin à partir de 8 h (heure de Paris), avec les notifications non lues arrivées depuis le précédent. Rien de nouveau, pas d'e-mail. Le code vaut 30 minutes et cinq essais, et trois codes au plus partent par jour : Hublot n'écrit jamais à une adresse qui n'a pas dit oui.
 - **Téléphone** : la notification part dans la minute, chiffrée pour l'appareil (Web Push, RFC 8291). L'interface ne le propose que sur un téléphone. Dix appareils au plus (`422` sur `label` au-delà). `endpoint` n'est accepté que s'il mène au service de notifications de Google, Mozilla, Apple ou Microsoft, et si la première notification est prise (`422` sinon : l'appareil n'est pas gardé). Un appareil qui n'existe plus est oublié, et se déconnecter sur un téléphone le retire.
 - L'export du compte contient l'état de ces réglages et le nom des appareils (`alert_settings`), jamais leurs adresses ni leurs clés.
+
+### 4.18 Agents
+Ce que voit la personne, avec sa session :
+
+| Méthode | Route | Corps | Réponse |
+|---|---|---|---|
+| GET | `/api/agents` | – | `200 { items: Agent[], total, server_url }`, même coupés, du plus ancien au plus récent. `server_url` : l'adresse à donner à un agent |
+| POST | `/api/agents` | `{ "name", "can_write"?, "can_read_profile"? }` | `201 { "agent": Agent, "key": "hublot_…" }` : un agent qui entre avec une clé, montrée cette seule fois |
+| PATCH | `/api/agents/{id}` | les mêmes champs, tous facultatifs | `200 Agent` |
+| POST | `/api/agents/{id}/revoke` | – | `200 Agent` : l'accès est coupé tout de suite, les mots restent |
+| DELETE | `/api/agents/{id}` | – | `204` : l'agent, ses visites et ses mots disparaissent |
+| POST | `/api/agents/requests/read` | `{ "request" }` | `200 { name, host, can_write, can_read_profile, known }` : ce qu'il faut montrer avant d'accepter. `known` : l'`Agent`, s'il a déjà été accepté, sinon `null` |
+| POST | `/api/agents/requests/accept` | `{ "request", "name"?, "can_write"?, "can_read_profile"? }` | `200 { "redirect_to" }` : où envoyer le navigateur |
+| POST | `/api/agents/requests/refuse` | `{ "request" }` | `200 { "redirect_to" }` ; rien n'est enregistré |
+| GET | `/api/agents/words` | – | `200 { items: AgentWord[], total }`, les plus récents d'abord, sans ceux des offres écartées |
+| POST | `/api/agents/words/{id}/seen` | – | `204` : la personne a lu ce mot |
+
+- À la création comme à l'accord, un droit absent est **refusé**. Dix agents au plus par compte, sans compter ceux qui sont coupés (`422` sur `name`).
+- `request` : la demande signée que l'agent apporte dans l'adresse de la page d'accord, `/app/agents/accept?request=…`. Elle vaut une demi-heure ; ensuite, ou si elle a été modifiée, `422` sur `request`.
+- Le même agent accepté de nouveau (Claude sur un second ordinateur) reste un seul `Agent` : son nom et ses droits changent partout.
+- L'export du compte contient `agents` (`Agent[]`, avec leurs `messages: AgentWord[]`), jamais leurs clés.
+
+Ce que voient les agents, sans cookie. Ces adresses et leurs réponses sont fixées par MCP et OAuth 2.1, pas par ce contrat :
+
+| Méthode | Route | Rôle |
+|---|---|---|
+| POST | `/mcp` | le serveur MCP (`2026-07-28`, et les versions depuis `2025-03-26`). `Authorization: Bearer <clé ou jeton>`, sinon `401` avec `WWW-Authenticate` |
+| GET | `/.well-known/oauth-protected-resource`, `/.well-known/oauth-protected-resource/mcp` | qui donne l'accès à `/mcp` |
+| GET | `/.well-known/oauth-authorization-server` | comment le demander |
+| GET | `/oauth/authorize` | demande d'accès : `303` vers la page d'accord, ou vers l'agent avec une erreur |
+| POST | `/oauth/token` | un code ou un renouvellement, contre une heure d'accès |
+| POST | `/oauth/register` | enregistrement d'un agent qui ne publie pas de fiche |
+
+Le détail est dans le [guide des agents](AGENTS_EXPLAINED.md).
 
 ---
 

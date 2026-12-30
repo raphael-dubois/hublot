@@ -48,7 +48,7 @@ export function OfferHead({ label, offer, other, advised, onChoose }: OfferHeadP
           {offer.job_title}
         </Link>
       )}
-      {advised && <span className={styles.sun}>Conseil de Hublot</span>}
+      {advised && <span className={styles.sun}>Conseil de Hublot AI</span>}
     </th>
   );
 }

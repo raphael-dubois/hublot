@@ -19,7 +19,8 @@ use crate::job_search::{
 use crate::messages::field;
 use crate::repo::notifications;
 
-/// Une offre écartée est oubliée après deux mois : l'annonce n'est plus en ligne.
+/// Une offre écartée, ou gardée par un agent, est oubliée après deux mois : l'annonce
+/// n'est plus en ligne.
 const HIDDEN_DAYS: i64 = 60;
 /// Une alerte part après « presque » douze heures : la recherche de 7 h revient le
 /// soir même, puis à 7 h le lendemain, sans glisser d'un quart d'heure par jour.
@@ -580,7 +581,8 @@ async fn trim_offers(
 }
 
 /// Oublie les offres que plus aucune recherche ne trouve, dans un compte ou dans tous.
-/// Celles que la personne a écartées restent deux mois, pour ne pas revenir.
+/// Celles que la personne a écartées restent deux mois, pour ne pas revenir ; celles
+/// qu'un agent a gardées pour elle aussi, pour qu'elle ait le temps de le lire.
 pub async fn forget_lost_offers(
     executor: impl PgExecutor<'_>,
     user_id: Option<Uuid>,
@@ -589,7 +591,9 @@ pub async fn forget_lost_offers(
     sqlx::query(
         "DELETE FROM job_offers o WHERE ($1::uuid IS NULL OR o.user_id = $1) \
          AND (NOT o.hidden OR o.found_at < $2) \
-         AND NOT EXISTS (SELECT 1 FROM job_search_offers r WHERE r.offer_id = o.id)",
+         AND NOT EXISTS (SELECT 1 FROM job_search_offers r WHERE r.offer_id = o.id) \
+         AND NOT EXISTS (SELECT 1 FROM agent_words w \
+             WHERE w.offer_id = o.id AND w.created_at >= $2)",
     )
     .bind(user_id)
     .bind(now - SignedDuration::days(HIDDEN_DAYS))

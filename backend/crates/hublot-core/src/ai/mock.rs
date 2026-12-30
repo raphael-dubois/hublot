@@ -884,7 +884,7 @@ fn demo_assistant_answer(page: AssistantPage, display_name: &str) -> String {
             "Pour cette candidature, relisez l'offre et choisissez deux réalisations de votre mémoire de carrière qui y répondent. Vous pourrez ensuite lancer une simulation d'entretien sur ce poste."
         }
         AssistantPage::Journal => {
-            "Une note utile raconte une situation, ce que vous avez fait et le résultat obtenu. Hublot peut ensuite en tirer une réalisation au format STAR, sauf si la note est privée."
+            "Une note utile raconte une situation, ce que vous avez fait et le résultat obtenu. Hublot AI peut ensuite en tirer une réalisation au format STAR, sauf si la note est privée."
         }
         AssistantPage::Memory => {
             "Une bonne réalisation tient en quatre temps : la situation, votre mission, vos actions et un résultat chiffré si possible. Gardez celles qui reviennent souvent dans les offres."

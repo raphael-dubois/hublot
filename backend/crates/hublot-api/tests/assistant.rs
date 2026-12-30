@@ -1,4 +1,4 @@
-//! Hublot, l'assistant de la colonne de droite : réponses en flux,
+//! Hublot AI, l'assistant de la colonne de droite : réponses en flux,
 //! conversations gardées sur le compte, export, suppression, isolation et
 //! contexte envoyé à l'IA (jamais de note privée).
 

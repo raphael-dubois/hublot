@@ -44,7 +44,7 @@ test('an opinion comes on its own, is kept, then follows a change', async ({ pag
   await expect(
     page.getByText('Groupe Opale se détache : rémunération.', { exact: true }),
   ).toBeVisible();
-  const advised = page.getByRole('columnheader').filter({ hasText: 'Conseil de Hublot' });
+  const advised = page.getByRole('columnheader').filter({ hasText: 'Conseil de Hublot AI' });
   await expect(advised).toContainText('Groupe Opale');
   expect(await saved()).toMatchObject({ preferred_id: opale, outdated: false });
 

@@ -94,7 +94,7 @@ export function priorityText(priority: Priority): PriorityText | null {
     case 'profile':
       return {
         sentence: 'Ajoutez vos compétences à votre profil.',
-        reason: 'Hublot les compare à chaque annonce',
+        reason: 'Hublot AI les compare à chaque annonce',
         button: 'Compléter mon profil',
         to: '/app/settings?section=profile',
       };

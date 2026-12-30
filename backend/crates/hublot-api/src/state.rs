@@ -8,6 +8,7 @@ use std::sync::Arc;
 
 use axum::extract::FromRef;
 use axum_extra::extract::cookie::Key;
+use hublot_core::agents::directory::{ClientDirectory, PublishedClients};
 use hublot_core::ai::AiProvider;
 use hublot_core::ai::gemini::{GeminiModels, GeminiProvider};
 use hublot_core::ai::http::build_client;
@@ -26,7 +27,8 @@ use sqlx::PgPool;
 
 use crate::config::Config;
 use crate::gate::{
-    ALERT_PLACES, CV_PLACES, EXPORT_PLACES, Gate, JOB_SEARCH_PLACES, MAX_WAIT, PASSWORD_PLACES,
+    AGENT_IDENTITY_PLACES, AGENT_PLACES, ALERT_PLACES, CV_PLACES, EXPORT_PLACES, Gate,
+    JOB_SEARCH_PLACES, MAX_WAIT, PASSWORD_PLACES,
 };
 use crate::linkedin::{LinkedInClient, OidcClient};
 
@@ -46,6 +48,8 @@ pub struct AppState {
     pub mailer: Option<Arc<dyn Mailer>>,
     /// De quoi envoyer une notification à un téléphone.
     pub pusher: Arc<Pusher>,
+    /// Lit la fiche qu'un agent publie sur son site.
+    pub agent_directory: Arc<dyn ClientDirectory>,
     /// Chiffre et vérifie avec la clé du serveur (`ENCRYPTION_KEY`).
     pub secrets: SecretBox,
     /// Clé de signature du cookie temporaire `state`/`nonce` de LinkedIn.
@@ -60,6 +64,10 @@ pub struct AppState {
     pub job_search_gate: Gate,
     /// Codes et premières notifications en cours d'envoi.
     pub alert_gate: Gate,
+    /// Outils d'agents en cours.
+    pub agent_gate: Gate,
+    /// Fiches d'agents en cours de lecture.
+    pub agent_identity_gate: Gate,
 }
 
 impl AppState {
@@ -122,6 +130,7 @@ impl AppState {
             job_offers,
             mailer,
             pusher: Arc::new(pusher),
+            agent_directory: Arc::new(PublishedClients::new()),
             secrets,
             cookie_key,
             password_gate: Gate::new(PASSWORD_PLACES, MAX_WAIT),
@@ -129,6 +138,8 @@ impl AppState {
             cv_gate: Gate::new(CV_PLACES, MAX_WAIT),
             job_search_gate: Gate::new(JOB_SEARCH_PLACES, MAX_WAIT),
             alert_gate: Gate::new(ALERT_PLACES, MAX_WAIT),
+            agent_gate: Gate::new(AGENT_PLACES, MAX_WAIT),
+            agent_identity_gate: Gate::new(AGENT_IDENTITY_PLACES, MAX_WAIT),
         }
     }
 
@@ -147,6 +158,12 @@ impl AppState {
     /// Remplace le serveur de courrier (tests : messages gardés, panne simulée).
     pub fn with_mailer(mut self, mailer: Arc<dyn Mailer>) -> Self {
         self.mailer = Some(mailer);
+        self
+    }
+
+    /// Remplace la lecture des fiches d'agents (tests : fiches choisies).
+    pub fn with_agent_directory(mut self, directory: Arc<dyn ClientDirectory>) -> Self {
+        self.agent_directory = directory;
         self
     }
 

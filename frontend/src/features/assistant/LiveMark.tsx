@@ -27,8 +27,10 @@ export function LiveMark({ state, getLevel, label = 'text' }: LiveMarkProps) {
   return (
     <div className={styles.liveMark} data-state={state} aria-hidden="true">
       <SpeechMark state={state} size={56} getLevel={getLevel} />
-      {thinking && label === 'pill' && <span className={styles.pill}>Hublot réfléchit</span>}
-      {thinking && label === 'text' && <span className={styles.thinking}>Hublot réfléchit…</span>}
+      {thinking && label === 'pill' && <span className={styles.pill}>Hublot AI réfléchit</span>}
+      {thinking && label === 'text' && (
+        <span className={styles.thinking}>Hublot AI réfléchit…</span>
+      )}
       {thinking && label !== 'pill' && label !== 'text' && (
         <span className={styles.thinkingGlyph}>
           <StrokeGlyph glyph={getTypingGlyph(label)} height={label === 'spiral' ? 22 : 16} />

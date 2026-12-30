@@ -60,7 +60,7 @@ export function JournalPage() {
     <>
       <PageHeader
         title="Journal de bord"
-        description="Vos notes de travail et de préparation. Hublot en tire vos réalisations, sauf les notes privées."
+        description="Vos notes de travail et de préparation. Hublot AI en tire vos réalisations, sauf les notes privées."
         actions={
           <Button icon={<PlusIcon />} onClick={() => setCreating(true)}>
             Nouvelle note
@@ -107,7 +107,7 @@ export function JournalPage() {
             </Button>
           }
         >
-          Notez vos réussites, vos difficultés et vos préparations d'entretien : Hublot en tirera
+          Notez vos réussites, vos difficultés et vos préparations d'entretien : Hublot AI en tirera
           vos réalisations au format STAR.
         </EmptyState>
       )}

@@ -9,6 +9,7 @@
 //! et le renvoie à chaque requête. Deux clients = deux utilisateurs distincts.
 #![allow(dead_code)]
 
+pub mod agents;
 pub mod delivery;
 pub mod offers;
 

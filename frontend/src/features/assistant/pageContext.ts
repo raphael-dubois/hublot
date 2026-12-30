@@ -1,7 +1,7 @@
 /**
  * La page ouverte, telle que Hublot la lit pour répondre : son type, l'objet
  * qu'elle montre (une candidature, deux annonces comparées, les résultats d'un
- * entretien) et le nom affiché dans la bande « Hublot voit cette page ».
+ * entretien) et le nom affiché dans la bande « Hublot AI voit cette page ».
  */
 import type { AssistantPage, AssistantPageRef } from '../../api/types';
 

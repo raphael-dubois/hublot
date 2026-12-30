@@ -2,13 +2,16 @@
 //!
 //! L'export contient **toutes** les données de l'utilisateur (y compris ses
 //! notes privées : ce sont ses données), mais **jamais** le hash du mot de
-//! passe, la clé API personnelle (même chiffrée) ni les clés d'un téléphone.
+//! passe, la clé API personnelle (même chiffrée), les clés d'un téléphone ni celles d'un
+//! agent.
 
 use serde::Serialize;
 use sqlx::PgPool;
 use time::OffsetDateTime;
 
+use crate::agents;
 use crate::domain::AiProviderKind;
+use crate::domain::agent::AgentExport;
 use crate::domain::alert_settings::AlertSettingsExport;
 use crate::domain::application::Application;
 use crate::domain::application_message::ApplicationMessage;
@@ -44,7 +47,7 @@ pub struct AccountExport {
     pub career_stories: Vec<CareerStory>,
     pub real_interviews: Vec<RealInterview>,
     pub mock_interviews: Vec<MockInterviewDetail>,
-    /// Conversations avec Hublot, l'assistant, avec tous leurs messages.
+    /// Conversations avec Hublot AI, l'assistant, avec tous leurs messages.
     pub assistant_conversations: Vec<AssistantConversationDetail>,
     /// Compétences dont la personne a choisi le statut, avec leur plan.
     pub tracked_skills: Vec<TrackedSkill>,
@@ -58,6 +61,8 @@ pub struct AccountExport {
     pub notifications: Vec<Notification>,
     /// Où la personne reçoit ses alertes : jamais l'adresse ni les clés d'un appareil.
     pub alert_settings: AlertSettingsExport,
+    /// Agents reliés ou coupés, avec leurs visites et leurs mots : jamais leurs clés.
+    pub agents: Vec<AgentExport>,
 }
 
 /// Réglages IA exportés : jamais la clé, même chiffrée.
@@ -102,5 +107,6 @@ pub async fn export(pool: &PgPool, user: &User) -> CoreResult<AccountExport> {
             email: repo::email_alerts::status(pool, user.id, OffsetDateTime::now_utc()).await?,
             devices: repo::push::list(pool, user.id).await?,
         },
+        agents: agents::export(pool, user.id).await?,
     })
 }

@@ -18,8 +18,8 @@ Contrat : CDI
 Salaire : 38-42 k€
 
 Deux jours de télétravail par semaine.`;
-const INVITATION = "Collez l'annonce, Hublot remplit la suite.";
-const FILLED = 'Rempli par Hublot';
+const INVITATION = "Collez l'annonce, Hublot AI remplit la suite.";
+const FILLED = 'Rempli par Hublot AI';
 
 const offerField = () => screen.getByLabelText<HTMLTextAreaElement>("Texte de l'offre");
 const company = () => screen.getByLabelText<HTMLInputElement>(/^Entreprise/);
@@ -119,7 +119,7 @@ describe('Coller une annonce', () => {
     );
     const { user, paste } = await openForm();
     await paste(OFFER);
-    expect(await screen.findByText("Hublot lit l'annonce…")).toBeInTheDocument();
+    expect(await screen.findByText("Hublot AI lit l'annonce…")).toBeInTheDocument();
     await user.type(company(), 'Tapée');
     answer();
 

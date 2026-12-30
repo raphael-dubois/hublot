@@ -15,7 +15,7 @@ Hublot accompagne votre vie professionnelle, quel que soit votre contrat (CDI, C
 
 L'expérience est personnalisée : votre CV remplit votre profil, le tableau de bord s'ouvre sur trois priorités au plus et change selon votre situation (en recherche, en études, en poste, en reconversion), le recruteur connaît votre cap et vos expériences, et votre progression est suivie d'un entretien à l'autre.
 
-L'IA travaille sans qu'on le lui demande : une annonce ajoutée est lue et comparée à votre profil aussitôt. *Paramètres → IA* permet de couper cet automatisme.
+Hublot AI travaille sans qu'on le lui demande : une annonce ajoutée est lue et comparée à votre profil aussitôt. *Paramètres → Hublot AI* permet de couper cet automatisme.
 
 La recherche d'offres passe par [freehire](https://freehire.me), gratuit pour sa propre recherche : elle est réservée à la personne qui installe Hublot, sauf réglage contraire ([explications](docs/JOB_SEARCH_EXPLAINED.md)). Pour une alternance, elle peut aussi interroger La bonne alternance, le service public, avec une clé gratuite.
 
@@ -27,7 +27,7 @@ Hublot suit le thème clair ou sombre de votre appareil ; *Paramètres → Appar
 | **Bilan d'un entretien** | **Candidatures en kanban** |
 | ![Résultats d'un entretien simulé](assets/screenshot-interview-results.png) | ![Kanban des candidatures](assets/screenshot-applications.png) |
 | **Compétences à développer** | **Comparaison de deux annonces** |
-| ![Compétences demandées par les annonces, la plus utile à travailler en tête](assets/screenshot-skills.png) | ![Deux annonces côte à côte, avec l'avis de Hublot](assets/screenshot-comparison.png) |
+| ![Compétences demandées par les annonces, la plus utile à travailler en tête](assets/screenshot-skills.png) | ![Deux annonces côte à côte, avec l'avis de Hublot AI](assets/screenshot-comparison.png) |
 | **Thème sombre « Pleine mer »** | **Paramètres** |
 | ![Tableau de bord en thème sombre](assets/screenshot-dashboard-dark.png) | ![Paramètres du compte, avec la section Apparence dans la navigation](assets/screenshot-settings.png) |
 | **Offres d'emploi** | |
@@ -61,7 +61,7 @@ cd frontend && cp .env.example .env && npm install && npm run dev
 ```
 
 - **Mode démo IA** : en développement (`AI_DEMO_MODE=true` par défaut), un utilisateur sans clé obtient des analyses, des questions et des évaluations simulées de façon déterministe, et tout le parcours reste utilisable. Un bandeau « Mode démo IA » le rappelle dans l'interface. Ce mode est refusé en production.
-- **Avec une vraie IA** : Hublot n'héberge pas d'IA. Chacun crée gratuitement sa clé Gemini dans Google AI Studio et l'ajoute dans *Paramètres → IA*, guidé pas à pas.
+- **Avec une vraie IA** : Hublot n'héberge pas d'IA. Chacun crée gratuitement sa clé Gemini dans Google AI Studio et l'ajoute dans *Paramètres → Hublot AI*, guidé pas à pas.
 
 ### Sans installer Rust ni Node : tout dans Docker
 
@@ -141,6 +141,7 @@ flowchart LR
   API -. "clé Gemini de chaque utilisateur" .-> Gemini[("Google Gemini<br/>texte, voix, évaluation")]
   API -. "poste et lieu cherchés" .-> Offres[("freehire, La bonne alternance<br/>offres d'emploi")]
   API -. "alertes, si on les demande" .-> Alertes[("courrier SMTP,<br/>notifications du téléphone")]
+  Agents[("ChatGPT, Claude, Muse…<br/>agents de la personne")] -. "MCP, avec son accord" .-> API
   API -. "une visite par semaine" .-> Registre[("data.gouv.fr<br/>certifications officielles")]
   SPA -. "mode simulé" .-> MSW
 ```
@@ -149,6 +150,7 @@ flowchart LR
 - **Session** : le cookie `hublot_session` est `HttpOnly`, `SameSite=Lax` et dure 30 jours. Le frontend sait qui est connecté grâce à `GET /api/auth/me`.
 - **Format** : JSON en UTF-8, clés en `snake_case`. Toutes les erreurs suivent le même modèle `{ "error": { "code", "message", "details" } }`. Le `message` est déjà en français et s'affiche tel quel ; les `details` d'une erreur de validation s'affichent sous les champs concernés.
 - **Réponses orales** : le navigateur enregistre un WAV mono 16 kHz et l'envoie en `multipart/form-data`. Le backend le transcrit avec Gemini et ne stocke que la transcription, jamais l'audio.
+- **Agents** : une IA extérieure entre par `/mcp`, avec un jeton ou une clé à elle, jamais avec la session. Ce qu'elle peut faire : [`docs/AGENTS_EXPLAINED.md`](docs/AGENTS_EXPLAINED.md).
 - **Développement en parallèle** : grâce aux mocks MSW, qui implémentent tout le contrat, le frontend a été développé et testé avant que l'API réelle existe.
 
 ### Le schéma de la base (résumé)
@@ -162,6 +164,7 @@ flowchart LR
 | `job_searches`, `job_offers`, `job_search_offers` | recherches d'offres enregistrées, dix au plus, et leurs offres, cent au plus par recherche |
 | `notifications` | ce que Hublot a trouvé pendant que la personne était ailleurs |
 | `email_alerts`, `push_devices`, `push_key` | où envoyer ces nouvelles : adresse confirmée, téléphones inscrits, clé qui les signe |
+| `agents`, `agent_secrets`, `agent_visits`, `agent_words` | agents que la personne laisse entrer (ChatGPT, Claude…), leurs clés (hachées), leurs visites et leurs mots |
 | `notes` | journal de bord (`is_private` : jamais envoyée à l'IA) |
 | `career_stories` | mémoire de carrière au format STAR, liée à la note d'origine |
 | `real_interviews` | entretiens réels déclarés (tour, questions posées, ressenti, issue) |

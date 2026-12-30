@@ -1,7 +1,7 @@
 /**
  * Paramètres (`/app/settings`) : profil, IA, alertes, apparence, compte et données
  * personnelles.
- * Un lien `/app/settings?section=ai` ouvre directement la section IA (par
+ * Un lien `/app/settings?section=ai` ouvre directement la section Hublot AI (par
  * exemple depuis le message « Ajouter ma clé Gemini »).
  */
 import { useEffect } from 'react';
@@ -24,7 +24,7 @@ import { useCurrentSection } from './useCurrentSection';
 
 const SECTIONS = [
   { id: 'profile', label: 'Profil' },
-  { id: 'ai', label: 'IA' },
+  { id: 'ai', label: 'Hublot AI' },
   { id: 'alerts', label: 'Alertes' },
   { id: 'appearance', label: 'Apparence' },
   { id: 'account', label: 'Compte' },
@@ -99,10 +99,10 @@ export function SettingsPage() {
 
           <section className={styles.section} aria-labelledby="settings-ai">
             <h2 id="settings-ai" tabIndex={-1} className={styles.sectionTitle}>
-              IA
+              Hublot AI
             </h2>
             <p className={styles.sectionIntro}>
-              Hublot utilise Gemini, l'IA de Google, avec votre propre clé.
+              Hublot AI travaille avec Gemini, l'IA de Google, et votre propre clé.
             </p>
             <GeminiKeyGuide />
             <AutoAnalysisSetting />

@@ -26,8 +26,8 @@ export function CertificationsSection() {
         <div className={styles.titleRow}>
           <h2 id={titleId}>Certifications</h2>
           <InfoTip label="Les certifications">
-            Hublot conseille seulement des certifications réelles : celles du Répertoire spécifique,
-            le registre officiel de France compétences
+            Hublot AI conseille seulement des certifications réelles : celles du Répertoire
+            spécifique, le registre officiel de France compétences
             {overview && ` (au ${formatDate(overview.catalogue_updated_at)})`}, et une sélection
             mondiale. Votre CPF peut en financer certaines, sous conditions : vérifiez sur{' '}
             <a href="https://www.moncompteformation.gouv.fr/" target="_blank" rel="noreferrer">

@@ -1,5 +1,5 @@
 /**
- * L'avis de Hublot sur les deux annonces : laquelle convient le mieux, critère par
+ * L'avis de Hublot AI sur les deux annonces : laquelle convient le mieux, critère par
  * critère, et ce qu'il reste à demander. Ses critères se rangent dans les mêmes
  * colonnes que le tableau, du côté de l'annonce qu'ils avantagent.
  *
@@ -47,7 +47,7 @@ export function HublotOpinion({ first, second }: { first: Application; second: A
 
   const askNow = () => {
     ask();
-    // Le bouton cliqué laisse la place à « Hublot compare… » : le focus reste ici.
+    // Le bouton cliqué laisse la place à « Hublot AI compare… » : le focus reste ici.
     title.current?.focus({ preventScroll: true });
   };
 
@@ -59,10 +59,10 @@ export function HublotOpinion({ first, second }: { first: Application; second: A
     >
       <div className={styles.opinionHead}>
         <h2 id="opinion-title" ref={title} tabIndex={-1}>
-          L'avis de Hublot
+          L'avis de Hublot AI
         </h2>
-        <InfoTip label="L'avis de Hublot">
-          Hublot compare les deux annonces d'après votre profil, et peut conclure qu'aucune ne se
+        <InfoTip label="L'avis de Hublot AI">
+          Hublot AI compare les deux annonces d'après votre profil, et peut conclure qu'aucune ne se
           détache. Il envoie à Google votre profil, ces annonces et leur compatibilité, jamais vos
           notes.
         </InfoTip>
@@ -73,7 +73,7 @@ export function HublotOpinion({ first, second }: { first: Application; second: A
         )}
       </div>
       <p className="visually-hidden" role="status">
-        {writing && 'Hublot compare ces deux annonces.'}
+        {writing && 'Hublot AI compare ces deux annonces.'}
         {last?.status === 'success' && comparison && `Avis prêt. ${comparison.summary}`}
       </p>
 
@@ -81,8 +81,8 @@ export function HublotOpinion({ first, second }: { first: Application; second: A
         <ErrorState message={errorMessage(saved.error)} onRetry={() => void saved.refetch()} />
       )}
       {failed && <AiErrorNotice error={last.error} />}
-      {comparing && <AtWork>Hublot compare ces deux annonces…</AtWork>}
-      {later && <p className={styles.quiet}>Hublot les comparera dès qu'il les aura lues.</p>}
+      {comparing && <AtWork>Hublot AI compare ces deux annonces…</AtWork>}
+      {later && <p className={styles.quiet}>Hublot AI les comparera dès qu'il les aura lues.</p>}
       {due && ready && !comparing && !later && (
         <div className={styles.ask}>
           <p>
@@ -92,7 +92,7 @@ export function HublotOpinion({ first, second }: { first: Application; second: A
           </p>
           {available && (
             <Button icon={<SparkIcon />} onClick={askNow}>
-              {comparison ? "Refaire l'avis" : "Demander l'avis de Hublot"}
+              {comparison ? "Refaire l'avis" : "Demander l'avis de Hublot AI"}
             </Button>
           )}
           <AiKeyStatus />

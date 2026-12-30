@@ -66,13 +66,14 @@ Le backend est un **workspace Cargo** avec deux « crates » (paquets Rust) :
 | `migrations/0005_own_key_only.sql` | Retire l'IA Hublot : les réglages `hublot` passent à `own_key`, et la table `ai_usage` (quota) est supprimée. |
 | `migrations/0008_application_filters.sql` | Colonnes calculées pour filtrer les candidatures (`search_text`, `score`, `offer_skills`) et table `saved_filters`. |
 | `migrations/0009_certifications.sql` | Tables `certifications`, `certification_sources` (le catalogue), `user_certifications`, `certification_advice`. |
-| `migrations/0010_offer_comparisons.sql` | Table `offer_comparisons` : l'avis de Hublot, une ligne par paire de candidatures. |
+| `migrations/0010_offer_comparisons.sql` | Table `offer_comparisons` : l'avis de Hublot AI, une ligne par paire de candidatures. |
 | `migrations/0011_application_messages.sql` | Table `application_messages` : les messages prêts à envoyer. |
 | `migrations/0012_targeted_practice.sql` | Compétences visées par une simulation (`mock_interviews.focus_skills`), vides pour celles d'avant. |
 | `migrations/0013_job_search.sql` | Tables `job_searches` (alors une recherche par compte) et `job_offers` (les offres trouvées). |
 | `migrations/0014_job_search_place_and_sites.sql` | Commune, distance et sites d'une recherche ; distance et site d'une offre. |
 | `migrations/0015_saved_job_searches.sql` | Dix recherches par compte : celle d'avant devient la première. Tables `job_search_offers` (quelle recherche a trouvé quelle offre) et `notifications`, date de la dernière visite. |
 | `migrations/0016_alert_delivery.sql` | Alertes par e-mail et sur le téléphone : tables `email_alerts`, `push_devices` et `push_key`, et ce qui est déjà parti de chaque notification. |
+| `migrations/0017_agents.sql` | Les agents que la personne laisse entrer : tables `agents`, `agent_secrets` (clés et jetons, seulement leur empreinte), `agent_visits` et `agent_words`. |
 
 Les migrations sont **embarquées dans le binaire** et appliquées **automatiquement au démarrage** : rien à lancer
 à la main.
@@ -94,9 +95,10 @@ Les migrations sont **embarquées dans le binaire** et appliquées **automatique
 | `error.rs` | `CoreError` : **une variante par code d'erreur du contrat** (`NOT_FOUND`, `NOTE_PRIVATE`…). `Validator` collecte toutes les erreurs de champs d'un coup. |
 | `messages.rs` | **Tous les textes en français** visibles par l'utilisateur (messages d'erreur, libellés des critères, verdicts). Le code ne manipule que des constantes. |
 | `auth.rs` | Hachage des mots de passe (**Argon2id**) et jetons de session (32 octets aléatoires, on ne stocke que leur **SHA-256**). |
-| `crypto.rs` | Chiffrement **AES-256-GCM** des clés gardées en base (nonce aléatoire, usage ou utilisateur en données associées), et empreinte des codes envoyés par e-mail (HMAC, avec la clé du serveur). |
-| `account.rs` | Export RGPD : rassemble toutes les données de l'utilisateur, sans hash de mot de passe, clé IA ni clé d'un téléphone. |
+| `crypto.rs` | Chiffrement **AES-256-GCM** des clés gardées en base (nonce aléatoire, usage ou utilisateur en données associées), empreinte des codes envoyés par e-mail et signature des demandes d'agents (HMAC, avec la clé du serveur). |
+| `account.rs` | Export RGPD : rassemble toutes les données de l'utilisateur, sans hash de mot de passe, clé IA, clé d'un téléphone ni clé d'un agent. |
 | `alert_settings.rs` | Où la personne reçoit ses alertes : le code qui active l'e-mail, l'inscription d'un téléphone ([guide des offres](JOB_SEARCH_EXPLAINED.md), section 7). |
+| `agents/` | Les agents : leur accord (`oauth.rs`), leur fiche d'identité (`directory.rs`) et leurs outils (`tools.rs`) ([guide des agents](AGENTS_EXPLAINED.md)). |
 | `build.rs` | Recompile quand une migration change (elles sont embarquées à la compilation). |
 
 **`domain/`** : les objets du contrat et les règles de validation.
@@ -125,6 +127,7 @@ Les migrations sont **embarquées dans le binaire** et appliquées **automatique
 | `job_search.rs` | Recherche d'offres : ce que la personne cherche, les recherches qu'elle enregistre, les offres gardées, et les compétences qu'elles citent ([guide des offres](JOB_SEARCH_EXPLAINED.md)). |
 | `notification.rs` | Notifications : un sujet, deux textes, une page à ouvrir. Rien n'y est propre aux offres. |
 | `alert_settings.rs` | Réglages des alertes : l'état de l'e-mail, les téléphones inscrits, et ce qu'un navigateur a le droit d'envoyer. |
+| `agent.rs` | Agents : leur nom, leurs droits, leurs visites et leurs mots ([guide des agents](AGENTS_EXPLAINED.md)). |
 | `priority.rs` | Priorités du jour : les règles qui choisissent et classent trois actions au plus ([guide des conseils](ADVICE_EXPLAINED.md)). |
 | `mod.rs` | `Page<T>` (`{ items, total }`) et la pagination (50 par défaut, 200 au plus). |
 
@@ -146,6 +149,7 @@ qui peuvent agrandir un compte passent en plus par `storage.rs`, qui les annule 
 | `job_search.rs` | Les recherches de la personne et leurs offres, gardées une seule fois par compte ; celles dont l'alerte est due. |
 | `notifications.rs` | Écrire une notification à la place de celle qui n'est pas lue, lire les dernières, oublier les anciennes ; celles que le facteur doit encore porter. |
 | `email_alerts.rs`, `push.rs` | L'accord donné pour l'e-mail et le message du jour ; les téléphones, et la clé qui signe leurs notifications. |
+| `agents.rs`, `agent_secrets.rs` | Agents, visites et mots ; clés d'accès, codes et jetons, retrouvés par leur empreinte. |
 | `priorities.rs` | Ce qu'il faut lire pour choisir les priorités du jour : entretiens en attente, relances, candidatures à envoyer, nouvelles offres. |
 | `ai_settings.rs` | Réglages IA et clé Gemini chiffrée. |
 | `real_interviews.rs`, `mock_interviews.rs` | Entretiens réels et simulations (avec leurs tours). |
@@ -236,12 +240,13 @@ communes où les chercher ([guide des offres](JOB_SEARCH_EXPLAINED.md), section 
 | `alerts.rs` | Les alertes : une tâche de fond relance les recherches enregistrées deux fois par jour ([guide des offres](JOB_SEARCH_EXPLAINED.md), section 6). |
 | `postman.rs` | Le facteur : chaque minute, il porte les nouvelles notifications sur les téléphones et, le matin, par e-mail (même guide, section 7). |
 | `gate.rs` | La file d'attente devant les opérations coûteuses : deux calculs Argon2, deux exports (JSON ou Excel) et huit lectures de CV à la fois, les autres attendent leur tour (10 s au plus, puis `429 RATE_LIMITED`). |
+| `mcp.rs` | Le protocole que parlent les agents : JSON-RPC, versions, en-têtes ([guide des agents](AGENTS_EXPLAINED.md)). |
 | `upload.rs` | Lit un fichier envoyé (réponse orale, CV) sans jamais l'écrire, et jusqu'au bout même s'il est trop lourd (piège 14). |
 | `extract.rs` | Extracteurs : `AuthUser` (session obligatoire), `JsonBody` (erreurs 422 qui nomment le champ), `QueryParams`, `ResourceId` (UUID invalide → 404). |
 | `session.rs` | Le cookie `hublot_session` (`HttpOnly`, `SameSite=Lax`, `Path=/`, `Secure` en production, 30 jours). |
 | `linkedin.rs` | Client OpenID Connect de LinkedIn (URL d'autorisation, échange du code, `id_token`, `userinfo`). |
 | `routes/mod.rs` | **La table de routage** : chaque URL du contrat et son handler ; limites de taille (1 Mo, 12 Mo pour l'audio, 6 Mo pour un CV), CORS, traces. |
-| `routes/*.rs` | Un fichier par groupe de routes : `system`, `auth`, `profile`, `profile_import`, `account`, `linkedin`, `ai_settings`, `applications`, `notes`, `stories`, `real_interviews`, `mock_interviews`, `dashboard`, `stats`, `skills`, `certifications`, `saved_filters`, `offer_reading`, `offer_comparison`, `application_messages`, `job_search`, `towns`, `notifications`, `alert_settings`. |
+| `routes/*.rs` | Un fichier par groupe de routes : `system`, `auth`, `profile`, `profile_import`, `account`, `linkedin`, `ai_settings`, `applications`, `notes`, `stories`, `real_interviews`, `mock_interviews`, `dashboard`, `stats`, `skills`, `certifications`, `saved_filters`, `offer_reading`, `offer_comparison`, `application_messages`, `job_search`, `towns`, `notifications`, `alert_settings`, `agents`, `agent_oauth`, `mcp`. |
 
 ### `crates/hublot-api/tests/` — les tests d'intégration
 
@@ -320,7 +325,7 @@ donc introuvable : `404 NOT_FOUND` (et pas `403`, pour ne même pas révéler qu
   peut pas gonfler le score global.
 - **Réponses fiables** : Gemini doit répondre en JSON selon un schéma ; le backend vérifie avec serde, refait un
   seul essai, sinon `503 AI_PROVIDER_ERROR`.
-- **Hublot, l'assistant** (`ai/assistant.rs`, `routes/assistant.rs`) : la seule réponse en texte libre, et la
+- **Hublot AI, l'assistant** (`ai/assistant.rs`, `routes/assistant.rs`) : la seule réponse en texte libre, et la
   seule en flux. `POST /api/assistant/messages` vérifie la clé avant d'écrire quoi que ce soit, enregistre la
   question, puis renvoie un flux SSE (`start`, des `delta`, puis `done` ou `error`) alimenté par
   `streamGenerateContent` de Gemini. Le contexte est celui de la page ouverte (candidature, résultats d'un

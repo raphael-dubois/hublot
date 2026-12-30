@@ -40,8 +40,8 @@ export function ReadingNotice({ offersTodo, quiet }: ReadingNoticeProps) {
       <p className={styles.notice}>
         <AtWork>
           {waiting.length > 1
-            ? `Hublot lit ${waiting.length} annonces. Ce classement va encore changer.`
-            : 'Hublot lit une annonce. Ce classement va encore changer.'}
+            ? `Hublot AI lit ${waiting.length} annonces. Ce classement va encore changer.`
+            : 'Hublot AI lit une annonce. Ce classement va encore changer.'}
         </AtWork>
       </p>
     );
@@ -53,7 +53,7 @@ export function ReadingNotice({ offersTodo, quiet }: ReadingNoticeProps) {
     <div className={styles.notice}>
       <p>
         {automatic
-          ? `Hublot n'a pas réussi à lire ${count}.`
+          ? `Hublot AI n'a pas réussi à lire ${count}.`
           : `Il reste ${count} à lire pour compléter ce classement.`}
       </p>
       <Button variant="secondary" size="sm" icon={<SparkIcon />} onClick={start}>

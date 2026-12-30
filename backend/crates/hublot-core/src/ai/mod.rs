@@ -289,14 +289,14 @@ pub struct EvaluationDraft {
 ///
 /// Les méthodes sont asynchrones et l'objet est partagé entre requêtes
 /// (`Arc<dyn AiProvider>`), d'où `Send + Sync` et `async_trait`.
-/// Un message de la conversation avec Hublot, l'assistant.
+/// Un message de la conversation avec Hublot AI, l'assistant.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AssistantTurn {
     pub role: AssistantRole,
     pub text: String,
 }
 
-/// Demande de réponse à Hublot, l'assistant.
+/// Demande de réponse à Hublot AI, l'assistant.
 #[derive(Debug, Clone)]
 pub struct AssistantRequest<'a> {
     /// Prompt système complet : consignes, page ouverte et contexte (bloc de

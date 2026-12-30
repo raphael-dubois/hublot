@@ -2,6 +2,8 @@
 //! puis traitée par un handler du sous-module correspondant.
 
 pub mod account;
+pub mod agent_oauth;
+pub mod agents;
 pub mod ai_settings;
 pub mod alert_settings;
 pub mod application_messages;
@@ -12,6 +14,7 @@ pub mod certifications;
 pub mod dashboard;
 pub mod job_search;
 pub mod linkedin;
+pub mod mcp;
 pub mod mock_interviews;
 pub mod notes;
 pub mod notifications;
@@ -145,7 +148,7 @@ pub fn router(state: AppState) -> Router {
             "/api/mock-interviews/{id}/finish",
             post(mock_interviews::finish),
         )
-        // Hublot, l'assistant de la colonne de droite
+        // Hublot AI, l'assistant de la colonne de droite
         .route("/api/assistant/conversations", get(assistant::list))
         .route(
             "/api/assistant/conversations/{id}",
@@ -169,6 +172,10 @@ pub fn router(state: AppState) -> Router {
         .merge(towns::routes())
         .merge(notifications::routes())
         .merge(alert_settings::routes())
+        // Agents de la personne : ses réglages, l'accord (OAuth) et le serveur MCP
+        .merge(agents::routes())
+        .merge(agent_oauth::routes())
+        .merge(mcp::routes())
         .layer(DefaultBodyLimit::max(DEFAULT_BODY_LIMIT))
         .layer(RequestBodyLimitLayer::new(DEFAULT_BODY_LIMIT));
 

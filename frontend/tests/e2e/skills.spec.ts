@@ -33,7 +33,7 @@ test('a skill goes from an offer read by itself to the profile', async ({ page }
 
   await page.getByRole('button', { name: 'Commencer' }).click();
   await expect(page.getByRole('heading', { name: /En cours.*Kubernetes/ })).toBeFocused();
-  await expect(page.getByText('Hublot écrit votre plan…')).toBeVisible();
+  await expect(page.getByText('Hublot AI écrit votre plan…')).toBeVisible();
   const steps = page.getByRole('checkbox');
   await expect(steps).toHaveCount(5);
   for (const step of await steps.all()) await step.click();
@@ -63,7 +63,7 @@ test('an analysis that arrives does not disturb what the person is typing', asyn
   await drawer.getByLabel("Texte de l'offre").fill('Rust, Kubernetes et Python.');
   const reading = analyzed(page);
   await drawer.getByRole('button', { name: 'Enregistrer' }).click();
-  await expect(page.getByText('Hublot lit cette annonce…')).toBeVisible();
+  await expect(page.getByText('Hublot AI lit cette annonce…')).toBeVisible();
 
   // …pendant que la personne écrit ailleurs.
   await page.getByRole('button', { name: 'Modifier', exact: true }).click();

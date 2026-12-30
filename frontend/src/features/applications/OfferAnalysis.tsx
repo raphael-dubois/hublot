@@ -33,12 +33,12 @@ export function OfferAnalysis({ application }: { application: Application }) {
   const busy = reading || queued;
   const run = () => {
     analyze.mutate(application.id);
-    // Le bouton cliqué laisse la place à « Hublot lit… » : le focus reste là.
+    // Le bouton cliqué laisse la place à « Hublot AI lit… » : le focus reste là.
     titleRef.current?.focus({ preventScroll: true });
   };
   const progress = (
     <AtWork>
-      {reading ? 'Hublot lit cette annonce…' : 'Hublot lira cette annonce dans un instant.'}
+      {reading ? 'Hublot AI lit cette annonce…' : 'Hublot AI lira cette annonce dans un instant.'}
     </AtWork>
   );
 
@@ -60,7 +60,7 @@ export function OfferAnalysis({ application }: { application: Application }) {
         )}
       </div>
       <p className="visually-hidden" role="status">
-        {analyze.isPending && 'Hublot lit cette annonce.'}
+        {analyze.isPending && 'Hublot AI lit cette annonce.'}
         {last?.status === 'success' &&
           analysis &&
           `Analyse terminée : compatibilité ${analysis.score} sur 100.`}

@@ -184,16 +184,18 @@ Alignement à gauche partout (texte en drapeau). Seule la salle d'entretien et l
 - **Sous 1024 px**, une **barre d'onglets** en bas, sous le pouce : Aujourd'hui, Offres, Candidatures, Entretiens et « Plus », qui ouvre le reste. En haut, une barre avec le logo, Hublot replié, la cloche et le compte. À 360 px, tout tient sur une colonne.
 - Contenu : largeur maximale de 1120 px, marges de `--space-7`, ramenées à `--space-4` sur mobile.
 
-### Hublot, l'assistant
+### Hublot AI, l'assistant
 
-Hublot répond aux questions de la personne, à côté de la page qu'elle regarde (`features/assistant`). Il est présent partout dans la coque, jamais dans la salle d'entretien.
+**L'IA du site s'appelle Hublot AI**, et tout ce qu'elle fait porte son nom : « Hublot AI lit cette annonce… », « L'avis de Hublot AI ». Ce que l'application fait sans elle reste « Hublot » : chercher des offres, envoyer une alerte, rappeler une relance. On garde « l'IA » dans deux cas : « Gemini, l'IA de Google », et la promesse qu'une note privée n'est jamais envoyée à l'IA, quelle qu'elle soit.
 
-- **Grand écran (≥ 1600 px)** : une colonne de 384 px (`--assistant-column`) dans l'espace laissé libre à droite du contenu, avec un filet à gauche comme le rail. « Replier Hublot » la range en bulle ; le choix est retenu dans le navigateur.
+Hublot AI répond aux questions de la personne, à côté de la page qu'elle regarde (`features/assistant`). Il est présent partout dans la coque, jamais dans la salle d'entretien.
+
+- **Grand écran (≥ 1600 px)** : une colonne de 384 px (`--assistant-column`) dans l'espace laissé libre à droite du contenu, avec un filet à gauche comme le rail. « Replier Hublot AI » la range en bulle ; le choix est retenu dans le navigateur.
 - **Ordinateur** : une bulle de 64 px flotte en bas à droite ; elle ouvre une fenêtre de 384 × 600 px, la seule surface flottante avec `--shadow-float`. Échap la referme et rend le focus à la bulle. **La bulle ne recouvre jamais la page** : le contenu lui laisse une colonne à droite.
 - **Téléphone et tablette (< 1024 px)** : la bulle quitte la page et tient dans la barre du haut, à côté du compte (44 px).
 - **Téléphone (< 768 px)** : la fenêtre prend tout l'écran.
 - **En-tête** : le signe de Hublot (40 px) suit l'échange : `thinking` jusqu'au premier mot, `speaking` pendant que la réponse s'écrit (le niveau suit le débit du texte), `done` à la fin, `error` en cas d'échec. Commandes en instruments ronds : mes conversations, nouvelle conversation, replier.
-- **Bande de contexte** sur Écume : « Hublot voit cette page : Candidatures. Vos notes privées restent hors de sa vue. » La personne sait toujours ce que Hublot lit.
+- **Bande de contexte** sur Écume : « Hublot AI voit cette page : Candidatures. Vos notes privées restent hors de sa vue. » La personne sait toujours ce que Hublot lit.
 - **Conversation** : Hublot parle en Spectral, sans bulle ; la personne écrit en Atkinson sur un bloc Ciel aligné à droite. Pas de curseur clignotant : le signe de Hublot porte le mouvement. L'état est annoncé en texte (`role="status"`), réponse complète comprise.
 - **Mouvement** : voir « Le mouvement de Hublot » (section 7) : la fenêtre et la colonne s'ouvrent à la hauteur de la bulle, un signe de 56 px suit l'échange dans la conversation, l'accueil s'anime une fois par ouverture.
 - **Sans clé Gemini** : la zone d'écriture laisse place à « Ajouter ma clé Gemini ».
@@ -308,7 +310,7 @@ Le même petit hublot suit la compétence partout : dans le bilan qui la note, p
 
 ### Hublot au travail (`<AtWork>`)
 
-Quand Hublot travaille sans qu'on le lui demande, il le dit une fois, là où la personne regarde : le trait qui s'écrit, puis « Hublot lit cette annonce… ». Dans la coque, une ligne au bas du rail (sur téléphone, le trait seul, avec son « ? ») mène au réglage. Rien ne s'affiche quand il n'a rien à faire, et l'arrivée du résultat ne déplace jamais le focus.
+Quand Hublot travaille sans qu'on le lui demande, il le dit une fois, là où la personne regarde : le trait qui s'écrit, puis « Hublot AI lit cette annonce… ». Dans la coque, une ligne au bas du rail (sur téléphone, le trait seul, avec son « ? ») mène au réglage. Rien ne s'affiche quand il n'a rien à faire, et l'arrivée du résultat ne déplace jamais le focus.
 
 ### Les offres d'emploi (`features/offers/`)
 
@@ -361,7 +363,7 @@ Une note sur 100 : un hublot de 20 px où la mer monte avec elle, suivi du nombr
 
 Une seule grille pour toute la page : l'intitulé, une annonce, l'autre. **Là où les deux annonces disent la même chose, les deux colonnes n'en font plus qu'une**, en retrait et en dessous. Ce qui les sépare reste en tête, en gras, face à face. Ni cartes, ni « VS », ni couleur de jugement.
 
-- **Le soleil se lève du côté que Hublot conseille.** Le trait sous les noms est l'horizon (`--horizon-line`). Un demi-soleil s'y lève une fois (`--dur-signature`), avec « Conseil de Hublot » écrit à côté. C'est le seul Ciré de la page. Si rien ne se détache, ou si l'avis est périmé, il ne se lève pas ; sa place est réservée, son lever ne déplace rien.
+- **Le soleil se lève du côté que Hublot conseille.** Le trait sous les noms est l'horizon (`--horizon-line`). Un demi-soleil s'y lève une fois (`--dur-signature`), avec « Conseil de Hublot AI » écrit à côté. C'est le seul Ciré de la page. Si rien ne se détache, ou si l'avis est périmé, il ne se lève pas ; sa place est réservée, son lever ne déplace rien.
 - **L'avis suit les mêmes colonnes** : chaque critère se range sous l'annonce qu'il avantage, ceux qui ne tranchent pas occupent les deux.
 - **Le nom de l'entreprise est la liste déroulante** qui en choisit une autre. Il peut tenir sur deux lignes au lieu d'être coupé.
 - **Au téléphone**, l'intitulé passe au-dessus et les deux valeurs restent face à face.
@@ -381,10 +383,10 @@ Au-dessus de l'horizon, l'annonce telle qu'elle est (Ciel) ; en dessous, la cand
 
 | Moment | Orbe | Phrase |
 |---|---|---|
-| Rien n'est collé | `idle` | « Collez l'annonce, Hublot remplit la suite. » |
-| Lecture | `thinking` | « Hublot lit l'annonce… » |
+| Rien n'est collé | `idle` | « Collez l'annonce, Hublot AI remplit la suite. » |
+| Lecture | `thinking` | « Hublot AI lit l'annonce… » |
 | Champs remplis | `done` | « 5 champs remplis. Relisez-les avant d'enregistrer. » |
-| Texte pas encore lu | `idle` | « Hublot peut la lire. », avec « Remplir le formulaire » |
+| Texte pas encore lu | `idle` | « Hublot AI peut la lire. », avec « Remplir le formulaire » |
 | Échec | `error` | l'erreur et « Réessayer », puis « Vous pouvez aussi remplir à la main. » |
 
 - **Le champ prend le focus** à l'ouverture : il n'y a plus qu'à coller. La phrase garde sa hauteur d'un moment à l'autre, pour que les champs ne bougent pas.
@@ -394,7 +396,7 @@ Au-dessus de l'horizon, l'annonce telle qu'elle est (Ciel) ; en dessous, la cand
 
 Quand Hublot remplit un champ à la place de la personne, il le surligne en Ciré doux, comme on surligne une annonce sur papier. C'est la mise en avant de l'écran : tout ce qui est surligné est à relire.
 
-- **Le trait** se pose de gauche à droite, une seule fois (`--dur-panel`). Le pictogramme de l'IA, à côté du libellé, dit la même chose sans la couleur ; un lecteur d'écran entend « Rempli par Hublot ».
+- **Le trait** se pose de gauche à droite, une seule fois (`--dur-panel`). Le pictogramme de l'IA, à côté du libellé, dit la même chose sans la couleur ; un lecteur d'écran entend « Rempli par Hublot AI ».
 - **Il s'efface** dès que la personne modifie la valeur : elle est à elle, et Hublot n'y touche plus. Un champ déjà rempli à la main n'est jamais remplacé.
 
 ### Les messages (`<Messages>`)
@@ -519,13 +521,13 @@ Plusieurs variantes de chacune sont comparées dans le Studio ; l'application n'
 
 Mouvement réduit : la coche est entière, sans étincelles ; la jauge est remplie et le score affiché d'emblée.
 
-### Le mouvement de Hublot, l'assistant
+### Le mouvement de Hublot AI, l'assistant
 
 Les variantes sont listées dans `features/assistant/motionOptions.ts` et comparées dans le Studio ; l'application emploie `APP_MOTION`.
 
 - **Ouverture et fermeture : « Horizon ».** Une ligne d'horizon se trace à la hauteur de la bulle repliée, avec un éclat de Ciré là où elle se tenait, puis s'ouvre en fenêtre, vers le haut et vers le bas ; la fenêtre, le plein écran du téléphone et la colonne s'ouvrent de la même façon. La surface est opaque dès la première image : jamais de fondu qui laisse voir la page à travers. La fermeture rejoue l'ouverture à l'envers, plus vive, et rend la main à la bulle. « Métamorphose » (une découpe ronde), « Tracé » (le trait dessine le contour) et « Marée » (une montée en fondu) restent dans le Studio ; « Marée » est le défaut corrigé.
 - **La bulle repliée** : le contour du signe se pose exactement sur le bord du bouton. Au repos, trois lignes courtes ; au survol et au focus, elles s'allongent ; fenêtre fermée, elle suit l'échange. Quand une réponse arrive fenêtre fermée, la lumière bat sur le contour et de ligne en ligne jusqu'à l'ouverture ; son nom le dit aussi (« sa réponse est prête »). Les toasts passent au-dessus d'elle.
-- **Le signe de la conversation (56 px)**, au-dessus de la dernière réponse : assez grand pour que ses états se lisent. Pendant la réflexion, trois points sautent et la lumière fait le tour, « Hublot réfléchit… » en italique à côté, jusqu'au premier mot ; puis les lignes s'écrivent avec la réponse, et la coche se pose près du message. Celui de l'en-tête suit le même état, en petit.
+- **Le signe de la conversation (56 px)**, au-dessus de la dernière réponse : assez grand pour que ses états se lisent. Pendant la réflexion, trois points sautent et la lumière fait le tour, « Hublot AI réfléchit… » en italique à côté, jusqu'au premier mot ; puis les lignes s'écrivent avec la réponse, et la coche se pose près du message. Celui de l'en-tête suit le même état, en petit.
 - **Accueil** : une fois par ouverture demandée par la personne, la lumière dessine la bulle et le texte y arrive, puis la salutation apparaît, puis les questions, une à une (1,8 s en tout). C'est la seule séquence orchestrée du panneau ; la colonne déjà ouverte au chargement n'en joue pas, pour ne pas doubler celle de la page.
 - **Texte de la réponse** : chaque nouveau mot apparaît en fondu (280 ms) et une petite bulle (22 px) suit le bout du texte pendant le flux, ses lignes portées par les mots ; elle disparaît à la fin.
 - **Mouvement réduit** : aucune transition (le panneau apparaît d'un coup), accueil et mots affichés d'emblée, signes en pose fixe.

@@ -96,14 +96,14 @@ describe('automatic reading', () => {
     await addOffer('Ancienne', { status: 'rejected' });
     open();
 
-    expect(await screen.findByText('Hublot lit une annonce')).toBeInTheDocument();
+    expect(await screen.findByText('Hublot AI lit une annonce')).toBeInTheDocument();
     expect(await screen.findByText('Vos annonces sont lues.')).toBeInTheDocument();
     expect(sent.sort()).toEqual(['Nordlys', 'Océane Logistique']);
     expect(together).toBe(1);
     expect(await unread()).toBe(0);
     // La clé gratuite n'accepte que quelques appels par minute.
     expect(pauses()[0]).toBeGreaterThanOrEqual(5_000);
-    expect(screen.queryByText('Hublot lit une annonce')).not.toBeInTheDocument();
+    expect(screen.queryByText('Hublot AI lit une annonce')).not.toBeInTheDocument();
   });
 
   it('starts with the offer on screen', async () => {
@@ -160,7 +160,7 @@ describe('automatic reading', () => {
     expect(sent.filter((company) => company === 'Nordlys')).toHaveLength(2);
     expect(await unread()).toBe(1);
     // Rien ne dit plus que Hublot travaille.
-    expect(screen.queryByText('Hublot lit une annonce')).not.toBeInTheDocument();
+    expect(screen.queryByText('Hublot AI lit une annonce')).not.toBeInTheDocument();
 
     // Une nouvelle visite n'y revient pas : la journée n'est pas finie.
     visit.unmount();
@@ -174,7 +174,7 @@ describe('automatic reading', () => {
     failFor(() => true);
     const { user } = open();
     const resume = await screen.findByRole('button', { name: 'Reprendre la lecture' });
-    expect(screen.getByText("L'IA ne répond pas.")).toBeInTheDocument();
+    expect(screen.getByText('Hublot AI ne répond pas.')).toBeInTheDocument();
     await settle();
     expect(sent).toHaveLength(3);
     expect(pauses()).toEqual([30_000, 60_000]);

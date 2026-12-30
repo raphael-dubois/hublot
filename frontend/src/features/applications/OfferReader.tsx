@@ -96,10 +96,10 @@ export function OfferReader({
   const tooLong = offerTextError(text);
   const upToDate = reading.isSuccess && reading.variables === offer;
   let state: OrbState = 'idle';
-  let sentence = "Collez l'annonce, Hublot remplit la suite.";
+  let sentence = "Collez l'annonce, Hublot AI remplit la suite.";
   if (reading.isPending) {
     state = 'thinking';
-    sentence = "Hublot lit l'annonce…";
+    sentence = "Hublot AI lit l'annonce…";
   } else if (reading.isError) {
     state = 'error';
     sentence = 'Vous pouvez aussi remplir à la main.';
@@ -111,7 +111,7 @@ export function OfferReader({
     state = 'done';
     sentence = filledSentence(filledCount);
   } else if (offer !== '') {
-    sentence = 'Hublot peut la lire.';
+    sentence = 'Hublot AI peut la lire.';
   }
   const canRead = offer !== '' && !tooLong && !upToDate && !reading.isPending && !reading.isError;
 
@@ -122,7 +122,7 @@ export function OfferReader({
         info={
           <InfoTip label="La lecture de l'annonce">
             Le texte part chez Google, avec votre clé Gemini. Ni votre profil ni vos notes ne
-            l'accompagnent. Hublot remplit seulement les champs restés vides.
+            l'accompagnent. Hublot AI remplit seulement les champs restés vides.
           </InfoTip>
         }
         error={tooLong ?? error}

@@ -1,5 +1,5 @@
 /**
- * La comparaison de deux annonces : le tableau sans IA, et l'avis de Hublot, demandé
+ * La comparaison de deux annonces : le tableau sans IA, et l'avis de Hublot AI, demandé
  * tout seul mais jamais en boucle.
  */
 import { screen, waitFor, within } from '@testing-library/react';
@@ -96,7 +96,7 @@ describe('ComparisonPage', () => {
     open();
     await opinion();
     expect(screen.getByText(/^Avis prêt\. Atelier Boréal se détache/)).toBeInTheDocument();
-    const advised = screen.getByText('Conseil de Hublot').closest('th');
+    const advised = screen.getByText('Conseil de Hublot AI').closest('th');
     expect(advised).toHaveAttribute('abbr', 'Atelier Boréal');
     expect(asked).toBe(1);
   });
@@ -107,7 +107,7 @@ describe('ComparisonPage', () => {
     await api.patch(`/applications/${boreal}`, twin);
     open();
     expect(await screen.findByText(/^Rien ne sépare vraiment/)).toBeInTheDocument();
-    expect(screen.queryByText('Conseil de Hublot')).not.toBeInTheDocument();
+    expect(screen.queryByText('Conseil de Hublot AI')).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Avantage à' })).not.toBeInTheDocument();
     expect(await cells('Salaire')).toEqual([['Non renseigné']]);
     // Rien à lire : Hublot dit ce qui manque au lieu de promettre une analyse.
@@ -124,8 +124,8 @@ describe('ComparisonPage', () => {
       }),
     );
     open();
-    expect(await screen.findByText(/^Hublot les comparera dès/)).toBeInTheDocument();
-    expect(await screen.findByText('Hublot lit cette annonce…')).toBeInTheDocument();
+    expect(await screen.findByText(/^Hublot AI les comparera dès/)).toBeInTheDocument();
+    expect(await screen.findByText('Hublot AI lit cette annonce…')).toBeInTheDocument();
     expect(await cells('Compétences')).toEqual([
       ['Visibles une fois les deux annonces analysées.'],
     ]);
@@ -153,8 +153,8 @@ describe('ComparisonPage', () => {
     expect(asked).toBe(1);
 
     failing = false;
-    await user.click(screen.getByRole('button', { name: "Demander l'avis de Hublot" }));
-    expect(screen.getByRole('heading', { name: "L'avis de Hublot" })).toHaveFocus();
+    await user.click(screen.getByRole('button', { name: "Demander l'avis de Hublot AI" }));
+    expect(screen.getByRole('heading', { name: "L'avis de Hublot AI" })).toHaveFocus();
     await opinion();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(asked).toBe(2);
@@ -183,7 +183,7 @@ describe('ComparisonPage', () => {
     expect(screen.getByRole('button', { name: "Refaire l'avis" })).toBeInTheDocument();
     expect(screen.getByText('Atelier Boréal paie mieux.')).toBeInTheDocument();
     // Le tableau montre les données du jour : un avis périmé n'y désigne personne.
-    expect(screen.queryByText('Conseil de Hublot')).not.toBeInTheDocument();
+    expect(screen.queryByText('Conseil de Hublot AI')).not.toBeInTheDocument();
     await new Promise((resolve) => setTimeout(resolve, 100));
     expect(asked).toBe(1);
   });
@@ -192,7 +192,7 @@ describe('ComparisonPage', () => {
     await readOffers(ocean, boreal);
     await api.patch('/ai/settings', { auto_analysis: false });
     const { user } = open();
-    const button = await screen.findByRole('button', { name: "Demander l'avis de Hublot" });
+    const button = await screen.findByRole('button', { name: "Demander l'avis de Hublot AI" });
     expect(asked).toBe(0);
     await user.click(button);
     await opinion();

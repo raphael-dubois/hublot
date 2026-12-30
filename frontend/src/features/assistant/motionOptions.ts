@@ -1,5 +1,5 @@
 /**
- * Le mouvement de Hublot, l'assistant : les variantes de chaque animation,
+ * Le mouvement de Hublot AI, l'assistant : les variantes de chaque animation,
  * comparées dans le Studio, et celle que l'application emploie (`APP_MOTION`),
  * une seule par usage (DESIGN.md, section 7).
  */
@@ -81,7 +81,7 @@ export const APP_MOTION: AssistantMotion = {
 
 /** Nom du bouton replié : il dit aussi quand Hublot répond ou a répondu. */
 export function launcherLabel(busy: boolean, ready: boolean): string {
-  if (busy) return 'Ouvrir Hublot, qui répond';
-  if (ready) return 'Ouvrir Hublot, sa réponse est prête';
-  return "Ouvrir Hublot, l'assistant";
+  if (busy) return 'Ouvrir Hublot AI, qui répond';
+  if (ready) return 'Ouvrir Hublot AI, sa réponse est prête';
+  return "Ouvrir Hublot AI, l'assistant";
 }

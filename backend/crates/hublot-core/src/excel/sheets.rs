@@ -138,8 +138,8 @@ pub fn certifications(
             (having(Planned).count(), "prévue", "prévues"),
             (
                 having(Suggested).count(),
-                "conseillée par Hublot",
-                "conseillées par Hublot",
+                "conseillée par Hublot AI",
+                "conseillées par Hublot AI",
             ),
         ],
     );

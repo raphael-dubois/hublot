@@ -174,7 +174,7 @@ export function consumeAi(userId: string): Response | null {
   return apiError(
     409,
     'AI_NOT_CONFIGURED',
-    "Ajoutez votre clé Gemini dans les paramètres pour utiliser l'IA. Elle se crée gratuitement dans Google AI Studio.",
+    'Ajoutez votre clé Gemini dans les paramètres pour utiliser Hublot AI. Elle se crée gratuitement dans Google AI Studio.',
   );
 }
 

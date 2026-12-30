@@ -71,7 +71,7 @@ test('adding a skill starts in its field', async ({ page }) => {
 test('the assistant opens on its whole greeting', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await openPage(page, '/app');
-  await page.getByRole('button', { name: "Ouvrir Hublot, l'assistant" }).click();
+  await page.getByRole('button', { name: "Ouvrir Hublot AI, l'assistant" }).click();
   // Ni l'orbe, en haut, ni la dernière question, en bas, ne sont coupées.
   await expect(page.locator('[data-welcome] [data-panel-mark]')).toBeInViewport({ ratio: 0.99 });
   await expect(
@@ -83,7 +83,7 @@ test('the bubble of Hublot rests on the horizon of a new application', async ({ 
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await openPage(page, '/app/applications?new=1');
   const drawer = page.getByRole('dialog', { name: 'Nouvelle candidature' });
-  await expect(drawer.getByText("Collez l'annonce, Hublot remplit la suite.")).toBeVisible();
+  await expect(drawer.getByText("Collez l'annonce, Hublot AI remplit la suite.")).toBeVisible();
   const gap = await drawer.locator('svg [data-part="frame"]').evaluate((bubble) => {
     // L'horizon est la bordure basse, d'un pixel, de la bande où l'on colle l'annonce.
     const band = bubble.closest('svg')?.parentElement?.parentElement;
@@ -95,7 +95,7 @@ test('the bubble of Hublot rests on the horizon of a new application', async ({ 
 test('the folded chatbot never covers the page, on any screen', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await openPage(page, '/app');
-  const bubble = page.getByRole('button', { name: "Ouvrir Hublot, l'assistant" });
+  const bubble = page.getByRole('button', { name: "Ouvrir Hublot AI, l'assistant" });
   for (const width of [1100, 1280, 1440, 1560]) {
     await page.setViewportSize({ width, height: 800 });
     const box = await bubble.boundingBox();
