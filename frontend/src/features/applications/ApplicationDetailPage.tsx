@@ -5,6 +5,7 @@
  */
 import { useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
+import { useAgentWords } from '../../api/agents';
 import { useApplication, useDeleteApplication, useUpdateApplication } from '../../api/applications';
 import { isApiError } from '../../api/client';
 import { useRealInterviews } from '../../api/interviews';
@@ -37,6 +38,8 @@ import {
   remotePolicyLabels,
 } from '../../lib/labels';
 import { useDocumentTitle } from '../../lib/useDocumentTitle';
+import { LeftWords } from '../agents/LeftWords';
+import { wordsOnApplication } from '../agents/words';
 import { RealInterviewList } from '../interviews/InterviewsPage';
 import { RealInterviewDrawer } from '../interviews/RealInterviewDrawer';
 import { NoteEditorDrawer } from '../journal/NoteEditorDrawer';
@@ -54,6 +57,7 @@ export function ApplicationDetailPage() {
   const list = `/app/applications${state?.search ?? ''}`;
   const application = useApplication(id);
   const notes = useNotes({ application_id: id });
+  const agentWords = useAgentWords();
   const realInterviews = useRealInterviews(id ?? null, { forApplication: true });
   const [realDrawer, setRealDrawer] = useState<{ interview: RealInterview | null } | null>(null);
   const update = useUpdateApplication();
@@ -145,6 +149,7 @@ export function ApplicationDetailPage() {
 
       <div className={styles.detail}>
         <div className={styles.detailMain}>
+          <LeftWords words={wordsOnApplication(agentWords.data?.items ?? [], app.id)} />
           <OfferAnalysis application={app} />
           <Messages application={app} />
 

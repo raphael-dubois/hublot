@@ -125,6 +125,16 @@ export function seenText({ posted_on, site }: Pick<JobOffer, 'posted_on' | 'site
   return `${day.charAt(0).toUpperCase()}${day.slice(1)} ${onSite(site)}`;
 }
 
+/** Les trois listes de la page, dans l'ordre où elles se lisent. */
+export function grouped(offers: readonly JobOffer[], reasons: ReadonlyMap<string, unknown>) {
+  const others = offers.filter(({ id }) => !reasons.has(id));
+  return {
+    kept: offers.filter(({ id }) => reasons.has(id)),
+    exact: others.filter(({ exact }) => exact),
+    close: others.filter(({ exact }) => !exact),
+  };
+}
+
 /** « Cite Rust, Docker et 2 autres ». */
 export function citedText(skills: readonly string[]): string {
   const shown = skills.length > 3 ? skills.slice(0, 2) : skills;

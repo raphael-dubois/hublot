@@ -394,3 +394,45 @@ describe('an account without access', () => {
     expect(screen.queryByRole('button', { name: 'Chercher' })).not.toBeInTheDocument();
   });
 });
+
+describe('offers kept by an agent', () => {
+  const kept = () => screen.findByRole('region', { name: 'Gardées par Claude' });
+
+  it('come first, with the reason, and the others stay', async () => {
+    await save();
+    await api.post('/agents/requests/accept', { request: 'demo-claude', can_write: true });
+    const { user } = open();
+    const block = within(await kept());
+    expect(block.getAllByRole('listitem')).toHaveLength(2);
+    expect(block.getByText(/^«.L'annonce la plus récente/)).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Les autres offres' }),
+    ).toBeInTheDocument();
+    expect(companies()).toHaveLength(4);
+
+    const [first] = block.getAllByRole('button', { name: /^Développeur/ });
+    await user.click(first!);
+    const panel = within(await screen.findByRole('dialog'));
+    expect(panel.getByRole('region', { name: 'Les mots de vos agents' })).toHaveTextContent(
+      /Claude, aujourd'hui à/,
+    );
+    await user.click(panel.getByRole('button', { name: 'Écarter' }));
+    // Elle garde sa place, le temps de se raviser.
+    expect(await block.findByText('Offre écartée.')).toBeInTheDocument();
+  });
+
+  it('do not change the page of someone without an agent', async () => {
+    await save();
+    open();
+    await answer();
+    expect(screen.queryByRole('region', { name: /^Gardées/ })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Les autres offres' })).toBeNull();
+  });
+
+  it('do not prevent the page from opening when they cannot be read', async () => {
+    await save();
+    server.use(http.get('/api/agents/words', outage));
+    open();
+    expect(await answer()).toBeInTheDocument();
+  });
+});

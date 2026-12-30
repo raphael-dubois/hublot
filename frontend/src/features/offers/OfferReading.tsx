@@ -5,18 +5,21 @@
  */
 import { Fragment, useEffect, useId, useRef } from 'react';
 import { useHideOffer, useJobOffer, useTrackOffer } from '../../api/jobSearch';
-import type { JobOffer } from '../../api/types';
+import type { AgentWord, JobOffer } from '../../api/types';
 import { Button, ButtonLink } from '../../design/components/Button';
 import { Drawer } from '../../design/components/Drawer';
 import { CheckIcon, ExternalIcon, PlusIcon } from '../../design/components/icons';
 import { ErrorState, LoadingState } from '../../design/components/States';
 import { useToast } from '../../design/components/toastContext';
 import { errorMessage } from '../../lib/errors';
+import { LeftWords } from '../agents/LeftWords';
 import styles from './Offers.module.css';
 import { advertBlocks, factsText, highlighted, offerButtonId, onSite, seenText } from './offerText';
 
 interface OfferReadingProps {
   offer: JobOffer;
+  /** Les raisons des agents qui l'ont gardée. */
+  words: readonly AgentWord[];
   /** La personne vient d'écarter l'offre. */
   onHidden: () => void;
 }
@@ -24,6 +27,7 @@ interface OfferReadingProps {
 /** Colonne de lecture. À monter de nouveau pour chaque offre (`key`). */
 export function OfferPane({
   offer,
+  words,
   onHidden,
   chosen,
 }: OfferReadingProps & {
@@ -53,6 +57,7 @@ export function OfferPane({
       <div className={styles.actions}>
         <Actions offer={offer} onHidden={onHidden} />
       </div>
+      <LeftWords words={words} />
       <Advert offer={offer} />
     </section>
   );
@@ -61,11 +66,11 @@ export function OfferPane({
 /** La même lecture, dans un panneau. */
 export function OfferDrawer({
   offer,
+  words,
   onHidden,
   onClose,
-}: {
+}: Omit<OfferReadingProps, 'offer'> & {
   offer: JobOffer | undefined;
-  onHidden: () => void;
   onClose: () => void;
 }) {
   return (
@@ -79,7 +84,41 @@ export function OfferDrawer({
       {offer && (
         <div className={styles.reading}>
           <Facts offer={offer} />
+          <LeftWords words={words} />
           <Advert offer={offer} />
+        </div>
+      )}
+    </Drawer>
+  );
+}
+
+/**
+ * Le même panneau, hors d'une recherche : une offre gardée par un agent peut ne plus être
+ * dans aucune.
+ */
+export function SingleOfferDrawer({
+  offer,
+  words,
+  onHidden,
+  onClose,
+}: Omit<OfferReadingProps, 'offer'> & {
+  offer: Pick<JobOffer, 'id' | 'title'> | null;
+  onClose: () => void;
+}) {
+  const detail = useJobOffer(offer?.id);
+  return (
+    <Drawer
+      open={offer !== null}
+      onClose={onClose}
+      size="lg"
+      title={offer?.title}
+      footer={offer && detail.data && <Actions offer={detail.data} onHidden={onHidden} />}
+    >
+      {offer && (
+        <div className={styles.reading}>
+          {detail.data && <Facts offer={detail.data} />}
+          <LeftWords words={words} />
+          <Advert offer={detail.data ?? { id: offer.id, skills: [] }} />
         </div>
       )}
     </Drawer>
@@ -100,7 +139,7 @@ function Facts({ offer }: { offer: JobOffer }) {
   );
 }
 
-function Actions({ offer, onHidden }: OfferReadingProps) {
+function Actions({ offer, onHidden }: Pick<OfferReadingProps, 'offer' | 'onHidden'>) {
   const toast = useToast();
   const track = useTrackOffer();
   const hide = useHideOffer();
@@ -148,7 +187,7 @@ function Actions({ offer, onHidden }: OfferReadingProps) {
 }
 
 /** L'annonce, avec ses titres et ses listes. */
-function Advert({ offer }: { offer: JobOffer }) {
+function Advert({ offer }: { offer: Pick<JobOffer, 'id' | 'skills'> }) {
   const detail = useJobOffer(offer.id);
   if (detail.isPending) return <LoadingState label="Chargement de l'annonce…" />;
   if (detail.isError) {
