@@ -66,7 +66,7 @@ Le backend est un **workspace Cargo** avec deux « crates » (paquets Rust) :
 | `migrations/0005_own_key_only.sql` | Retire l'IA Hublot : les réglages `hublot` passent à `own_key`, et la table `ai_usage` (quota) est supprimée. |
 | `migrations/0008_application_filters.sql` | Colonnes calculées pour filtrer les candidatures (`search_text`, `score`, `offer_skills`) et table `saved_filters`. |
 | `migrations/0009_certifications.sql` | Tables `certifications`, `certification_sources` (le catalogue), `user_certifications`, `certification_advice`. |
-| `migrations/0010_offer_comparisons.sql` | Table `offer_comparisons` : l'avis de Hublot, une ligne par paire de candidatures. |
+| `migrations/0010_offer_comparisons.sql` | Table `offer_comparisons` : l'avis de Hublot AI, une ligne par paire de candidatures. |
 | `migrations/0011_application_messages.sql` | Table `application_messages` : les messages prêts à envoyer. |
 | `migrations/0012_targeted_practice.sql` | Compétences visées par une simulation (`mock_interviews.focus_skills`), vides pour celles d'avant. |
 | `migrations/0013_job_search.sql` | Tables `job_searches` (alors une recherche par compte) et `job_offers` (les offres trouvées). |
@@ -320,7 +320,7 @@ donc introuvable : `404 NOT_FOUND` (et pas `403`, pour ne même pas révéler qu
   peut pas gonfler le score global.
 - **Réponses fiables** : Gemini doit répondre en JSON selon un schéma ; le backend vérifie avec serde, refait un
   seul essai, sinon `503 AI_PROVIDER_ERROR`.
-- **Hublot, l'assistant** (`ai/assistant.rs`, `routes/assistant.rs`) : la seule réponse en texte libre, et la
+- **Hublot AI, l'assistant** (`ai/assistant.rs`, `routes/assistant.rs`) : la seule réponse en texte libre, et la
   seule en flux. `POST /api/assistant/messages` vérifie la clé avant d'écrire quoi que ce soit, enregistre la
   question, puis renvoie un flux SSE (`start`, des `delta`, puis `done` ou `error`) alimenté par
   `streamGenerateContent` de Gemini. Le contexte est celui de la page ouverte (candidature, résultats d'un

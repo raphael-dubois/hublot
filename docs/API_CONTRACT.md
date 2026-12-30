@@ -629,7 +629,7 @@ Critères évalués selon `kind` :
 
 `overall_score` est calculé **par le backend** (moyenne des critères), pas recopié depuis la réponse de l'IA.
 
-### AssistantConversation (conversation avec Hublot, l'assistant)
+### AssistantConversation (conversation avec Hublot AI, l'assistant)
 ```json
 {
   "id": "uuid",
@@ -856,7 +856,7 @@ L'audio des réponses **n'est jamais stocké** : seules les transcriptions le so
 | GET | `/api/account/export` | `200` fichier JSON (`Content-Disposition: attachment; filename="hublot-export.json"`) contenant toutes les données de l'utilisateur, **sans** hash de mot de passe ni clé IA |
 | DELETE | `/api/account` | corps `{ "confirm": "SUPPRIMER" }` → `204`, toutes les données sont supprimées et le cookie est effacé |
 
-L'export contient aussi `assistant_conversations` : les conversations avec Hublot (`AssistantConversation` avec leurs `messages: AssistantMessage[]`), de la plus ancienne à la plus récente. La suppression du compte efface ces conversations et leurs messages.
+L'export contient aussi `assistant_conversations` : les conversations avec Hublot AI (`AssistantConversation` avec leurs `messages: AssistantMessage[]`), de la plus ancienne à la plus récente. La suppression du compte efface ces conversations et leurs messages.
 
 Il contient enfin `tracked_skills` (compétences dont la personne a choisi le statut, avec leur plan), `certifications` (`UserCertification[]`), `saved_filters`, `application_messages`, `offer_comparisons`, `job_searches` (`JobSearchDetail[]`, avec le texte de chaque offre) et `notifications`.
 

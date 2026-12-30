@@ -15,7 +15,7 @@ Hublot accompagne votre vie professionnelle, quel que soit votre contrat (CDI, C
 
 L'expérience est personnalisée : votre CV remplit votre profil, le tableau de bord s'ouvre sur trois priorités au plus et change selon votre situation (en recherche, en études, en poste, en reconversion), le recruteur connaît votre cap et vos expériences, et votre progression est suivie d'un entretien à l'autre.
 
-L'IA travaille sans qu'on le lui demande : une annonce ajoutée est lue et comparée à votre profil aussitôt. *Paramètres → IA* permet de couper cet automatisme.
+Hublot AI travaille sans qu'on le lui demande : une annonce ajoutée est lue et comparée à votre profil aussitôt. *Paramètres → Hublot AI* permet de couper cet automatisme.
 
 La recherche d'offres passe par [freehire](https://freehire.me), gratuit pour sa propre recherche : elle est réservée à la personne qui installe Hublot, sauf réglage contraire ([explications](docs/JOB_SEARCH_EXPLAINED.md)). Pour une alternance, elle peut aussi interroger La bonne alternance, le service public, avec une clé gratuite.
 
@@ -27,7 +27,7 @@ Hublot suit le thème clair ou sombre de votre appareil ; *Paramètres → Appar
 | **Bilan d'un entretien** | **Candidatures en kanban** |
 | ![Résultats d'un entretien simulé](assets/screenshot-interview-results.png) | ![Kanban des candidatures](assets/screenshot-applications.png) |
 | **Compétences à développer** | **Comparaison de deux annonces** |
-| ![Compétences demandées par les annonces, la plus utile à travailler en tête](assets/screenshot-skills.png) | ![Deux annonces côte à côte, avec l'avis de Hublot](assets/screenshot-comparison.png) |
+| ![Compétences demandées par les annonces, la plus utile à travailler en tête](assets/screenshot-skills.png) | ![Deux annonces côte à côte, avec l'avis de Hublot AI](assets/screenshot-comparison.png) |
 | **Thème sombre « Pleine mer »** | **Paramètres** |
 | ![Tableau de bord en thème sombre](assets/screenshot-dashboard-dark.png) | ![Paramètres du compte, avec la section Apparence dans la navigation](assets/screenshot-settings.png) |
 | **Offres d'emploi** | |
@@ -61,7 +61,7 @@ cd frontend && cp .env.example .env && npm install && npm run dev
 ```
 
 - **Mode démo IA** : en développement (`AI_DEMO_MODE=true` par défaut), un utilisateur sans clé obtient des analyses, des questions et des évaluations simulées de façon déterministe, et tout le parcours reste utilisable. Un bandeau « Mode démo IA » le rappelle dans l'interface. Ce mode est refusé en production.
-- **Avec une vraie IA** : Hublot n'héberge pas d'IA. Chacun crée gratuitement sa clé Gemini dans Google AI Studio et l'ajoute dans *Paramètres → IA*, guidé pas à pas.
+- **Avec une vraie IA** : Hublot n'héberge pas d'IA. Chacun crée gratuitement sa clé Gemini dans Google AI Studio et l'ajoute dans *Paramètres → Hublot AI*, guidé pas à pas.
 
 ### Sans installer Rust ni Node : tout dans Docker
 

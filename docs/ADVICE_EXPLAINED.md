@@ -74,7 +74,7 @@ Pièges et choix :
 
 ## 6. Comparer deux annonces
 
-On hésite entre deux offres. Le tableau montre en quelques secondes ce qui les sépare ; l'avis de Hublot vient ensuite, pour qui veut le lire.
+On hésite entre deux offres. Le tableau montre en quelques secondes ce qui les sépare ; l'avis de Hublot AI vient ensuite, pour qui veut le lire.
 
 ```
  deux candidatures ──► tableau, calculé à l'écran ──► ce qui diffère, puis ce qui est commun
