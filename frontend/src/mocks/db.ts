@@ -308,7 +308,12 @@ function seedDemo(s: MockDbState): void {
       },
     ],
     education: [
-      { degree: 'Master 2 Informatique', school: 'Université Lumière Lyon 2', year: 2026 },
+      {
+        degree: 'Master 2 Informatique',
+        school: 'Université Lumière Lyon 2',
+        start_year: 2024,
+        year: 2026,
+      },
     ],
     summary: 'Passionné par les systèmes fiables et les API bien conçues.',
     current_job: null,

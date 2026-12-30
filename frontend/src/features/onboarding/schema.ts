@@ -62,10 +62,8 @@ const experienceSchema = z
     }
   });
 
-const educationSchema = z.object({
-  degree: shortText().min(1, 'Indiquez le diplôme.'),
-  school: shortText(),
-  year: z
+const optionalYear = () =>
+  z
     .string()
     .trim()
     .regex(/^(\d{4})?$/, 'Année sur quatre chiffres.')
@@ -74,8 +72,24 @@ const educationSchema = z.object({
         year === '' ||
         (Number(year) >= PROFILE_LIMITS.yearMin && Number(year) <= PROFILE_LIMITS.yearMax),
       `Année entre ${PROFILE_LIMITS.yearMin} et ${PROFILE_LIMITS.yearMax}.`,
-    ),
-});
+    );
+
+const educationSchema = z
+  .object({
+    degree: shortText().min(1, 'Indiquez le diplôme.'),
+    school: shortText(),
+    start_year: optionalYear(),
+    year: optionalYear(),
+  })
+  .superRefine((value, ctx) => {
+    if (value.start_year && value.year && Number(value.start_year) > Number(value.year)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['year'],
+        message: "L'année de fin ne peut pas précéder l'année de début.",
+      });
+    }
+  });
 
 export const onboardingSchema = z
   .object({
@@ -174,7 +188,8 @@ export function toEducationFields(e: Education): OnboardingValues['education'][n
   return {
     degree: e.degree,
     school: e.school ?? '',
-    year: e.year === null ? '' : String(e.year),
+    start_year: String(e.start_year ?? ''),
+    year: String(e.year ?? ''),
   };
 }
 
@@ -221,6 +236,7 @@ export function toProfileInput(values: OnboardingValues): ProfileInput {
     education: values.education.map((e) => ({
       degree: e.degree.trim(),
       school: orNull(e.school),
+      start_year: e.start_year ? Number(e.start_year) : null,
       year: e.year ? Number(e.year) : null,
     })),
     summary: orNull(values.summary),

@@ -106,14 +106,33 @@ export function BackgroundStep() {
         </h2>
         {education.fields.map((item, i) => (
           <div key={item.id} className={styles.entry}>
-            <div className={styles.grid3}>
+            <div className={styles.grid2}>
               <Field label="Diplôme" error={errors.education?.[i]?.degree?.message}>
                 {(c) => <TextInput {...c} {...register(`education.${i}.degree`)} />}
               </Field>
               <Field label="Établissement" optional error={errors.education?.[i]?.school?.message}>
                 {(c) => <TextInput {...c} {...register(`education.${i}.school`)} />}
               </Field>
-              <Field label="Année" optional error={errors.education?.[i]?.year?.message}>
+              <Field
+                label="Année de début"
+                optional
+                error={errors.education?.[i]?.start_year?.message}
+              >
+                {(c) => (
+                  <TextInput
+                    {...c}
+                    {...register(`education.${i}.start_year`, { deps: `education.${i}.year` })}
+                    inputMode="numeric"
+                    placeholder="2024"
+                  />
+                )}
+              </Field>
+              <Field
+                label="Année de fin"
+                optional
+                hint="Études en cours : l'année prévue, ou laissez vide."
+                error={errors.education?.[i]?.year?.message}
+              >
                 {(c) => (
                   <TextInput
                     {...c}
@@ -134,7 +153,7 @@ export function BackgroundStep() {
           size="sm"
           icon={<PlusIcon />}
           disabled={education.fields.length >= PROFILE_LIMITS.maxItems}
-          onClick={() => education.append({ degree: '', school: '', year: '' })}
+          onClick={() => education.append({ degree: '', school: '', start_year: '', year: '' })}
         >
           Ajouter une formation
         </Button>

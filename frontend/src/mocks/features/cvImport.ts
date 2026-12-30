@@ -49,8 +49,18 @@ export const DEMO_CV: ProfileDraft = {
     },
   ],
   education: [
-    { degree: 'Master 2 Informatique', school: 'Université Lumière Lyon 2', year: 2026 },
-    { degree: 'Licence Informatique', school: 'Université Lumière Lyon 2', year: 2024 },
+    {
+      degree: 'Master 2 Informatique',
+      school: 'Université Lumière Lyon 2',
+      start_year: 2024,
+      year: 2026,
+    },
+    {
+      degree: 'Licence Informatique',
+      school: 'Université Lumière Lyon 2',
+      start_year: 2021,
+      year: 2024,
+    },
   ],
   summary: "J'aime les systèmes fiables et les API bien conçues.",
   current_job: {

@@ -18,7 +18,7 @@ test('the profile is saved, and the API rules are checked before sending', async
   await profile.getByRole('button', { name: 'Ajouter une formation' }).click();
   await profile.getByLabel('Diplôme').fill('Master informatique');
   await profile.getByLabel('Établissement').fill('Université de Lille');
-  await profile.getByLabel('Année').fill('1949');
+  await profile.getByLabel('Année de fin').fill('1949');
   let sent = false;
   page.on('request', (request) => {
     if (request.method() === 'PUT' && request.url().endsWith('/api/profile')) sent = true;
@@ -27,7 +27,13 @@ test('the profile is saved, and the API rules are checked before sending', async
   await expect(profile.getByText('Année entre 1950 et 2100.')).toBeVisible();
   expect(sent).toBe(false);
 
-  await profile.getByLabel('Année').fill('2020');
+  // Le début est facultatif, et ne vient jamais après la fin.
+  await profile.getByLabel('Année de début').fill('2021');
+  await profile.getByLabel('Année de fin').fill('2020');
+  const reversed = profile.getByText("L'année de fin ne peut pas précéder l'année de début.");
+  await expect(reversed).toBeVisible();
+  await profile.getByLabel('Année de début').fill('2018');
+  await expect(reversed).toBeHidden();
   const saved = page.waitForResponse(
     (r) => r.request().method() === 'PUT' && r.url().endsWith('/api/profile'),
   );
@@ -37,7 +43,14 @@ test('the profile is saved, and the API rules are checked before sending', async
     target_role: 'Data analyst',
     location: 'Lille',
     interview_language: 'en',
-    education: [{ degree: 'Master informatique', school: 'Université de Lille', year: 2020 }],
+    education: [
+      {
+        degree: 'Master informatique',
+        school: 'Université de Lille',
+        start_year: 2018,
+        year: 2020,
+      },
+    ],
   });
 
   // PATCH /api/account.

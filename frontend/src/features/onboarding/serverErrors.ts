@@ -26,7 +26,7 @@ const FIELD_KEYS: readonly string[] = [
 
 /** Chemins précis d'un sous-champ (au cas où une API les enverrait). */
 const NESTED_FIELD =
-  /^(?:experiences\.\d+\.(?:title|company|start_date|end_date|description)|education\.\d+\.(?:degree|school|year)|current_job\.(?:title|company|since))$/;
+  /^(?:experiences\.\d+\.(?:title|company|start_date|end_date|description)|education\.\d+\.(?:degree|school|start_year|year)|current_job\.(?:title|company|since))$/;
 
 /** Clés de liste ou d'objet : leur message va dans l'alerte, avec ce libellé. */
 const SECTION_LABELS: Record<string, string> = {

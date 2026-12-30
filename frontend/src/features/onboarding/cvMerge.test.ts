@@ -50,7 +50,7 @@ const cv: ProfileDraft = {
   location: 'Nantes',
   skills: ['Gestion des stocks', 'Anglais'],
   experiences: [job({}), job({ title: 'Bénévole', company: null, start_date: null })],
-  education: [{ degree: 'BTS Management commercial', school: null, year: 2020 }],
+  education: [{ degree: 'BTS Management commercial', school: null, start_year: 2018, year: 2020 }],
   summary: 'Dix ans de commerce de proximité.',
   current_job: { title: 'Vendeuse', company: 'Nordlys', since: null },
 };
@@ -106,6 +106,22 @@ describe('mergeCv', () => {
     expect(countAfter({ company: '' }, { company: null, title: 'Bénévole' })).toBe(2);
   });
 
+  it('recognises a degree by its last year, or by its first when one has no end', () => {
+    const studies = (start_year: string, year: string) => ({
+      ...blank,
+      education: [{ degree: 'BTS management commercial', school: '', start_year, year }],
+    });
+    const countAfter = (start_year: string, year: string) =>
+      mergeCv(studies(start_year, year), cv).values.education.length;
+    // Le CV dit 2018 à 2020.
+    expect(countAfter('', '2020')).toBe(1);
+    expect(countAfter('2019', '2020')).toBe(1);
+    expect(countAfter('2018', '')).toBe(1);
+    expect(countAfter('', '')).toBe(1);
+    expect(countAfter('', '2021')).toBe(2);
+    expect(countAfter('2015', '')).toBe(2);
+  });
+
   it('keeps C, C++ and C# apart, and ignores accents and capitals', () => {
     const mine = { ...blank, skills: ['C', 'comptabilité'] };
     const found = { ...nothing, skills: ['C++', 'C#', 'Comptabilite', 'c'] };
@@ -117,7 +133,7 @@ describe('mergeCv', () => {
     const mine = {
       ...blank,
       experiences: [untouched],
-      education: [{ degree: '', school: '', year: '' }],
+      education: [{ degree: '', school: '', start_year: '', year: '' }],
     };
     const { values, added } = mergeCv(mine, cv);
     expect(values.experiences.map((e) => e.title)).toEqual(['Vendeuse', 'Bénévole']);

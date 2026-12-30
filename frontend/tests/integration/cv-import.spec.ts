@@ -40,7 +40,10 @@ test('a CV read at sign-up ends up in the profile once reviewed', async ({ page 
       { company: 'Nordlys', start_date: '2025-09', end_date: null },
       { company: 'Acme', start_date: '2025-03', end_date: '2025-08' },
     ],
-    education: [{ year: 2026 }, { year: 2024 }],
+    education: [
+      { start_year: 2024, year: 2026 },
+      { start_year: 2021, year: 2024 },
+    ],
   });
 });
 
