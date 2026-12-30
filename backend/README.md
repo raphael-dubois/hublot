@@ -124,7 +124,7 @@ Le moteur est dans `hublot-core/src/interview/engine.rs` ; les prompts du recrut
 - `POST /api/auth/password` : le mot de passe actuel est exigé quand le compte en a un ; les autres sessions sont
   fermées. Un compte créé via LinkedIn peut définir son premier mot de passe avec `current_password: null`.
 - `GET /api/account/export` : fichier `hublot-export.json` avec toutes les données de l'utilisateur, **sans** hash de
-  mot de passe ni clé IA.
+  mot de passe, clé IA ni clé d'agent.
 - `DELETE /api/account` avec `{ "confirm": "SUPPRIMER" }` : suppression du compte et de toutes ses données (cascade).
 - **LinkedIn** (OpenID Connect, scopes `openid profile email`) : désactivé tant que `LINKEDIN_CLIENT_ID` est vide
   (`404 LINKEDIN_DISABLED`). Guide de configuration : [`docs/LINKEDIN_SETUP.md`](../docs/LINKEDIN_SETUP.md).
@@ -170,6 +170,7 @@ backend/
     │   └── src/
     │       ├── domain/       objets du contrat, saisies validées, énumérations
     │       ├── repo/         accès PostgreSQL, une fonction par requête
+    │       ├── agents/       agents de la personne : accord, identité, outils
     │       ├── ai/           trait AiProvider, Gemini, mode démo, contexte, prompts
     │       ├── interview/    limites, personnages, notation et déroulé des simulations
     │       ├── excel/        fichier Excel à montrer à un conseiller
@@ -184,6 +185,7 @@ backend/
         │   ├── config.rs     lecture et validation des variables d'environnement
         │   ├── error.rs      CoreError → statut HTTP + JSON du contrat
         │   ├── gate.rs       file d'attente devant Argon2, les exports et la lecture d'un CV
+        │   ├── mcp.rs        protocole MCP, parlé par les agents
         │   ├── upload.rs     lecture d'un fichier envoyé (réponse orale, CV)
         │   ├── state.rs      état partagé (pool, configuration, service IA)
         │   ├── extract.rs    extracteurs : session, JSON validé, paramètres, identifiant
@@ -206,12 +208,16 @@ backend/
 | `offer_comparisons` | avis de Hublot sur deux candidatures, une ligne par paire (critères en JSONB) | `user_id` → `users`, `first_id` et `second_id` → `applications` (cascade) |
 | `application_messages` | lettres, relances et remerciements, une ligne par version | `user_id` → `users` (cascade), `application_id` → `applications` (cascade) |
 | `job_searches` | recherches d'offres enregistrées, dix au plus par compte : nom, critères, alerte, dernière date | `user_id` → `users` (cascade) |
-| `job_offers` | offres trouvées, une seule fois par compte ; les écartées restent deux mois, sans leur texte | `user_id` → `users` (cascade) |
+| `job_offers` | offres trouvées, une seule fois par compte ; les écartées restent deux mois, sans leur texte, et celles qu'un agent a gardées aussi, avec | `user_id` → `users` (cascade) |
 | `job_search_offers` | quelle recherche a trouvé quelle offre : lieu affiché, distance, exacte ou proche | `search_id` → `job_searches`, `offer_id` → `job_offers` (cascade) |
 | `notifications` | ce que Hublot a à dire à la personne, effacé après deux mois ; ce qui en est déjà parti par e-mail ou sur un téléphone | `user_id` → `users` (cascade) |
 | `email_alerts` | alertes par e-mail (1-1) : adresse confirmée, empreinte du code en attente, jour du dernier message | `user_id` → `users` (cascade) |
 | `push_devices` | téléphones inscrits, dix au plus par compte : adresse et clés données par le navigateur | `user_id` → `users` (cascade) |
 | `push_key` | clé qui signe les notifications du serveur, chiffrée (une seule ligne) | – |
+| `agents` | agents reliés ou coupés : nom, site, droits ; dix au plus par compte | `user_id` → `users` (cascade) |
+| `agent_secrets` | empreinte SHA-256 des clés d'accès, des codes et des jetons, avec leur fin | `agent_id` → `agents` (cascade) |
+| `agent_visits` | vingt dernières visites de chaque agent : offres lues, mots laissés | `agent_id` → `agents` (cascade) |
+| `agent_words` | mots laissés, un par agent et par sujet | `agent_id` → `agents`, `offer_id` → `job_offers`, `application_id` → `applications` (cascade) |
 | `notes` | journal de bord (`is_private` : jamais envoyée à l'IA, tags `text[]`) | `user_id` → `users` (cascade), `application_id` → `applications` (mis à NULL) |
 | `ai_settings` | fournisseur IA, clé personnelle chiffrée (nonce + texte chiffré), 4 derniers caractères | `user_id` → `users` (cascade) |
 | `career_stories` | mémoire de carrière au format STAR | `user_id` → `users` (cascade), `source_note_id` → `notes` (mis à NULL) |
@@ -244,6 +250,9 @@ Les énumérations du contrat sont stockées en `text` avec une contrainte `CHEC
 | `tests/job_alerts.rs` | un passage des alertes à l'heure choisie : offres nouvelles, offre ancienne qui prend une place libre, rien de neuf, panne, nuit, accès retiré, absence d'un mois ; notification remplacée ou lue, oubli après deux mois, isolation |
 | `tests/towns.rs` | communes proposées à toute personne connectée, recherche enregistrée avant elles qui trouve la sienne au passage suivant, réponse incomplète qui ne retire aucune offre déjà trouvée, sans les laisser s'accumuler |
 | `tests/alert_settings.rs` | code à six chiffres (trente minutes, cinq essais, trois par jour), panne du courrier, téléphone inscrit et joint, adresse inconnue refusée sans appel, clé de chiffrement changée, export, suppression, isolation |
+| `tests/mcp.rs` | un agent sans accès apprend où le demander ; les deux générations du protocole ; offres lues sans être « vues » ; droits retirés ou donnés sur-le-champ, rien de privé ; mots bornés, offre gardée même perdue par la recherche, offre écartée ; isolation |
+| `tests/agent_oauth.rs` | accord complet (fiche publiée ou enregistrement), refus, adresse de retour inconnue, code volé, rejoué ou expiré, renouvellement rejoué, deux échanges en même temps, même agent accepté deux fois |
+| `tests/agents.rs` | clé montrée une fois et jamais gardée, coupure immédiate, dix agents au plus, visites, export sans clé, isolation |
 | `tests/postman.rs` | un passage du facteur à l'heure choisie : rien de neuf, avant 8 h, deux fois le même jour, déjà lu, appareil disparu, panne puis retour, adresse sans accord, isolation ; de la recherche de fond au téléphone |
 | `tests/notes.rs` | CRUD, valeurs par défaut, filtres, tri, lien interdit vers la candidature d'un autre utilisateur |
 | `tests/certifications.rs` | recherche, conseils tirés du seul catalogue, choix définitifs, isolation, export et suppression, compte plein, `409` sans clé, mise à jour du registre tout ou rien |

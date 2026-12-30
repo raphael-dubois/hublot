@@ -3,9 +3,9 @@
 #
 # Démarre nginx avec la configuration du dépôt, devant une fausse API, puis
 # vérifie les limites de débit de la connexion et de l'inscription, l'envoi des
-# fichiers (réponse orale, CV) et ceux que lit un téléphone. Construire l'image
-# ne lit jamais frontend/nginx/default.conf : sans ce contrôle, une erreur
-# n'apparaîtrait qu'en production, avec un conteneur `web` à l'arrêt.
+# fichiers (réponse orale, CV), ceux que lit un téléphone et la porte des agents.
+# Construire l'image ne lit jamais frontend/nginx/default.conf : sans ce contrôle,
+# une erreur n'apparaîtrait qu'en production, avec un conteneur `web` à l'arrêt.
 #
 # Variable facultative : NGINX_IMAGE (défaut : l'image de frontend/Dockerfile).
 set -euo pipefail
@@ -98,6 +98,17 @@ statuses POST 2001:db8:1:2::1 /api/auth/login 60 > /dev/null
 expect "même réseau IPv6, autre adresse" 429 \
   "$(statuses POST 2001:db8:1:2:a:b:c:d /api/auth/login)"
 expect "réseau IPv6 voisin" 200 "$(statuses POST 2001:db8:1:3::1 /api/auth/login)"
+
+# Un agent trouve l'API derrière chacune de ces adresses, et non l'application.
+for path in /mcp /oauth/token /oauth/register; do
+  expect "$path mène à l'API" ok "$(curl -s -X POST -H 'CF-Connecting-IP: 203.0.113.20' "$base$path")"
+done
+for path in /oauth/authorize /.well-known/oauth-authorization-server \
+  /.well-known/oauth-protected-resource/mcp; do
+  expect "$path mène à l'API" ok "$(curl -s -H 'CF-Connecting-IP: 203.0.113.20' "$base$path")"
+done
+expect "/mcp, après la rafale" 429 "$(statuses POST 203.0.113.21 /mcp 150 | tail -n 1)"
+expect "/mcp, autre agent" 200 "$(statuses POST 203.0.113.22 /mcp)"
 
 # header <chemin> <en-tête> : sa valeur dans la réponse.
 header() {

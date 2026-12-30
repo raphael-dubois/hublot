@@ -1,5 +1,6 @@
 //! Ce que protège la clé du serveur : le chiffrement des clés gardées en base
-//! (AES-256-GCM) et l'empreinte des codes envoyés par e-mail.
+//! (AES-256-GCM), l'empreinte des codes envoyés par e-mail, et la signature de ce que
+//! Hublot confie à un agent pour le relire plus tard.
 //!
 //! - La clé de chiffrement (32 octets) vient de `ENCRYPTION_KEY`.
 //! - Chaque chiffrement utilise un **nonce aléatoire** de 12 octets, stocké à
@@ -10,6 +11,8 @@
 
 use aes_gcm::Aes256Gcm;
 use aes_gcm::aead::{Aead, KeyInit, Nonce, Payload};
+use base64::Engine;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use ring::hmac;
 
 use crate::error::{CoreError, CoreResult};
@@ -52,6 +55,29 @@ impl SecretBox {
         hmac::sign(&self.fingerprints, text.as_bytes())
             .as_ref()
             .to_vec()
+    }
+
+    /// Signe un texte qui va circuler hors du serveur, dans une adresse par exemple :
+    /// `<texte>.<signature>`, en base64 URL. Chacun peut le lire, personne ne peut le
+    /// changer. `use_for` empêche de le faire passer pour un autre.
+    pub fn sign(&self, use_for: &str, text: &str) -> String {
+        let signature = self.fingerprint(use_for, text);
+        format!(
+            "{}.{}",
+            URL_SAFE_NO_PAD.encode(text),
+            URL_SAFE_NO_PAD.encode(signature)
+        )
+    }
+
+    /// Relit un texte signé par [`Self::sign`] ; `None` s'il ne vient pas d'ici.
+    pub fn read_signed(&self, use_for: &str, signed: &str) -> Option<String> {
+        let (text, signature) = signed.split_once('.')?;
+        let text = String::from_utf8(URL_SAFE_NO_PAD.decode(text).ok()?).ok()?;
+        let signature = URL_SAFE_NO_PAD.decode(signature).ok()?;
+        // `verify` compare en un temps constant.
+        let expected = format!("{use_for}\0{text}");
+        hmac::verify(&self.fingerprints, expected.as_bytes(), &signature).ok()?;
+        Some(text)
     }
 
     /// Chiffre `plaintext` ; `associated_data` doit être fourni à l'identique
@@ -142,5 +168,34 @@ mod tests {
         assert_ne!(secret_box.fingerprint("user-2", "012345"), expected);
         let other = SecretBox::new(&[8; 32]);
         assert_ne!(other.fingerprint("user-1", "012345"), expected);
+    }
+
+    #[test]
+    fn a_signed_text_cannot_be_changed_nor_used_elsewhere() {
+        let secret_box = SecretBox::new(&KEY);
+        let signed = secret_box.sign("request", "{\"a\":1}");
+        assert!(
+            signed
+                .bytes()
+                .all(|c| c.is_ascii_alphanumeric() || b"-_.".contains(&c))
+        );
+        assert_eq!(
+            secret_box.read_signed("request", &signed).as_deref(),
+            Some("{\"a\":1}")
+        );
+        assert!(secret_box.read_signed("client", &signed).is_none());
+        assert!(
+            SecretBox::new(&[8; 32])
+                .read_signed("request", &signed)
+                .is_none()
+        );
+        let (_, signature) = signed.split_once('.').unwrap();
+        let forged = format!("{}.{signature}", URL_SAFE_NO_PAD.encode("{\"a\":2}"));
+        for wrong in [forged.as_str(), "", ".", "abc", &signed[1..]] {
+            assert!(
+                secret_box.read_signed("request", wrong).is_none(),
+                "{wrong}"
+            );
+        }
     }
 }

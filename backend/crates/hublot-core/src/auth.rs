@@ -56,8 +56,14 @@ pub struct SessionToken {
 
 /// Génère un nouveau jeton (32 octets aléatoires, encodés en base64 URL).
 pub fn new_session_token() -> SessionToken {
+    new_prefixed_token("")
+}
+
+/// Le même jeton, précédé d'un mot qui dit d'où il vient : une clé d'accès retrouvée
+/// dans un fichier se reconnaît, et les outils qui cherchent les secrets la voient.
+pub fn new_prefixed_token(prefix: &str) -> SessionToken {
     let bytes: [u8; 32] = rand::random();
-    let value = URL_SAFE_NO_PAD.encode(bytes);
+    let value = format!("{prefix}{}", URL_SAFE_NO_PAD.encode(bytes));
     let hash = hash_session_token(&value);
     SessionToken { value, hash }
 }

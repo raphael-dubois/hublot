@@ -14,6 +14,7 @@ pub mod error;
 pub mod extract;
 pub mod gate;
 pub mod linkedin;
+pub mod mcp;
 pub mod postman;
 pub mod routes;
 pub mod session;
