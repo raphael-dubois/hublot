@@ -28,7 +28,7 @@ const profile: Profile = {
   experiences: [
     { title: 'Développeur', company: null, start_date: null, end_date: null, description: null },
   ],
-  education: [{ degree: 'Master', school: null, year: null }],
+  education: [{ degree: 'Master', school: null, start_year: null, year: null }],
   summary: null,
   current_job: { title: 'Développeur', company: null, since: null },
   interview_language: 'fr',
@@ -61,20 +61,39 @@ describe('toFormValues', () => {
       end_date: '',
       description: '',
     });
-    expect(values.education[0]).toEqual({ degree: 'Master', school: '', year: '' });
+    expect(values.education[0]).toEqual({
+      degree: 'Master',
+      school: '',
+      start_year: '',
+      year: '',
+    });
     expect(values.current_job).toEqual({ title: 'Développeur', company: '', since: '' });
   });
 });
 
 describe('onboardingSchema', () => {
   it('accepts a year between 1950 and 2100, or none', () => {
-    const base = { degree: 'Master', school: 'Université de Lyon' };
+    const base = { degree: 'Master', school: 'Université de Lyon', start_year: '' };
     expect(issues(valuesWith({ education: [{ ...base, year: '2026' }] }))).toEqual([]);
     expect(issues(valuesWith({ education: [{ ...base, year: '' }] }))).toEqual([]);
     expect(issues(valuesWith({ education: [{ ...base, year: '1949' }] }))).toEqual([
       'education.0.year: Année entre 1950 et 2100.',
     ]);
     expect(issues(valuesWith({ education: [{ ...base, year: '2101' }] }))).toHaveLength(1);
+  });
+
+  it('accepts studies with a start, an end, both or neither, in the right order', () => {
+    const studies = (start_year: string, year: string) =>
+      issues(valuesWith({ education: [{ degree: 'Licence', school: '', start_year, year }] }));
+    expect(studies('2021', '2024')).toEqual([]);
+    expect(studies('2024', '2024')).toEqual([]);
+    expect(studies('2024', '')).toEqual([]);
+    expect(studies('', '2024')).toEqual([]);
+    expect(studies('', '')).toEqual([]);
+    expect(studies('1949', '2024')).toEqual(['education.0.start_year: Année entre 1950 et 2100.']);
+    expect(studies('2025', '2024')).toEqual([
+      "education.0.year: L'année de fin ne peut pas précéder l'année de début.",
+    ]);
   });
 
   it('limits titles, companies, degrees and schools to 200 characters', () => {
@@ -91,7 +110,9 @@ describe('onboardingSchema', () => {
       'experiences.0.title: 200 caractères au maximum.',
     ]);
     expect(
-      issues(valuesWith({ education: [{ degree: 'Master', school: long, year: '' }] })),
+      issues(
+        valuesWith({ education: [{ degree: 'Master', school: long, start_year: '', year: '' }] }),
+      ),
     ).toEqual(['education.0.school: 200 caractères au maximum.']);
   });
 
@@ -102,9 +123,8 @@ describe('onboardingSchema', () => {
     expect(issues(valuesWith({ experiences: [{ ...experience, ongoing: false }] }))).toEqual([
       'experiences.0.end_date: Indiquez le mois de fin, ou cochez « En cours ».',
     ]);
-    expect(issues(valuesWith({ education: [{ degree: 'Bac', school: '', year: '' }] }))).toEqual(
-      [],
-    );
+    const degree = { degree: 'Bac', school: '', start_year: '', year: '' };
+    expect(issues(valuesWith({ education: [degree] }))).toEqual([]);
     const job = { title: 'Fleuriste', company: '', since: '' };
     expect(issues(valuesWith({ situation: 'employed', current_job: job }))).toEqual([]);
     expect(
@@ -114,9 +134,17 @@ describe('onboardingSchema', () => {
 
   it('sends the cleaned profile to the API', () => {
     const input = toProfileInput(
-      valuesWith({ education: [{ degree: ' Master ', school: ' Lyon ', year: '2026' }] }),
+      valuesWith({
+        education: [
+          { degree: ' Master ', school: ' Lyon ', start_year: '2024', year: '2026' },
+          { degree: 'Licence', school: '', start_year: '', year: '2024' },
+        ],
+      }),
     );
-    expect(input.education).toEqual([{ degree: 'Master', school: 'Lyon', year: 2026 }]);
+    expect(input.education).toEqual([
+      { degree: 'Master', school: 'Lyon', start_year: 2024, year: 2026 },
+      { degree: 'Licence', school: null, start_year: null, year: 2024 },
+    ]);
     // Un profil sans entreprise ni date de début, relu puis renvoyé tel quel.
     expect(toProfileInput(toFormValues(profile, user))).toEqual(withoutDate(profile));
   });

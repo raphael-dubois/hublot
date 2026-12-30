@@ -339,6 +339,7 @@ mod tests {
             education: vec![Education {
                 degree: Some("B.Tech informatique".to_owned()),
                 school: None,
+                start_year: None,
                 year: None,
             }],
             summary: None,

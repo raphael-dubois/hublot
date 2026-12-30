@@ -175,6 +175,7 @@ On dépose son CV en PDF, Gemini le lit, le formulaire du profil se complète et
 - La réponse est lue comme un JSON quelconque. Avec un type strict, un seul champ mal écrit ferait perdre tout le CV, et le message d'erreur en citerait un morceau dans les journaux.
 - Le schéma envoyé à Gemini n'a pas de `maxItems` : Gemini recopie le schéma d'un élément autant de fois, et refuse un schéma devenu trop grand.
 - Pour le profil, un poste sans date de fin est « en cours » : « fin inconnue » n'existe pas. La consigne réserve donc `null` aux postes en cours.
+- Des études ont deux années facultatives. Écrite seule, une année est celle de fin, sauf « depuis 2024 » : un début sans fin veut dire « en cours ». Un début lu après la fin est une erreur, et la fin suffit.
 - Le formulaire du profil exigeait l'entreprise, le mois de début et l'établissement, facultatifs pour l'API : un CV importé aurait bloqué l'inscription. Il accepte désormais tout ce que l'API accepte.
 - Un PDF lâché à côté de la zone s'ouvrirait à la place de Hublot : la page l'ignore.
 

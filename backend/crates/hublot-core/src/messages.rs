@@ -58,6 +58,7 @@ pub mod field {
     pub const TOO_MANY_ITEMS: &str = "Cette liste contient trop d'éléments.";
     pub const INVALID_MONTH: &str = "Format attendu : AAAA-MM.";
     pub const INVALID_YEAR: &str = "L'année doit être comprise entre 1950 et 2100.";
+    pub const END_BEFORE_START: &str = "L'année de fin ne peut pas précéder l'année de début.";
     pub const INVALID_URL: &str = "Adresse web invalide (http:// ou https://).";
     pub const SEARCH_TOO_SHORT: &str = "Tapez au moins deux caractères.";
     pub const APPLICATION_NOT_FOUND: &str = "Candidature introuvable.";

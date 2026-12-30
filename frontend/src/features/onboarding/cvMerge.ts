@@ -56,7 +56,9 @@ function sameExperience(a: ExperienceFields, b: ExperienceFields): boolean {
 }
 
 function sameEducation(a: EducationFields, b: EducationFields): boolean {
-  return sameText(a.degree, b.degree) && compatible(a.year, b.year);
+  if (!sameText(a.degree, b.degree)) return false;
+  // L'année de fin tranche. Quand elle manque, celle de début la remplace.
+  return a.year && b.year ? a.year === b.year : compatible(a.start_year, b.start_year);
 }
 
 /** `kept`, suivi de ce que `found` a de nouveau, dans la limite du profil. */

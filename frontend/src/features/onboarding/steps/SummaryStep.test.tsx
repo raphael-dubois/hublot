@@ -25,8 +25,10 @@ const values: OnboardingValues = {
     { title: 'Vendeuse', company: 'Nordlys', ...untold },
   ],
   education: [
-    { degree: 'Bac', school: '', year: '' },
-    { degree: 'BTS', school: 'Lycée Rosa Parks', year: '2020' },
+    { degree: 'Licence', school: '', start_year: '2025', year: '' },
+    { degree: 'BTS', school: 'Lycée Rosa Parks', start_year: '2018', year: '2020' },
+    { degree: 'Bac', school: '', start_year: '', year: '2018' },
+    { degree: 'Permis B', school: '', start_year: '', year: '' },
   ],
   skills: [],
   summary: '',
@@ -68,6 +70,15 @@ describe('SummaryStep', () => {
     renderWithProviders(<Summary />);
     expect(screen.getByText('Fleuriste, depuis mai 2024')).toBeInTheDocument();
     expect(screen.getByText('Bénévole ; Vendeuse chez Nordlys')).toBeInTheDocument();
-    expect(screen.getByText('Bac ; BTS, Lycée Rosa Parks')).toBeInTheDocument();
+    expect(screen.getByText(/ ; Permis B$/)).toBeInTheDocument();
+  });
+
+  it('says how long the studies lasted, when it is known', () => {
+    renderWithProviders(<Summary />);
+    expect(
+      screen.getByText(
+        'Licence, depuis 2025 ; BTS, Lycée Rosa Parks, 2018 à 2020 ; Bac, 2018 ; Permis B',
+      ),
+    ).toBeInTheDocument();
   });
 });

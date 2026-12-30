@@ -624,7 +624,12 @@ fn render_profile(out: &mut String, profile: &Profile, language: Language) {
                 "  - {} ({}{})",
                 e.degree.as_deref().unwrap_or_default(),
                 e.school.as_deref().unwrap_or("?"),
-                e.year.map(|y| format!(", {y}")).unwrap_or_default()
+                match (e.start_year, e.year) {
+                    (Some(start), Some(end)) if start != end => format!(", {start} → {end}"),
+                    (Some(start), None) => format!(", {start} → {}", t("aujourd'hui", "now")),
+                    (_, Some(year)) => format!(", {year}"),
+                    (None, None) => String::new(),
+                }
             );
         }
     }
@@ -685,6 +690,7 @@ pub fn contract_label(contract: ContractType, language: Language) -> &'static st
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::profile::Education;
     use crate::domain::{ApplicationStatus, NoteKind};
     use time::OffsetDateTime;
 
@@ -769,6 +775,46 @@ mod tests {
         );
         let none = ContextSources::default().render(Language::En);
         assert!(!none.contains("Certifications"));
+    }
+
+    #[test]
+    fn the_context_says_how_long_studies_lasted() {
+        let study = |degree: &str, start_year, year| Education {
+            degree: Some(degree.to_owned()),
+            school: Some("Lyon 2".to_owned()),
+            start_year,
+            year,
+        };
+        let profile = Profile {
+            situation: Situation::Student,
+            contract_types: vec![],
+            target_role: None,
+            experience_level: None,
+            location: None,
+            skills: vec![],
+            experiences: vec![],
+            education: vec![
+                study("Master", Some(2024), None),
+                study("Licence", Some(2021), Some(2024)),
+                study("Certificat", Some(2021), Some(2021)),
+                study("Bac", None, Some(2020)),
+                study("Brevet", None, None),
+            ],
+            summary: None,
+            current_job: None,
+            interview_language: Language::Fr,
+            updated_at: OffsetDateTime::now_utc(),
+        };
+        let mut rendered = String::new();
+        render_profile(&mut rendered, &profile, Language::Fr);
+        assert!(rendered.ends_with(
+            "- Formation :\n  \
+             - Master (Lyon 2, 2024 → aujourd'hui)\n  \
+             - Licence (Lyon 2, 2021 → 2024)\n  \
+             - Certificat (Lyon 2, 2021)\n  \
+             - Bac (Lyon 2, 2020)\n  \
+             - Brevet (Lyon 2)\n"
+        ));
     }
 
     #[test]

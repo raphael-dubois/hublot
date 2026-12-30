@@ -119,7 +119,9 @@ export interface Experience {
 export interface Education {
   degree: string;
   school: string | null;
-  /** Entre 1950 et 2100. */
+  /** Année de début, entre 1950 et 2100. Sans `year`, les études sont en cours. */
+  start_year: number | null;
+  /** Année de fin ou d'obtention, même prévue, entre 1950 et 2100. */
   year: number | null;
 }
 
