@@ -1,6 +1,7 @@
 /**
- * Mise en page des écrans de connexion et d'inscription : le formulaire à
- * gauche, la bulle du logo où le soleil se lève à droite (masquée sur mobile).
+ * Mise en page des écrans qui ouvrent une porte : connexion, inscription, et l'accord
+ * donné à un agent. Le formulaire à gauche, la bulle du logo où le soleil se lève à
+ * droite (masquée sur mobile), ou une autre scène.
  */
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
@@ -13,13 +14,27 @@ interface AuthLayoutProps {
   intro: ReactNode;
   children: ReactNode;
   footer?: ReactNode;
+  /** Remplace la bulle où le soleil se lève. */
+  scene?: ReactNode;
+  /** La phrase sous la scène. */
+  line?: string;
+  /** Où mène le logo. */
+  home?: string;
 }
 
-export function AuthLayout({ title, intro, children, footer }: AuthLayoutProps) {
+export function AuthLayout({
+  title,
+  intro,
+  children,
+  footer,
+  scene = <LogoScene sunrise />,
+  line = 'Toutes vos opportunités, une seule fenêtre.',
+  home = '/',
+}: AuthLayoutProps) {
   return (
     <div className={styles.page}>
       <div className={styles.formSide}>
-        <Link to="/" className={styles.brand} aria-label="Hublot, accueil">
+        <Link to={home} className={styles.brand} aria-label="Hublot, accueil">
           <Logo />
         </Link>
         <main className={styles.main}>
@@ -30,10 +45,8 @@ export function AuthLayout({ title, intro, children, footer }: AuthLayoutProps) 
         </main>
       </div>
       <aside className={styles.panel} aria-hidden="true">
-        <div className={styles.panelScene}>
-          <LogoScene sunrise />
-        </div>
-        <p className={styles.panelLine}>Toutes vos opportunités, une seule fenêtre.</p>
+        <div className={styles.panelScene}>{scene}</div>
+        <p className={styles.panelLine}>{line}</p>
       </aside>
     </div>
   );

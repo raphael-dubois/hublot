@@ -83,6 +83,13 @@ export const router = createBrowserRouter([
                 },
               },
               {
+                path: 'app/agents/accept',
+                lazy: {
+                  Component: async () =>
+                    (await import('./features/agents/AcceptAgentPage')).AcceptAgentPage,
+                },
+              },
+              {
                 path: 'app',
                 Component: AppShell,
                 children: [
