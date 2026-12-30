@@ -103,8 +103,9 @@ function ConnectedAgent({ agent, alone }: AgentCardProps) {
         onCancel={() => setCutting(false)}
         onConfirm={cut}
       >
-        Il ne pourra plus rien lire dans Hublot, tout de suite. Pour le laisser revenir, il faudra
-        le relier de nouveau.
+        Il ne pourra plus rien lire ni laisser dans Hublot, tout de suite.
+        {agent.words > 0 && ' Les mots déjà laissés restent.'} Pour le laisser revenir, il faudra le
+        relier de nouveau.
       </ConfirmDialog>
     </li>
   );
@@ -116,9 +117,9 @@ function Visits({ agent }: { agent: Agent }) {
       <div className={settings.subTitleRow}>
         <h4>Ses derniers passages</h4>
         <InfoTip label="Les passages">
-          Hublot note quand votre agent est venu et combien d'offres il a lues. Il ne sait pas quand
-          il reviendra : un agent passe quand vous le lui demandez, ou à ses heures si vous l'avez
-          réglé ainsi chez lui.
+          Hublot note quand votre agent est venu, combien d'offres il a lues et combien de mots il a
+          laissés. Il ne sait pas quand il reviendra : un agent passe quand vous le lui demandez, ou
+          à ses heures si vous l'avez réglé ainsi chez lui.
         </InfoTip>
       </div>
       {agent.visits.length === 0 ? (
@@ -141,20 +142,15 @@ function Rights({ agent }: { agent: Agent }) {
   const update = useUpdateAgent(agent.id);
   const toast = useToast();
   // L'interrupteur suit le geste ; en cas d'échec, il revient avec un message.
-  const readsProfile = update.isPending
-    ? (update.variables.can_read_profile ?? agent.can_read_profile)
-    : agent.can_read_profile;
+  const rights = update.isPending ? { ...agent, ...update.variables } : agent;
   return (
     <section className={styles.block}>
       <h4>Ce qu'il peut faire</h4>
       <AgentRights
-        readsProfile={readsProfile}
+        rights={rights}
         disabled={update.isPending}
-        onChange={(can_read_profile) =>
-          update.mutate(
-            { can_read_profile },
-            { onError: (error) => toast.error(errorMessage(error)) },
-          )
+        onChange={(change) =>
+          update.mutate(change, { onError: (error) => toast.error(errorMessage(error)) })
         }
       />
     </section>
@@ -206,7 +202,10 @@ function RevokedAgent({ agent, revokedAt }: { agent: Agent; revokedAt: string })
       <div className={styles.head}>
         <div>
           <h3 className={styles.name}>{agent.name} n'a plus accès à votre compte.</h3>
-          <p className={styles.hint}>Coupé le {formatDate(revokedAt)}.</p>
+          <p className={styles.hint}>
+            Coupé le {formatDate(revokedAt)}.
+            {agent.words > 0 && ' Ses mots restent dans Hublot tant que vous ne le retirez pas.'}
+          </p>
         </div>
         <Button
           variant="ghost"
