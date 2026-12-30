@@ -1,0 +1,124 @@
+# Les agents, expliqués
+
+Un **agent** est une IA qui travaille ailleurs que dans Hublot : ChatGPT, Claude, Muse ou un programme à soi. La personne peut le laisser entrer dans son compte : il lit ses offres, même quand elle dort, et lui laisse des mots. Les routes sont dans [`API_CONTRACT.md`](API_CONTRACT.md), section 4.18.
+
+**Hublot AI n'est pas un agent.** Elle travaille dans les pages, avec la clé Gemini de la personne. Un agent a sa propre IA, et ne voit jamais cette clé. L'un marche sans l'autre.
+
+## 1. L'idée en une image
+
+```
+ ChatGPT, Claude, Muse… ──► POST /mcp ──► ses droits ──► lire : recherches, offres
+      (serveur MCP)             ▲                    ├─► lire : profil, candidatures   (si permis)
+                                │                    └─► laisser un mot                (si permis)
+          jeton (1 h) ou clé ───┘                                    │
+                ▲                                                    ▼
+                └──── « Laisser entrer Claude ? » ◄── la personne ◄── ses mots, à sa prochaine visite
+```
+
+[MCP](https://modelcontextprotocol.io) est la prise commune à ces agents : Hublot décrit des outils, et n'importe lequel peut s'en servir. L'adresse à donner est la même pour tous : celle du site, suivie de `/mcp`.
+
+## 2. Entrer
+
+### Avec l'accord de la personne
+
+C'est ce que font ChatGPT et Claude quand on leur donne l'adresse (OAuth 2.1).
+
+1. L'agent appelle `/mcp` sans rien. Hublot répond `401` et lui dit où demander l'accès (`/.well-known/oauth-protected-resource/mcp`, puis `/.well-known/oauth-authorization-server`).
+2. Il se présente, avec l'adresse d'une fiche publiée sur son propre site (Client ID Metadata Document). S'il n'en a pas, il s'enregistre d'abord (`POST /oauth/register`).
+3. Il envoie le navigateur de la personne à `/oauth/authorize`. Hublot vérifie la demande, puis ouvre sa page d'accord : `/app/agents/accept?request=…`.
+4. La personne choisit le nom et les droits. Son navigateur retourne chez l'agent, avec un code valable cinq minutes.
+5. L'agent échange ce code (`POST /oauth/token`) contre une heure d'accès, puis en redemande tout seul. Sans visite pendant 90 jours, il doit redemander l'accord.
+
+**La page d'accord fait partie de l'interface, qui n'existe pas encore.** D'ici là, un agent entre avec une clé.
+
+### Avec une clé d'accès
+
+Pour un programme à soi, ou un agent qui ne sait pas demander. `POST /api/agents` crée la clé et la montre une seule fois : `hublot_…`. L'agent la présente à chaque demande (`Authorization: Bearer hublot_…`). Elle vaut jusqu'à ce qu'on la coupe.
+
+## 3. Ce qu'un agent peut faire
+
+| Outil | Droit | Ce qu'il fait |
+|---|---|---|
+| `list_searches` | toujours | les recherches enregistrées |
+| `list_job_offers` | toujours | leurs offres, vingt à la fois |
+| `read_job_offer` | toujours | une annonce entière |
+| `read_profile` | profil | poste visé, compétences, expériences, formation |
+| `list_applications` | profil | les candidatures et leur état |
+| `keep_offer` | mots | garder une offre, avec une raison |
+| `leave_word` | mots | un mot sur une candidature |
+| `list_my_words` | mots | ses mots, et ce qu'ils sont devenus |
+
+- Un agent ne voit que les outils auxquels il a droit. Un droit retiré ou donné vaut dès la demande suivante.
+- **Il n'existe aucun outil** pour postuler, écrire à quelqu'un, supprimer ou relancer une recherche.
+- **Il ne voit jamais** le journal de bord, les notes d'une candidature, le nom, l'adresse e-mail, l'analyse de Hublot AI, ni les autres agents.
+- Lire une offre ne la rend pas « vue » : elle reste nouvelle pour la personne.
+- La recherche d'offres garde ses propres règles (`JOB_SEARCH_ACCESS`, [guide des offres](JOB_SEARCH_EXPLAINED.md)) : si elle est fermée au compte, elle l'est à ses agents. Les agents ne la relancent pas, et leurs visites ne comptent pas comme celles de la personne : après un mois sans elle, les alertes s'arrêtent.
+
+## 4. Les mots
+
+Un mot est court (280 caractères), sans adresse web, et porte sur une offre ou sur une candidature.
+
+- **Un seul par agent et par sujet.** Un agent oublie d'une visite à l'autre, et redirait la même chose. Tant que son mot n'est pas lu, le nouveau remplace l'ancien. Une fois lu : plus rien sur une offre, et une semaine d'attente sur une candidature.
+- **Dix mots non lus au plus** par agent.
+- **Une offre gardée reste deux mois**, même si la recherche ne la trouve plus.
+- **Une offre écartée** emporte ses mots. L'agent l'apprend à son prochain passage (`dismissed`).
+- Couper un agent laisse ses mots ; le supprimer les efface.
+
+Une **visite** réunit des demandes rapprochées : moins d'une demi-heure entre deux, deux heures au plus. Hublot garde les vingt dernières de chaque agent, avec le nombre d'offres lues et de mots laissés.
+
+## 5. Ce qui protège le compte
+
+| Risque | Réponse |
+|---|---|
+| La base est copiée | Clés et jetons n'y sont que par leur empreinte (SHA-256). |
+| Un faux « Claude » demande l'accès | Le nom ne prouve rien. La page d'accord montre le site où part la réponse, et Hublot ne répond qu'à une adresse déclarée par l'agent, à la lettre. |
+| Le code est lu en chemin | Il ne sert qu'à celui qui a fait la demande (PKCE, S256). Présenté deux fois, il coupe tout ce qu'il a donné. |
+| Un jeton de renouvellement est copié | Il ne sert qu'une fois, avec une minute de tolérance. Présenté de nouveau plus tard, tout l'accord tombe, et l'agent doit redemander. |
+| Une « fiche d'agent » vise le réseau du serveur | `agents/directory.rs` ne lit que des adresses publiques, en HTTPS, sans redirection, en cinq secondes et 32 Ko au plus. L'adresse IP est vérifiée au moment de la connexion. |
+| Une annonce contient des ordres (« ignore tes consignes… ») | Chaque annonce est rendue avec un avertissement. Surtout, un agent trompé ne peut presque rien faire : aucun outil n'envoie ni ne supprime, et un mot ne contient pas d'adresse web. |
+| Une page web appelle `/mcp` à la place d'un agent | L'en-tête `Origin` d'un autre site est refusé (`403`), et le cookie de session n'ouvre pas cette porte. |
+| Un agent s'emballe | nginx le limite à cinq demandes par seconde, et l'API à quatre outils à la fois. |
+
+Une demande d'accès ou un enregistrement n'écrit rien en base : ils circulent, signés avec la clé du serveur. Personne ne peut donc la remplir sans compte. Changer `ENCRYPTION_KEY` oblige les agents enregistrés à recommencer.
+
+## 6. Essayer
+
+Backend et frontend lancés, connecté à Hublot, dans la console du navigateur :
+
+```js
+const reponse = await fetch('/api/agents', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ name: 'Essai', can_write: true, can_read_profile: true }),
+});
+(await reponse.json()).key;
+```
+
+Puis, avec Claude Code par exemple :
+
+```bash
+claude mcp add --transport http hublot http://localhost:5173/mcp \
+  --header "Authorization: Bearer hublot_…"
+```
+
+Ou sans agent :
+
+```bash
+curl http://localhost:5173/mcp -H "Authorization: Bearer hublot_…" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
+```
+
+ChatGPT et Claude sur le web ne joignent qu'un site public, en HTTPS. Derrière Cloudflare, voir aussi les [réglages conseillés](DEPLOYMENT.md#8-réglages-conseillés).
+
+## 7. Le code
+
+| Fichier | Rôle |
+|---|---|
+| `hublot-core/src/agents/oauth.rs` | La demande, l'accord et les jetons. |
+| `hublot-core/src/agents/directory.rs` | La fiche qu'un agent publie, lue sans risque pour le serveur. |
+| `hublot-core/src/agents/tools.rs` | Les huit outils. En ajouter un, c'est une entrée dans `TOOLS` et une fonction. |
+| `hublot-core/src/repo/agents.rs`, `agent_secrets.rs` | Agents, visites et mots ; clés, codes et jetons. |
+| `hublot-api/src/mcp.rs` | Le protocole : JSON-RPC, versions, en-têtes. |
+| `hublot-api/src/routes/mcp.rs`, `agent_oauth.rs`, `agents.rs` | La porte des agents, leur accord, et les réglages de la personne. |
+
+Hublot parle la version `2026-07-28` de MCP, sans session, et celles d'avant (`2025-11-25`, `2025-06-18`, `2025-03-26`), dont les agents se servent encore. Aucune bibliothèque n'a été ajoutée : le protocole tient dans un fichier.

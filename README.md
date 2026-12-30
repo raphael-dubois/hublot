@@ -141,6 +141,7 @@ flowchart LR
   API -. "clé Gemini de chaque utilisateur" .-> Gemini[("Google Gemini<br/>texte, voix, évaluation")]
   API -. "poste et lieu cherchés" .-> Offres[("freehire, La bonne alternance<br/>offres d'emploi")]
   API -. "alertes, si on les demande" .-> Alertes[("courrier SMTP,<br/>notifications du téléphone")]
+  Agents[("ChatGPT, Claude, Muse…<br/>agents de la personne")] -. "MCP, avec son accord" .-> API
   API -. "une visite par semaine" .-> Registre[("data.gouv.fr<br/>certifications officielles")]
   SPA -. "mode simulé" .-> MSW
 ```
@@ -149,6 +150,7 @@ flowchart LR
 - **Session** : le cookie `hublot_session` est `HttpOnly`, `SameSite=Lax` et dure 30 jours. Le frontend sait qui est connecté grâce à `GET /api/auth/me`.
 - **Format** : JSON en UTF-8, clés en `snake_case`. Toutes les erreurs suivent le même modèle `{ "error": { "code", "message", "details" } }`. Le `message` est déjà en français et s'affiche tel quel ; les `details` d'une erreur de validation s'affichent sous les champs concernés.
 - **Réponses orales** : le navigateur enregistre un WAV mono 16 kHz et l'envoie en `multipart/form-data`. Le backend le transcrit avec Gemini et ne stocke que la transcription, jamais l'audio.
+- **Agents** : une IA extérieure entre par `/mcp`, avec un jeton ou une clé à elle, jamais avec la session. Ce qu'elle peut faire : [`docs/AGENTS_EXPLAINED.md`](docs/AGENTS_EXPLAINED.md).
 - **Développement en parallèle** : grâce aux mocks MSW, qui implémentent tout le contrat, le frontend a été développé et testé avant que l'API réelle existe.
 
 ### Le schéma de la base (résumé)
@@ -162,6 +164,7 @@ flowchart LR
 | `job_searches`, `job_offers`, `job_search_offers` | recherches d'offres enregistrées, dix au plus, et leurs offres, cent au plus par recherche |
 | `notifications` | ce que Hublot a trouvé pendant que la personne était ailleurs |
 | `email_alerts`, `push_devices`, `push_key` | où envoyer ces nouvelles : adresse confirmée, téléphones inscrits, clé qui les signe |
+| `agents`, `agent_secrets`, `agent_visits`, `agent_words` | agents que la personne laisse entrer (ChatGPT, Claude…), leurs clés (hachées), leurs visites et leurs mots |
 | `notes` | journal de bord (`is_private` : jamais envoyée à l'IA) |
 | `career_stories` | mémoire de carrière au format STAR, liée à la note d'origine |
 | `real_interviews` | entretiens réels déclarés (tour, questions posées, ressenti, issue) |
