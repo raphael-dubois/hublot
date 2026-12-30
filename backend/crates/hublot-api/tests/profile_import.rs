@@ -186,7 +186,7 @@ async fn the_ai_reads_the_file_itself_and_its_answer_is_made_safe(pool: PgPool) 
                 "title": "Vendeuse", "company": null, "start_date": "2019-01",
                 "end_date": null, "description": null
             }],
-            "education": [{ "degree": "Bac", "school": null, "year": null }],
+            "education": [{ "degree": "Bac", "school": null, "start_year": null, "year": null }],
             "summary": "Mon site :",
             "current_job": null
         })

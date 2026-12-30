@@ -50,11 +50,15 @@ pub struct Experience {
     pub description: Option<String>,
 }
 
-/// Diplôme ou formation.
+/// Diplôme ou formation, en années seules. Un début sans fin : études en cours.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Education {
     pub degree: Option<String>,
     pub school: Option<String>,
+    /// Année de début. Absente des profils enregistrés avant ce champ.
+    #[serde(default)]
+    pub start_year: Option<i32>,
+    /// Année de fin ou d'obtention, même prévue.
     #[serde(default)]
     pub year: Option<i32>,
 }
@@ -201,16 +205,20 @@ fn validate_experience(v: &mut Validator, e: Experience) -> Experience {
 }
 
 fn validate_education(v: &mut Validator, e: Education) -> Education {
-    if let Some(year) = e.year {
+    for year in [e.start_year, e.year].into_iter().flatten() {
         v.check(
             EDUCATION_YEARS.contains(&year),
             "education",
             msg::INVALID_YEAR,
         );
     }
+    if let (Some(start), Some(end)) = (e.start_year, e.year) {
+        v.check(start <= end, "education", msg::END_BEFORE_START);
+    }
     Education {
         degree: Some(required_text(v, "education", e.degree, SHORT_TEXT_MAX)),
         school: optional_text(v, "education", e.school, SHORT_TEXT_MAX),
+        start_year: e.start_year,
         year: e.year,
     }
 }
@@ -265,6 +273,43 @@ mod tests {
     }
 
     #[test]
+    fn studies_have_a_start_an_end_both_or_neither() {
+        let check = |start: Option<i32>, end: Option<i32>| {
+            let input: ProfileInput = serde_json::from_value(serde_json::json!({
+                "education": [{ "degree": "Licence", "start_year": start, "year": end }]
+            }))
+            .unwrap();
+            input.validate()
+        };
+        for (start, end) in [
+            (Some(2021), Some(2024)),
+            (Some(2024), Some(2024)),
+            (Some(2024), None),
+            (None, Some(2024)),
+            (None, None),
+        ] {
+            let saved = &check(start, end).unwrap().education[0];
+            assert_eq!((saved.start_year, saved.year), (start, end));
+        }
+        for (start, end, message) in [
+            (Some(1949), Some(2024), msg::INVALID_YEAR),
+            (Some(2025), Some(2024), msg::END_BEFORE_START),
+        ] {
+            let refused = check(start, end).unwrap_err();
+            assert_eq!(refused.details().unwrap()["education"], message);
+        }
+    }
+
+    /// Un profil enregistré avant `start_year` n'a que l'année de fin.
+    #[test]
+    fn studies_saved_with_a_single_year_keep_it() {
+        let saved: Education =
+            serde_json::from_str(r#"{ "degree": "Master", "school": "Lyon", "year": 2020 }"#)
+                .unwrap();
+        assert_eq!((saved.start_year, saved.year), (None, Some(2020)));
+    }
+
+    #[test]
     fn empty_optional_sub_fields_become_null() {
         let input: ProfileInput = serde_json::from_value(serde_json::json!({
             "experiences": [{ "title": "Dev", "company": " ", "start_date": "" }],
@@ -276,6 +321,7 @@ mod tests {
         assert_eq!(profile.experiences[0].company, None);
         assert_eq!(profile.experiences[0].start_date, None);
         assert_eq!(profile.education[0].school, None);
+        assert_eq!(profile.education[0].start_year, None);
         assert_eq!(profile.education[0].year, None);
         let job = profile.current_job.unwrap();
         assert_eq!((job.company, job.since), (None, None));
