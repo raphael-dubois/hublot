@@ -1,17 +1,21 @@
 /**
- * Paramètres (`/app/settings`) : profil, IA, alertes, apparence, compte et données
- * personnelles.
+ * Paramètres (`/app/settings`) : profil, IA, agents, alertes, apparence, compte et
+ * données personnelles.
  * Un lien `/app/settings?section=ai` ouvre directement la section Hublot AI (par
  * exemple depuis le message « Ajouter ma clé Gemini »).
  */
 import { useEffect } from 'react';
 import { useSearchParams } from 'react-router';
+import { useAgents } from '../../api/agents';
 import { useMe } from '../../api/auth';
 import { useProfile } from '../../api/profile';
+import { SpeechMark } from '../../components/SpeechMark';
 import { PageHeader } from '../../design/components/PageHeader';
 import { ErrorState, LoadingState } from '../../design/components/States';
 import { errorMessage } from '../../lib/errors';
 import { useDocumentTitle } from '../../lib/useDocumentTitle';
+import { AgentSign } from '../agents/AgentSign';
+import { AgentsSection } from '../agents/AgentsSection';
 import { AutoAnalysisSetting } from '../ai/AutoAnalysisSetting';
 import { GeminiKeyGuide } from '../ai/GeminiKeyGuide';
 import { AccountSection } from './AccountSection';
@@ -25,6 +29,7 @@ import { useCurrentSection } from './useCurrentSection';
 const SECTIONS = [
   { id: 'profile', label: 'Profil' },
   { id: 'ai', label: 'Hublot AI' },
+  { id: 'agents', label: 'Agents' },
   { id: 'alerts', label: 'Alertes' },
   { id: 'appearance', label: 'Apparence' },
   { id: 'account', label: 'Compte' },
@@ -45,6 +50,8 @@ export function SettingsPage() {
   const requested = params.get('section');
   const { data: user } = useMe();
   const profile = useProfile();
+  const agents = useAgents();
+  const visited = agents.data?.items.some((agent) => agent.revoked_at === null) ?? false;
   const current = useCurrentSection(SECTION_IDS);
 
   // Ouvre la section demandée dans l'URL.
@@ -56,7 +63,7 @@ export function SettingsPage() {
     <>
       <PageHeader
         title="Paramètres"
-        description="Votre profil, votre IA, vos alertes, l'apparence, votre compte et vos données."
+        description="Votre profil, votre IA, vos agents, vos alertes, l'apparence, votre compte et vos données."
       />
       <div className={styles.layout}>
         <nav aria-label="Sections des paramètres" className={styles.nav}>
@@ -98,7 +105,9 @@ export function SettingsPage() {
           </section>
 
           <section className={styles.section} aria-labelledby="settings-ai">
-            <h2 id="settings-ai" tabIndex={-1} className={styles.sectionTitle}>
+            {/* Deux signes, pour deux IA : celle du site répond, un agent passe. */}
+            <h2 id="settings-ai" tabIndex={-1} className={styles.sectionTitle} data-signed="">
+              <SpeechMark size={36} />
               Hublot AI
             </h2>
             <p className={styles.sectionIntro}>
@@ -106,6 +115,19 @@ export function SettingsPage() {
             </p>
             <GeminiKeyGuide />
             <AutoAnalysisSetting />
+          </section>
+
+          <section className={styles.section} aria-labelledby="settings-agents">
+            <h2 id="settings-agents" tabIndex={-1} className={styles.sectionTitle} data-signed="">
+              <AgentSign size={36} lit={visited} />
+              Agents
+            </h2>
+            <p className={styles.sectionIntro}>
+              Des assistants d'ailleurs, que vous laissez entrer : ChatGPT, Claude ou tout autre
+              agent qui parle à un serveur MCP. Ils travaillent avec leur propre IA, sans votre clé
+              Gemini.
+            </p>
+            <AgentsSection />
           </section>
 
           <section className={styles.section} aria-labelledby="settings-alerts">

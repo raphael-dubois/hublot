@@ -28,3 +28,8 @@ export function listFr(items: readonly string[]): string {
 export function quoteFr(text: string): string {
   return frenchSpacing(`« ${text} »`);
 }
+
+/** « de Claude », « d'Ada » : pour un nom propre. */
+export function ofFr(name: string): string {
+  return /^[aeiouyàâäéèêëîïôöùûü]/i.test(name) ? `d'${name}` : `de ${name}`;
+}

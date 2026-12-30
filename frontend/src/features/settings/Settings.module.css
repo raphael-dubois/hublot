@@ -66,6 +66,13 @@
   outline: none;
 }
 
+/* Une IA et son signe. */
+.sectionTitle[data-signed] {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
 .sectionIntro {
   color: var(--ink-muted);
 }

@@ -1,0 +1,19 @@
+.sign {
+  flex: none;
+  overflow: visible;
+}
+
+.sheet {
+  fill: none;
+  stroke: var(--control);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sign[data-lit] .sheet {
+  stroke: var(--sea);
+}
+
+.light {
+  fill: var(--cire);
+}

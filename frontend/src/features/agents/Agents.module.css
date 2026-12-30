@@ -1,0 +1,264 @@
+/* Les agents : la section des paramètres et la page d'accord. */
+
+.section {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-5);
+}
+
+.section > * {
+  width: 100%;
+}
+
+.section > button {
+  width: auto;
+}
+
+.hint,
+.detail {
+  color: var(--ink-muted);
+  font-size: var(--step--1);
+}
+
+.hint {
+  max-width: 62ch;
+}
+
+/* Une carte par agent ---------------------------------------------------- */
+
+.cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  padding: var(--space-4);
+  border-radius: var(--radius-surface);
+  background: var(--sky);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+}
+
+.head > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.head > :last-child {
+  flex: none;
+}
+
+.name {
+  font-family: var(--font-instrument);
+  font-size: var(--step-1);
+  font-weight: 700;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  outline: none;
+}
+
+.buttons,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.details:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin-top: var(--space-4);
+}
+
+.block {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line);
+}
+
+.block h4 {
+  font-family: var(--font-instrument);
+  font-weight: 700;
+}
+
+.visits {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+}
+
+.visits > div {
+  display: grid;
+  grid-template-columns: 11.5rem minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.visits dt {
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.visits dd {
+  margin: 0;
+}
+
+.field {
+  width: min(100%, 22rem);
+}
+
+/* Ses droits --------------------------------------------------------------- */
+
+.rights {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+/* Aligné sur l'interrupteur : le même retrait, la même hauteur. */
+.always {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.check {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.625rem;
+  height: 1.625rem;
+  margin-inline: 0.5625rem;
+  border-radius: 50%;
+  background: var(--sea);
+  color: var(--on-sea);
+}
+
+/* Comme le libellé d'un interrupteur. */
+.right {
+  font-weight: 700;
+}
+
+/* Connexions rapides --------------------------------------------------------- */
+
+.quick {
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.quick > li {
+  padding: var(--space-4) 0;
+  border-top: 1px solid var(--line);
+}
+
+.next {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-5) 0 var(--space-2);
+}
+
+.offline {
+  max-width: 62ch;
+  margin-top: var(--space-2);
+}
+
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--sea);
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+}
+
+.link:hover {
+  color: var(--sea-deep);
+}
+
+.key {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+
+/* La page d'accord ------------------------------------------------------------- */
+
+.asking {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.origin {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-surface);
+  background: var(--sky);
+}
+
+.origin p + p {
+  margin-top: var(--space-1);
+  color: var(--ink-muted);
+}
+
+.originRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-2);
+}
+
+.originRow strong {
+  overflow-wrap: anywhere;
+}
+
+.asking h2 {
+  margin-bottom: var(--space-4);
+  font-size: var(--step-1);
+}
+
+.visitor {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: var(--space-5);
+}
+
+.visitor > :first-child {
+  flex: 1;
+}
+
+@media (max-width: 40rem) {
+  .head {
+    flex-wrap: wrap;
+  }
+
+  .head > :first-child {
+    flex-basis: 12rem;
+  }
+
+  .visits > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .visits {
+    gap: var(--space-3);
+  }
+}
