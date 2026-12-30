@@ -257,7 +257,7 @@ Le cadre du hublot se remplit en arc (de 0 à 100), le score s'affiche au centre
 
 ### Le guide de la clé Gemini (`<GeminiKeyGuide>`)
 
-Hublot n'héberge pas d'IA : chacun crée sa clé Gemini. Le guide est un vrai parcours, donc des étapes numérotées (ouvrir Google AI Studio, créer la clé, la coller), reliées par un filet vertical comme une route sur une carte marine. L'étape en cours porte la lumière Ciré cerclée d'Encre ; une étape faite passe au Large avec une coche. Le parcours avance avec ce que fait la personne (ouvrir le lien, coller une clé), sans bouton « Suivant ». Une fois la clé enregistrée, le guide laisse place à un panneau Ciel sobre : la fin de la clé, « Remplacer ma clé », « Supprimer ma clé ». Partout ailleurs, une action IA sans clé mène à « Ajouter ma clé Gemini ».
+Hublot n'héberge pas d'IA : chacun crée sa clé Gemini. Le guide est un vrai parcours, donc des étapes numérotées (ouvrir Google AI Studio, créer la clé, la coller), reliées par un filet vertical comme une route sur une carte marine. L'étape en cours porte la lumière Ciré cerclée d'Encre ; une étape faite passe au Large avec une coche. Le parcours avance avec ce que fait la personne (ouvrir le lien, coller une clé), sans bouton « Suivant ». La même route (`<Steps>`) sert à relier un agent. Une fois la clé enregistrée, le guide laisse place à un panneau Ciel sobre : la fin de la clé, « Remplacer ma clé », « Supprimer ma clé ». Partout ailleurs, une action IA sans clé mène à « Ajouter ma clé Gemini ».
 
 ### L'import du CV (`<CvImport>`)
 
@@ -339,6 +339,15 @@ Ce que Hublot a trouvé pendant que la personne était ailleurs. Un instrument, 
 - **Aucun mouvement** quand une nouvelle arrive : le nombre change, et un lecteur d'écran l'entend.
 - **Ailleurs que dans Hublot**, tout se choisit dans *Paramètres → Alertes*, et rien n'est allumé d'avance. Une recherche dont l'alerte est active y mène, tant que la personne n'a que la cloche.
 
+### Les agents (*Paramètres → Agents*, `features/agents/`)
+
+Hublot AI et les agents se suivent dans les paramètres, chacun avec son signe et sa phrase : l'une travaille avec la clé Gemini, les autres avec leur propre IA.
+
+- **Une connexion rapide, un bouton.** La ligne dit d'avance combien d'étapes suivent : jamais « en un clic » quand il en reste. Les étapes s'ouvrent sous le bouton pressé.
+- **Une carte par agent** : d'où il vient, ses derniers passages, ce qu'il peut lire, son nom. Avec un seul agent, elle est ouverte ; à partir de deux, un « Régler » par carte.
+- **« Couper l'accès »** est toujours visible, avec sa confirmation. L'agent coupé garde une ligne, le temps que la personne la retire.
+- **La page d'accord** (`<AcceptAgentPage>`) est hors de la coque, comme la connexion : une question, l'adresse du site en gras, deux réponses. L'adresse est mise en avant parce que le nom est choisi par l'agent. Un programme de l'ordinateur, que Hublot ne peut pas reconnaître, le dit.
+
 ### Les alertes (*Paramètres → Alertes*)
 
 - **Le code à six chiffres** se pose sur l'horizon : un seul champ, six traits, un chiffre au milieu de chacun. On voit combien il en manque sans compter. Le bloc est sur le Ciel, sous l'interrupteur qui l'a ouvert ; il s'en va une fois le code accepté.
@@ -416,9 +425,9 @@ Une bulle de dialogue ronde, cerclée d'Encre, avec une petite queue arrondie en
 - **Trois fichiers** : `assets/logo.svg` (fond clair), `assets/logo-on-dark.svg` (le cadre passe en Texte de nuit `#E8F0F2`, la scène ne change pas), `assets/logo-mono.svg` (une couleur, `currentColor` : soleil, barre d'horizon, reflet, cadre). Exports reproductibles : `npm run build:logo`.
 - **Dans l'interface**, `LogoMark` reprend la même géométrie (`src/components/logoArt.ts`, vérifiée contre les fichiers par un test) avec `tone` `ink`, `paper` ou `mono`. La scène prend les couleurs fixes de la marque (`--brand-*`) ; en thème sombre, le cadre `ink` suit l'Encre et devient clair, comme `logo-on-dark.svg`. Chaque pièce porte une classe et un attribut `data-part` (`sky`, `sun`, `seaDeep`, `sea`, `glint`, `bubble`) : une animation peut viser le soleil ou le reflet sans toucher au reste.
 
-### Deux rôles, deux signes
+### Trois rôles, trois signes
 
-Hublot parle de deux façons, et on doit savoir à qui l'on s'adresse sans lire. **L'Aube** (`<Orb>`) est une voix : celle des recruteurs, en entretien. **Le Mot** (`<SpeechMark>`) est une bulle qui écrit : Hublot l'assistant, partout où il lit, répond ou prévient. Jamais l'un à la place de l'autre.
+Hublot parle de deux façons, et on doit savoir à qui l'on s'adresse sans lire. **L'Aube** (`<Orb>`) est une voix : celle des recruteurs, en entretien. **Le Mot** (`<SpeechMark>`) est une bulle qui écrit : Hublot l'assistant, partout où il lit, répond ou prévient. Jamais l'un à la place de l'autre. Le troisième signe n'est pas une voix de Hublot : **Le Pli** (`<AgentSign>`) est celui des agents, qui viennent d'ailleurs.
 
 ### Le Mot (`<SpeechMark>`)
 
@@ -437,6 +446,10 @@ Une bulle fine comme un cheveu, sa pointe en bas à gauche comme celle du logo, 
 - **`greets`** : à l'ouverture, la lumière dessine la bulle, puis le texte y arrive.
 - **Fonds** : `tone="day"` (la coque, dans les deux thèmes) et `tone="solid"` (sur une surface pleine, comme un toast). Couleurs : `--mark-line`, `--mark-light`, `--mark-warn`.
 - Mêmes proportions, même finesse et mêmes règles que l'orbe : décorative, une seule boucle, arrêtée hors écran, une pose fixe par état en mouvement réduit.
+
+### Le Pli (`<AgentSign>`)
+
+Une feuille, un coin replié : ce qu'un visiteur laisse derrière lui. Le même trait fin que Le Mot, et le coin seul prend la lumière Ciré. Il ne bouge jamais : un agent travaille chez lui, pas dans la page. Pas de logo de Claude, de ChatGPT ni de Muse : leur nom suffit, et tous ont la même place.
 
 ### L'orbe (`<Orb>`)
 
