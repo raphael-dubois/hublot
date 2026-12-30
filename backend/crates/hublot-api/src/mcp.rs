@@ -140,11 +140,11 @@ pub fn read(body: &[u8], headers: &HeaderMap) -> Result<Message, (Option<Value>,
         // Une réponse : Hublot ne demande jamais rien, il n'en attend donc aucune.
         return Err(fail(invalid()));
     };
-    let modern = is_modern(&method, &message.params, headers).map_err(&fail)?;
+    let modern = is_modern(&method, &message.params, headers).map_err(fail)?;
     let Some(id) = id.clone() else {
         return Ok(Message::Notification);
     };
-    let call = read_call(&method, message.params, modern).map_err(&fail)?;
+    let call = read_call(&method, message.params, modern).map_err(fail)?;
     Ok(Message::Request { id, modern, call })
 }
 
