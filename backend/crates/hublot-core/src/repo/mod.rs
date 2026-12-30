@@ -12,6 +12,8 @@
 //! Ce module est volontairement isolé : la future app desktop pourra fournir
 //! une implémentation SQLite des mêmes fonctions sans toucher au reste.
 
+pub mod agent_secrets;
+pub mod agents;
 pub mod ai_settings;
 pub mod application_messages;
 pub mod applications;
