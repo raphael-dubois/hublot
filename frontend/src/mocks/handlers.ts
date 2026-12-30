@@ -458,7 +458,7 @@ function demoAssistantAnswer(page: AssistantPage, displayName: string): string {
     application:
       "Pour cette candidature, relisez l'offre et choisissez deux réalisations de votre mémoire de carrière qui y répondent. Vous pourrez ensuite lancer une simulation d'entretien sur ce poste.",
     journal:
-      'Une note utile raconte une situation, ce que vous avez fait et le résultat obtenu. Hublot peut ensuite en tirer une réalisation au format STAR, sauf si la note est privée.',
+      'Une note utile raconte une situation, ce que vous avez fait et le résultat obtenu. Hublot AI peut ensuite en tirer une réalisation au format STAR, sauf si la note est privée.',
     comparison:
       "Regardez d'abord ce qui ne se négocie pas pour vous : le lieu, le contrat, le salaire. Ensuite, comparez les compétences que chaque poste vous ferait gagner.",
     skills:

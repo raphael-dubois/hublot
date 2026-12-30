@@ -31,7 +31,7 @@ export function AutoReadingStatus({ compact = false }: { compact?: boolean }) {
       <div className={styles.status} data-compact={compact || undefined} data-stopped>
         {!compact && (
           <p className={styles.text}>
-            {refusedKey ? 'Google refuse votre clé Gemini.' : "L'IA ne répond pas."}
+            {refusedKey ? 'Google refuse votre clé Gemini.' : 'Hublot AI ne répond pas.'}
           </p>
         )}
         {refusedKey ? (
@@ -50,8 +50,8 @@ export function AutoReadingStatus({ compact = false }: { compact?: boolean }) {
   const queue = queueText(current.company, waiting.length);
   const glyph = <StrokeGlyph glyph={WRITING_GLYPH} height={11} className={styles.glyph} />;
   const help = (
-    <InfoTip label="Ce que Hublot fait en ce moment">
-      {compact && <>Hublot lit une annonce : {queue}. </>}
+    <InfoTip label="Ce que Hublot AI fait en ce moment">
+      {compact && <>Hublot AI lit une annonce : {queue}. </>}
       Chaque annonce ajoutée ou modifiée est comparée à votre profil, avec votre clé Gemini.{' '}
       <Link to={SETTINGS_AI}>Régler l'IA automatique</Link>
     </InfoTip>
@@ -65,7 +65,7 @@ export function AutoReadingStatus({ compact = false }: { compact?: boolean }) {
     );
   return (
     <div className={styles.status}>
-      <p className={styles.text}>Hublot lit une annonce</p>
+      <p className={styles.text}>Hublot AI lit une annonce</p>
       {help}
       <p className={styles.queue}>
         {glyph}

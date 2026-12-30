@@ -46,7 +46,7 @@ export function SkillsTracker() {
         hour="noon"
         action={<ButtonLink to="/app/applications?new=1">Ajouter une candidature</ButtonLink>}
       >
-        Collez-y le texte d'une annonce : Hublot vous dira quoi travailler d'abord. Ajoutez aussi
+        Collez-y le texte d'une annonce : Hublot AI vous dira quoi travailler d'abord. Ajoutez aussi
         les compétences que vous avez dans{' '}
         <Link to="/app/settings?section=profile">votre profil</Link>.
       </EmptyState>

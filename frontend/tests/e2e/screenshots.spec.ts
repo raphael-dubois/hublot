@@ -15,7 +15,7 @@ async function loginAsDemo(page: Page) {
   await page.getByRole('button', { name: 'Se connecter' }).click();
   await expect(page).toHaveURL(/\/app$/);
   await read;
-  await expect(page.getByText('Hublot lit une annonce')).toHaveCount(0);
+  await expect(page.getByText('Hublot AI lit une annonce')).toHaveCount(0);
 }
 
 test('captures the dashboard', async ({ page }) => {

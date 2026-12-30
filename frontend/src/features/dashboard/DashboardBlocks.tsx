@@ -321,7 +321,7 @@ export function QuickJournal() {
         <Field
           label="Votre note"
           hideLabel
-          hint="Un problème résolu, une décision, un retour positif : Hublot en tirera vos réalisations."
+          hint="Un problème résolu, une décision, un retour positif : Hublot AI en tirera vos réalisations."
           error={error}
         >
           {(c) => (

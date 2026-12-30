@@ -1,6 +1,6 @@
 /**
  * Comparer deux annonces, contre l'API simulée : depuis la liste, puis depuis une
- * candidature, avec l'avis de Hublot qui arrive sans clic. Et au téléphone.
+ * candidature, avec l'avis de Hublot AI qui arrive sans clic. Et au téléphone.
  */
 import { expect, type Page, test } from '@playwright/test';
 
@@ -36,12 +36,12 @@ test('two offers are compared from the list, then from an application', async ({
   await expect(row(page, 'Salaire').getByRole('cell')).toHaveText(['38-42 k€', 'Non renseigné']);
   await expect(row(page, 'Contrat').getByRole('cell')).toHaveText(['CDI']);
 
-  // Hublot lit l'annonce qui ne l'était pas, puis donne son avis, sans clic.
+  // Hublot AI lit l'annonce qui ne l'était pas, puis donne son avis, sans clic.
   const verdict = page.getByText('Océane Logistique se détache : télétravail.', { exact: true });
-  await expect(page.getByText('Hublot compare ces deux annonces…')).toBeVisible();
+  await expect(page.getByText('Hublot AI compare ces deux annonces…')).toBeVisible();
   await expect(verdict).toBeVisible();
   await expect(
-    page.getByRole('columnheader').filter({ hasText: 'Conseil de Hublot' }),
+    page.getByRole('columnheader').filter({ hasText: 'Conseil de Hublot AI' }),
   ).toContainText('Océane Logistique');
   await expect(
     page.getByText('Phare Énergie : quelle est la fourchette de salaire ?'),

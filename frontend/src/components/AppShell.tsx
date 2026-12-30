@@ -1,7 +1,7 @@
 /**
  * Coque de l'application connectée : rail de navigation (`Navigation`), barre
  * supérieure et barre d'onglets sur téléphone, bandeau « Mode démo IA », zone de
- * contenu et Hublot, l'assistant, dans la colonne de droite (ou replié en bulle
+ * contenu et Hublot AI, l'assistant, dans la colonne de droite (ou replié en bulle
  * sur écran plus étroit).
  * C'est aussi elle qui fait lire les annonces toute seule (`AutoReading`) et annonce
  * les notifications arrivées pendant que Hublot est ouvert.
@@ -30,7 +30,7 @@ export function AppShell() {
   const { data: aiSettings } = useAiSettings();
   const [moreOpen, setMoreOpen] = useState(false);
   const arrival = useArrival();
-  // Hublot, l'assistant : colonne de droite sur grand écran, bulle ailleurs.
+  // Hublot AI, l'assistant : colonne de droite sur grand écran, bulle ailleurs.
   const assistant = useAssistantDock();
   // Le panneau « Plus » se referme dès qu'une page est choisie.
   const closeMore = () => setMoreOpen(false);

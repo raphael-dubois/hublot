@@ -1,5 +1,5 @@
 /**
- * « Hublot lit cette annonce… » : ce que Hublot est en train de faire, avec le
+ * « Hublot AI lit cette annonce… » : ce que Hublot est en train de faire, avec le
  * trait qui s'écrit, comme dans sa conversation. À placer dans une région
  * annoncée (`role="status"`) quand personne n'a cliqué.
  */

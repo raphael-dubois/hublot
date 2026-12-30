@@ -39,8 +39,8 @@ export function StoryExtraction({ note, isPrivate, dirty }: StoryExtractionProps
         Mémoire de carrière
       </h3>
       <p className={styles.extractText}>
-        L'IA repère dans cette note jusqu'à trois réalisations au format STAR : situation, tâche,
-        action, résultat.
+        Hublot AI repère dans cette note jusqu'à trois réalisations au format STAR : situation,
+        tâche, action, résultat.
       </p>
       {note.stories_extracted_at && (
         <p className={styles.muted}>

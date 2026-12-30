@@ -46,7 +46,7 @@ function KeySetup({ settings }: { settings: AiSettings }) {
 
   const remove = () =>
     removeKey.mutate(undefined, {
-      onSuccess: () => toast.success("Clé supprimée. Ajoutez-en une pour utiliser l'IA."),
+      onSuccess: () => toast.success('Clé supprimée. Ajoutez-en une pour utiliser Hublot AI.'),
       onError: (e) => setFormError(errorMessage(e)),
     });
 
@@ -54,7 +54,8 @@ function KeySetup({ settings }: { settings: AiSettings }) {
     <div className={styles.setup}>
       {settings.mock_mode && (
         <p className={styles.notice}>
-          Mode démo : les réponses de l'IA sont simulées tant que vous n'avez pas ajouté votre clé.
+          Mode démo : les réponses de Hublot AI sont simulées tant que vous n'avez pas ajouté votre
+          clé.
         </p>
       )}
       <FormAlert>{formError}</FormAlert>

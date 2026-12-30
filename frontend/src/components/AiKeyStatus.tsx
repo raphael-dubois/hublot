@@ -17,7 +17,7 @@ export function AiKeyStatus() {
     <p className={styles.status}>
       <SparkIcon size={14} />
       <span>
-        L'IA a besoin de votre clé Gemini. <Link to={SETTINGS_AI}>Ajouter ma clé Gemini</Link>
+        Hublot AI a besoin de votre clé Gemini. <Link to={SETTINGS_AI}>Ajouter ma clé Gemini</Link>
       </span>
     </p>
   );

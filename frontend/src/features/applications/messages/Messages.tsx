@@ -60,8 +60,8 @@ export function Messages({ application }: { application: Application }) {
           Messages
         </h2>
         <InfoTip label="Les messages">
-          Hublot écrit à partir de l'annonce, de votre profil et de vos réalisations, dans la langue
-          de l'annonce. Vos notes privées ne partent jamais chez Google. Rien n'est envoyé à
+          Hublot AI écrit à partir de l'annonce, de votre profil et de vos réalisations, dans la
+          langue de l'annonce. Vos notes privées ne partent jamais chez Google. Rien n'est envoyé à
           l'entreprise : c'est vous qui le faites.
         </InfoTip>
       </div>
@@ -140,7 +140,7 @@ function MessageRow({ kind, application, written, reason, detail, onOpen }: Mess
   const failed = toWrite && last?.status === 'error';
 
   let state = detail;
-  if (failed) state = "Hublot n'a pas pu l'écrire. Réessayez.";
+  if (failed) state = "Hublot AI n'a pas pu l'écrire. Réessayez.";
   else if (latest) {
     const day = formatDate(latest.created_at);
     state =

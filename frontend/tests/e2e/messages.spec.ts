@@ -25,7 +25,7 @@ test('a follow-up that is due is written, corrected, copied and postponed', asyn
 
   await messages.getByRole('button', { name: 'Écrire ma relance' }).press('Enter');
   const drawer = page.getByRole('dialog', { name: 'Relance' });
-  await expect(drawer.getByText('Hublot écrit votre relance…')).toBeVisible();
+  await expect(drawer.getByText('Hublot AI écrit votre relance…')).toBeVisible();
   const letter = drawer.getByRole('textbox', { name: 'Message' });
   await expect(letter).toHaveValue(/^Bonjour,/);
 
@@ -85,7 +85,7 @@ test('a letter is written again on request, and the old one stays', async ({ pag
 
   await drawer.getByLabel('Une autre version').fill('Plus court');
   await drawer.getByRole('button', { name: 'Réécrire' }).click();
-  await expect(drawer.getByText('Hublot écrit votre lettre…')).toBeInViewport();
+  await expect(drawer.getByText('Hublot AI écrit votre lettre…')).toBeInViewport();
   const version = drawer.getByRole('combobox', { name: 'Version' });
   await expect(version).toBeVisible();
   expect((await letter.inputValue()).length).toBeLessThan(first.length);

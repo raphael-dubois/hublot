@@ -231,7 +231,7 @@ function RewriteForm({
         onRewrite(instructions);
       }}
     >
-      <Field label="Une autre version" hint="Hublot repart de ce texte, qui reste disponible.">
+      <Field label="Une autre version" hint="Hublot AI repart de ce texte, qui reste disponible.">
         {(c) => (
           <div className={styles.rewrite}>
             <TextInput

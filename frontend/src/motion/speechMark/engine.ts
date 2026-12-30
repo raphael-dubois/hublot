@@ -5,7 +5,7 @@
  *
  * Un changement d'état ne coupe rien : les états récents restent vivants et se
  * fondent l'un dans l'autre. Les trois lignes deviennent ainsi trois points
- * quand Hublot réfléchit, puis se rallongent quand il répond.
+ * quand Hublot AI réfléchit, puis se rallongent quand il répond.
  */
 import { bump, clamp, easeOutCubic, lerp, smoothstep } from '../math';
 import type { OrbPhase } from '../orb/types';

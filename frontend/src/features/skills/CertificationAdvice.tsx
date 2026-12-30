@@ -72,7 +72,7 @@ export function CertificationAdvice({ overview }: { overview: CertificationsOver
       </div>
 
       {isSearching && (
-        <LoadingState label="Hublot cherche des certifications utiles à votre profil…" />
+        <LoadingState label="Hublot AI cherche des certifications utiles à votre profil…" />
       )}
       {recommend.isError && <AiErrorNotice error={recommend.error} onRetry={() => advise()} />}
       {overview.outdated && advice.length > 0 && !isSearching && (
@@ -102,7 +102,7 @@ export function CertificationAdvice({ overview }: { overview: CertificationsOver
           )}
           {overview.outdated && isUnknown && (
             <p>
-              Hublot ne connaît pas encore votre cap. Indiquez le poste visé dans{' '}
+              Hublot AI ne connaît pas encore votre cap. Indiquez le poste visé dans{' '}
               <Link to="/app/settings?section=profile">votre profil</Link>.
             </p>
           )}

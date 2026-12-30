@@ -36,12 +36,12 @@ describe('Hublot, the assistant', () => {
   it('opens from the orb, answers piece by piece and keeps the conversation', async () => {
     const { user } = renderWithProviders(<AppShell />, { route: '/app' });
 
-    await user.click(await screen.findByRole('button', { name: "Ouvrir Hublot, l'assistant" }));
-    const dialog = screen.getByRole('dialog', { name: 'Hublot' });
-    expect(within(dialog).getByText(/Hublot voit cette page/)).toHaveTextContent(
-      "Hublot voit cette page : Aujourd'hui. Vos notes privées restent hors de sa vue.",
+    await user.click(await screen.findByRole('button', { name: "Ouvrir Hublot AI, l'assistant" }));
+    const dialog = screen.getByRole('dialog', { name: 'Hublot AI' });
+    expect(within(dialog).getByText(/Hublot AI voit cette page/)).toHaveTextContent(
+      "Hublot AI voit cette page : Aujourd'hui. Vos notes privées restent hors de sa vue.",
     );
-    const box = within(dialog).getByRole('textbox', { name: 'Écrire à Hublot' });
+    const box = within(dialog).getByRole('textbox', { name: 'Écrire à Hublot AI' });
     expect(box).toHaveFocus();
 
     await user.type(box, 'Par quoi commencer ?{Enter}');
@@ -52,7 +52,7 @@ describe('Hublot, the assistant', () => {
     ).toBeInTheDocument();
     expect(within(dialog).getByText(/Relancez les candidatures envoyées/).tagName).toBe('LI');
     // L'orbe est décorative : la réponse est annoncée en texte.
-    expect(await screen.findByText(/^Hublot a répondu : Bonjour Alex\./)).toBeInTheDocument();
+    expect(await screen.findByText(/^Hublot AI a répondu : Bonjour Alex\./)).toBeInTheDocument();
 
     await user.click(within(dialog).getByRole('button', { name: 'Voir mes conversations' }));
     expect(
@@ -61,12 +61,12 @@ describe('Hublot, the assistant', () => {
 
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: "Ouvrir Hublot, l'assistant" })).toHaveFocus();
+    expect(screen.getByRole('button', { name: "Ouvrir Hublot AI, l'assistant" })).toHaveFocus();
   });
 
   it('starts from a suggestion that fits the page', async () => {
     const { user } = renderWithProviders(<AppShell />, { route: '/app/journal' });
-    await user.click(await screen.findByRole('button', { name: "Ouvrir Hublot, l'assistant" }));
+    await user.click(await screen.findByRole('button', { name: "Ouvrir Hublot AI, l'assistant" }));
     await user.click(screen.getByRole('button', { name: /Qu'est-ce qui fait une note utile/ }));
     expect(
       await within(screen.getByRole('dialog')).findByText(/Une note utile raconte une situation/),
@@ -77,27 +77,27 @@ describe('Hublot, the assistant', () => {
     stubWideScreen(true);
     const { user } = renderWithProviders(<AppShell />, { route: '/app' });
 
-    const column = await screen.findByRole('complementary', { name: "Hublot, l'assistant" });
+    const column = await screen.findByRole('complementary', { name: "Hublot AI, l'assistant" });
     expect(within(column).getByText('Bonjour Alex.')).toBeInTheDocument();
 
-    await user.click(within(column).getByRole('button', { name: 'Replier Hublot' }));
-    expect(screen.queryByRole('complementary', { name: "Hublot, l'assistant" })).toBeNull();
+    await user.click(within(column).getByRole('button', { name: 'Replier Hublot AI' }));
+    expect(screen.queryByRole('complementary', { name: "Hublot AI, l'assistant" })).toBeNull();
     expect(window.localStorage.getItem('hublot.assistant.docked')).toBe('false');
 
-    await user.click(screen.getByRole('button', { name: "Ouvrir Hublot, l'assistant" }));
-    expect(screen.getByRole('textbox', { name: 'Écrire à Hublot' })).toHaveFocus();
+    await user.click(screen.getByRole('button', { name: "Ouvrir Hublot AI, l'assistant" }));
+    expect(screen.getByRole('textbox', { name: 'Écrire à Hublot AI' })).toHaveFocus();
   });
 
   it('asks for a Gemini key instead of offering to write', async () => {
     db().settings.mockMode = false;
     const { user } = renderWithProviders(<AppShell />, { route: '/app' });
-    await user.click(await screen.findByRole('button', { name: "Ouvrir Hublot, l'assistant" }));
+    await user.click(await screen.findByRole('button', { name: "Ouvrir Hublot AI, l'assistant" }));
 
     expect(await screen.findByRole('link', { name: 'Ajouter ma clé Gemini' })).toHaveAttribute(
       'href',
       '/app/settings?section=ai',
     );
-    expect(screen.queryByRole('textbox', { name: 'Écrire à Hublot' })).toBeNull();
+    expect(screen.queryByRole('textbox', { name: 'Écrire à Hublot AI' })).toBeNull();
   });
 
   it('shows a failed answer with a way to try again, then sets the question aside', async () => {
@@ -112,8 +112,8 @@ describe('Hublot, the assistant', () => {
       ),
     );
     const { user } = renderWithProviders(<AppShell />, { route: '/app' });
-    await user.click(await screen.findByRole('button', { name: "Ouvrir Hublot, l'assistant" }));
-    await user.type(screen.getByRole('textbox', { name: 'Écrire à Hublot' }), 'Bonjour{Enter}');
+    await user.click(await screen.findByRole('button', { name: "Ouvrir Hublot AI, l'assistant" }));
+    await user.type(screen.getByRole('textbox', { name: 'Écrire à Hublot AI' }), 'Bonjour{Enter}');
 
     expect(await screen.findByText('Gemini ne répond pas pour le moment.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Réessayer' })).toBeInTheDocument();
@@ -125,8 +125,8 @@ describe('Hublot, the assistant', () => {
 
   it('deletes a conversation from the history', async () => {
     const { user } = renderWithProviders(<AppShell />, { route: '/app' });
-    await user.click(await screen.findByRole('button', { name: "Ouvrir Hublot, l'assistant" }));
-    await user.type(screen.getByRole('textbox', { name: 'Écrire à Hublot' }), 'Relances{Enter}');
+    await user.click(await screen.findByRole('button', { name: "Ouvrir Hublot AI, l'assistant" }));
+    await user.type(screen.getByRole('textbox', { name: 'Écrire à Hublot AI' }), 'Relances{Enter}');
     await within(screen.getByRole('dialog')).findByText(/Ceci est une réponse de démonstration/);
 
     await user.click(screen.getByRole('button', { name: 'Voir mes conversations' }));
@@ -136,7 +136,7 @@ describe('Hublot, the assistant', () => {
     await user.click(screen.getByRole('button', { name: 'Supprimer la conversation' }));
 
     expect(
-      await screen.findByText('Vos conversations avec Hublot apparaîtront ici.'),
+      await screen.findByText('Vos conversations avec Hublot AI apparaîtront ici.'),
     ).toBeInTheDocument();
     expect(db().assistantConversations).toEqual([]);
     expect(db().assistantMessages).toEqual([]);

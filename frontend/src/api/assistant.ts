@@ -1,5 +1,5 @@
 /**
- * Hublot, l'assistant de la colonne de droite : historique des conversations
+ * Hublot AI, l'assistant de la colonne de droite : historique des conversations
  * (gardées sur le compte) et envoi d'une question, dont la réponse arrive en
  * flux (`text/event-stream`).
  *
@@ -99,7 +99,7 @@ export function parseSseChunk(buffer: string): { events: SseEvent[]; rest: strin
 }
 
 const INTERRUPTED =
-  "La réponse de Hublot s'est interrompue. Ce qui a été écrit est gardé dans l'historique ; réessayez dans un instant.";
+  "La réponse de Hublot AI s'est interrompue. Ce qui a été écrit est gardé dans l'historique ; réessayez dans un instant.";
 
 function readData<T>(data: string): T {
   try {

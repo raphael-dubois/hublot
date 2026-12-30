@@ -1,7 +1,7 @@
 /**
  * Le panneau de Hublot, le même dans la colonne de droite, la fenêtre
  * flottante ou le plein écran du téléphone : en-tête avec le signe de Hublot, bande
- * « Hublot voit cette page », conversation ou historique, et zone d'écriture.
+ * « Hublot AI voit cette page », conversation ou historique, et zone d'écriture.
  *
  * Il ne lit aucune donnée lui-même (clé Gemini, prénom, historique viennent
  * d'`Assistant`) : le Studio le montre dans chaque état avec un faux échange.
@@ -122,7 +122,7 @@ export function AssistantPanel({
           <SpeechMark state={chat.orbState} getLevel={chat.getLevel} size={40} />
         </span>
         <h2 id={titleId} className={styles.title} data-panel-content="">
-          Hublot
+          Hublot AI
         </h2>
         <div className={styles.tools} data-panel-content="">
           {view === 'chat' ? (
@@ -152,8 +152,8 @@ export function AssistantPanel({
       </header>
 
       <p className={styles.context} data-panel-content="">
-        Hublot voit cette page : <strong>{page.label}</strong>. Vos notes privées restent hors de sa
-        vue.
+        Hublot AI voit cette page : <strong>{page.label}</strong>. Vos notes privées restent hors de
+        sa vue.
       </p>
 
       {view === 'history' ? (
@@ -309,7 +309,7 @@ function Answer({
 }) {
   return (
     <li className={styles.answer}>
-      <span className="visually-hidden">Hublot : </span>
+      <span className="visually-hidden">Hublot AI : </span>
       <AnswerText text={text} streaming={streaming} stream={stream} />
     </li>
   );
@@ -347,13 +347,13 @@ function Composer({
   return (
     <form className={styles.composer} onSubmit={submit} data-panel-content="">
       <label htmlFor={`${titleId}-question`} className="visually-hidden">
-        Écrire à Hublot
+        Écrire à Hublot AI
       </label>
       <textarea
         ref={composerRef}
         id={`${titleId}-question`}
         className={styles.input}
-        placeholder="Écrire à Hublot"
+        placeholder="Écrire à Hublot AI"
         rows={2}
         maxLength={QUESTION_MAX}
         value={text}
@@ -395,7 +395,7 @@ export function History({ chat, onOpen }: { chat: AssistantChat; onOpen: (id: st
           {errorMessage(list.error)}
         </p>
       ) : items.length === 0 ? (
-        <p className={styles.muted}>Vos conversations avec Hublot apparaîtront ici.</p>
+        <p className={styles.muted}>Vos conversations avec Hublot AI apparaîtront ici.</p>
       ) : (
         <ul className={styles.history}>
           {items.map((conversation) => (

@@ -141,8 +141,8 @@ export function CvImport({ onOpenKey }: CvImportProps) {
             Partez de votre CV
           </h2>
           <InfoTip label="Ce que devient votre CV">
-            Hublot envoie le fichier à Gemini, l'IA de Google, avec votre clé, et n'en garde aucune
-            copie. Avec l'offre gratuite de Google, il peut servir à améliorer ses produits.
+            Hublot AI envoie le fichier à Gemini, l'IA de Google, avec votre clé, et n'en garde
+            aucune copie. Avec l'offre gratuite de Google, il peut servir à améliorer ses produits.
           </InfoTip>
         </div>
         <p className={styles.message} role="status">

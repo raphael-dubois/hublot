@@ -66,7 +66,7 @@ export function Field({
         {filled && (
           <span id={filledId} className={styles.mark}>
             <SparkIcon size={14} />
-            <span className="visually-hidden">Rempli par Hublot</span>
+            <span className="visually-hidden">Rempli par Hublot AI</span>
           </span>
         )}
         {info}
