@@ -348,6 +348,16 @@ Hublot AI et les agents se suivent dans les paramètres, chacun avec son signe e
 - **« Couper l'accès »** est toujours visible, avec sa confirmation. L'agent coupé garde une ligne, le temps que la personne la retire.
 - **La page d'accord** (`<AcceptAgentPage>`) est hors de la coque, comme la connexion : une question, l'adresse du site en gras, deux réponses. L'adresse est mise en avant parce que le nom est choisi par l'agent. Un programme de l'ordinateur, que Hublot ne peut pas reconnaître, le dit.
 
+### Les mots des agents (`<WhileAway>`, `<LeftWords>`)
+
+Une feuille de Papier au coin replié, comme leur signe. **La lumière Ciré est dans le pli tant que rien n'est lu** ; ensuite, le pli passe au Ciel.
+
+- **Leurs mots ne sont pas la voix de Hublot** : en Atkinson, entre guillemets, jamais en Spectral. Dès qu'il y a deux agents, chaque mot est signé.
+- **Aujourd'hui** : une seule feuille, sous les priorités, pour tous les agents. Trois sujets d'abord. Une offre gardée par deux agents n'a qu'une ligne.
+- **Offres** : les offres gardées passent en tête, sur leur feuille, la raison à la place des compétences citées. Les autres gardent leur ordre, sous « Les autres offres ».
+- **À côté d'une annonce ou d'une candidature** : la même feuille, sur le Ciel, déjà lue.
+- **Un mot lu ne disparaît pas sous les yeux** : sa ligne reste jusqu'à « C'est vu » ou à la prochaine visite. Sans mot, la feuille n'existe pas.
+
 ### Les alertes (*Paramètres → Alertes*)
 
 - **Le code à six chiffres** se pose sur l'horizon : un seul champ, six traits, un chiffre au milieu de chacun. On voit combien il en manque sans compter. Le bloc est sur le Ciel, sous l'interrupteur qui l'a ouvert ; il s'en va une fois le code accepté.
