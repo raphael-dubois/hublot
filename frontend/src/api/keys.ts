@@ -55,6 +55,8 @@ export const queryKeys = {
   towns: (q: string) => ['towns', q] as const,
   notifications: ['notifications'] as const,
   alertSettings: ['alert-settings'] as const,
+  agents: ['agents'] as const,
+  agentRequest: (request: string) => ['agent-request', request] as const,
   searchReview: ['stats', 'search'] as const,
   notes: {
     all: ['notes'] as const,

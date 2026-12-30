@@ -7,6 +7,7 @@
  * rien saisir (voir `DEMO_ACCOUNT`).
  */
 import type {
+  Agent,
   AiProvider,
   AlertDevice,
   Application,
@@ -138,6 +139,8 @@ export interface MockDbState {
   /** Où recevoir ses alertes : l'e-mail par personne, et les téléphones. */
   emailAlerts?: Record<string, StoredEmailAlerts>;
   pushDevices?: Owned<StoredDevice>[];
+  /** Agents que la personne a laissés entrer (absents d'un état plus ancien). */
+  agents?: Owned<Agent>[];
   /** Jeton de session → identifiant utilisateur. */
   sessions: Record<string, string>;
   /**

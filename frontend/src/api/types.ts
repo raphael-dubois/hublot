@@ -862,3 +862,66 @@ export interface AssistantMessageInput {
   text: string;
   page: AssistantPageRef;
 }
+
+// ---------------------------------------------------------------------------
+// Agents (contrat, section 4.18)
+// ---------------------------------------------------------------------------
+
+/** Une IA d'ailleurs que la personne laisse entrer : ChatGPT, Claude, Muse… */
+export interface Agent {
+  id: string;
+  name: string;
+  /**
+   * Site où Hublot a envoyé son accord, `localhost` pour un programme de l'ordinateur
+   * de la personne, `null` pour un agent qui entre avec une clé d'accès.
+   */
+  host: string | null;
+  /** Il peut laisser des mots. */
+  can_write: boolean;
+  /** Il peut lire le profil et les candidatures. */
+  can_read_profile: boolean;
+  /** Dernier accord. */
+  created_at: string;
+  /** Accès coupé. */
+  revoked_at: string | null;
+  /** Ses dernières visites, la plus récente d'abord. */
+  visits: AgentVisit[];
+  words: number;
+}
+
+export interface AgentVisit {
+  started_at: string;
+  ended_at: string;
+  /** Offres différentes lues. */
+  offers: number;
+  words: number;
+}
+
+export interface AgentList extends Paginated<Agent> {
+  /** Adresse à donner à un agent. */
+  server_url: string;
+}
+
+export interface AgentInput {
+  name?: string;
+  can_write?: boolean;
+  can_read_profile?: boolean;
+}
+
+/** Un agent qui entre avec une clé, montrée cette seule fois. */
+export interface IssuedKey {
+  agent: Agent;
+  key: string;
+}
+
+/** Ce que montre la page d'accord. */
+export interface AgentRequest {
+  /** Nom que l'agent se donne : à lui seul, il ne prouve rien. */
+  name: string;
+  /** Où part la réponse. */
+  host: string;
+  can_write: boolean;
+  can_read_profile: boolean;
+  /** L'agent, s'il a déjà été accepté. */
+  known: Agent | null;
+}

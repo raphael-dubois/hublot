@@ -29,13 +29,27 @@ C'est ce que font ChatGPT et Claude quand on leur donne l'adresse (OAuth 2.1).
 4. La personne choisit le nom et les droits. Son navigateur retourne chez l'agent, avec un code valable cinq minutes.
 5. L'agent échange ce code (`POST /oauth/token`) contre une heure d'accès, puis en redemande tout seul. Sans visite pendant 90 jours, il doit redemander l'accord.
 
-**La page d'accord fait partie de l'interface, qui n'existe pas encore.** D'ici là, un agent entre avec une clé.
+La page d'accord met en avant **le site où part la réponse**, parce que le nom affiché est choisi par l'agent et ne prouve rien. Rien n'est enregistré avant la réponse, et la demande vaut une demi-heure.
 
 ### Avec une clé d'accès
 
-Pour un programme à soi, ou un agent qui ne sait pas demander. `POST /api/agents` crée la clé et la montre une seule fois : `hublot_…`. L'agent la présente à chaque demande (`Authorization: Bearer hublot_…`). Elle vaut jusqu'à ce qu'on la coupe.
+Pour un programme à soi, ou un agent qui ne sait pas demander. *Paramètres → Agents → Un autre agent → Créer une clé d'accès* crée la clé et la montre une seule fois : `hublot_…`. L'agent la présente à chaque demande (`Authorization: Bearer hublot_…`). Elle vaut jusqu'à ce qu'on la coupe.
+
+### Les connexions rapides
+
+*Paramètres → Agents* a un bouton par agent connu. Aucun ne se relie vraiment en un clic : le bouton fait tout ce que l'agent permet, et la ligne dit combien d'étapes suivent. Vérifié dans leurs aides en décembre 2026.
+
+| Agent | Ce que fait le bouton | Ce qu'il reste |
+|---|---|---|
+| Claude | ouvre sa fenêtre d'ajout, avec le nom et l'adresse déjà remplis | confirmer chez lui, puis accepter dans Hublot |
+| ChatGPT | copie l'adresse et ouvre la page Plugins : il n'a pas de lien à remplir d'avance | ajouter le serveur, choisir OAuth, installer, puis accepter dans Hublot |
+| Muse | crée une clé et prépare le message à lui envoyer | envoyer le message, puis donner la clé dans son champ sécurisé |
+
+Ces trois agents passent par Internet. Sur un Hublot sans adresse publique en HTTPS, la section ne propose que « Un autre agent », pour un programme de l'ordinateur.
 
 ## 3. Ce qu'un agent peut faire
+
+**L'interface ne donne pour l'instant que des droits de lecture** (`can_write: false`), par l'accord comme par la clé. Le droit de laisser des mots existe dans l'API ; il s'ouvrira quand l'application saura les montrer.
 
 | Outil | Droit | Ce qu'il fait |
 |---|---|---|
@@ -83,7 +97,9 @@ Une demande d'accès ou un enregistrement n'écrit rien en base : ils circulent,
 
 ## 6. Essayer
 
-Backend et frontend lancés, connecté à Hublot, dans la console du navigateur :
+Sans backend, avec les données de démonstration (`npm run dev` et `VITE_USE_MOCKS=true`), la page d'accord s'ouvre sur `/app/agents/accept?request=demo-claude`, ou `demo-local` pour un programme de l'ordinateur.
+
+Avec le backend, créez une clé dans les paramètres. Pour essayer aussi les mots, demandez-la dans la console du navigateur :
 
 ```js
 const reponse = await fetch('/api/agents', {
@@ -120,5 +136,8 @@ ChatGPT et Claude sur le web ne joignent qu'un site public, en HTTPS. Derrière 
 | `hublot-core/src/repo/agents.rs`, `agent_secrets.rs` | Agents, visites et mots ; clés, codes et jetons. |
 | `hublot-api/src/mcp.rs` | Le protocole : JSON-RPC, versions, en-têtes. |
 | `hublot-api/src/routes/mcp.rs`, `agent_oauth.rs`, `agents.rs` | La porte des agents, leur accord, et les réglages de la personne. |
+| `frontend/src/features/agents/AcceptAgentPage.tsx` | La page d'accord. |
+| `frontend/src/features/agents/connections.ts` | Ce que chaque agent connu laisse ouvrir, et comment le reconnaître une fois relié. Son lien change ? C'est ici. |
+| `frontend/src/features/agents/` | La section des paramètres : connexions rapides, clé, une carte par agent. |
 
 Hublot parle la version `2026-07-28` de MCP, sans session, et celles d'avant (`2025-11-25`, `2025-06-18`, `2025-03-26`), dont les agents se servent encore. Aucune bibliothèque n'a été ajoutée : le protocole tient dans un fichier.

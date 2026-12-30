@@ -10,7 +10,7 @@
  * remplacer, supprimer). La clé est testée par le serveur avant d'être
  * enregistrée, chiffrée, et n'est jamais réaffichée.
  */
-import { type ReactNode, useState } from 'react';
+import { useState } from 'react';
 import { useAiSettings, useDeleteAiKey, useUpdateAiSettings } from '../../api/ai';
 import { isApiError } from '../../api/client';
 import type { AiSettings } from '../../api/types';
@@ -19,14 +19,13 @@ import { Field, FormAlert } from '../../design/components/Field';
 import { CheckIcon, ExternalIcon } from '../../design/components/icons';
 import { PasswordInput } from '../../design/components/PasswordInput';
 import { ErrorState, LoadingState } from '../../design/components/States';
+import { Step, Steps, type StepState } from '../../design/components/Steps';
 import { useToast } from '../../design/components/toastContext';
 import { errorMessage } from '../../lib/errors';
 import styles from './GeminiKeyGuide.module.css';
 
 export const AI_STUDIO_URL = 'https://aistudio.google.com/app/apikey';
 const GEMINI_TERMS_URL = 'https://ai.google.dev/gemini-api/terms';
-
-type StepState = 'done' | 'current' | 'todo';
 
 export function GeminiKeyGuide() {
   const settings = useAiSettings();
@@ -81,7 +80,7 @@ function KeySetup({ settings }: { settings: AiSettings }) {
           </div>
         </div>
       ) : (
-        <Steps
+        <KeySteps
           replacing={replacing}
           onSaved={() => setReplacing(false)}
           onCancel={replacing ? () => setReplacing(false) : undefined}
@@ -101,13 +100,13 @@ function KeySetup({ settings }: { settings: AiSettings }) {
   );
 }
 
-interface StepsProps {
+interface KeyStepsProps {
   replacing: boolean;
   onSaved: () => void;
   onCancel?: () => void;
 }
 
-function Steps({ replacing, onSaved, onCancel }: StepsProps) {
+function KeySteps({ replacing, onSaved, onCancel }: KeyStepsProps) {
   const update = useUpdateAiSettings();
   const toast = useToast();
   const [opened, setOpened] = useState(false);
@@ -147,7 +146,7 @@ function Steps({ replacing, onSaved, onCancel }: StepsProps) {
   };
 
   return (
-    <ol className={styles.steps} aria-label="Créer et ajouter votre clé Gemini">
+    <Steps label="Créer et ajouter votre clé Gemini">
       <Step number={1} state={stateOf(1)} title="Ouvrez Google AI Studio">
         <p>Connectez-vous avec votre compte Google. C'est gratuit, sans carte bancaire.</p>
         <a
@@ -206,34 +205,6 @@ function Steps({ replacing, onSaved, onCancel }: StepsProps) {
           )}
         </div>
       </Step>
-    </ol>
-  );
-}
-
-interface StepProps {
-  number: number;
-  state: StepState;
-  title: string;
-  children: ReactNode;
-}
-
-function Step({ number, state, title, children }: StepProps) {
-  return (
-    <li
-      className={styles.step}
-      data-state={state}
-      aria-current={state === 'current' ? 'step' : undefined}
-    >
-      <span className={styles.marker} aria-hidden="true">
-        {state === 'done' ? <CheckIcon size={14} /> : number}
-      </span>
-      <div className={styles.body}>
-        <p className={styles.title}>
-          {title}
-          {state === 'done' && <span className="visually-hidden"> (fait)</span>}
-        </p>
-        {children}
-      </div>
-    </li>
+    </Steps>
   );
 }
