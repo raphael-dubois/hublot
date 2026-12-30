@@ -366,9 +366,12 @@ function run(search: Owned<StoredJobSearch>, watched: boolean) {
   forgetLostOffers(search.user_id);
 }
 
-/** Les offres que plus aucune recherche ne trouve s'en vont, sauf les écartées. */
+/** Les offres que plus aucune recherche ne trouve s'en vont, sauf écartées ou gardées. */
 function forgetLostOffers(userId: string) {
-  const found = new Set(searchesOf(userId).flatMap((s) => s.found.map((m) => m.offer_id)));
+  const found = new Set<string | null>([
+    ...searchesOf(userId).flatMap((s) => s.found.map((m) => m.offer_id)),
+    ...(db().agentWords ?? []).map((word) => word.offer_id),
+  ]);
   db().jobOffers = (db().jobOffers ?? []).filter(
     (offer) => offer.user_id !== userId || offer.hidden || found.has(offer.id),
   );

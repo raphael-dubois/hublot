@@ -37,8 +37,8 @@ export function KeyForm({ creating, error, onCreate, onCancel }: KeyFormProps) {
     <form className={styles.key} onSubmit={submit} noValidate>
       <h3 className={settings.subTitle}>Créer une clé d'accès</h3>
       <p>
-        Pour un agent qui n'ouvre pas la page d'accord. Une clé par agent, que vous coupez quand
-        vous voulez.
+        Pour un agent qui n'ouvre pas la page d'accord. Il pourra lire vos offres et vous laisser
+        des mots, pas lire votre profil. Une clé par agent, que vous coupez quand vous voulez.
       </p>
       <Field
         label="Le nom de l'agent"

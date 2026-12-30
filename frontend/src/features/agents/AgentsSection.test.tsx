@@ -79,7 +79,8 @@ describe('AgentsSection', () => {
     expect(message).not.toHaveTextContent('hublot_');
     expect(screen.getByText(/^hublot_/)).toBeInTheDocument();
 
-    // Une clé ne lit que les offres tant que la personne n'a rien ajouté.
+    // Muse peut laisser des mots ; le profil attend que la personne le veuille.
+    expect(await screen.findByRole('switch', { name: 'Vous laisser des mots' })).toBeChecked();
     const profile = await screen.findByRole('switch', {
       name: 'Lire votre profil et vos candidatures',
     });
@@ -145,6 +146,12 @@ describe('AgentsSection', () => {
 
     await user.click(screen.getByRole('switch', { name: 'Lire votre profil et vos candidatures' }));
     await waitFor(async () => expect((await list()).items[0]?.can_read_profile).toBe(false));
+
+    const leaves = screen.getByRole('switch', { name: 'Vous laisser des mots' });
+    expect(leaves).not.toBeChecked();
+    await user.click(leaves);
+    await waitFor(async () => expect((await list()).items[0]?.can_write).toBe(true));
+    expect((await list()).items[0]?.can_read_profile).toBe(false);
 
     const name = screen.getByLabelText('Son nom dans Hublot');
     expect(screen.queryByRole('button', { name: 'Renommer' })).toBeNull();

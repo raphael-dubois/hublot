@@ -1,11 +1,19 @@
 /**
  * Agents que la personne laisse entrer (contrat, section 4.18) : ceux qui sont reliés,
- * et la demande d'un agent qui frappe à la porte.
+ * les mots qu'ils laissent, et la demande d'un agent qui frappe à la porte.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './client';
 import { queryKeys } from './keys';
-import type { Agent, AgentInput, AgentList, AgentRequest, IssuedKey } from './types';
+import type {
+  Agent,
+  AgentInput,
+  AgentList,
+  AgentRequest,
+  AgentWord,
+  IssuedKey,
+  Paginated,
+} from './types';
 
 export function useAgents() {
   return useQuery({
@@ -33,6 +41,42 @@ export function useRevokeAgent() {
 /** Efface l'agent et ce qu'il a laissé. */
 export function useRemoveAgent() {
   return useAgentsMutation((id: string) => api.delete(`/agents/${id}`));
+}
+
+/** Ce que les agents ont laissé, lu ou non, le plus récent d'abord. */
+export function useAgentWords() {
+  return useQuery({
+    queryKey: queryKeys.agentWords,
+    queryFn: ({ signal }) => api.get<Paginated<AgentWord>>('/agents/words', { signal }),
+    // Un agent passe quand l'onglet est ailleurs.
+    refetchOnWindowFocus: true,
+  });
+}
+
+/**
+ * La personne a lu ces mots. L'écran n'attend pas la réponse : au pire, un mot qui n'a
+ * pas pu être marqué se représente à la prochaine lecture.
+ */
+export function useSeeWords() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (ids: string[]) =>
+      Promise.all(ids.map((id) => api.post(`/agents/words/${id}/seen`))),
+    onMutate: async (ids) => {
+      await queryClient.cancelQueries({ queryKey: queryKeys.agentWords });
+      const seen_at = new Date().toISOString();
+      queryClient.setQueryData<Paginated<AgentWord>>(
+        queryKeys.agentWords,
+        (words) =>
+          words && {
+            ...words,
+            items: words.items.map((word) =>
+              ids.includes(word.id) ? { ...word, seen_at: word.seen_at ?? seen_at } : word,
+            ),
+          },
+      );
+    },
+  });
 }
 
 /** Qui demande à entrer. Rien n'est enregistré tant que la personne n'a pas répondu. */

@@ -8,6 +8,7 @@
  */
 import type {
   Agent,
+  AgentWord,
   AiProvider,
   AlertDevice,
   Application,
@@ -111,6 +112,9 @@ export interface StoredDevice extends AlertDevice {
   endpoint: string;
 }
 
+/** Le reste d'un `AgentWord` se lit sur l'agent, l'offre et la candidature. */
+export type StoredAgentWord = Omit<AgentWord, 'agent_name' | 'job_title' | 'company'>;
+
 export interface MockDbState {
   version: 1;
   users: StoredUser[];
@@ -141,6 +145,7 @@ export interface MockDbState {
   pushDevices?: Owned<StoredDevice>[];
   /** Agents que la personne a laissés entrer (absents d'un état plus ancien). */
   agents?: Owned<Agent>[];
+  agentWords?: StoredAgentWord[];
   /** Jeton de session → identifiant utilisateur. */
   sessions: Record<string, string>;
   /**

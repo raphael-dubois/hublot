@@ -136,15 +136,16 @@ export function useMarkSearchSeen() {
 }
 
 /** L'offre avec son texte. */
-export function useJobOffer(id: string) {
+export function useJobOffer(id: string | undefined) {
   return useQuery({
-    queryKey: queryKeys.jobOffer(id),
+    queryKey: queryKeys.jobOffer(id ?? ''),
+    enabled: id !== undefined,
     queryFn: ({ signal }) => api.get<JobOfferDetail>(`/job-offers/${id}`, { signal }),
     staleTime: 10 * 60_000,
   });
 }
 
-/** Met à jour une offre dans toutes les recherches déjà lues, sans les recharger. */
+/** Met à jour une offre partout où elle est déjà lue, sans rien recharger. */
 function patchOffer(queryClient: QueryClient, id: string, change: Partial<JobOffer>) {
   queryClient.setQueriesData<JobSearchDetail>(
     { queryKey: queryKeys.jobSearches.details },
@@ -153,6 +154,10 @@ function patchOffer(queryClient: QueryClient, id: string, change: Partial<JobOff
         ...search,
         offers: search.offers.map((offer) => (offer.id === id ? { ...offer, ...change } : offer)),
       },
+  );
+  queryClient.setQueryData<JobOfferDetail>(
+    queryKeys.jobOffer(id),
+    (offer) => offer && { ...offer, ...change },
   );
 }
 

@@ -1,7 +1,8 @@
 /**
  * Agents, contre l'API simulée : le bouton de Claude ouvre sa fenêtre déjà remplie, la
- * page d'accord dit d'où vient la demande, et couper l'accès le retire. Tout tient sur
- * un téléphone. Les sites des agents ne sont jamais appelés.
+ * page d'accord dit d'où vient la demande, et couper l'accès le retire. Ses mots attendent
+ * sur Aujourd'hui, puis à côté de l'offre. Tout tient sur un téléphone. Les sites des
+ * agents ne sont jamais appelés.
  */
 import { expect, type Page, test } from '@playwright/test';
 
@@ -21,6 +22,59 @@ test.beforeEach(async ({ context, page }) => {
 
 const overflow = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+
+/** Une recherche, puis Claude, qui passe aussitôt et laisse trois mots. */
+async function letClaudeIn(page: Page) {
+  await page.evaluate(async () => {
+    const post = (path: string, body: object) =>
+      fetch(`/api${path}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+    await post('/job-searches', {
+      query: 'Développeur backend',
+      place: 'Lyon',
+      contract_type: null,
+      posted_within_days: 30,
+      sites: [],
+    });
+    await post('/agents/requests/accept', { request: 'demo-claude', can_write: true });
+  });
+  await page.goto('/app');
+}
+
+test('its words wait on Today, then beside the offer', async ({ page }) => {
+  await letClaudeIn(page);
+  const sheet = page.getByRole('region', { name: 'Pendant votre absence' });
+  await expect(sheet.getByText(/^Claude est passé aujourd'hui à/)).toBeVisible();
+  await expect(sheet.getByRole('listitem')).toHaveCount(3);
+
+  // Lue sur place, puis de retour à sa ligne.
+  const read = sheet.getByRole('button', { name: /^Lire l'offre/ }).first();
+  await read.click();
+  const panel = page.getByRole('dialog');
+  await expect(panel.getByRole('region', { name: 'Les mots de vos agents' })).toBeVisible();
+  await expect(panel.getByRole('heading', { name: 'Vos missions' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(read).toBeFocused();
+  await sheet
+    .getByRole('button', { name: /^C'est vu/ })
+    .first()
+    .click();
+  await expect(sheet.getByRole('listitem')).toHaveCount(2);
+  await expect(sheet.getByRole('heading', { name: 'Pendant votre absence' })).toBeFocused();
+
+  await page.goto('/app/offers');
+  const kept = page.getByRole('region', { name: 'Gardées par Claude' });
+  await expect(kept.getByRole('listitem')).toHaveCount(2);
+  await expect(page.getByRole('heading', { name: 'Les autres offres' })).toBeVisible();
+  // Sur grand écran, la première de la liste est ouverte : c'est une offre gardée.
+  await expect(kept.getByRole('button', { name: /^Développeur/ }).first()).toHaveAttribute(
+    'aria-current',
+    'true',
+  );
+});
 
 test('Claude opens ready to add, then is let in and cut off', async ({ page }) => {
   await page.goto(SETTINGS);
@@ -59,7 +113,7 @@ test('Claude opens ready to add, then is let in and cut off', async ({ page }) =
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 360, height: 740 }, hasTouch: true });
 
-  test('the guides, the key, the agent and its request fit', async ({ page }) => {
+  test('the guides, the key, the agent, its request and its words fit', async ({ page }) => {
     await page.goto(SETTINGS);
     const section = page.getByRole('region', { name: 'Agents' });
     const popup = page.waitForEvent('popup');
@@ -75,6 +129,13 @@ test.describe('on a phone', () => {
 
     await page.goto(ASKED);
     await expect(page.getByRole('button', { name: 'Refuser' })).toBeVisible();
+    expect(await overflow(page)).toBe(0);
+
+    await letClaudeIn(page);
+    await expect(page.getByRole('region', { name: 'Pendant votre absence' })).toBeVisible();
+    expect(await overflow(page)).toBe(0);
+    await page.goto('/app/offers');
+    await expect(page.getByRole('region', { name: 'Gardées par Claude' })).toBeVisible();
     expect(await overflow(page)).toBe(0);
   });
 });

@@ -899,6 +899,23 @@ export interface AgentVisit {
   words: number;
 }
 
+/** Un mot laissé par un agent, sur une offre ou sur une candidature. */
+export interface AgentWord {
+  id: string;
+  agent_id: string;
+  agent_name: string;
+  /** Texte simple, de 280 caractères au plus : jamais du HTML ni du Markdown. */
+  text: string;
+  created_at: string;
+  /** `null` tant que la personne ne l'a pas lu. */
+  seen_at: string | null;
+  /** L'un ou l'autre : ce dont il parle. */
+  offer_id: string | null;
+  application_id: string | null;
+  job_title: string;
+  company: string;
+}
+
 export interface AgentList extends Paginated<Agent> {
   /** Adresse à donner à un agent. */
   server_url: string;

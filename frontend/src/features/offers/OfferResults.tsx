@@ -5,7 +5,13 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useHideOffer } from '../../api/jobSearch';
-import type { JobOffer, JobSearchDetail, JobSearchPatch, JobSite } from '../../api/types';
+import type {
+  AgentWord,
+  JobOffer,
+  JobSearchDetail,
+  JobSearchPatch,
+  JobSite,
+} from '../../api/types';
 import { AtWork } from '../../components/AtWork';
 import { Button } from '../../design/components/Button';
 import { FilterIcon } from '../../design/components/icons';
@@ -23,6 +29,7 @@ import { OfferList } from './OfferList';
 import styles from './Offers.module.css';
 import {
   answerText,
+  grouped,
   inOrder,
   OFFER_ORDERS,
   offerButtonId,
@@ -42,6 +49,8 @@ interface OfferResultsProps {
   search: JobSearchDetail;
   /** La bonne alternance répond à cette recherche. */
   alternance: boolean;
+  /** Pourquoi des agents ont gardé certaines offres. */
+  reasons: ReadonlyMap<string, readonly AgentWord[]>;
   isNew: (offer: JobOffer) => boolean;
   searching: boolean;
   /** Le service n'a pas répondu la dernière fois. */
@@ -81,6 +90,7 @@ function useSites(saved: JobSite[], save: (sites: JobSite[]) => void) {
 export function OfferResults({
   search,
   alternance,
+  reasons,
   isNew,
   searching,
   failed,
@@ -114,12 +124,14 @@ export function OfferResults({
     offers.filter((offer) => sites.length === 0 || sites.includes(offer.site_key)),
     order,
   );
-  // Dans l'ordre de la liste : les exactes, puis les proches.
-  const readable = [true, false].flatMap((exact) =>
-    shown.filter((offer) => offer.exact === exact && !offer.hidden),
+  // Dans l'ordre de la liste : les gardées, les exactes, puis les proches.
+  const groups = grouped(shown, reasons);
+  const readable = [...groups.kept, ...groups.exact, ...groups.close].filter(
+    ({ hidden }) => !hidden,
   );
   const asked = readable.find((offer) => offer.id === params.get('offer'));
   const open = asked ?? (wide ? readable[0] : undefined);
+  const words = (open && reasons.get(open.id)) ?? [];
   const read = (offer: JobOffer | undefined) => {
     setChosen(offer !== undefined);
     setParam('offer', offer?.id ?? null);
@@ -247,6 +259,7 @@ export function OfferResults({
         <div className={styles.column}>
           <OfferList
             offers={shown}
+            reasons={reasons}
             isNew={isNew}
             openId={open?.id}
             onOpen={read}
@@ -260,10 +273,25 @@ export function OfferResults({
           {elsewhere}
         </div>
         {wide
-          ? open && <OfferPane key={open.id} offer={open} chosen={chosen} onHidden={afterHiding} />
+          ? open && (
+              <OfferPane
+                key={open.id}
+                offer={open}
+                words={words}
+                chosen={chosen}
+                onHidden={afterHiding}
+              />
+            )
           : null}
       </div>
-      {!wide && <OfferDrawer offer={open} onHidden={afterHiding} onClose={() => read(undefined)} />}
+      {!wide && (
+        <OfferDrawer
+          offer={open}
+          words={words}
+          onHidden={afterHiding}
+          onClose={() => read(undefined)}
+        />
+      )}
     </>
   );
 }

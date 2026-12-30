@@ -1,0 +1,185 @@
+/*
+ * Ce que les agents laissent : une feuille de Papier au coin replié, comme leur signe.
+ * La lumière est dans le pli tant que rien n'est lu. Leurs mots sont en Atkinson, entre
+ * guillemets : Spectral reste la voix de Hublot.
+ */
+.sheet {
+  --fold: 1.75rem;
+  --sheet: var(--paper);
+
+  position: relative;
+  border-radius: var(--radius-surface);
+  border-bottom-right-radius: 0;
+  background: linear-gradient(
+    -45deg,
+    transparent calc(var(--fold) * 0.7071),
+    var(--sheet) calc(var(--fold) * 0.7071 + 0.5px)
+  );
+}
+
+.sheet::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: var(--fold);
+  height: var(--fold);
+  border-top-left-radius: 7px;
+  background: linear-gradient(
+    to bottom right,
+    var(--sky-deep) calc(50% - 0.5px),
+    transparent calc(50% + 0.5px)
+  );
+  pointer-events: none;
+}
+
+.sheet[data-lit]::after {
+  background: linear-gradient(
+    to bottom right,
+    var(--cire) calc(50% - 0.5px),
+    transparent calc(50% + 0.5px)
+  );
+}
+
+.text {
+  max-width: 68ch;
+  overflow-wrap: anywhere;
+}
+
+.signature {
+  color: var(--ink-muted);
+  font-size: var(--step--1);
+}
+
+/* Aujourd'hui ---------------------------------------------------------------- */
+
+.away {
+  margin-top: var(--space-5);
+  padding: var(--space-5) var(--space-5) var(--space-6);
+}
+
+.awayHead {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+
+.awayTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-1);
+}
+
+.awayTitle h2 {
+  font-size: var(--step-1);
+}
+
+.awayTitle h2:focus {
+  outline: none;
+}
+
+.passed {
+  overflow-wrap: anywhere;
+  font-family: var(--font-voice);
+  font-size: var(--step-2);
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.subjects {
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.subject {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-5);
+  padding: var(--space-4) 0;
+  border-top: 1px solid var(--line);
+}
+
+.subject:last-child {
+  padding-bottom: 0;
+}
+
+.hidden {
+  color: var(--ink-muted);
+}
+
+.about {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.about h3 {
+  font-size: var(--step-0);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.where {
+  color: var(--ink-muted);
+  font-weight: 400;
+}
+
+.gestures {
+  display: flex;
+  flex: none;
+  gap: var(--space-1);
+}
+
+.more {
+  margin-top: var(--space-4);
+}
+
+@media (max-width: 48rem) {
+  .away {
+    padding: var(--space-4) var(--space-4) var(--space-6);
+  }
+
+  .subject:not(.hidden) {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+/* En tête des offres ------------------------------------------------------------- */
+
+.kept {
+  padding: var(--space-4) var(--space-3);
+}
+
+.keptHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-2);
+  padding: 0 var(--space-3) var(--space-2);
+}
+
+.keptHead h2 {
+  overflow-wrap: anywhere;
+}
+
+/* À côté d'une annonce ou d'une candidature ------------------------------------ */
+
+.left {
+  --sheet: var(--sky);
+  --fold: 1.375rem;
+
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-6) var(--space-4) var(--space-4);
+}
+
+.left > div {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}

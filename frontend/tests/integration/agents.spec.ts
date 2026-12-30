@@ -1,7 +1,8 @@
 /**
  * Agents contre le vrai backend : un agent demande l'accès comme le font ChatGPT et
  * Claude (OAuth 2.1), la personne répond sur la page d'accord, et il lit ce qu'elle a
- * permis, rien de plus. Même chose avec une clé. Coupé, il n'entre plus.
+ * permis, rien de plus. Même chose avec une clé, et ses mots arrivent sur Aujourd'hui.
+ * Coupé, il n'entre plus.
  */
 import { createHash, randomBytes } from 'node:crypto';
 import type { Page } from '@playwright/test';
@@ -12,15 +13,29 @@ const SETTINGS = '/app/settings?section=agents';
 
 const base64url = (bytes: Buffer) => bytes.toString('base64url');
 
-/** Les outils que Hublot propose à cet agent, ou le code de son refus. */
-async function toolsOf(page: Page, secret: string): Promise<string[] | number> {
-  const response = await page.request.post('/mcp', {
+/** Une demande de l'agent au serveur MCP. */
+const ask = (page: Page, secret: string, method: string, params: object = {}) =>
+  page.request.post('/mcp', {
     headers: {
       Authorization: `Bearer ${secret}`,
       Accept: 'application/json, text/event-stream',
     },
-    data: { jsonrpc: '2.0', id: 1, method: 'tools/list' },
+    data: { jsonrpc: '2.0', id: 1, method, params },
   });
+
+/** L'agent se sert d'un outil. */
+async function use<T>(page: Page, secret: string, name: string, args: object = {}): Promise<T> {
+  const response = await ask(page, secret, 'tools/call', { name, arguments: args });
+  const { result } = (await response.json()) as {
+    result: { isError: boolean; structuredContent: T };
+  };
+  expect(result.isError, name).toBe(false);
+  return result.structuredContent;
+}
+
+/** Les outils que Hublot propose à cet agent, ou le code de son refus. */
+async function toolsOf(page: Page, secret: string): Promise<string[] | number> {
+  const response = await ask(page, secret, 'tools/list');
   if (!response.ok()) return response.status();
   const { result } = (await response.json()) as { result: { tools: { name: string }[] } };
   return result.tools.map(({ name }) => name);
@@ -38,26 +53,26 @@ test('an agent asks, the person answers, and it reads only what was allowed', as
   });
   const origin = new URL(page.url()).origin;
   const verifier = base64url(randomBytes(32));
-  const ask = new URLSearchParams({
+  const query = new URLSearchParams({
     response_type: 'code',
     client_id,
     redirect_uri: BACK,
     state: 'etat',
-    scope: 'offers profile offline_access',
+    scope: 'offers words profile offline_access',
     code_challenge: base64url(createHash('sha256').update(verifier).digest()),
     code_challenge_method: 'S256',
     resource: `${origin}/mcp`,
   });
 
   // Première demande refusée : l'agent l'apprend, et rien n'est gardé.
-  await page.goto(`/oauth/authorize?${ask}`);
+  await page.goto(`/oauth/authorize?${query}`);
   await expect(page).toHaveURL(/\/app\/agents\/accept\?request=/);
   await expect(page.getByText('Demande envoyée par agent.example.com')).toBeVisible();
   await page.getByRole('button', { name: 'Refuser' }).click();
   await expect(page).toHaveURL(/^https:\/\/agent\.example\.com\/retour\?.*error=access_denied/);
 
   // La seconde est acceptée, sans le profil.
-  await page.goto(`/oauth/authorize?${ask}`);
+  await page.goto(`/oauth/authorize?${query}`);
   await page.getByLabel('Son nom dans Hublot').fill('Veilleur');
   const profile = page.getByRole('switch', { name: 'Lire votre profil et vos candidatures' });
   await expect(profile).toBeChecked();
@@ -83,6 +98,9 @@ test('an agent asks, the person answers, and it reads only what was allowed', as
     'list_searches',
     'list_job_offers',
     'read_job_offer',
+    'keep_offer',
+    'leave_word',
+    'list_my_words',
   ]);
 
   // Le profil s'ouvre depuis les réglages, et vaut dès la demande suivante.
@@ -121,4 +139,47 @@ test('an access key opens the door to a program of one’s own', async ({ page }
   await page.reload();
   await expect(section.getByRole('heading', { name: 'Mon script' })).toBeVisible();
   await expect(section.getByText(/^hublot_/)).toHaveCount(0);
+});
+
+test('a kept offer waits on Today, and the agent learns that it was read', async ({ page }) => {
+  await registerAndOnboard(page);
+  await api(page, 'post', '/api/job-searches', {
+    query: 'Développeur backend',
+    place: 'Lyon',
+    contract_type: null,
+    posted_within_days: 30,
+    sites: [],
+  });
+  const { key } = await api<{ key: string }>(page, 'post', '/api/agents', {
+    name: 'Veilleur',
+    can_write: true,
+  });
+  const { offers } = await use<{ offers: { id: string; title: string }[] }>(
+    page,
+    key,
+    'list_job_offers',
+  );
+  const [offer] = offers;
+  await use(page, key, 'keep_offer', { offer_id: offer.id, reason: 'Le salaire est écrit.' });
+
+  await page.goto('/app');
+  const sheet = page.getByRole('region', { name: 'Pendant votre absence' });
+  await expect(sheet.getByText(/^Veilleur est passé aujourd'hui à/)).toBeVisible();
+  await expect(sheet.getByText(/^«.Le salaire est écrit\..»$/)).toBeVisible();
+  const seen = page.waitForResponse((r) => r.url().endsWith('/seen') && r.status() === 204);
+  await sheet.getByRole('button', { name: /^Lire l'offre/ }).click();
+  await seen;
+  const words = await use<{ words: { state: string }[] }>(page, key, 'list_my_words');
+  expect(words.words.map(({ state }) => state)).toEqual(['read']);
+
+  // Lu ne veut pas dire perdu : l'offre reste en tête de sa recherche.
+  await page.goto('/app/offers');
+  const kept = page.getByRole('region', { name: 'Gardées par Veilleur' });
+  await expect(kept.getByRole('button', { name: offer.title })).toBeVisible();
+
+  // Écartée, elle emporte son mot, et l'agent en tient compte.
+  await page.getByRole('button', { name: 'Écarter' }).click();
+  await expect(kept.getByText('Offre écartée.')).toBeVisible();
+  const after = await use<{ words: { state: string }[] }>(page, key, 'list_my_words');
+  expect(after.words.map(({ state }) => state)).toEqual(['dismissed']);
 });

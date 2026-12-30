@@ -40,8 +40,8 @@ export function AgentsSection() {
 
   const askKey = (name: string, forMuse: boolean) =>
     create.mutate(
-      // Une clé ne lit que les offres : le reste s'ouvre ensuite, sur la carte de l'agent.
-      { name, can_write: false, can_read_profile: false },
+      // Le profil s'ouvre ensuite, sur la carte de l'agent, si la personne le veut.
+      { name, can_write: true, can_read_profile: false },
       {
         onSuccess: (key) => {
           setIssued({ ...key, forMuse });
