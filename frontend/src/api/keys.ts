@@ -56,6 +56,8 @@ export const queryKeys = {
   notifications: ['notifications'] as const,
   alertSettings: ['alert-settings'] as const,
   agents: ['agents'] as const,
+  /** Sous `agents` : renommer ou retirer un agent change aussi ses mots. */
+  agentWords: ['agents', 'words'] as const,
   agentRequest: (request: string) => ['agent-request', request] as const,
   searchReview: ['stats', 'search'] as const,
   notes: {

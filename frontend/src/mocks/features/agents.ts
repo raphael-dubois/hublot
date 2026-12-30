@@ -1,10 +1,11 @@
 /**
  * Agents dans le backend simulé (contrat, section 4.18). Aucun agent ne vient vraiment :
  * `demo-claude` et `demo-local` sont des demandes toujours valables, pour voir la page
- * d'accord (`/app/agents/accept?request=demo-claude`). Toute autre a expiré.
+ * d'accord (`/app/agents/accept?request=demo-claude`). Toute autre a expiré. Un agent
+ * accepté avec le droit de laisser des mots passe aussitôt (`passBy`).
  */
 import { http, type HttpHandler } from 'msw';
-import type { Agent, AgentInput, AgentRequest } from '../../api/types';
+import type { Agent, AgentInput, AgentRequest, AgentWord } from '../../api/types';
 import { db, type Owned, uuid } from '../db';
 import { nowIso } from '../time';
 import { authed, errors, json, noContent, param, readJson, strip } from '../toolkit';
@@ -12,6 +13,12 @@ import { authed, errors, json, noContent, param, readJson, strip } from '../tool
 const SERVER_URL = 'https://hublot.example.com/mcp';
 const MAX_AGENTS = 10;
 const NAME_MAX = 40;
+
+/** Ce que dit l'agent simulé des offres qu'il garde. */
+const REASONS = [
+  "L'annonce la plus récente de cette recherche. À demander : combien de jours sur place.",
+  "Les missions sont bien décrites, mais l'annonce ne dit rien de l'équipe.",
+];
 
 type Asked = Omit<AgentRequest, 'known'>;
 
@@ -34,6 +41,91 @@ const REQUESTS: Record<string, Asked & { back: string }> = {
 
 const agentsOf = (userId: string) =>
   (db().agents ??= []).filter((agent) => agent.user_id === userId);
+
+const wordsOf = (agentId: string) =>
+  (db().agentWords ??= []).filter((word) => word.agent_id === agentId);
+
+/** L'agent tel que l'API le donne. */
+const shown = (agent: Owned<Agent>) => ({ ...strip(agent), words: wordsOf(agent.id).length });
+
+/** Mots de la personne, le plus récent d'abord, sans ceux des offres écartées. */
+function wordsFor(userId: string): AgentWord[] {
+  const { jobOffers = [], applications } = db();
+  return agentsOf(userId)
+    .flatMap((agent) =>
+      wordsOf(agent.id).flatMap((word) => {
+        const offer = jobOffers.find(({ id, hidden }) => id === word.offer_id && !hidden);
+        const application = applications.find(({ id }) => id === word.application_id);
+        const job_title = offer?.title ?? application?.job_title;
+        const company = offer?.company ?? application?.company;
+        return job_title && company
+          ? [{ ...word, agent_name: agent.name, job_title, company }]
+          : [];
+      }),
+    )
+    .toSorted((a, b) => b.created_at.localeCompare(a.created_at));
+}
+
+/** Les agents dans l'export du compte, avec leurs mots. */
+export const exportedAgents = (userId: string) =>
+  agentsOf(userId).map((agent) => ({
+    ...shown(agent),
+    messages: wordsFor(userId).filter((word) => word.agent_id === agent.id),
+  }));
+
+/** Retire ces agents, et leurs mots avec eux. */
+function forget(gone: (agent: Owned<Agent>) => boolean) {
+  const s = db();
+  const ids = new Set((s.agents ?? []).filter(gone).map(({ id }) => id));
+  s.agents = s.agents?.filter(({ id }) => !ids.has(id));
+  s.agentWords = s.agentWords?.filter((word) => !ids.has(word.agent_id));
+}
+
+export const forgetAgents = (userId: string) => forget((agent) => agent.user_id === userId);
+
+/** Une visite : l'agent garde deux offres et parle d'une candidature, s'il y en a. */
+export function passBy(agent: Owned<Agent>) {
+  const { jobOffers = [], applications } = db();
+  const offers = jobOffers.filter((o) => o.user_id === agent.user_id && !o.hidden);
+  const application = applications.find(
+    (a) => a.user_id === agent.user_id && a.status === 'applied',
+  );
+  const now = nowIso();
+  const said = [
+    ...offers.slice(0, REASONS.length).map((offer, i) => ({
+      offer_id: offer.id,
+      application_id: null,
+      text: REASONS[i]!,
+    })),
+    ...(application
+      ? [
+          {
+            offer_id: null,
+            application_id: application.id,
+            text: "Vous n'avez pas eu de réponse depuis l'envoi. L'annonce est toujours en ligne.",
+          },
+        ]
+      : []),
+  ].filter((word) =>
+    wordsOf(agent.id).every(
+      (known) => known.offer_id !== word.offer_id || known.application_id !== word.application_id,
+    ),
+  );
+  for (const word of said)
+    db().agentWords?.push({
+      ...word,
+      id: uuid(),
+      agent_id: agent.id,
+      created_at: now,
+      seen_at: null,
+    });
+  agent.visits.unshift({
+    started_at: now,
+    ended_at: now,
+    offers: offers.length,
+    words: said.length,
+  });
+}
 
 const expired = () =>
   errors.validation({ request: "Cette demande n'est plus valable. Recommencez depuis l'agent." });
@@ -70,8 +162,27 @@ export const agentHandlers: HttpHandler[] = [
   http.get(
     '/api/agents',
     authed(({ user }) => {
-      const items = agentsOf(user.id).map(strip);
+      const items = agentsOf(user.id).map(shown);
       return json({ items, total: items.length, server_url: SERVER_URL });
+    }),
+  ),
+
+  http.get(
+    '/api/agents/words',
+    authed(({ user }) => {
+      const items = wordsFor(user.id);
+      return json({ items, total: items.length });
+    }),
+  ),
+
+  http.post(
+    '/api/agents/words/:id/seen',
+    authed(({ params, user }) => {
+      const mine = agentsOf(user.id).flatMap((agent) => wordsOf(agent.id));
+      const word = mine.find(({ id }) => id === param(params, 'id'));
+      if (!word) return errors.notFound('Ce mot');
+      word.seen_at ??= nowIso();
+      return noContent();
     }),
   ),
 
@@ -83,7 +194,7 @@ export const agentHandlers: HttpHandler[] = [
       if (!input?.name || problem) return errors.validation({ name: problem ?? '' });
       if (isFull(user.id)) return full();
       const agent = add(user.id, input, input.name.trim(), null);
-      return json({ agent: strip(agent), key: `hublot_${uuid().replaceAll('-', '')}` }, 201);
+      return json({ agent: shown(agent), key: `hublot_${uuid().replaceAll('-', '')}` }, 201);
     }),
   ),
 
@@ -98,7 +209,7 @@ export const agentHandlers: HttpHandler[] = [
       agent.name = input.name?.trim() ?? agent.name;
       agent.can_write = input.can_write ?? agent.can_write;
       agent.can_read_profile = input.can_read_profile ?? agent.can_read_profile;
-      return json(strip(agent));
+      return json(shown(agent));
     }),
   ),
 
@@ -108,7 +219,7 @@ export const agentHandlers: HttpHandler[] = [
       const agent = agentsOf(user.id).find(({ id }) => id === param(params, 'id'));
       if (!agent) return errors.notFound('Cet agent');
       agent.revoked_at ??= nowIso();
-      return json(strip(agent));
+      return json(shown(agent));
     }),
   ),
 
@@ -117,7 +228,7 @@ export const agentHandlers: HttpHandler[] = [
     authed(({ params, user }) => {
       const agent = agentsOf(user.id).find(({ id }) => id === param(params, 'id'));
       if (!agent) return errors.notFound('Cet agent');
-      db().agents = (db().agents ?? []).filter((other) => other !== agent);
+      forget((other) => other === agent);
       return noContent();
     }),
   ),
@@ -129,7 +240,7 @@ export const agentHandlers: HttpHandler[] = [
       if (!found) return expired();
       const { back: _back, ...asked } = found;
       const known = agentsOf(user.id).find(({ host }) => host === asked.host);
-      return json({ ...asked, known: known ? strip(known) : null });
+      return json({ ...asked, known: known ? shown(known) : null });
     }),
   ),
 
@@ -141,7 +252,7 @@ export const agentHandlers: HttpHandler[] = [
       if (!asked) return expired();
       const input = (body ?? {}) as AgentInput;
       const name = input.name?.trim() || asked.name;
-      const known = agentsOf(user.id).find(({ host }) => host === asked.host);
+      let known = agentsOf(user.id).find(({ host }) => host === asked.host);
       if (known)
         Object.assign(known, {
           name,
@@ -151,7 +262,8 @@ export const agentHandlers: HttpHandler[] = [
           revoked_at: null,
         });
       else if (isFull(user.id)) return full();
-      else add(user.id, input, name, asked.host);
+      else known = add(user.id, input, name, asked.host);
+      if (known.can_write) passBy(known);
       return json({ redirect_to: `${asked.back}?code=demo` });
     }),
   ),

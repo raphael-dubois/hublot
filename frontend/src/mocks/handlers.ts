@@ -76,7 +76,7 @@ import { cvImportHandlers } from './features/cvImport';
 import { insightHandlers } from './features/insights';
 import { exportedSearches, jobSearchHandlers } from './features/jobSearch';
 import { messageHandlers } from './features/messages';
-import { agentHandlers } from './features/agents';
+import { agentHandlers, exportedAgents, forgetAgents } from './features/agents';
 import { alertHandlers, exportedAlerts } from './features/alerts';
 import { notificationHandlers } from './features/notifications';
 import { offerReadingHandlers } from './features/offerReading';
@@ -1691,7 +1691,7 @@ export const handlers = [
         job_searches: exportedSearches(user.id),
         notifications: mine(s.notifications ?? []),
         alert_settings: exportedAlerts(user),
-        agents: mine(s.agents ?? []).map((agent) => ({ ...agent, messages: [] })),
+        agents: exportedAgents(user.id),
       };
       return new HttpResponse(JSON.stringify(payload, null, 2), {
         status: 200,
@@ -1735,7 +1735,7 @@ export const handlers = [
       s.notifications = s.notifications?.filter((x) => x.user_id !== user.id);
       delete s.emailAlerts?.[user.id];
       s.pushDevices = s.pushDevices?.filter((x) => x.user_id !== user.id);
-      s.agents = s.agents?.filter((x) => x.user_id !== user.id);
+      forgetAgents(user.id);
       for (const [token, userId] of Object.entries(s.sessions))
         if (userId === user.id) delete s.sessions[token];
       return noContent(headers);
