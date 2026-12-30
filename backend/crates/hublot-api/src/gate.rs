@@ -31,6 +31,11 @@ pub const JOB_SEARCH_PLACES: usize = 2;
 /// E-mails et premières notifications envoyés en même temps à la demande des personnes,
 /// chacun en quelques secondes. Le facteur, lui, envoie un message après l'autre.
 pub const ALERT_PLACES: usize = 4;
+/// Outils d'agents en cours. Lire les offres d'un compte charge leurs textes, 2 Mo au
+/// plus par recherche.
+pub const AGENT_PLACES: usize = 4;
+/// Fiches d'agents lues en même temps sur leurs sites, en cinq secondes au plus.
+pub const AGENT_IDENTITY_PLACES: usize = 4;
 /// Attente maximale d'une place, avant `429 RATE_LIMITED`.
 pub const MAX_WAIT: Duration = Duration::from_secs(10);
 
