@@ -2,7 +2,8 @@
  * Agents contre le vrai backend : un agent demande l'accès comme le font ChatGPT et
  * Claude (OAuth 2.1), la personne répond sur la page d'accord, et il lit ce qu'elle a
  * permis, rien de plus. Même chose avec une clé, et ses mots arrivent sur Aujourd'hui.
- * Coupé, il n'entre plus.
+ * Une recherche qu'il propose ne change rien avant l'accord de la personne. Coupé, il
+ * n'entre plus.
  */
 import { createHash, randomBytes } from 'node:crypto';
 import type { Page } from '@playwright/test';
@@ -31,6 +32,11 @@ async function use<T>(page: Page, secret: string, name: string, args: object = {
   };
   expect(result.isError, name).toBe(false);
   return result.structuredContent;
+}
+
+/** Ce que l'agent lit des recherches de la personne. */
+interface Searches {
+  searches: { query: string; place: string | null }[];
 }
 
 /** Les outils que Hublot propose à cet agent, ou le code de son refus. */
@@ -101,6 +107,7 @@ test('an agent asks, the person answers, and it reads only what was allowed', as
     'keep_offer',
     'leave_word',
     'list_my_words',
+    'preview_search',
   ]);
 
   // Le profil s'ouvre depuis les réglages, et vaut dès la demande suivante.
@@ -182,4 +189,47 @@ test('a kept offer waits on Today, and the agent learns that it was read', async
   await expect(kept.getByText('Offre écartée.')).toBeVisible();
   const after = await use<{ words: { state: string }[] }>(page, key, 'list_my_words');
   expect(after.words.map(({ state }) => state)).toEqual(['dismissed']);
+});
+
+test('a proposed search changes nothing until the person accepts it', async ({ page }) => {
+  await registerAndOnboard(page);
+  const { id } = await api<{ id: string }>(page, 'post', '/api/job-searches', {
+    query: 'Développeur',
+    place: null,
+    contract_type: null,
+    posted_within_days: 30,
+    sites: [],
+  });
+  const { key } = await api<{ key: string }>(page, 'post', '/api/agents', {
+    name: 'Veilleur',
+    can_write: true,
+  });
+  // Sans le droit, l'outil n'est même pas proposé.
+  expect(await toolsOf(page, key)).not.toContain('update_search');
+  await page.goto(SETTINGS);
+  const saved = page.waitForResponse((r) => r.request().method() === 'PATCH' && r.ok());
+  await page.getByRole('switch', { name: 'Vous proposer des recherches' }).click();
+  await saved;
+  expect(await toolsOf(page, key)).toContain('update_search');
+
+  await use(page, key, 'update_search', {
+    search_id: id,
+    query: 'Développeur backend',
+    place: 'Grenoble',
+    radius_km: 30,
+    reason: 'Votre profil parle de serveurs.',
+  });
+  const before = await use<Searches>(page, key, 'list_searches');
+  expect(before.searches).toMatchObject([{ query: 'Développeur', place: null }]);
+
+  await page.goto('/app');
+  const sheet = page.getByRole('region', { name: 'Recherches proposées' });
+  await expect(sheet.getByText(/Votre profil parle de serveurs/)).toBeVisible();
+  await expect(sheet.getByText('Grenoble, 30')).toBeVisible();
+  await sheet.getByRole('button', { name: /^Accepter/ }).click();
+  await expect(page).toHaveURL(/\/app\/offers\?search=/);
+  await expect(sheet).toHaveCount(0);
+  await expect(page.getByText(/répond(ent)? à votre recherche/)).toBeVisible();
+  const after = await use<Searches>(page, key, 'list_searches');
+  expect(after.searches).toMatchObject([{ query: 'Développeur backend', place: 'Grenoble' }]);
 });
