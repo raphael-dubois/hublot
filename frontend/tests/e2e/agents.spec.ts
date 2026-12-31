@@ -1,7 +1,8 @@
 /**
  * Agents, contre l'API simulée : le bouton de Claude ouvre sa fenêtre déjà remplie, la
  * page d'accord dit d'où vient la demande, et couper l'accès le retire. Ses mots attendent
- * sur Aujourd'hui, puis à côté de l'offre. Tout tient sur un téléphone. Les sites des
+ * sur Aujourd'hui, puis à côté de l'offre. La recherche qu'il propose attend un accord.
+ * Tout tient sur un téléphone. Les sites des
  * agents ne sont jamais appelés.
  */
 import { expect, type Page, test } from '@playwright/test';
@@ -23,7 +24,7 @@ test.beforeEach(async ({ context, page }) => {
 const overflow = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 
-/** Une recherche, puis Claude, qui passe aussitôt et laisse trois mots. */
+/** Une recherche, puis Claude, qui passe aussitôt : trois mots et une proposition. */
 async function letClaudeIn(page: Page) {
   await page.evaluate(async () => {
     const post = (path: string, body: object) =>
@@ -39,7 +40,11 @@ async function letClaudeIn(page: Page) {
       posted_within_days: 30,
       sites: [],
     });
-    await post('/agents/requests/accept', { request: 'demo-claude', can_write: true });
+    await post('/agents/requests/accept', {
+      request: 'demo-claude',
+      can_write: true,
+      can_propose_searches: true,
+    });
   });
   await page.goto('/app');
 }
@@ -74,6 +79,21 @@ test('its words wait on Today, then beside the offer', async ({ page }) => {
     'aria-current',
     'true',
   );
+});
+
+test('a proposed search waits for an answer, then shows its offers', async ({ page }) => {
+  await letClaudeIn(page);
+  const sheet = page.getByRole('region', { name: 'Recherches proposées' });
+  await expect(sheet.getByRole('heading', { name: /^Changer «/ })).toBeVisible();
+  await expect(sheet.getByText('7 jours')).toBeVisible();
+  await sheet.getByRole('button', { name: /^Accepter/ }).click();
+  await expect(page).toHaveURL(/\/app\/offers\?search=/);
+  await expect(sheet).toHaveCount(0);
+  await expect(page.getByRole('link', { name: /depuis 7 jours$/ })).toBeVisible();
+  // Ce que Claude avait gardé est toujours là.
+  await expect(
+    page.getByRole('region', { name: 'Gardées par Claude' }).getByRole('listitem'),
+  ).toHaveCount(2);
 });
 
 test('Claude opens ready to add, then is let in and cut off', async ({ page }) => {
@@ -133,6 +153,7 @@ test.describe('on a phone', () => {
 
     await letClaudeIn(page);
     await expect(page.getByRole('region', { name: 'Pendant votre absence' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Recherches proposées' })).toBeVisible();
     expect(await overflow(page)).toBe(0);
     await page.goto('/app/offers');
     await expect(page.getByRole('region', { name: 'Gardées par Claude' })).toBeVisible();

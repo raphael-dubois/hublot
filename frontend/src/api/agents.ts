@@ -1,11 +1,14 @@
 /**
  * Agents que la personne laisse entrer (contrat, section 4.18) : ceux qui sont reliés,
- * les mots qu'ils laissent, et la demande d'un agent qui frappe à la porte.
+ * les mots qu'ils laissent, les recherches qu'ils proposent, et la demande d'un agent qui
+ * frappe à la porte.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './client';
+import { keepSearch } from './jobSearch';
 import { queryKeys } from './keys';
 import type {
+  AcceptedProposal,
   Agent,
   AgentInput,
   AgentList,
@@ -13,6 +16,7 @@ import type {
   AgentWord,
   IssuedKey,
   Paginated,
+  SearchProposal,
 } from './types';
 
 export function useAgents() {
@@ -76,6 +80,36 @@ export function useSeeWords() {
           },
       );
     },
+  });
+}
+
+/** Les recherches que les agents proposent, et celles que la personne a acceptées. */
+export function useSearchProposals() {
+  return useQuery({
+    queryKey: queryKeys.searchProposals,
+    queryFn: ({ signal }) => api.get<Paginated<SearchProposal>>('/agents/proposals', { signal }),
+    refetchOnWindowFocus: true,
+  });
+}
+
+/** La personne accepte : la recherche est enregistrée, puis lancée. */
+export function useAcceptProposal() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.post<AcceptedProposal>(`/agents/proposals/${id}/accept`),
+    onSuccess: ({ search }) => keepSearch(queryClient, search),
+    // Dépassée ou déjà répondue ailleurs : elle s'en va de l'écran.
+    onError: () => void queryClient.invalidateQueries({ queryKey: queryKeys.searchProposals }),
+  });
+}
+
+/** La personne refuse : rien ne change. */
+export function useRefuseProposal() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.post(`/agents/proposals/${id}/refuse`),
+    // Sans l'attendre : la ligne qui a posé la question doit encore être là pour répondre.
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: queryKeys.searchProposals }),
   });
 }
 

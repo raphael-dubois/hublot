@@ -68,21 +68,25 @@ macro_rules! select_offers {
 }
 
 /// Recherches de la personne, de la plus ancienne à la plus récente.
-pub async fn list(pool: &PgPool, user_id: Uuid) -> CoreResult<Vec<StoredSearch>> {
+pub async fn list(executor: impl PgExecutor<'_>, user_id: Uuid) -> CoreResult<Vec<StoredSearch>> {
     Ok(
         sqlx::query_as(concat!(select_searches!(), " ORDER BY s.created_at, s.id"))
             .bind(user_id)
-            .fetch_all(pool)
+            .fetch_all(executor)
             .await?,
     )
 }
 
 /// Une recherche de la personne, sinon `404`.
-pub async fn get(pool: &PgPool, user_id: Uuid, id: Uuid) -> CoreResult<StoredSearch> {
+pub async fn get(
+    executor: impl PgExecutor<'_>,
+    user_id: Uuid,
+    id: Uuid,
+) -> CoreResult<StoredSearch> {
     sqlx::query_as(concat!(select_searches!(), " AND s.id = $2"))
         .bind(user_id)
         .bind(id)
-        .fetch_optional(pool)
+        .fetch_optional(executor)
         .await?
         .ok_or(CoreError::NotFound)
 }
@@ -116,6 +120,30 @@ pub async fn find(pool: &PgPool, user_id: Uuid, id: Uuid) -> CoreResult<StoredOf
         .fetch_optional(pool)
         .await?
         .ok_or(CoreError::NotFound)
+}
+
+/// Offres du compte avec leur texte, même écartées, pour reconnaître celles qui
+/// arrivent.
+pub async fn list_known(
+    executor: impl PgExecutor<'_>,
+    user_id: Uuid,
+) -> CoreResult<Vec<StoredOffer>> {
+    Ok(sqlx::query_as(select_offers!("o.offer_text"))
+        .bind(user_id)
+        .fetch_all(executor)
+        .await?)
+}
+
+/// Offres que la personne a écartées, les plus récentes d'abord. Leur texte n'est pas
+/// gardé.
+pub async fn list_dismissed(pool: &PgPool, user_id: Uuid) -> CoreResult<Vec<StoredOffer>> {
+    Ok(sqlx::query_as(concat!(
+        select_offers!("''"),
+        " AND o.hidden ORDER BY o.posted_on DESC NULLS LAST, o.title, o.id"
+    ))
+    .bind(user_id)
+    .fetch_all(pool)
+    .await?)
 }
 
 /// Offres du compte à comparer entre elles, ou seulement celles que la personne n'a
@@ -160,17 +188,19 @@ pub async fn count_new(pool: &PgPool, user_id: Uuid) -> CoreResult<i64> {
 }
 
 /// Recherches dont l'alerte est à refaire à cette heure, avec leur compte, celle qui
-/// attend depuis le plus longtemps d'abord.
+/// attend depuis le plus longtemps d'abord. Une recherche encore sans réponse est due
+/// tout de suite.
 ///
 /// Une alerte part entre 7 h et 21 h à Paris. Le dernier départ est à 20 h 50 : un
 /// passage dure moins de dix minutes.
 pub async fn list_due(pool: &PgPool, now: OffsetDateTime) -> CoreResult<Vec<(Uuid, Uuid)>> {
     Ok(sqlx::query_as(
         "SELECT s.user_id, s.id FROM job_searches s JOIN users u ON u.id = s.user_id \
-         WHERE s.alerts AND s.searched_at <= $2 AND u.last_visit_at > $3 \
+         WHERE s.alerts AND (s.searched_at IS NULL OR s.searched_at <= $2) \
+         AND u.last_visit_at > $3 \
          AND ($1 AT TIME ZONE 'Europe/Paris')::time >= time '07:00' \
          AND ($1 AT TIME ZONE 'Europe/Paris')::time < time '20:50' \
-         ORDER BY greatest(s.searched_at, s.failed_at), s.id",
+         ORDER BY greatest(s.searched_at, s.failed_at) NULLS FIRST, s.id",
     )
     .bind(now)
     .bind(alert_limit(now))
@@ -259,23 +289,37 @@ pub async fn create(
         .fetch_one(&mut *tx)
         .await?;
     ensure_room(usize::try_from(count).unwrap_or(usize::MAX))?;
-    let id = Uuid::new_v4();
-    let insert = sqlx::query(
-        "INSERT INTO job_searches (user_id, id, query, place, town_code, radius_km, \
-         contract_type, posted_within_days, sites, truncated, searched_at, created_at, name, \
-         alerts) \
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $11, $12, $13)",
-    )
-    .bind(user_id)
-    .bind(id);
-    bind_result(insert, &search.criteria, found.truncated, now)
-        .bind(&search.name)
-        .bind(search.alerts)
-        .execute(&mut *tx)
-        .await?;
+    let id = insert(&mut tx, user_id, search, found.truncated, Some(now), now).await?;
     // La personne regarde le résultat : rien n'y est nouveau.
     keep_offers(&mut tx, user_id, id, found, Arrival::Watched, now).await?;
     tx.commit().await?;
+    Ok(id)
+}
+
+/// Écrit une nouvelle recherche. `searched_at` : quand le service lui a répondu.
+pub(crate) async fn insert(
+    connection: &mut PgConnection,
+    user_id: Uuid,
+    search: &NewSearch,
+    truncated: bool,
+    searched_at: Option<OffsetDateTime>,
+    now: OffsetDateTime,
+) -> CoreResult<Uuid> {
+    let id = Uuid::new_v4();
+    let insert = sqlx::query(
+        "INSERT INTO job_searches (user_id, id, query, place, town_code, radius_km, \
+         contract_type, posted_within_days, sites, truncated, searched_at, name, alerts, \
+         created_at) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)",
+    )
+    .bind(user_id)
+    .bind(id);
+    bind_result(insert, &search.criteria, truncated, searched_at)
+        .bind(&search.name)
+        .bind(search.alerts)
+        .bind(now)
+        .execute(connection)
+        .await?;
     Ok(id)
 }
 
@@ -305,15 +349,15 @@ pub async fn change(
         return Err(CoreError::NotFound);
     }
     if let (Some(criteria), Some(found)) = (&change.criteria, found) {
-        keep_result(&mut tx, user_id, id, criteria, found.truncated, now).await?;
+        keep_result(&mut tx, user_id, id, criteria, found.truncated, Some(now)).await?;
         // La personne regarde le résultat : rien n'y est nouveau.
         keep_offers(&mut tx, user_id, id, found, Arrival::Watched, now).await?;
     }
     Ok(tx.commit().await?)
 }
 
-/// Garde le résultat d'une recherche relancée avec les mêmes critères : ce qui arrive
-/// est nouveau. `alert` : annonce ces offres, dans la même transaction, et renvoie la
+/// Garde le résultat d'une recherche relancée, ou lancée une fois enregistrée : ce qui
+/// arrive est nouveau. `alert` : annonce ces offres, dans la même transaction, et renvoie la
 /// notification s'il y a de quoi.
 pub async fn renew(
     pool: &PgPool,
@@ -325,23 +369,33 @@ pub async fn renew(
     now: OffsetDateTime,
 ) -> CoreResult<Option<Notification>> {
     let mut tx = lock_account(pool, user_id).await?;
-    let last: Option<OffsetDateTime> =
-        sqlx::query_scalar("SELECT searched_at FROM job_searches WHERE user_id = $1 AND id = $2")
-            .bind(user_id)
-            .bind(search.id)
-            .fetch_optional(&mut *tx)
-            .await?;
+    let last = match get(&mut *tx, user_id, search.id).await {
+        Err(CoreError::NotFound) => return Ok(None),
+        last => last?,
+    };
     // Supprimée, modifiée ou relancée ailleurs pendant que le service répondait : ce
     // résultat-ci n'a plus de sens.
-    if last != Some(search.searched_at) {
+    if last.searched_at != search.searched_at || last.criteria != search.criteria {
         return Ok(None);
     }
-    let cut = match search.truncated {
-        true => oldest_day(&mut tx, search.id).await?,
-        false => None,
+    let arrival = match search.searched_at {
+        None => Arrival::First,
+        Some(_) => Arrival::New {
+            cut: match search.truncated {
+                true => oldest_day(&mut tx, search.id).await?,
+                false => None,
+            },
+        },
     };
-    keep_result(&mut tx, user_id, search.id, criteria, found.truncated, now).await?;
-    let arrival = Arrival::New { cut };
+    keep_result(
+        &mut tx,
+        user_id,
+        search.id,
+        criteria,
+        found.truncated,
+        Some(now),
+    )
+    .await?;
     keep_offers(&mut tx, user_id, search.id, found, arrival, now).await?;
     let notification = if alert {
         announce(&mut tx, user_id, search, now).await?
@@ -371,7 +425,10 @@ pub async fn note_failure(
 
 /// Commence une écriture. Le compte reste verrouillé jusqu'à la fin : deux recherches
 /// terminées ensemble, qui partagent des offres, s'enregistrent l'une après l'autre.
-async fn lock_account(pool: &PgPool, user_id: Uuid) -> CoreResult<Transaction<'static, Postgres>> {
+pub(crate) async fn lock_account(
+    pool: &PgPool,
+    user_id: Uuid,
+) -> CoreResult<Transaction<'static, Postgres>> {
     let mut tx = pool.begin().await?;
     let account: Option<Uuid> =
         sqlx::query_scalar("SELECT id FROM users WHERE id = $1 FOR NO KEY UPDATE")
@@ -388,7 +445,7 @@ fn bind_result<'q>(
     query: Query<'q, Postgres, PgArguments>,
     criteria: &'q JobCriteria,
     truncated: bool,
-    now: OffsetDateTime,
+    searched_at: Option<OffsetDateTime>,
 ) -> Query<'q, Postgres, PgArguments> {
     query
         .bind(&criteria.query)
@@ -399,16 +456,18 @@ fn bind_result<'q>(
         .bind(criteria.posted_within_days)
         .bind(&criteria.sites)
         .bind(truncated)
-        .bind(now)
+        .bind(searched_at)
 }
 
-async fn keep_result(
+/// Écrit les critères d'une recherche. `searched_at` : quand le service leur a répondu,
+/// `None` s'il ne l'a pas encore fait.
+pub(crate) async fn keep_result(
     connection: &mut PgConnection,
     user_id: Uuid,
     id: Uuid,
     criteria: &JobCriteria,
     truncated: bool,
-    now: OffsetDateTime,
+    searched_at: Option<OffsetDateTime>,
 ) -> CoreResult<()> {
     let update = sqlx::query(
         "UPDATE job_searches SET query = $3, place = $4, town_code = $5, radius_km = $6, \
@@ -417,7 +476,7 @@ async fn keep_result(
     )
     .bind(user_id)
     .bind(id);
-    bind_result(update, criteria, truncated, now)
+    bind_result(update, criteria, truncated, searched_at)
         .execute(connection)
         .await?;
     Ok(())
@@ -428,6 +487,9 @@ async fn keep_result(
 enum Arrival {
     /// La personne regarde le résultat : rien n'y est « nouveau ».
     Watched,
+    /// Première réponse à des critères enregistrés avant elle : tout est nouveau, sauf ce
+    /// que la personne a déjà vu ailleurs.
+    First,
     /// Elles sont nouvelles, sauf celles parues jusqu'à ce jour (voir [`oldest_day`]).
     New { cut: Option<Date> },
 }
@@ -437,6 +499,7 @@ impl Arrival {
     fn is_seen(self, kept: &KeptOffer) -> bool {
         match self {
             Self::Watched => true,
+            Self::First => kept.seen,
             Self::New { .. } if kept.known => kept.seen,
             Self::New { cut } => cut
                 .zip(kept.offer.posted_on)
@@ -462,7 +525,8 @@ async fn oldest_day(connection: &mut PgConnection, search_id: Uuid) -> CoreResul
 }
 
 /// Remplace les offres d'une recherche. Une offre déjà connue du compte garde son
-/// identifiant et ce que la personne en a fait.
+/// identifiant et ce que la personne en a fait. Une offre gardée par un agent reste dans
+/// sa recherche deux mois, même si la recherche a changé et ne la trouve plus.
 async fn keep_offers(
     connection: &mut PgConnection,
     user_id: Uuid,
@@ -471,18 +535,31 @@ async fn keep_offers(
     arrival: Arrival,
     now: OffsetDateTime,
 ) -> CoreResult<()> {
-    let known: Vec<StoredOffer> = sqlx::query_as(select_offers!("o.offer_text"))
-        .bind(user_id)
-        .fetch_all(&mut *connection)
-        .await?;
+    let known = list_known(&mut *connection, user_id).await?;
     // Une partie du service n'a pas répondu : les offres de la même recherche restent.
     // Oubliées, elles reviendraient « nouvelles » à la prochaine réponse complète.
-    let replaces = arrival == Arrival::Watched || !found.partial;
+    let new_criteria = !matches!(arrival, Arrival::New { .. });
+    let replaces = new_criteria || !found.partial;
     if replaces {
-        sqlx::query("DELETE FROM job_search_offers WHERE search_id = $1")
-            .bind(search_id)
-            .execute(&mut *connection)
-            .await?;
+        sqlx::query(
+            "DELETE FROM job_search_offers r WHERE r.search_id = $1 \
+             AND NOT EXISTS (SELECT 1 FROM agent_words w \
+                 WHERE w.offer_id = r.offer_id AND w.created_at >= $2)",
+        )
+        .bind(search_id)
+        .bind(now - SignedDuration::days(HIDDEN_DAYS))
+        .execute(&mut *connection)
+        .await?;
+        // Ce qui reste ne répond plus à la recherche, sauf si elle le retrouve plus bas. Sa
+        // distance était celle du lieu d'avant.
+        sqlx::query(
+            "UPDATE job_search_offers SET exact = false, \
+             distance_km = CASE WHEN $2 THEN NULL ELSE distance_km END WHERE search_id = $1",
+        )
+        .bind(search_id)
+        .bind(new_criteria)
+        .execute(&mut *connection)
+        .await?;
     }
     let arrived = compare_with_known(found.offers, &known);
     for kept in &arrived {

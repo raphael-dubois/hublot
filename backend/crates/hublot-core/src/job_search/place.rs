@@ -285,10 +285,7 @@ impl Part {
         let plain = plain_words(part);
         let words: Vec<&str> = plain.split(' ').collect();
         let has = |known: &[&str]| known.iter().any(|word| words.contains(word));
-        if let Some((_, towns)) = REGIONS
-            .iter()
-            .find(|(names, _)| names.contains(&plain.as_str()))
-        {
+        if let Some((_, towns)) = region(&plain) {
             Self::Region(towns)
         } else if let Some((_, code, _)) = OVERSEAS.iter().find(|(name, ..)| *name == plain) {
             Self::Overseas(code)
@@ -453,6 +450,114 @@ fn territory(code: &str) -> Option<&'static str> {
     found.map(|(.., name)| *name)
 }
 
+/// Lieu lu sans rien deviner.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Clear {
+    /// Une commune, et une seule : la distance se compte autour d'elle.
+    Town(&'static str),
+    /// Une région, plusieurs villes, « télétravail » ou toute la France : pas de distance.
+    Wide,
+}
+
+/// Lieu qui demande une précision.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Unclear {
+    /// Aucune commune ne porte ce nom.
+    Unknown(String),
+    /// Plusieurs communes le portent : les voici, avec leur code postal.
+    Several(String, Vec<String>),
+    /// Un département, que le service ne sait pas chercher en entier. Une commune porte
+    /// parfois le même nom.
+    Department(String),
+    /// Une ville ou du télétravail : le service ne sait pas chercher les deux ensemble.
+    TownOrRemote,
+}
+
+/// Lit un lieu sans rien deviner. Pendant la frappe, la personne choisit dans une liste et
+/// voit ce que Hublot a compris ; un agent, non : un homonyme ou un nom inconnu lui est
+/// signalé, au lieu de prendre la commune la plus peuplée ou de chercher un texte libre.
+pub fn read_clearly(text: &str) -> Result<Clear, Unclear> {
+    let all = parts(text);
+    let towns: Vec<&String> = all
+        .iter()
+        .filter(|part| matches!(Part::read(part), Part::Town))
+        .collect();
+    if all.is_empty() {
+        return Err(Unclear::Unknown(text.trim().to_owned()));
+    }
+    if towns.is_empty() {
+        return Ok(Clear::Wide);
+    }
+    if all
+        .iter()
+        .any(|part| matches!(Part::read(part), Part::Remote))
+    {
+        return Err(Unclear::TownOrRemote);
+    }
+    let found = match towns[..] {
+        [town] => one_town(&only_town(text).unwrap_or_else(|| town.clone()), &all)?,
+        [town, department] if is_in(town, department) => one_town(town, &all)?,
+        // « Rennes ou Brest » : chacune doit être reconnue.
+        _ => {
+            for town in towns {
+                one_town(town, &[])?;
+            }
+            return Ok(Clear::Wide);
+        }
+    };
+    Ok(Clear::Town(found.code))
+}
+
+/// La commune que ce nom désigne, départagée par le département ou la région que donne le
+/// reste du lieu (`parts`).
+fn one_town(name: &str, parts: &[String]) -> Result<&'static Town, Unclear> {
+    let mut found = towns::namesakes(name);
+    let mut precise = name.chars().any(|c| c.is_ascii_digit());
+    for part in parts.iter().filter(|part| !name.contains(part.as_str())) {
+        let plain = plain_words(part);
+        if towns::is_department(part) {
+            found.retain(|town| plain_words(town.department.name) == plain);
+            precise = true;
+        } else if let Some((names, _)) = region(&plain) {
+            found.retain(|town| names.contains(&plain_words(town.department.region).as_str()));
+            precise = true;
+        }
+    }
+    let named_like_a_department = !precise && towns::is_department(name);
+    match found[..] {
+        // Paris est la commune et le département ; Vienne est en Isère, loin de la Vienne.
+        [town] if named_like_a_department && !same_name(town.department.name, name) => {
+            Err(Unclear::Department(name.to_owned()))
+        }
+        [town] => Ok(town),
+        [] if named_like_a_department => Err(Unclear::Department(name.to_owned())),
+        [] => Err(Unclear::Unknown(name.to_owned())),
+        _ => Err(Unclear::Several(
+            name.to_owned(),
+            found.iter().map(|town| town.with_postal_code()).collect(),
+        )),
+    }
+}
+
+/// Vrai si une commune de ce nom est dans ce département : « Vienne, Isère ».
+fn is_in(town: &str, department: &str) -> bool {
+    towns::namesakes(town)
+        .iter()
+        .any(|town| same_name(town.department.name, department))
+}
+
+fn same_name(a: &str, b: &str) -> bool {
+    plain_words(a) == plain_words(b)
+}
+
+/// Noms d'une région, et ses grandes villes.
+fn region(plain: &str) -> Option<(&'static [&'static str], &'static [&'static str])> {
+    REGIONS
+        .iter()
+        .find(|(names, _)| names.contains(&plain))
+        .copied()
+}
+
 /// Lieux séparés par une virgule, une barre, « ou » ou « et ».
 fn parts(text: &str) -> Vec<String> {
     let mut parts = Vec::new();
@@ -567,6 +672,65 @@ mod tests {
         assert_eq!(towns("Île-de-France")[0], "Paris");
         // La ville est plus précise que sa région.
         assert_eq!(towns("Brest, Bretagne"), ["Brest"]);
+    }
+
+    #[test]
+    fn a_place_is_never_guessed() {
+        let town = |text: &str| match read_clearly(text) {
+            Ok(Clear::Town(code)) => towns::find(code).unwrap().with_postal_code(),
+            other => panic!("{text}: {other:?}"),
+        };
+        for (text, expected) in [
+            ("Grenoble", "38000 Grenoble"),
+            ("grenoble (38)", "38000 Grenoble"),
+            ("Meylan", "38240 Meylan"),
+            ("Paris", "75001 Paris"),
+            ("69003 Lyon", "69003 Lyon 3e"),
+            ("Valence (26)", "26000 Valence"),
+            ("26000 Valence", "26000 Valence"),
+            ("Valence, Drôme", "26000 Valence"),
+            ("Valence, Tarn-et-Garonne", "82400 Valence"),
+            ("Vienne, Isère", "38200 Vienne"),
+            ("38200 Vienne", "38200 Vienne"),
+            ("Marseille, PACA", "13001 Marseille"),
+            ("Lyon, Auvergne-Rhône-Alpes, France", "69001 Lyon"),
+        ] {
+            assert_eq!(town(text), expected, "{text}");
+        }
+        for wide in [
+            "Bretagne",
+            "Télétravail",
+            "France",
+            "La Réunion",
+            "Rennes ou Brest",
+            "Rennes, Paris",
+        ] {
+            assert_eq!(read_clearly(wide), Ok(Clear::Wide), "{wide}");
+        }
+
+        match read_clearly("Saint-Denis") {
+            Err(Unclear::Several(_, towns)) => {
+                assert_eq!(towns[..2], ["97400 Saint-Denis", "93200 Saint-Denis"]);
+            }
+            other => panic!("{other:?}"),
+        }
+        assert!(matches!(
+            read_clearly("Saint-Denis ou Brest"),
+            Err(Unclear::Several(..))
+        ));
+        for unknown in ["Nulle-Part", "Gren", "99999", "???", "Grenoble, Bretagne"] {
+            let read = read_clearly(unknown);
+            assert!(matches!(read, Err(Unclear::Unknown(_))), "{read:?}");
+        }
+        // Un département, même quand une commune d'ailleurs porte son nom.
+        for department in ["Isère", "Vienne", "Landes"] {
+            let read = read_clearly(department);
+            assert!(matches!(read, Err(Unclear::Department(_))), "{read:?}");
+        }
+        assert_eq!(
+            read_clearly("Nantes ou télétravail"),
+            Err(Unclear::TownOrRemote)
+        );
     }
 
     #[test]

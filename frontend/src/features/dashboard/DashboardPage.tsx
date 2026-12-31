@@ -12,6 +12,7 @@ import { ErrorState, LoadingState } from '../../design/components/States';
 import { errorMessage } from '../../lib/errors';
 import { firstNameOf } from '../../lib/dates';
 import { useDocumentTitle } from '../../lib/useDocumentTitle';
+import { SearchProposals } from '../agents/SearchProposals';
 import { WhileAway } from '../agents/WhileAway';
 import styles from './Dashboard.module.css';
 import { ComingNext, LastScore, MemorySummary, Pipeline, QuickJournal } from './DashboardBlocks';
@@ -84,6 +85,7 @@ export function DashboardPage() {
               </section>
             )}
           </div>
+          <SearchProposals />
           <WhileAway />
           <ComingNext dashboard={dashboard.data} priorities={actions} />
 

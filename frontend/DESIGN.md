@@ -356,6 +356,7 @@ Une feuille de Papier au coin replié, comme leur signe. **La lumière Ciré est
 - **Aujourd'hui** : une seule feuille, sous les priorités, pour tous les agents. Trois sujets d'abord. Une offre gardée par deux agents n'a qu'une ligne.
 - **Offres** : les offres gardées passent en tête, sur leur feuille, la raison à la place des compétences citées. Les autres gardent leur ordre, sous « Les autres offres ».
 - **À côté d'une annonce ou d'une candidature** : la même feuille, sur le Ciel, déjà lue.
+- **Une recherche proposée** (`<SearchProposals>`) a sa propre feuille, au-dessus, sur Aujourd'hui et sur Offres : elle attend une décision, pas une lecture. L'ancienne valeur barrée, la nouvelle en gras, puis ce qui ne change pas. « Accepter » est plein, « Refuser » discret, et la phrase le dit : « Rien ne change sans votre accord. »
 - **Un mot lu ne disparaît pas sous les yeux** : sa ligne reste jusqu'à « C'est vu » ou à la prochaine visite. Sans mot, la feuille n'existe pas.
 
 ### Les alertes (*Paramètres → Alertes*)

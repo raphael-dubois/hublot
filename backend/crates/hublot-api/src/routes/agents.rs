@@ -8,12 +8,15 @@ use axum::routing::{get, patch, post};
 use axum::{Json, Router};
 use hublot_core::agents::{self, oauth};
 use hublot_core::domain::agent::{AgentCard, AgentInput, AgentWord};
-use hublot_core::repo;
+use hublot_core::domain::job_search::JobSearchDetail;
+use hublot_core::domain::search_proposal::SearchProposal;
+use hublot_core::{job_search, repo};
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 
 use crate::error::ApiResult;
 use crate::extract::{AuthUser, JsonBody, ResourceId};
+use crate::routes::job_search::ensure_open;
 use crate::state::AppState;
 
 /// Routes des agents.
@@ -27,6 +30,9 @@ pub fn routes() -> Router<AppState> {
         .route("/api/agents/requests/refuse", post(refuse_request))
         .route("/api/agents/words", get(words))
         .route("/api/agents/words/{id}/seen", post(word_seen))
+        .route("/api/agents/proposals", get(proposals))
+        .route("/api/agents/proposals/{id}/accept", post(accept_proposal))
+        .route("/api/agents/proposals/{id}/refuse", post(refuse_proposal))
 }
 
 /// Réponse de `GET /api/agents`.
@@ -219,5 +225,64 @@ async fn word_seen(
 ) -> ApiResult<StatusCode> {
     let now = OffsetDateTime::now_utc();
     repo::agents::mark_word_seen(&state.pool, auth_user.id(), id, now).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// Réponse de `GET /api/agents/proposals`.
+#[derive(Serialize)]
+struct Proposals {
+    items: Vec<SearchProposal>,
+    total: usize,
+}
+
+/// `GET /api/agents/proposals` : les recherches que les agents proposent, et celles que la
+/// personne a acceptées, la plus récente d'abord.
+async fn proposals(
+    State(state): State<AppState>,
+    auth_user: AuthUser,
+) -> ApiResult<Json<Proposals>> {
+    let items = agents::proposals(&state.pool, auth_user.id()).await?;
+    Ok(Json(Proposals {
+        total: items.len(),
+        items,
+    }))
+}
+
+/// Réponse de `POST /api/agents/proposals/{id}/accept`.
+#[derive(Serialize)]
+struct Accomplished {
+    search: JobSearchDetail,
+    /// Faux si le service d'offres n'a pas répondu : la recherche est enregistrée quand
+    /// même, et Hublot la relancera.
+    searched: bool,
+}
+
+/// `POST /api/agents/proposals/{id}/accept` : enregistre la recherche, puis la lance.
+async fn accept_proposal(
+    State(state): State<AppState>,
+    auth_user: AuthUser,
+    ResourceId(id): ResourceId,
+) -> ApiResult<Json<Accomplished>> {
+    ensure_open(&state, &auth_user.user).await?;
+    let (pool, user_id) = (&state.pool, auth_user.id());
+    let place = state.job_search_gate.enter().await?;
+    let source = state.job_offers.as_ref();
+    let now = OffsetDateTime::now_utc();
+    let (search_id, searched) = agents::accept_proposal(pool, source, user_id, id, now).await?;
+    drop(place);
+    Ok(Json(Accomplished {
+        search: job_search::detail(pool, user_id, search_id).await?,
+        searched,
+    }))
+}
+
+/// `POST /api/agents/proposals/{id}/refuse` → `204` : rien ne change.
+async fn refuse_proposal(
+    State(state): State<AppState>,
+    auth_user: AuthUser,
+    ResourceId(id): ResourceId,
+) -> ApiResult<StatusCode> {
+    let now = OffsetDateTime::now_utc();
+    repo::search_proposals::refuse(&state.pool, auth_user.id(), id, now).await?;
     Ok(StatusCode::NO_CONTENT)
 }

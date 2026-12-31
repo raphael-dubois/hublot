@@ -3,7 +3,12 @@
  * de quoi lui couper l'accès. Jamais « en ligne » : un agent passe, puis repart.
  */
 import { type FormEvent, useId, useState } from 'react';
-import { useRemoveAgent, useRevokeAgent, useUpdateAgent } from '../../api/agents';
+import {
+  useRemoveAgent,
+  useRevokeAgent,
+  useSearchProposals,
+  useUpdateAgent,
+} from '../../api/agents';
 import type { Agent } from '../../api/types';
 import { Button } from '../../design/components/Button';
 import { ConfirmDialog } from '../../design/components/ConfirmDialog';
@@ -17,10 +22,14 @@ import settings from '../settings/Settings.module.css';
 import { NAME_MAX } from './AccessKey';
 import { AgentRights } from './AgentRights';
 import styles from './Agents.module.css';
-import { visitSummary, visitTime } from './visits';
+import { ProposalRows } from './ProposalRows';
+import proposalStyles from './Proposals.module.css';
+import { momentText, visitSummary, visitTime } from './visits';
 
 /** Au-delà, une liste de passages n'apprend plus rien. */
 const VISITS_SHOWN = 3;
+/** De quoi retrouver un réglage récent sans dérouler tout l'historique. */
+const CHANGES_SHOWN = 5;
 
 interface AgentCardProps {
   agent: Agent;
@@ -92,6 +101,7 @@ function ConnectedAgent({ agent, alone }: AgentCardProps) {
       <div id={detailsId} hidden={!opened} className={styles.details}>
         <Visits agent={agent} />
         <Rights agent={agent} />
+        <Changes agent={agent} />
         <Rename agent={agent} key={agent.name} />
       </div>
 
@@ -153,6 +163,37 @@ function Rights({ agent }: { agent: Agent }) {
           update.mutate(change, { onError: (error) => toast.error(errorMessage(error)) })
         }
       />
+    </section>
+  );
+}
+
+/** Ce que la personne a accepté de lui : l'avant reste lisible, pour pouvoir y revenir. */
+function Changes({ agent }: { agent: Agent }) {
+  const proposals = useSearchProposals();
+  const accepted = (proposals.data?.items ?? []).filter(
+    ({ agent_id, state }) => agent_id === agent.id && state === 'accepted',
+  );
+  if (accepted.length === 0) return null;
+  return (
+    <section className={styles.block}>
+      <div className={settings.subTitleRow}>
+        <h4>Les recherches qu'il a réglées</h4>
+        <InfoTip label="Les recherches réglées">
+          Seulement ce que vous avez accepté, avec les critères d'avant. Pour y revenir, modifiez la
+          recherche sur la page Offres.
+        </InfoTip>
+      </div>
+      <ul className={proposalStyles.answered}>
+        {accepted.slice(0, CHANGES_SHOWN).map((proposal) => (
+          <li key={proposal.id}>
+            <p className={styles.hint}>
+              {proposal.before ? 'Changement accepté' : 'Nouvelle recherche acceptée'}{' '}
+              {momentText(proposal.answered_at ?? proposal.proposed_at)}
+            </p>
+            <ProposalRows proposal={proposal} />
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

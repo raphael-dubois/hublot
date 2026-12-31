@@ -15,7 +15,7 @@ mod contract;
 pub mod demo;
 pub mod domains;
 pub mod freehire;
-mod place;
+pub(crate) mod place;
 mod reading;
 mod sites;
 pub mod towns;
@@ -335,6 +335,56 @@ pub async fn run(
     repo::job_search::renew(pool, user_id, search, criteria, found, alert, now).await
 }
 
+/// Ce qu'une recherche trouverait, sans rien garder : ni elle, ni ses offres.
+pub struct Preview {
+    /// Offres trouvées, et vrai pour celles que le compte connaît déjà.
+    pub offers: Vec<(JobOffer, bool)>,
+    /// Offres laissées de côté : la personne les a déjà écartées.
+    pub dismissed: usize,
+    pub truncated: bool,
+    pub partial: bool,
+}
+
+/// Essaie une recherche. Aucune offre n'est écrite, ni marquée comme vue.
+pub async fn preview(
+    pool: &PgPool,
+    source: &dyn OfferSource,
+    user_id: Uuid,
+    criteria: &JobCriteria,
+) -> CoreResult<Preview> {
+    let found = ask(source, criteria).await?;
+    let total = found.offers.len();
+    let known = repo::job_search::list_known(pool, user_id).await?;
+    let kept = compare_with_known(found.offers, &known);
+    let reader = Reader::load(pool, user_id).await?;
+    Ok(Preview {
+        dismissed: total - kept.len(),
+        truncated: found.truncated,
+        partial: found.partial,
+        offers: kept
+            .into_iter()
+            .map(|kept| {
+                let offer = StoredOffer {
+                    // Elle n'est pas gardée : elle n'a pas d'identifiant dans Hublot.
+                    id: Uuid::nil(),
+                    seen: kept.seen,
+                    hidden: false,
+                    announced: kept.announced,
+                    found: kept.offer,
+                };
+                (reader.read(&offer), kept.known)
+            })
+            .collect(),
+    })
+}
+
+/// Offres que la personne a écartées, sans leur texte.
+pub async fn dismissed(pool: &PgPool, user_id: Uuid) -> CoreResult<Vec<JobOffer>> {
+    let reader = Reader::load(pool, user_id).await?;
+    let offers = repo::job_search::list_dismissed(pool, user_id).await?;
+    Ok(offers.iter().map(|offer| reader.read(offer)).collect())
+}
+
 /// Une recherche et ses offres, sans rien demander au service.
 pub async fn detail(pool: &PgPool, user_id: Uuid, id: Uuid) -> CoreResult<JobSearchDetail> {
     let search = repo::job_search::get(pool, user_id, id).await?;
@@ -602,7 +652,7 @@ mod tests {
             alerts: true,
             new_offers: 0,
             truncated: false,
-            searched_at: OffsetDateTime::now_utc(),
+            searched_at: Some(OffsetDateTime::now_utc()),
             created_at: OffsetDateTime::now_utc(),
         };
         let unseen = |title: &str, distance_km, announced| UnseenOffer {

@@ -97,6 +97,33 @@ describe('searching', () => {
     expect(screen.getByLabelText('Poste')).toBeInvalid();
   });
 
+  it('asks for more than a letter, except for C and R', async () => {
+    const { user } = open();
+    const job = await screen.findByLabelText('Poste');
+    await user.clear(job);
+    await user.type(job, 'n{Enter}');
+    expect(await screen.findByText(/^Une seule lettre ne dit pas/)).toBeInTheDocument();
+    expect(await saved()).toEqual([]);
+    await user.clear(job);
+    await user.type(job, 'C{Enter}');
+    await waitFor(async () => expect(await saved()).toHaveLength(1));
+  });
+
+  it('says that a saved search has not been answered yet, and tries again', async () => {
+    await save();
+    const [stored] = db().savedSearches!;
+    Object.assign(stored!, { alerts: false, searched_at: null, found: [] });
+    server.use(http.post('/api/job-searches/:id/refresh', outage));
+    const { user } = open();
+    expect(
+      await screen.findByText("Le service d'offres n'a pas encore répondu."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Aucune offre pour cette recherche.')).not.toBeInTheDocument();
+    server.resetHandlers();
+    await user.click(screen.getByRole('button', { name: 'Réessayer' }));
+    expect(await answer()).toBeInTheDocument();
+  });
+
   it('helps when nothing is found', async () => {
     await save({ ...criteria, contract_type: 'freelance' });
     open();
@@ -397,6 +424,23 @@ describe('an account without access', () => {
 
 describe('offers kept by an agent', () => {
   const kept = () => screen.findByRole('region', { name: 'Gardées par Claude' });
+
+  it('stay when the search changes, without counting as an answer', async () => {
+    const { id } = await save();
+    await api.post('/agents/requests/accept', { request: 'demo-claude', can_write: true });
+    await api.patch(`/job-searches/${id}`, { query: 'Comptable' });
+    const { unmount } = open();
+    expect(within(await kept()).getAllByRole('listitem')).toHaveLength(2);
+    expect(screen.getByText('5 offres répondent à votre recherche.')).toBeInTheDocument();
+    unmount();
+
+    await api.patch(`/job-searches/${id}`, { contract_type: 'freelance' });
+    open();
+    expect(within(await kept()).getAllByRole('listitem')).toHaveLength(2);
+    expect(
+      screen.getByText(/^Aucune offre ne répond à votre recherche\. Les offres gardées/),
+    ).toBeInTheDocument();
+  });
 
   it('come first, with the reason, and the others stay', async () => {
     await save();

@@ -57,7 +57,7 @@ export function wordsOnApplication(
 }
 
 /** Le nom de chaque agent, une seule fois. */
-export function authorsOf(words: readonly AgentWord[]): string[] {
+export function authorsOf(words: readonly Pick<AgentWord, 'agent_id' | 'agent_name'>[]): string[] {
   return [...new Map(words.map((word) => [word.agent_id, word.agent_name])).values()];
 }
 

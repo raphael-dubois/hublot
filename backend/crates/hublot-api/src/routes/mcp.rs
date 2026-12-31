@@ -7,7 +7,7 @@ use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use axum::{Json, Router};
-use hublot_core::agents::oauth::{SCOPE_OFFERS, SCOPE_PROFILE, SCOPE_WORDS};
+use hublot_core::agents::oauth::{SCOPE_OFFERS, SCOPE_PROFILE, SCOPE_SEARCHES, SCOPE_WORDS};
 use hublot_core::agents::tools::{self, ToolError, Visitor};
 use hublot_core::domain::JobSearchAccess;
 use hublot_core::domain::agent::Agent;
@@ -79,7 +79,7 @@ fn ask_for_access(site: &str, headers: &HeaderMap) -> Response {
     };
     let challenge = format!(
         "Bearer {error}resource_metadata=\"{metadata}\", \
-         scope=\"{SCOPE_OFFERS} {SCOPE_WORDS} {SCOPE_PROFILE}\""
+         scope=\"{SCOPE_OFFERS} {SCOPE_WORDS} {SCOPE_PROFILE} {SCOPE_SEARCHES}\""
     );
     let body = json!({
         "error": "invalid_token",
@@ -126,14 +126,22 @@ async fn call_tool(
     name: &str,
     arguments: Value,
 ) -> Result<Value, ToolError> {
-    // Lire toutes les offres d'un compte charge leurs textes : quelques agents à la fois.
-    let _place = state.agent_gate.enter().await?;
+    // Un essai passe par la même file d'attente que les recherches des personnes. Le reste
+    // a la sienne : lire toutes les offres d'un compte charge leurs textes.
+    let gate = match tools::asks_the_service(name) {
+        true => &state.job_search_gate,
+        false => &state.agent_gate,
+    };
+    let _place = gate.enter().await?;
     let user = repo::users::find_by_id(&state.pool, agent.user_id)
         .await?
         .ok_or(CoreError::NotFound)?;
     let visitor = Visitor {
         pool: &state.pool,
         agent,
+        offers: state.job_offers.as_ref(),
+        tries: &state.agent_tries,
+        site: &state.config.frontend_url,
         job_search_open: job_search::access(state, &user).await? == JobSearchAccess::Open,
         now: OffsetDateTime::now_utc(),
     };

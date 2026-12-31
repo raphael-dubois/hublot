@@ -42,7 +42,7 @@ export function useJobSearch(id: string | undefined) {
 }
 
 /** Garde la réponse du serveur : les offres de la recherche, et sa ligne dans la liste. */
-function keepSearch(queryClient: QueryClient, detail: JobSearchDetail) {
+export function keepSearch(queryClient: QueryClient, detail: JobSearchDetail) {
   queryClient.setQueryData(queryKeys.jobSearches.detail(detail.id), detail);
   queryClient.setQueryData<JobSearchesOverview>(queryKeys.jobSearches.list, (list) => {
     if (!list) return list;
@@ -54,6 +54,8 @@ function keepSearch(queryClient: QueryClient, detail: JobSearchDetail) {
     return { ...list, items, total: items.length };
   });
   void queryClient.invalidateQueries({ queryKey: queryKeys.priorities });
+  // Une recherche qui change rend caduc ce qu'un agent proposait pour elle.
+  void queryClient.invalidateQueries({ queryKey: queryKeys.searchProposals });
 }
 
 /** Nouvelle recherche : le service répond avant qu'elle soit enregistrée. */
@@ -115,6 +117,7 @@ export function useDeleteSearch() {
       queryClient.removeQueries({ queryKey: queryKeys.jobSearches.detail(id) });
       void queryClient.invalidateQueries({ queryKey: queryKeys.priorities });
       void queryClient.invalidateQueries({ queryKey: queryKeys.notifications });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.searchProposals });
       // La liste est à jour quand la suppression se termine.
       return queryClient.invalidateQueries({ queryKey: queryKeys.jobSearches.list });
     },

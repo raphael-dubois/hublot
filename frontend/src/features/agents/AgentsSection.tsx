@@ -40,8 +40,8 @@ export function AgentsSection() {
 
   const askKey = (name: string, forMuse: boolean) =>
     create.mutate(
-      // Le profil s'ouvre ensuite, sur la carte de l'agent, si la personne le veut.
-      { name, can_write: true, can_read_profile: false },
+      // Le reste s'ouvre ensuite, sur la carte de l'agent, si la personne le veut.
+      { name, can_write: true, can_read_profile: false, can_propose_searches: false },
       {
         onSuccess: (key) => {
           setIssued({ ...key, forMuse });
