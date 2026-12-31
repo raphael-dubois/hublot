@@ -76,6 +76,7 @@ import { cvImportHandlers } from './features/cvImport';
 import { insightHandlers } from './features/insights';
 import { exportedSearches, jobSearchHandlers } from './features/jobSearch';
 import { messageHandlers } from './features/messages';
+import { proposalHandlers } from './features/searchProposals';
 import { agentHandlers, exportedAgents, forgetAgents } from './features/agents';
 import { alertHandlers, exportedAlerts } from './features/alerts';
 import { notificationHandlers } from './features/notifications';
@@ -507,6 +508,7 @@ export const handlers = [
   ...jobSearchHandlers,
   ...townHandlers,
   ...notificationHandlers,
+  ...proposalHandlers,
   ...agentHandlers,
   ...alertHandlers,
 

@@ -2,12 +2,14 @@
  * Agents dans le backend simulé (contrat, section 4.18). Aucun agent ne vient vraiment :
  * `demo-claude` et `demo-local` sont des demandes toujours valables, pour voir la page
  * d'accord (`/app/agents/accept?request=demo-claude`). Toute autre a expiré. Un agent
- * accepté avec le droit de laisser des mots passe aussitôt (`passBy`).
+ * accepté avec le droit de laisser des mots passe aussitôt (`passBy`) ; avec celui de
+ * proposer des recherches, il en propose une (`propose`).
  */
 import { http, type HttpHandler } from 'msw';
 import type { Agent, AgentInput, AgentRequest, AgentWord } from '../../api/types';
 import { db, type Owned, uuid } from '../db';
 import { nowIso } from '../time';
+import { exportedProposals, forgetProposals, propose } from './searchProposals';
 import { authed, errors, json, noContent, param, readJson, strip } from '../toolkit';
 
 const SERVER_URL = 'https://hublot.example.com/mcp';
@@ -39,7 +41,7 @@ const REQUESTS: Record<string, Asked & { back: string }> = {
   },
 };
 
-const agentsOf = (userId: string) =>
+export const agentsOf = (userId: string) =>
   (db().agents ??= []).filter((agent) => agent.user_id === userId);
 
 const wordsOf = (agentId: string) =>
@@ -71,6 +73,7 @@ export const exportedAgents = (userId: string) =>
   agentsOf(userId).map((agent) => ({
     ...shown(agent),
     messages: wordsFor(userId).filter((word) => word.agent_id === agent.id),
+    proposals: exportedProposals(agent),
   }));
 
 /** Retire ces agents, et leurs mots avec eux. */
@@ -79,6 +82,7 @@ function forget(gone: (agent: Owned<Agent>) => boolean) {
   const ids = new Set((s.agents ?? []).filter(gone).map(({ id }) => id));
   s.agents = s.agents?.filter(({ id }) => !ids.has(id));
   s.agentWords = s.agentWords?.filter((word) => !ids.has(word.agent_id));
+  forgetProposals(ids);
 }
 
 export const forgetAgents = (userId: string) => forget((agent) => agent.user_id === userId);
@@ -143,6 +147,7 @@ function add(userId: string, input: AgentInput, name: string, host: string | nul
     host,
     can_write: input.can_write ?? false,
     can_read_profile: input.can_read_profile ?? false,
+    can_propose_searches: input.can_propose_searches ?? false,
     created_at: nowIso(),
     revoked_at: null,
     visits: [],
@@ -209,6 +214,7 @@ export const agentHandlers: HttpHandler[] = [
       agent.name = input.name?.trim() ?? agent.name;
       agent.can_write = input.can_write ?? agent.can_write;
       agent.can_read_profile = input.can_read_profile ?? agent.can_read_profile;
+      agent.can_propose_searches = input.can_propose_searches ?? agent.can_propose_searches;
       return json(shown(agent));
     }),
   ),
@@ -258,12 +264,14 @@ export const agentHandlers: HttpHandler[] = [
           name,
           can_write: input.can_write ?? false,
           can_read_profile: input.can_read_profile ?? false,
+          can_propose_searches: input.can_propose_searches ?? false,
           created_at: nowIso(),
           revoked_at: null,
         });
       else if (isFull(user.id)) return full();
       else known = add(user.id, input, name, asked.host);
       if (known.can_write) passBy(known);
+      if (known.can_propose_searches) propose(known);
       return json({ redirect_to: `${asked.back}?code=demo` });
     }),
   ),

@@ -1,6 +1,7 @@
 /**
- * Ce qu'un agent peut faire : lire les offres, toujours ; laisser des mots et lire le
- * parcours, si la personne le veut. Les mêmes phrases avant l'accord et dans les réglages.
+ * Ce qu'un agent peut faire : lire les offres, toujours ; laisser des mots, lire le
+ * parcours et proposer des recherches, si la personne le veut. Les mêmes phrases avant
+ * l'accord et dans les réglages.
  */
 import type { Agent } from '../../api/types';
 import { CheckIcon } from '../../design/components/icons';
@@ -8,7 +9,7 @@ import { Switch } from '../../design/components/Switch';
 import styles from './Agents.module.css';
 
 /** Les droits que la personne donne ou retire. */
-export type Rights = Pick<Agent, 'can_write' | 'can_read_profile'>;
+export type Rights = Pick<Agent, 'can_write' | 'can_read_profile' | 'can_propose_searches'>;
 
 interface AgentRightsProps {
   rights: Rights;
@@ -41,6 +42,13 @@ export function AgentRights({ rights, disabled, onChange }: AgentRightsProps) {
         onChange={(can_read_profile) => onChange({ can_read_profile })}
         label="Lire votre profil et vos candidatures"
         description="Ses réponses tiennent alors compte de votre parcours. Votre journal de bord et vos notes restent hors de sa vue."
+      />
+      <Switch
+        checked={rights.can_propose_searches}
+        disabled={disabled}
+        onChange={(can_propose_searches) => onChange({ can_propose_searches })}
+        label="Vous proposer des recherches"
+        description="Une nouvelle, ou un changement dans l'une des vôtres. Rien ne bouge tant que vous n'avez pas accepté ici, dans Hublot."
       />
     </div>
   );

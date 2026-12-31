@@ -49,7 +49,7 @@ import { domainOf } from './domains';
 import { isTown, locate, neighbour } from './towns';
 
 const PERIODS = [1, 7, 30];
-const MAX_SEARCHES = 10;
+export const MAX_SEARCHES = 10;
 const HOUR_MS = 3_600_000;
 const REFRESH_HOURS = 12;
 /** Une alerte part après « presque » douze heures. */
@@ -244,7 +244,7 @@ export function jobSearchAccess(userId: string): JobSearchAccess {
   return db().users[0]?.id === userId ? 'open' : 'reserved';
 }
 
-function searchesOf(userId: string): Owned<StoredJobSearch>[] {
+export function searchesOf(userId: string): Owned<StoredJobSearch>[] {
   return (db().savedSearches ??= []).filter((search) => search.user_id === userId);
 }
 
@@ -310,7 +310,9 @@ function summary(search: Owned<StoredJobSearch>): JobSearch {
 }
 
 const displayName = ({ name, criteria }: StoredJobSearch) => name ?? criteria.query.slice(0, 60);
-const age = (search: StoredJobSearch) => Date.now() - Date.parse(search.searched_at);
+/** Sans réponse du service, une recherche est à relancer. */
+const age = ({ searched_at }: StoredJobSearch) =>
+  searched_at === null ? Infinity : Date.now() - Date.parse(searched_at);
 
 /** Offres d'une recherche, avec leur texte : les exactes d'abord. */
 function foundBy(search: Owned<StoredJobSearch>): JobOfferDetail[] {
@@ -323,7 +325,7 @@ function foundBy(search: Owned<StoredJobSearch>): JobOfferDetail[] {
     });
 }
 
-function detail(search: Owned<StoredJobSearch>): JobSearchDetail {
+export function detail(search: Owned<StoredJobSearch>): JobSearchDetail {
   return { ...summary(search), offers: foundBy(search).map(withoutText) };
 }
 
@@ -340,9 +342,15 @@ export function exportedSearches(userId: string) {
  * Garde le résultat d'une recherche. Une offre déjà connue du compte garde son
  * identifiant et ce que la personne en a fait ; écartée, elle ne revient pas.
  * `watched` : la personne regarde le résultat, rien n'y est nouveau.
+ *
+ * Une offre gardée par un agent reste dans sa recherche, même si elle n'y répond plus.
  */
-function run(search: Owned<StoredJobSearch>, watched: boolean) {
+export function run(search: Owned<StoredJobSearch>, watched: boolean) {
   const all = (db().jobOffers ??= []);
+  const words = db().agentWords ?? [];
+  const kept = search.found.filter(({ offer_id }) =>
+    words.some((word) => word.offer_id === offer_id),
+  );
   search.searched_at = nowIso();
   search.found = invent(search.criteria, !watched).flatMap(({ exact, distance_km, ...offer }) => {
     let known = offersOf(search.user_id).find(
@@ -363,6 +371,9 @@ function run(search: Owned<StoredJobSearch>, watched: boolean) {
     }
     return [{ offer_id: known.id, location: offer.location, distance_km, exact }];
   });
+  for (const match of kept)
+    if (!search.found.some(({ offer_id }) => offer_id === match.offer_id))
+      search.found.push({ ...match, distance_km: null, exact: false });
   forgetLostOffers(search.user_id);
 }
 
@@ -419,6 +430,10 @@ export function passAlerts(userId: string) {
 // Saisie
 // ---------------------------------------------------------------------------
 
+/** Une seule lettre, sauf les langages C et R. */
+const isTooShort = (query: string) =>
+  /^[\p{L}\p{N}]$/u.test(query.trim()) && !/^[cr]$/i.test(query.trim());
+
 /** Critères saisis ; un critère absent garde la valeur de `current`. */
 function readCriteria(
   v: Validator,
@@ -428,6 +443,11 @@ function readCriteria(
   const required = 'Ce champ est obligatoire.';
   const query =
     current && !v.has('query') ? current.query : v.requiredString('query', required, 120);
+  if (query !== current?.query && isTooShort(query))
+    v.fail(
+      'query',
+      'Une seule lettre ne dit pas quel métier chercher. Seuls les langages C et R font exception.',
+    );
   // Le lieu, la commune et la distance vont ensemble : en envoyer un remplace les trois.
   const placed = !current || ['place', 'town_code', 'radius_km'].some((key) => v.has(key));
   const place = (placed ? v.optionalString('place', 80) : current.place) ?? null;
@@ -462,9 +482,9 @@ function readName(v: Validator, criteria: JobCriteria): string | null {
   return name === criteria.query ? null : name;
 }
 
-const same = (a: JobCriteria, b: JobCriteria) => JSON.stringify(a) === JSON.stringify(b);
+export const same = (a: JobCriteria, b: JobCriteria) => JSON.stringify(a) === JSON.stringify(b);
 
-const reserved = () =>
+export const reserved = () =>
   apiError(403, 'JOB_SEARCH_RESERVED', "La recherche d'offres n'est pas ouverte à votre compte.");
 
 const missingSearch = () => errors.notFound('Cette recherche');

@@ -28,6 +28,7 @@ import type {
   Profile,
   RealInterview,
   SavedFilter,
+  SearchProposal,
   Skill,
   Turn,
   User,
@@ -78,7 +79,8 @@ export interface StoredJobSearch {
   name: string | null;
   criteria: JobCriteria;
   alerts: boolean;
-  searched_at: string;
+  /** `null` : le service n'a pas encore répondu à ces critères. */
+  searched_at: string | null;
   created_at: string;
   found: JobMatch[];
 }
@@ -146,6 +148,7 @@ export interface MockDbState {
   /** Agents que la personne a laissés entrer (absents d'un état plus ancien). */
   agents?: Owned<Agent>[];
   agentWords?: StoredAgentWord[];
+  searchProposals?: Omit<SearchProposal, 'agent_name'>[];
   /** Jeton de session → identifiant utilisateur. */
   sessions: Record<string, string>;
   /**

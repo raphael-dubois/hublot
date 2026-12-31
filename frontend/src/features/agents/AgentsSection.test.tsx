@@ -6,8 +6,9 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../../api/client';
-import type { AgentList, IssuedKey } from '../../api/types';
+import type { AgentList, IssuedKey, Paginated, SearchProposal } from '../../api/types';
 import { db } from '../../mocks/db';
+import { propose } from '../../mocks/features/searchProposals';
 import { server } from '../../mocks/node';
 import { loginAsDemo, renderWithProviders } from '../../test/utils';
 import { AgentsSection } from './AgentsSection';
@@ -85,6 +86,7 @@ describe('AgentsSection', () => {
       name: 'Lire votre profil et vos candidatures',
     });
     expect(profile).not.toBeChecked();
+    expect(screen.getByRole('switch', { name: 'Vous proposer des recherches' })).not.toBeChecked();
 
     await user.click(button("C'est fait"));
     expect(screen.queryByText(/^hublot_/)).toBeNull();
@@ -163,6 +165,34 @@ describe('AgentsSection', () => {
     await user.click(button('Connecter un autre agent'));
     expect(screen.queryByRole('link', { name: /^Ajouter à Claude/ })).toBeNull();
     expect(screen.getByText('Déjà connecté.')).toBeInTheDocument();
+  });
+
+  it('lets the person turn proposals on, then shows what they accepted', async () => {
+    await api.post('/job-searches', {
+      query: 'Développeur backend',
+      place: 'Lyon',
+      contract_type: null,
+      posted_within_days: 30,
+      sites: [],
+    });
+    await acceptClaude();
+    const { user, unmount } = renderWithProviders(<AgentsSection />);
+    const proposes = await screen.findByRole('switch', { name: 'Vous proposer des recherches' });
+    expect(proposes).not.toBeChecked();
+    await user.click(proposes);
+    await waitFor(async () => expect((await list()).items[0]?.can_propose_searches).toBe(true));
+    expect(screen.queryByText("Les recherches qu'il a réglées")).toBeNull();
+    unmount();
+
+    propose(db().agents![0]!);
+    const [proposal] = (await api.get<Paginated<SearchProposal>>('/agents/proposals')).items;
+    await api.post(`/agents/proposals/${proposal!.id}/accept`);
+    renderWithProviders(<AgentsSection />);
+    expect(await screen.findByText("Les recherches qu'il a réglées")).toBeInTheDocument();
+    expect(screen.getByText(/^Changement accepté aujourd'hui à/)).toBeInTheDocument();
+    // L'ancien réglage reste lisible.
+    expect(screen.getByText(/^30.jours$/)).toBeInTheDocument();
+    expect(screen.getByText(/^7.jours$/)).toBeInTheDocument();
   });
 
   it('cuts one agent and leaves the others alone', async () => {
