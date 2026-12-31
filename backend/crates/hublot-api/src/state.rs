@@ -9,6 +9,7 @@ use std::sync::Arc;
 use axum::extract::FromRef;
 use axum_extra::extract::cookie::Key;
 use hublot_core::agents::directory::{ClientDirectory, PublishedClients};
+use hublot_core::agents::tries::Tries;
 use hublot_core::ai::AiProvider;
 use hublot_core::ai::gemini::{GeminiModels, GeminiProvider};
 use hublot_core::ai::http::build_client;
@@ -68,6 +69,8 @@ pub struct AppState {
     pub agent_gate: Gate,
     /// Fiches d'agents en cours de lecture.
     pub agent_identity_gate: Gate,
+    /// Recherches que les agents de chaque compte viennent d'essayer.
+    pub agent_tries: Arc<Tries>,
 }
 
 impl AppState {
@@ -140,6 +143,7 @@ impl AppState {
             alert_gate: Gate::new(ALERT_PLACES, MAX_WAIT),
             agent_gate: Gate::new(AGENT_PLACES, MAX_WAIT),
             agent_identity_gate: Gate::new(AGENT_IDENTITY_PLACES, MAX_WAIT),
+            agent_tries: Arc::default(),
         }
     }
 

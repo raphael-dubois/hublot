@@ -107,7 +107,8 @@ async fn alert(
     // La même file d'attente que les recherches des personnes.
     let _place = state.job_search_gate.enter().await?;
     let search = repo::job_search::get(&state.pool, user_id, id).await?;
-    if !search.alerts || search.searched_at > repo::job_search::alert_limit(now) {
+    let limit = repo::job_search::alert_limit(now);
+    if !search.alerts || search.searched_at.is_some_and(|at| at > limit) {
         return Ok(None);
     }
     let source = state.job_offers.as_ref();

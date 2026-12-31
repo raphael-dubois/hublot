@@ -347,6 +347,19 @@ text_enum! {
 }
 
 text_enum! {
+    /// Où en est une recherche proposée par un agent.
+    pub enum ProposalState {
+        /// La personne n'a pas répondu.
+        Waiting => "waiting",
+        Accepted => "accepted",
+        Refused => "refused",
+        /// Sans réponse, et la recherche a changé depuis. Calculé à la lecture, jamais
+        /// écrit en base.
+        Outdated => "outdated",
+    }
+}
+
+text_enum! {
     /// Où en sont les alertes par e-mail d'un compte.
     pub enum EmailAlertStatus {
         Off => "off",

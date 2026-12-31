@@ -52,7 +52,7 @@ async fn without_access_an_agent_learns_where_to_ask(pool: PgPool) {
     assert_eq!(
         challenge(&never_asked),
         "Bearer resource_metadata=\"http://localhost:5173/.well-known/\
-         oauth-protected-resource/mcp\", scope=\"offers words profile\""
+         oauth-protected-resource/mcp\", scope=\"offers words profile searches\""
     );
     let wrong_key = Agent::new(&app, "hublot_inventee")
         .ask("tools/list", json!({}))
@@ -262,7 +262,12 @@ async fn an_agent_only_does_what_it_was_allowed_to(pool: PgPool) {
 
     assert_eq!(
         agent.tools().await,
-        ["list_searches", "list_job_offers", "read_job_offer"]
+        [
+            "list_searches",
+            "list_job_offers",
+            "read_job_offer",
+            "preview_search"
+        ]
     );
     let offers = agent.uses("list_job_offers", json!({})).await;
     let line = offers["offers"][0].as_object().unwrap();
@@ -285,7 +290,7 @@ async fn an_agent_only_does_what_it_was_allowed_to(pool: PgPool) {
         .await;
     changed.assert_status(StatusCode::OK);
     assert_eq!(changed.json()["can_write"], false);
-    assert_eq!(agent.tools().await.len(), 5);
+    assert_eq!(agent.tools().await.len(), 6);
     let offers = agent.uses("list_job_offers", json!({})).await;
     assert_eq!(offers["offers"][0]["matching_skills"], json!(["Rust"]));
     assert_eq!(offers["offers"][0]["application_id"], application["id"]);
