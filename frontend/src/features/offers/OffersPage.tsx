@@ -38,6 +38,7 @@ import { useToast } from '../../design/components/toastContext';
 import { errorMessage } from '../../lib/errors';
 import { useDocumentTitle } from '../../lib/useDocumentTitle';
 import { useMediaQuery } from '../../lib/useMediaQuery';
+import { SearchProposals } from '../agents/SearchProposals';
 import { wordsByOffer } from '../agents/words';
 import styles from './Offers.module.css';
 import { OfferResults } from './OfferResults';
@@ -171,6 +172,7 @@ function Searches({
 
   return (
     <div className={styles.page}>
+      <SearchProposals />
       <div className={styles.search}>
         {adding ? (
           <>

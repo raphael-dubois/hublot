@@ -10,6 +10,7 @@ const agent = (fields: Partial<Agent>): Agent => ({
   host: 'claude.ai',
   can_write: false,
   can_read_profile: false,
+  can_propose_searches: false,
   created_at: '2026-12-30T10:00:00Z',
   revoked_at: null,
   visits: [],

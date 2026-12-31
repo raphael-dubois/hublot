@@ -54,7 +54,7 @@ pub async fn access(state: &AppState, user: &User) -> CoreResult<JobSearchAccess
 }
 
 /// `403 JOB_SEARCH_RESERVED` si la recherche n'est pas ouverte à ce compte.
-async fn ensure_open(state: &AppState, user: &User) -> CoreResult<()> {
+pub async fn ensure_open(state: &AppState, user: &User) -> CoreResult<()> {
     match access(state, user).await? {
         JobSearchAccess::Open => Ok(()),
         JobSearchAccess::Reserved | JobSearchAccess::Off => Err(CoreError::JobSearchReserved),
@@ -96,7 +96,9 @@ async fn create(
     let place = state.job_search_gate.enter().await?;
     let known = repo::job_search::list(pool, user_id).await?;
     let same = known.iter().find(|search| {
-        search.criteria == new.criteria && search.name == new.name && search.searched_at > recent()
+        search.criteria == new.criteria
+            && search.name == new.name
+            && search.searched_at.is_some_and(|at| at > recent())
     });
     let id = match same {
         Some(search) => search.id,
@@ -168,7 +170,7 @@ async fn refresh(
     // question pendant l'attente.
     let place = state.job_search_gate.enter().await?;
     let search = repo::job_search::get(pool, user_id, id).await?;
-    if search.searched_at <= recent() {
+    if search.searched_at.is_none_or(|at| at <= recent()) {
         let source = state.job_offers.as_ref();
         job_search::run(
             pool,

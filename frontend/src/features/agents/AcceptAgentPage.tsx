@@ -62,8 +62,14 @@ function Question({ request, asked }: { request: string; asked: AgentRequest }) 
   const refuse = useRefuseAgent(request);
   const [name, setName] = useState(known?.name ?? asked.name);
   // Ce que la personne avait choisi, sinon ce que l'agent demande.
-  const { can_write, can_read_profile } = known && !known.revoked_at ? known : asked;
-  const [rights, setRights] = useState<Rights>({ can_write, can_read_profile });
+  const current = known?.revoked_at === null ? known : null;
+  const { can_write, can_read_profile } = current ?? asked;
+  const [rights, setRights] = useState<Rights>({
+    can_write,
+    can_read_profile,
+    // Ce droit-là ne s'allume que de la main de la personne, même si l'agent le demande.
+    can_propose_searches: current?.can_propose_searches ?? false,
+  });
   const [error, setError] = useState<string | null>(null);
   const answered = accept.data ?? refuse.data;
   const busy = accept.isPending || refuse.isPending;
@@ -142,7 +148,7 @@ function Question({ request, asked }: { request: string; asked: AgentRequest }) 
             </div>
           )}
           {user && <p>Pour le compte {user.email}.</p>}
-          {known && !known.revoked_at && (
+          {current && (
             <p>
               Vous l'avez déjà laissé entrer. Votre réponse remplace son nom et ses droits, partout
               où vous l'utilisez.

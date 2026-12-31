@@ -57,6 +57,8 @@ Hublot lit d'abord ce qui est écrit : une commune ou un texte libre, un métier
 1. **Exactement ce qui est demandé** : tous les mots, les plus récentes d'abord.
 2. **S'il y en a moins de 25**, une demande plus large. Hublot n'en garde que les intitulés qui contiennent au moins la moitié des mots, dont un qui dit le métier. « Chargé de facturation » n'est pas proche de « Chargé de communication » : `VAGUE_WORDS` liste ces mots passe-partout.
 
+Une seule lettre ne dit pas quel métier chercher : elle est refusée, sauf pour les langages C et R (`is_too_short`).
+
 ### Un domaine
 
 « Comptabilité », « RH » ou « IT » ne sont pas des mots d'intitulé : un gestionnaire de paie travaille dans les ressources humaines, son annonce ne le dit pas. Quand toute la recherche nomme un des 25 domaines de `domains.rs`, Hublot demande les catégories de freehire, et à part les intitulés qui contiennent un mot du domaine. Toutes ces offres répondent à la recherche, et la page le dit : « Tout le domaine « comptabilité » ».
@@ -103,9 +105,9 @@ Deux recherches trouvent souvent la même annonce. Elle n'est gardée qu'une foi
 | `job_offers` | l'annonce, et ce que la personne en a fait : vue, écartée |
 | `job_search_offers` | quelle recherche l'a trouvée, et ce qui en dépend : lieu affiché, distance, exacte ou proche |
 
-Vue, écartée ou suivie dans une recherche, elle l'est donc dans les autres. Si chacune a trouvé **le même poste sur un site différent**, ce sont deux annonces, et l'une suit l'autre (`same_jobs`). Une offre que plus aucune recherche ne trouve s'en va ; une offre écartée reste deux mois, sans son texte, pour être reconnue.
+Vue, écartée ou suivie dans une recherche, elle l'est donc dans les autres. Si chacune a trouvé **le même poste sur un site différent**, ce sont deux annonces, et l'une suit l'autre (`same_jobs`). Une offre que plus aucune recherche ne trouve s'en va, sauf si un agent l'a gardée : elle reste deux mois dans la recherche où il l'a vue, même si la personne en change les critères. Une offre écartée reste deux mois, sans son texte, pour être reconnue.
 
-Changer les critères relance la recherche ; changer son nom ou son alerte, non. Sans nom choisi, elle porte les mots cherchés. Si une réponse arrive après que la personne a changé d'avis, elle est abandonnée (`renew`).
+Changer les critères relance la recherche ; changer son nom ou son alerte, non. Sans nom choisi, elle porte les mots cherchés. Si une réponse arrive après que la personne a changé d'avis, elle est abandonnée (`renew`). Un agent peut proposer une recherche ou un changement : la personne accepte ou refuse ([guide des agents](AGENTS_EXPLAINED.md#5-les-recherches-proposées)).
 
 La même recherche relancée dans la minute ne dérange pas freehire, et deux recherches au plus lui parlent en même temps.
 
@@ -165,6 +167,8 @@ freehire est jeune : environ 88 % de disponibilité sur trois mois. Les dernièr
 **Si une partie seulement a répondu**, Hublot montre ce qu'il a, et les journaux disent `one of the job services failed`. Les offres déjà trouvées restent alors, cent au plus et tant qu'elles sont assez récentes : effacées, elles reviendraient « nouvelles » à la recherche suivante.
 
 Une panne pendant les alertes arrête le passage : rien ne change, rien n'est annoncé, et le suivant commence par une autre recherche. Une demande que freehire refuse toujours ne bloque donc pas les autres.
+
+**Une proposition d'agent acceptée pendant une panne** est enregistrée quand même : `searched_at` reste vide jusqu'à la première réponse. Hublot réessaie quand la personne ouvre la recherche et, si l'alerte est active, à son prochain passage. Depuis le formulaire, au contraire, rien n'est enregistré : la personne est là, sa saisie aussi.
 
 **Changer de service** : écrire un autre `OfferSource` (`job_search/mod.rs`) et le brancher dans `AppState::new`. Ni la base, ni les routes, ni l'écran ne changent.
 

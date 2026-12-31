@@ -1,0 +1,53 @@
+/* Une recherche proposée : la feuille des agents, et les critères en registre. */
+.proposal {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4) 0;
+  border-top: 1px solid var(--line);
+}
+
+.proposal:last-child {
+  padding-bottom: 0;
+}
+
+.rows {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+}
+
+.rows > div {
+  display: grid;
+  grid-template-columns: 8.5rem minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.rows dt {
+  color: var(--ink-muted);
+}
+
+.rows dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.rows del {
+  color: var(--ink-muted);
+}
+
+@media (max-width: 30rem) {
+  .rows > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+}
+
+/* Sur la carte de l'agent : la date, puis ce qui a changé. */
+.answered {
+  display: grid;
+  gap: var(--space-4);
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

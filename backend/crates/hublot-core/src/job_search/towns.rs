@@ -153,6 +153,12 @@ impl Town {
         )
     }
 
+    /// Son nom et de quoi la distinguer de ses homonymes : « 38240 Meylan ».
+    pub fn with_postal_code(&self) -> String {
+        let code = self.postal_codes.split('|').next().unwrap_or_default();
+        format!("{code} {}", self.name)
+    }
+
     /// Latitude et longitude du centre, en degrés.
     pub fn position(&self) -> (f64, f64) {
         (self.latitude, self.longitude)
@@ -392,6 +398,29 @@ pub fn designated(text: &str) -> Option<&'static Town> {
     let (rank, town) = typed.towns(1).pop()?;
     let known = town.population >= KNOWN_TOWN || !is_department(&typed.name);
     (rank == 0 && known).then_some(town)
+}
+
+/// Toutes les communes que ce texte désigne exactement : plusieurs pour des homonymes, ou
+/// pour un code postal partagé. Un arrondissement et sa ville ne font qu'un.
+pub fn namesakes(text: &str) -> Vec<&'static Town> {
+    let typed = Typed::read(text);
+    if typed.name.is_empty() && !typed.whole_code() {
+        return Vec::new();
+    }
+    let mut found: Vec<&Town> = Vec::new();
+    for (_, town) in typed
+        .towns(usize::MAX)
+        .into_iter()
+        .take_while(|(rank, _)| *rank == 0)
+    {
+        if !found
+            .iter()
+            .any(|known| known.city().code == town.city().code)
+        {
+            found.push(town);
+        }
+    }
+    found
 }
 
 /// Vrai pour le nom d'un département.

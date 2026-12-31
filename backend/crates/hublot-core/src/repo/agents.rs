@@ -21,8 +21,8 @@ const SAME_SUBJECT: Duration = Duration::days(7);
 /// Colonnes d'un [`Agent`], lues dans la table `agents a`.
 macro_rules! agent_columns {
     () => {
-        "a.id, a.user_id, a.name, a.host, a.can_write, a.can_read_profile, a.created_at, \
-         a.revoked_at"
+        "a.id, a.user_id, a.name, a.host, a.can_write, a.can_read_profile, \
+         a.can_propose_searches, a.created_at, a.revoked_at"
     };
 }
 pub(crate) use agent_columns;
@@ -111,8 +111,8 @@ pub async fn create_with_key(
 ) -> CoreResult<Agent> {
     let mut tx = lock_account(pool, user_id).await?;
     let agent: Agent = sqlx::query_as(concat!(
-        "INSERT INTO agents AS a (id, user_id, name, can_write, can_read_profile, created_at) \
-         VALUES ($1, $2, $3, $4, $5, $6) RETURNING ",
+        "INSERT INTO agents AS a (id, user_id, name, can_write, can_read_profile, created_at, \
+         can_propose_searches) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING ",
         agent_columns!()
     ))
     .bind(Uuid::new_v4())
@@ -121,6 +121,7 @@ pub async fn create_with_key(
     .bind(settings.can_write)
     .bind(settings.can_read_profile)
     .bind(now)
+    .bind(settings.can_propose_searches)
     .fetch_one(&mut *tx)
     .await?;
     ensure_room(&mut tx, user_id).await?;
@@ -145,8 +146,8 @@ pub async fn update(
     settings: &AgentSettings,
 ) -> CoreResult<Agent> {
     sqlx::query_as(concat!(
-        "UPDATE agents a SET name = $3, can_write = $4, can_read_profile = $5 \
-         WHERE a.user_id = $1 AND a.id = $2 RETURNING ",
+        "UPDATE agents a SET name = $3, can_write = $4, can_read_profile = $5, \
+         can_propose_searches = $6 WHERE a.user_id = $1 AND a.id = $2 RETURNING ",
         agent_columns!()
     ))
     .bind(user_id)
@@ -154,6 +155,7 @@ pub async fn update(
     .bind(&settings.name)
     .bind(settings.can_write)
     .bind(settings.can_read_profile)
+    .bind(settings.can_propose_searches)
     .fetch_optional(pool)
     .await?
     .ok_or(CoreError::NotFound)

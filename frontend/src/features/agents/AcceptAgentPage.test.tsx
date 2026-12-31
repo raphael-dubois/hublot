@@ -46,6 +46,8 @@ describe('AcceptAgentPage', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('switch', { name: 'Vous laisser des mots' })).toBeChecked();
     await user.click(screen.getByRole('switch', { name: 'Lire votre profil et vos candidatures' }));
+    // Celui-là, personne ne l'allume à la place de la personne.
+    expect(screen.getByRole('switch', { name: 'Vous proposer des recherches' })).not.toBeChecked();
     const name = screen.getByLabelText('Son nom dans Hublot');
     await user.clear(name);
     await user.type(name, 'Tri du matin');
@@ -56,7 +58,13 @@ describe('AcceptAgentPage', () => {
       'https://claude.ai/api/mcp/auth_callback?code=demo',
     );
     expect(await agents()).toMatchObject([
-      { name: 'Tri du matin', host: 'claude.ai', can_read_profile: false, can_write: true },
+      {
+        name: 'Tri du matin',
+        host: 'claude.ai',
+        can_read_profile: false,
+        can_write: true,
+        can_propose_searches: false,
+      },
     ]);
   });
 
@@ -76,11 +84,13 @@ describe('AcceptAgentPage', () => {
       request: 'demo-claude',
       name: 'Mon Claude',
       can_read_profile: true,
+      can_propose_searches: true,
     });
     open('demo-claude');
     expect(await screen.findByLabelText('Son nom dans Hublot')).toHaveValue('Mon Claude');
     expect(screen.getByRole('switch', { name: 'Vous laisser des mots' })).not.toBeChecked();
     expect(screen.getByRole('switch', { name: /^Lire votre profil/ })).toBeChecked();
+    expect(screen.getByRole('switch', { name: 'Vous proposer des recherches' })).toBeChecked();
     expect(screen.getByText(/^Vous l'avez déjà laissé entrer/)).toBeInTheDocument();
   });
 

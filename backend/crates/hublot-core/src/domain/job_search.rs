@@ -8,10 +8,11 @@ use time::{Date, OffsetDateTime, SignedDuration};
 use uuid::Uuid;
 
 use crate::domain::enums::{ContractType, JobSearchAccess, JobSite, RemotePolicy};
-use crate::domain::serde_ext::{double_option, utc_seconds};
+use crate::domain::serde_ext::{double_option, utc_seconds, utc_seconds_opt};
+use crate::domain::similar::plain_words;
 use crate::domain::skill::unaccented;
 use crate::domain::validate::{optional_text, required_text};
-use crate::error::{CoreResult, Validator};
+use crate::error::{CoreError, CoreResult, Validator};
 use crate::job_search::{domains, towns};
 use crate::messages::field as msg;
 
@@ -28,15 +29,15 @@ pub const POSTED_WITHIN_DAYS: [i32; 3] = [1, 7, 30];
 pub const RADII_KM: [i32; 6] = [0, 10, 20, 30, 50, 100];
 /// Distance prise quand la personne ne choisit qu'une commune.
 pub(crate) const DEFAULT_RADIUS_KM: i32 = 30;
-const QUERY_MAX: usize = 120;
-const PLACE_MAX: usize = 80;
+pub(crate) const QUERY_MAX: usize = 120;
+pub(crate) const PLACE_MAX: usize = 80;
 /// Longueur maximale du nom d'une recherche : il s'affiche dans un bouton.
 const NAME_MAX: usize = 60;
 /// Après une demi-journée, une recherche est à refaire.
 const FRESH_HOURS: i64 = 12;
 
 /// Ce que la personne cherche.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, sqlx::FromRow)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, sqlx::FromRow)]
 pub struct JobCriteria {
     /// Métier ou mots de l'intitulé.
     pub query: String,
@@ -53,6 +54,33 @@ pub struct JobCriteria {
     pub sites: Vec<JobSite>,
 }
 
+impl JobCriteria {
+    /// Vrai si les deux recherches posent la même question : ni les majuscules ni les
+    /// accents ne changent la réponse.
+    pub fn asks_the_same(&self, other: &Self) -> bool {
+        let place = |criteria: &Self| match &criteria.town_code {
+            Some(code) => code.clone(),
+            None => plain_words(criteria.place.as_deref().unwrap_or_default()),
+        };
+        plain_words(&self.query) == plain_words(&other.query)
+            && place(self) == place(other)
+            && self.radius_km == other.radius_km
+            && self.contract_type == other.contract_type
+            && self.posted_within_days == other.posted_within_days
+            && self.sites == other.sites
+    }
+}
+
+/// Langages dont le nom tient en une lettre.
+const ONE_LETTER_LANGUAGES: [&str; 2] = ["c", "r"];
+
+/// Vrai pour un mot d'une seule lettre qui ne dit aucun métier : « n » trouve n'importe
+/// quoi. « C » et « R » sont des langages, « C++ » et « F# » ont plus d'un signe.
+pub fn is_too_short(query: &str) -> bool {
+    let word = plain_words(query);
+    word.chars().count() == 1 && !ONE_LETTER_LANGUAGES.contains(&word.as_str())
+}
+
 /// Recherche enregistrée, telle qu'elle est en base.
 #[derive(Debug, Clone, sqlx::FromRow)]
 pub struct StoredSearch {
@@ -67,7 +95,9 @@ pub struct StoredSearch {
     pub new_offers: i64,
     /// Vrai si le service en connaît plus que Hublot n'en garde.
     pub truncated: bool,
-    pub searched_at: OffsetDateTime,
+    /// Dernière réponse du service. `None` : il n'a pas encore répondu à ces critères,
+    /// et les offres gardées sont celles d'avant.
+    pub searched_at: Option<OffsetDateTime>,
     pub created_at: OffsetDateTime,
 }
 
@@ -126,6 +156,7 @@ impl JobSearchInput {
         let name = checked_name(self.name.clone().flatten())?;
         let alerts = self.alerts.unwrap_or(true);
         let criteria = self.criteria_over(None).validate()?;
+        ensure_telling(&criteria.query)?;
         Ok(NewSearch {
             name: name.filter(|name| *name != criteria.query),
             alerts,
@@ -144,6 +175,11 @@ impl JobSearchInput {
             None
         };
         let query = &criteria.as_ref().unwrap_or(&current.criteria).query;
+        // Une recherche enregistrée avant cette règle se corrige à son rythme : changer son
+        // lieu ou ses sites reste possible.
+        if *query != current.criteria.query {
+            ensure_telling(query)?;
+        }
         Ok(SearchChange {
             name: name.map(|name| name.filter(|name| name != query)),
             alerts,
@@ -196,6 +232,14 @@ impl JobSearchInput {
                 .unwrap_or_default(),
         }
     }
+}
+
+/// `422` si le mot cherché ne dit rien.
+fn ensure_telling(query: &str) -> CoreResult<()> {
+    if is_too_short(query) {
+        return Err(CoreError::field("query", msg::QUERY_TOO_SHORT));
+    }
+    Ok(())
 }
 
 /// Nom saisi, sans ses espaces ; vide, la recherche portera ses mots.
@@ -336,8 +380,9 @@ pub struct JobSearch {
     pub domain: Option<String>,
     pub alerts: bool,
     pub new_offers: i64,
-    #[serde(serialize_with = "utc_seconds")]
-    pub searched_at: OffsetDateTime,
+    /// `None` : le service n'a pas encore répondu à ces critères.
+    #[serde(serialize_with = "utc_seconds_opt")]
+    pub searched_at: Option<OffsetDateTime>,
     /// Vrai quand il est temps de chercher de nouveau.
     pub refresh_due: bool,
     /// Vrai s'il existe d'autres offres, plus anciennes, que Hublot ne garde pas.
@@ -356,7 +401,9 @@ impl JobSearch {
             alerts: stored.alerts,
             new_offers: stored.new_offers,
             searched_at: stored.searched_at,
-            refresh_due: is_stale(stored.searched_at, OffsetDateTime::now_utc()),
+            refresh_due: stored
+                .searched_at
+                .is_none_or(|at| is_stale(at, OffsetDateTime::now_utc())),
             truncated: stored.truncated,
             created_at: stored.created_at,
         }
@@ -546,7 +593,7 @@ mod tests {
             alerts: true,
             new_offers: 0,
             truncated: false,
-            searched_at: OffsetDateTime::now_utc(),
+            searched_at: Some(OffsetDateTime::now_utc()),
             created_at: OffsetDateTime::now_utc(),
         };
 
@@ -571,6 +618,63 @@ mod tests {
         let moved = moved.criteria.unwrap();
         assert_eq!((moved.town_code, moved.radius_km), (None, None));
         assert_eq!(moved.contract_type, Some(ContractType::Cdi));
+    }
+
+    #[test]
+    fn one_letter_is_not_a_job_unless_it_is_a_language() {
+        let create = |query: &str| {
+            let input: JobSearchInput =
+                serde_json::from_value(serde_json::json!({ "query": query })).unwrap();
+            input.create()
+        };
+        for wrong in ["n", " N ", "é", "n.", "« n »"] {
+            let err = create(wrong).unwrap_err();
+            assert!(err.details().unwrap().contains_key("query"), "{wrong}");
+        }
+        for right in ["C", "r", "C.", "C++", "C#", "F#", "RH", "R&D"] {
+            assert!(create(right).is_ok(), "{right}");
+        }
+
+        // Enregistrée avant cette règle, « n » peut encore changer de lieu.
+        let old = StoredSearch {
+            id: Uuid::nil(),
+            name: None,
+            criteria: input(serde_json::json!({ "query": "n" }))
+                .validate()
+                .unwrap(),
+            alerts: true,
+            new_offers: 0,
+            truncated: false,
+            searched_at: None,
+            created_at: OffsetDateTime::now_utc(),
+        };
+        let moved = change(&old, serde_json::json!({ "query": "n", "place": "Lyon" }));
+        assert_eq!(moved.criteria.unwrap().query, "n");
+        let again: JobSearchInput =
+            serde_json::from_value(serde_json::json!({ "query": "m" })).unwrap();
+        assert!(again.change(&old).is_err());
+    }
+
+    #[test]
+    fn two_spellings_ask_the_same_question() {
+        let read = |body| input(body).validate().unwrap();
+        let grenoble = read(
+            serde_json::json!({ "query": "Administrateur Systèmes", "place": "Grenoble",
+                                "radius_km": 30 }),
+        );
+        let same =
+            read(serde_json::json!({ "query": "administrateur systemes", "place": "38000" }));
+        assert!(grenoble.asks_the_same(&same));
+        for other in [
+            serde_json::json!({ "query": "administrateur systemes", "place": "Lyon" }),
+            serde_json::json!({ "query": "administrateur systemes", "place": "38000",
+                                "radius_km": 50 }),
+            serde_json::json!({ "query": "administrateur systemes" }),
+            serde_json::json!({ "query": "administrateur systemes", "place": "38000",
+                                "sites": ["linkedin"] }),
+        ] {
+            assert!(!grenoble.asks_the_same(&read(other)));
+        }
     }
 
     #[test]

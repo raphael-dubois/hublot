@@ -163,6 +163,18 @@ export function OfferResults({
         <div role="status">
           {busy ? (
             working
+          ) : searched_at === null ? (
+            <EmptyState
+              title="Le service d'offres n'a pas encore répondu."
+              hour="dusk"
+              action={
+                <Button variant="secondary" onClick={() => onRun(null)}>
+                  Réessayer
+                </Button>
+              }
+            >
+              Votre recherche est enregistrée : rien n'est perdu.
+            </EmptyState>
           ) : (
             <EmptyState
               title="Aucune offre pour cette recherche."
@@ -185,10 +197,14 @@ export function OfferResults({
   }
 
   const exact = readable.filter((offer) => offer.exact).length;
+  // Gardée par un agent, une offre reste même quand la recherche a changé : elle n'est
+  // alors ni exacte, ni proche.
+  const close = groups.close.filter(({ hidden }) => !hidden).length;
   const fresh = readable.filter(isNew).length;
-  let answer = answerText(exact, readable.length - exact, truncated);
+  let answer = answerText(exact, close, truncated);
   if (shown.length === 0) answer = "Aucune des offres gardées n'est sur ces sites.";
   else if (readable.length === 0) answer = 'Vous avez tout écarté.';
+  else if (searched_at === null) answer = "Le service d'offres n'a pas encore répondu.";
   // Un ordre n'est proposé que s'il change quelque chose.
   const orders: { value: OfferOrder; label: string }[] = [{ value: 'recent', label: 'Récentes' }];
   if (offers.some((offer) => offer.distance_km)) orders.push({ value: 'near', label: 'Proches' });
@@ -207,7 +223,9 @@ export function OfferResults({
                 <p className={styles.quiet}>
                   {truncated && 'Précisez pour voir les autres. '}
                   {fresh > 0 && `${fresh} ${fresh === 1 ? 'nouvelle' : 'nouvelles'}. `}
-                  Recherche faite {formatSince(searched_at)}.{' '}
+                  {searched_at
+                    ? `Recherche faite ${formatSince(searched_at)}. `
+                    : 'Votre recherche est enregistrée. '}
                   <button
                     type="button"
                     className={styles.linkButton}

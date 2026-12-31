@@ -411,7 +411,7 @@ Un objet non concerné vaut `null`. Quand chaque action apparaît, et ce qui la 
   "sites": ["linkedin", "hellowork"]
 }
 ```
-- `query` (obligatoire) : un métier (« Développeur backend ») ou un domaine (« IT », « cybersécurité »), 120 caractères au plus.
+- `query` (obligatoire) : un métier (« Développeur backend ») ou un domaine (« IT », « cybersécurité »), 120 caractères au plus. Une seule lettre est refusée (`422`), sauf les langages C et R ; une recherche enregistrée avant cette règle la garde tant que ses mots ne changent pas.
 - `place` : le lieu tel qu'il s'affiche, 80 caractères au plus ; `null`, toute la France. Avec `town_code`, le nom de la commune. Sans lui, un texte libre : une région, plusieurs villes (« Rennes ou Brest »), « télétravail ».
 - `town_code` : commune autour de laquelle chercher. Si `place` est exactement le nom ou le code postal d'une commune, le serveur la trouve lui-même ; entre deux homonymes, la plus peuplée.
 - `radius_km` : `0` (la commune seulement), `10`, `20`, `30` (par défaut), `50` ou `100` ; `null` sans commune.
@@ -457,7 +457,7 @@ Un objet non concerné vaut `null`. Quand chaque action apparaît, et ce qui la 
   "created_at": "..."
 }
 ```
-`domain` : domaine reconnu dans `query`, prêt à placer dans une phrase ; toutes ses offres répondent alors à la recherche, quel que soit leur intitulé. `null` pour un métier. `new_offers` : offres exactes arrivées depuis la dernière visite, sans celles que la personne a écartées. `refresh_due` vaut `true` quand la dernière recherche a plus de 12 heures, `truncated` quand il existe d'autres offres, plus anciennes, que Hublot ne garde pas.
+`domain` : domaine reconnu dans `query`, prêt à placer dans une phrase ; toutes ses offres répondent alors à la recherche, quel que soit leur intitulé. `null` pour un métier. `new_offers` : offres exactes arrivées depuis la dernière visite, sans celles que la personne a écartées. `searched_at` : dernière réponse du service, `null` s'il n'a pas encore répondu à ces critères (une proposition d'agent acceptée pendant une panne). `refresh_due` vaut `true` quand la dernière recherche a plus de 12 heures ou n'a pas eu de réponse, `truncated` quand il existe d'autres offres, plus anciennes, que Hublot ne garde pas.
 
 `JobSearchDetail` = `JobSearch & { "offers": JobOffer[] }` : les exactes d'abord, puis les plus récentes.
 
@@ -495,13 +495,14 @@ Un objet non concerné vaut `null`. Quand chaque action apparaît, et ce qui la 
   "host": "claude.ai",
   "can_write": true,
   "can_read_profile": false,
+  "can_propose_searches": false,
   "created_at": "...",
   "revoked_at": null,
   "visits": [ { "started_at": "...", "ended_at": "...", "offers": 14, "words": 2 } ],
   "words": 2
 }
 ```
-`name` : annoncé par l'agent, la personne peut le changer (40 caractères). `host` : site où Hublot a envoyé son accord, `localhost` pour un programme de l'ordinateur de la personne, `null` pour une clé d'accès. `can_write` : laisser des mots. `can_read_profile` : lire le profil et les candidatures. `created_at` : dernier accord. `revoked_at` : accès coupé. `visits` : les vingt dernières au plus, la plus récente d'abord, avec le nombre d'offres différentes lues et de mots laissés. `words` : ses mots encore présents.
+`name` : annoncé par l'agent, la personne peut le changer (40 caractères). `host` : site où Hublot a envoyé son accord, `localhost` pour un programme de l'ordinateur de la personne, `null` pour une clé d'accès. `can_write` : laisser des mots. `can_read_profile` : lire le profil et les candidatures. `can_propose_searches` : proposer des recherches. `created_at` : dernier accord. `revoked_at` : accès coupé. `visits` : les vingt dernières au plus, la plus récente d'abord, avec le nombre d'offres différentes lues et de mots laissés. `words` : ses mots encore présents.
 
 ### AgentWord (mot laissé par un agent)
 ```json
@@ -519,6 +520,23 @@ Un objet non concerné vaut `null`. Quand chaque action apparaît, et ce qui la 
 }
 ```
 Texte simple de 280 caractères au plus, sur une ligne : jamais du HTML ni du Markdown. Il porte sur une offre (`offer_id`) ou sur une candidature (`application_id`), dont `job_title` et `company` rappellent l'intitulé.
+
+### SearchProposal (recherche proposée par un agent)
+```json
+{
+  "id": "uuid",
+  "agent_id": "uuid",
+  "agent_name": "Claude",
+  "search_id": "uuid",
+  "before": { "JobCriteria": "..." },
+  "after": { "JobCriteria": "..." },
+  "reason": "Votre profil parle d'administration de serveurs.",
+  "state": "waiting",
+  "proposed_at": "...",
+  "answered_at": null
+}
+```
+`before` : les critères au moment de la proposition, `null` pour une nouvelle recherche. `search_id` : la recherche à changer ou, une fois acceptée, celle qui a été créée ; `null` si elle n'existe pas ou plus. `reason` : texte simple de 280 caractères au plus, écrit par l'agent. `state` : `waiting` ou `accepted`.
 
 ### SearchReview (bilan de la recherche)
 ```json
@@ -957,6 +975,7 @@ Une compétence qui passe à `acquired` est ajoutée au profil, si elle n'y est 
 - `name` : 60 caractères au plus ; sans nom, celui de `query`. `alerts` : `true` par défaut. Dix recherches au plus par compte (`422` sur `name` au-delà).
 - `place`, `town_code` et `radius_km` vont ensemble : en envoyer un remplace les trois.
 - Si la recherche est fermée à ce compte, la liste est vide, et `GET /{id}`, `POST`, `PATCH` et `refresh` renvoient `403 JOB_SEARCH_RESERVED`. Ces trois derniers renvoient `503 JOB_SEARCH_UNAVAILABLE` si aucun service ne répond : rien n'est alors enregistré ni modifié. La même recherche relancée dans la minute renvoie le résultat gardé.
+- Une offre gardée par un agent reste deux mois dans sa recherche, même si elle n'y répond plus : `exact` vaut alors `false`.
 - Une offre trouvée par deux recherches n'est gardée qu'une fois : vue, écartée ou suivie dans l'une, elle l'est dans l'autre. Hublot garde 100 offres au plus par recherche, hors de la place accordée au compte ; une offre plus ancienne qui y prend une place libre n'est pas nouvelle.
 - **Alertes** : le serveur relance deux fois par jour, entre 7 h et 21 h (heure de Paris), chaque recherche dont `alerts` vaut `true`, même quand Hublot est fermé. Les offres exactes qui arrivent donnent une seule notification par recherche. Après 30 jours sans visite, les alertes attendent le retour de la personne.
 - Seuls les critères partent vers les services d'offres. Avec `contract_type: "apprenticeship"` et si le serveur en a la clé (`la_bonne_alternance: true`), Hublot interroge aussi La bonne alternance, le service public de l'alternance.
@@ -991,20 +1010,25 @@ Ce que voit la personne, avec sa session :
 | Méthode | Route | Corps | Réponse |
 |---|---|---|---|
 | GET | `/api/agents` | – | `200 { items: Agent[], total, server_url }`, même coupés, du plus ancien au plus récent. `server_url` : l'adresse à donner à un agent |
-| POST | `/api/agents` | `{ "name", "can_write"?, "can_read_profile"? }` | `201 { "agent": Agent, "key": "hublot_…" }` : un agent qui entre avec une clé, montrée cette seule fois |
+| POST | `/api/agents` | `{ "name", "can_write"?, "can_read_profile"?, "can_propose_searches"? }` | `201 { "agent": Agent, "key": "hublot_…" }` : un agent qui entre avec une clé, montrée cette seule fois |
 | PATCH | `/api/agents/{id}` | les mêmes champs, tous facultatifs | `200 Agent` |
 | POST | `/api/agents/{id}/revoke` | – | `200 Agent` : l'accès est coupé tout de suite, les mots restent |
 | DELETE | `/api/agents/{id}` | – | `204` : l'agent, ses visites et ses mots disparaissent |
 | POST | `/api/agents/requests/read` | `{ "request" }` | `200 { name, host, can_write, can_read_profile, known }` : ce qu'il faut montrer avant d'accepter. `known` : l'`Agent`, s'il a déjà été accepté, sinon `null` |
-| POST | `/api/agents/requests/accept` | `{ "request", "name"?, "can_write"?, "can_read_profile"? }` | `200 { "redirect_to" }` : où envoyer le navigateur |
+| POST | `/api/agents/requests/accept` | `{ "request", "name"?, "can_write"?, "can_read_profile"?, "can_propose_searches"? }` | `200 { "redirect_to" }` : où envoyer le navigateur |
 | POST | `/api/agents/requests/refuse` | `{ "request" }` | `200 { "redirect_to" }` ; rien n'est enregistré |
 | GET | `/api/agents/words` | – | `200 { items: AgentWord[], total }`, les plus récents d'abord, sans ceux des offres écartées |
 | POST | `/api/agents/words/{id}/seen` | – | `204` : la personne a lu ce mot |
+| GET | `/api/agents/proposals` | – | `200 { items: SearchProposal[], total }`, les plus récentes d'abord : celles qui attendent une réponse, et celles que la personne a acceptées |
+| POST | `/api/agents/proposals/{id}/accept` | – | `200 { "search": JobSearchDetail, "searched": bool }` : la recherche est enregistrée, puis lancée. `searched` vaut `false` si le service n'a pas répondu ; elle est enregistrée quand même |
+| POST | `/api/agents/proposals/{id}/refuse` | – | `204` : rien ne change |
 
 - À la création comme à l'accord, un droit absent est **refusé**. Dix agents au plus par compte, sans compter ceux qui sont coupés (`422` sur `name`).
 - `request` : la demande signée que l'agent apporte dans l'adresse de la page d'accord, `/app/agents/accept?request=…`. Elle vaut une demi-heure ; ensuite, ou si elle a été modifiée, `422` sur `request`.
 - Le même agent accepté de nouveau (Claude sur un second ordinateur) reste un seul `Agent` : son nom et ses droits changent partout.
-- L'export du compte contient `agents` (`Agent[]`, avec leurs `messages: AgentWord[]`), jamais leurs clés.
+- Un agent n'écrit jamais dans une recherche : seule la personne, en acceptant, le fait. `can_propose_searches` n'est jamais demandé par la page d'accord (`requests/read` ne le dit pas) : la personne l'allume elle-même.
+- Une proposition ne vaut plus si la recherche a changé depuis, si la même existe déjà, ou si l'agent est coupé ou n'a plus ce droit : elle quitte la liste. L'accepter donne alors `409 CONFLICT` ou `404` ; au-delà de dix recherches, `422` sur `name` ; si la recherche d'offres est fermée au compte, `403 JOB_SEARCH_RESERVED`.
+- L'export du compte contient `agents` (`Agent[]`, avec leurs `messages: AgentWord[]` et leurs `proposals: SearchProposal[]`), jamais leurs clés.
 
 Ce que voient les agents, sans cookie. Ces adresses et leurs réponses sont fixées par MCP et OAuth 2.1, pas par ce contrat :
 

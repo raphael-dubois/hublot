@@ -32,6 +32,7 @@ pub mod profiles;
 pub mod push;
 pub mod real_interviews;
 pub mod saved_filters;
+pub mod search_proposals;
 pub mod sessions;
 pub mod similar;
 pub mod skills;

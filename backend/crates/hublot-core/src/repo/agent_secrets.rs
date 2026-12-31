@@ -52,10 +52,11 @@ pub async fn accept_client(
     let mut tx = agents::lock_account(pool, user_id).await?;
     let agent_id: Uuid = sqlx::query_scalar(
         "INSERT INTO agents (id, user_id, name, client_id, host, can_write, can_read_profile, \
-         created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) \
+         created_at, can_propose_searches) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) \
          ON CONFLICT (user_id, client_id) DO UPDATE SET name = EXCLUDED.name, \
          host = EXCLUDED.host, can_write = EXCLUDED.can_write, \
-         can_read_profile = EXCLUDED.can_read_profile, created_at = EXCLUDED.created_at, \
+         can_read_profile = EXCLUDED.can_read_profile, \
+         can_propose_searches = EXCLUDED.can_propose_searches, created_at = EXCLUDED.created_at, \
          revoked_at = NULL RETURNING id",
     )
     .bind(Uuid::new_v4())
@@ -66,6 +67,7 @@ pub async fn accept_client(
     .bind(new.settings.can_write)
     .bind(new.settings.can_read_profile)
     .bind(now)
+    .bind(new.settings.can_propose_searches)
     .fetch_one(&mut *tx)
     .await?;
     agents::ensure_room(&mut tx, user_id).await?;

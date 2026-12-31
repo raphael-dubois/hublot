@@ -34,6 +34,8 @@ use crate::repo::agent_secrets::{Issue, NewClientAgent};
 pub const SCOPE_WORDS: &str = "words";
 /// Droit de lire le profil et les candidatures.
 pub const SCOPE_PROFILE: &str = "profile";
+/// Droit de proposer des recherches. La page d'accord le laisse coupé, même demandé.
+pub const SCOPE_SEARCHES: &str = "searches";
 /// Lire les recherches et leurs offres : ce que tout agent relié peut faire.
 pub const SCOPE_OFFERS: &str = "offers";
 
@@ -493,6 +495,7 @@ pub fn scope_of(agent: &Agent) -> String {
     for (given, right) in [
         (agent.can_write, SCOPE_WORDS),
         (agent.can_read_profile, SCOPE_PROFILE),
+        (agent.can_propose_searches, SCOPE_SEARCHES),
     ] {
         if given {
             scope.push(' ');

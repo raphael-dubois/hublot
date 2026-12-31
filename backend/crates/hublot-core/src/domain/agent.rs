@@ -2,13 +2,15 @@
 //! Claude, Muse ou un programme à elle, reliés par le serveur MCP.
 //!
 //! Un agent lit les recherches et leurs offres. Avec l'accord de la personne, il lit
-//! aussi son profil et ses candidatures, et lui laisse des mots. Il ne peut rien
-//! supprimer, ni écrire à personne d'autre. Ce qu'il fait est dans [`crate::agents`].
+//! aussi son profil et ses candidatures, lui laisse des mots et lui propose des
+//! recherches. Il ne peut rien supprimer, ni écrire à personne d'autre. Ce qu'il fait est
+//! dans [`crate::agents`].
 
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 use uuid::Uuid;
 
+use crate::domain::search_proposal::SearchProposal;
 use crate::domain::serde_ext::{utc_seconds, utc_seconds_opt};
 use crate::domain::validate::required_text;
 use crate::error::{CoreResult, Validator};
@@ -40,6 +42,9 @@ pub struct Agent {
     pub can_write: bool,
     /// Il peut lire le profil et les candidatures.
     pub can_read_profile: bool,
+    /// Il peut proposer de créer ou de changer une recherche. La personne accepte ou
+    /// refuse dans Hublot : rien ne change avant.
+    pub can_propose_searches: bool,
     #[serde(serialize_with = "utc_seconds")]
     pub created_at: OffsetDateTime,
     /// Quand la personne lui a coupé l'accès.
@@ -71,12 +76,13 @@ pub struct AgentVisit {
     pub words: i32,
 }
 
-/// Agent dans l'export du compte, avec ses mots.
+/// Agent dans l'export du compte, avec ses mots et ses propositions.
 #[derive(Debug, Clone, Serialize)]
 pub struct AgentExport {
     #[serde(flatten)]
     pub card: AgentCard,
     pub messages: Vec<AgentWord>,
+    pub proposals: Vec<SearchProposal>,
 }
 
 /// Mot laissé par un agent (`AgentWord` du contrat). Texte simple, jamais mis en forme.
@@ -106,6 +112,7 @@ pub struct AgentInput {
     pub name: Option<String>,
     pub can_write: Option<bool>,
     pub can_read_profile: Option<bool>,
+    pub can_propose_searches: Option<bool>,
 }
 
 /// Nom et droits d'un agent, vérifiés.
@@ -114,6 +121,7 @@ pub struct AgentSettings {
     pub name: String,
     pub can_write: bool,
     pub can_read_profile: bool,
+    pub can_propose_searches: bool,
 }
 
 impl AgentInput {
@@ -123,6 +131,7 @@ impl AgentInput {
             name: announced.unwrap_or_default().to_owned(),
             can_write: false,
             can_read_profile: false,
+            can_propose_searches: false,
         })
     }
 
@@ -132,6 +141,7 @@ impl AgentInput {
             name: current.name.clone(),
             can_write: current.can_write,
             can_read_profile: current.can_read_profile,
+            can_propose_searches: current.can_propose_searches,
         })
     }
 
@@ -142,6 +152,9 @@ impl AgentInput {
             name: required_text(&mut v, "name", Some(name), NAME_MAX),
             can_write: self.can_write.unwrap_or(current.can_write),
             can_read_profile: self.can_read_profile.unwrap_or(current.can_read_profile),
+            can_propose_searches: self
+                .can_propose_searches
+                .unwrap_or(current.can_propose_searches),
         };
         v.finish()?;
         Ok(settings)
@@ -182,11 +195,13 @@ mod tests {
         let settings = AgentInput::default().create(Some("Claude")).unwrap();
         assert_eq!(settings.name, "Claude");
         assert!(!settings.can_write && !settings.can_read_profile);
+        assert!(!settings.can_propose_searches);
 
         let input = AgentInput {
             name: Some("  Mon\n agent ".to_owned()),
             can_write: Some(true),
             can_read_profile: None,
+            can_propose_searches: None,
         };
         let settings = input.create(Some("Claude")).unwrap();
         assert_eq!(settings.name, "Mon agent");

@@ -78,10 +78,13 @@ export const offerButtonId = (id: string) => `offre-${id}`;
 /**
  * Réponse à la recherche : « 12 offres répondent à votre recherche, 26 s'en
  * approchent. » S'il en existe d'autres (`truncated`), elle ne prétend pas le
- * contraire.
+ * contraire. Aucune des deux : il ne reste que des offres gardées par un agent avant que la
+ * recherche ne change.
  */
 export function answerText(exact: number, close: number, truncated = false): string {
   if (truncated && exact > 1) return `Voici les ${exact} offres les plus récentes.`;
+  if (exact === 0 && close === 0)
+    return 'Aucune offre ne répond à votre recherche. Les offres gardées restent là.';
   const approach = `${close} ${plural(close, "s'en approche", "s'en approchent")}`;
   if (exact === 0) return `Aucune offre exacte, mais ${approach}.`;
   const answer = plural(

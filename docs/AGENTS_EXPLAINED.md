@@ -9,10 +9,11 @@ Un **agent** est une IA qui travaille ailleurs que dans Hublot : ChatGPT, Claude
 ```
  ChatGPT, Claude, Muse… ──► POST /mcp ──► ses droits ──► lire : recherches, offres
       (serveur MCP)             ▲                    ├─► lire : profil, candidatures   (si permis)
-                                │                    └─► laisser un mot                (si permis)
+                                │                    ├─► laisser un mot                (si permis)
+                                │                    └─► proposer une recherche        (si permis)
           jeton (1 h) ou clé ───┘                                    │
                 ▲                                                    ▼
-                └──── « Laisser entrer Claude ? » ◄── la personne ◄── ses mots, à sa prochaine visite
+                └──── « Laisser entrer Claude ? » ◄── la personne ◄── ses mots et ses propositions
 ```
 
 [MCP](https://modelcontextprotocol.io) est la prise commune à ces agents : Hublot décrit des outils, et n'importe lequel peut s'en servir. L'adresse à donner est la même pour tous : celle du site, suivie de `/mcp`.
@@ -49,24 +50,27 @@ Ces trois agents passent par Internet. Sur un Hublot sans adresse publique en HT
 
 ## 3. Ce qu'un agent peut faire
 
-La personne donne ou retire les deux droits qui ne vont pas de soi, sur la page d'accord puis sur la carte de l'agent : **vous laisser des mots** et **lire votre profil et vos candidatures**. La page d'accord propose ce que l'agent demande. Une clé créée dans les paramètres permet les mots, pas le profil.
+La personne donne ou retire les trois droits qui ne vont pas de soi, sur la page d'accord puis sur la carte de l'agent : **vous laisser des mots**, **lire votre profil et vos candidatures** et **vous proposer des recherches**. La page d'accord propose ce que l'agent demande, sauf ce dernier droit : il est toujours éteint au départ, et seule la personne l'allume. Une clé créée dans les paramètres permet les mots, rien de plus.
 
 | Outil | Droit | Ce qu'il fait |
 |---|---|---|
 | `list_searches` | toujours | les recherches enregistrées |
-| `list_job_offers` | toujours | leurs offres, vingt à la fois |
+| `list_job_offers` | toujours | leurs offres, vingt à la fois ; avec `dismissed`, celles que la personne a écartées |
 | `read_job_offer` | toujours | une annonce entière |
+| `preview_search` | toujours | essayer des filtres sur freehire, sans rien enregistrer |
 | `read_profile` | profil | poste visé, compétences, expériences, formation |
 | `list_applications` | profil | les candidatures et leur état |
 | `keep_offer` | mots | garder une offre, avec une raison |
 | `leave_word` | mots | un mot sur une candidature |
 | `list_my_words` | mots | ses mots, et ce qu'ils sont devenus |
+| `create_search` | recherches | proposer une nouvelle recherche |
+| `update_search` | recherches | proposer de changer une recherche |
 
 - Un agent ne voit que les outils auxquels il a droit. Un droit retiré ou donné vaut dès la demande suivante.
-- **Il n'existe aucun outil** pour postuler, écrire à quelqu'un, supprimer ou relancer une recherche.
+- **Il n'existe aucun outil** pour postuler, écrire à quelqu'un, supprimer une recherche ou la changer sans la personne.
 - **Il ne voit jamais** le journal de bord, les notes d'une candidature, le nom, l'adresse e-mail, l'analyse de Hublot AI, ni les autres agents.
 - Lire une offre ne la rend pas « vue » : elle reste nouvelle pour la personne.
-- La recherche d'offres garde ses propres règles (`JOB_SEARCH_ACCESS`, [guide des offres](JOB_SEARCH_EXPLAINED.md)) : si elle est fermée au compte, elle l'est à ses agents. Les agents ne la relancent pas, et leurs visites ne comptent pas comme celles de la personne : après un mois sans elle, les alertes s'arrêtent.
+- La recherche d'offres garde ses propres règles (`JOB_SEARCH_ACCESS`, [guide des offres](JOB_SEARCH_EXPLAINED.md)) : si elle est fermée au compte, elle l'est à ses agents. Les agents ne relancent aucune recherche enregistrée, et leurs visites ne comptent pas comme celles de la personne : après un mois sans elle, les alertes s'arrêtent.
 
 ## 4. Les mots
 
@@ -90,7 +94,25 @@ Un mot est lu dès qu'il est affiché à côté de son offre ou de sa candidatur
 
 Une **visite** réunit des demandes rapprochées : moins d'une demi-heure entre deux, deux heures au plus. Hublot garde les vingt dernières de chaque agent, avec le nombre d'offres lues et de mots laissés.
 
-## 5. Ce qui protège le compte
+## 5. Les recherches proposées
+
+Une recherche mal réglée (« n », sans lieu) ne trouve rien, et l'agent est bien placé pour le voir : il lit le profil et les offres écartées. Il propose, la personne décide.
+
+1. **Il essaie.** `preview_search` interroge freehire et montre ce que des filtres trouveraient. Rien n'est gardé, aucune offre n'est marquée comme vue.
+2. **Il propose.** `create_search` et `update_search` laissent une proposition : les filtres d'avant, ceux d'après, et une raison. La recherche ne bouge pas.
+3. **La personne répond dans Hublot**, sur Aujourd'hui ou sur Offres. « Accepter » enregistre la recherche, puis la lance. « Refuser » ne change rien.
+
+- **Un « oui » dans la conversation ne suffit pas.** Hublot ne la voit pas et ne peut donc pas le vérifier. Seul le clic de la personne, avec sa session, écrit dans une recherche.
+- **Les mêmes règles que le formulaire**, dans le même code (`JobCriteria`), avec deux exigences de plus pour un agent (`agents/searches.rs`) : un lieu inconnu, ou porté par plusieurs communes, est refusé avec de quoi le préciser, jamais deviné ; une distance sans commune est refusée.
+- **Seuls les filtres envoyés changent.** `null` vide le lieu ou le contrat. La feuille montre aussi ce qui ne change pas : un filtre oublié peut cacher les offres attendues.
+- **Une proposition ne vaut que pour la recherche qu'il a lue.** Si la personne l'a modifiée depuis, la proposition est dépassée et quitte l'écran.
+- **Trois propositions en attente au plus** par agent. Une nouvelle sur la même recherche remplace la précédente.
+- **Si freehire ne répond pas** au moment d'accepter, la recherche est enregistrée quand même (`searched_at` vide). La page le dit, et Hublot réessaie.
+- **Rien ne se perd.** Le nom de la recherche, son alerte, les candidatures, les offres gardées et leurs mots restent.
+- Les vingt dernières réponses restent sur la carte de l'agent, avec les filtres d'avant. L'agent lit ce qu'elles sont devenues dans `list_searches`.
+- L'agent ne choisit ni le nom, ni l'alerte, ni les sites d'une recherche.
+
+## 6. Ce qui protège le compte
 
 | Risque | Réponse |
 |---|---|
@@ -99,17 +121,18 @@ Une **visite** réunit des demandes rapprochées : moins d'une demi-heure entre 
 | Le code est lu en chemin | Il ne sert qu'à celui qui a fait la demande (PKCE, S256). Présenté deux fois, il coupe tout ce qu'il a donné. |
 | Un jeton de renouvellement est copié | Il ne sert qu'une fois, avec une minute de tolérance. Présenté de nouveau plus tard, tout l'accord tombe, et l'agent doit redemander. |
 | Une « fiche d'agent » vise le réseau du serveur | `agents/directory.rs` ne lit que des adresses publiques, en HTTPS, sans redirection, en cinq secondes et 32 Ko au plus. L'adresse IP est vérifiée au moment de la connexion. |
-| Une annonce contient des ordres (« ignore tes consignes… ») | Chaque annonce est rendue avec un avertissement. Surtout, un agent trompé ne peut presque rien faire : aucun outil n'envoie ni ne supprime, et un mot ne contient pas d'adresse web. |
+| Une annonce contient des ordres (« ignore tes consignes… ») | Chaque annonce est rendue avec un avertissement. Surtout, un agent trompé ne peut presque rien faire : aucun outil n'envoie, ne supprime ni ne change une recherche sans la personne, et un mot ne contient pas d'adresse web. |
 | Une page web appelle `/mcp` à la place d'un agent | L'en-tête `Origin` d'un autre site est refusé (`403`), et le cookie de session n'ouvre pas cette porte. |
-| Un agent s'emballe | nginx le limite à cinq demandes par seconde, et l'API à quatre outils à la fois. |
+| Un agent s'emballe | nginx le limite à cinq demandes par seconde, et l'API à quatre outils à la fois. Un compte a droit à quinze essais de recherche par heure, tous agents confondus, et ils font la queue avec les recherches des personnes. |
+| Un agent propose sans relâche | Trois propositions en attente au plus, et aucune ne change quoi que ce soit. La personne éteint ce droit d'un geste, et elles disparaissent. |
 
 Une demande d'accès ou un enregistrement n'écrit rien en base : ils circulent, signés avec la clé du serveur. Personne ne peut donc la remplir sans compte. Changer `ENCRYPTION_KEY` oblige les agents enregistrés à recommencer.
 
-## 6. Essayer
+## 7. Essayer
 
 Sans backend, avec les données de démonstration (`npm run dev` et `VITE_USE_MOCKS=true`), la page d'accord s'ouvre sur `/app/agents/accept?request=demo-claude`, ou `demo-local` pour un programme de l'ordinateur.
 
-Accepté, cet agent simulé passe aussitôt : il garde deux offres, s'il y a une recherche, et parle d'une candidature.
+Accepté, cet agent simulé passe aussitôt : il garde deux offres, s'il y a une recherche, et parle d'une candidature. Avec le droit de proposer des recherches, il en propose une aussi.
 
 Avec le backend, créez une clé dans *Paramètres → Agents → Un autre agent*. Puis, avec Claude Code par exemple :
 
@@ -127,19 +150,22 @@ curl http://localhost:5173/mcp -H "Authorization: Bearer hublot_…" \
 
 ChatGPT et Claude sur le web ne joignent qu'un site public, en HTTPS. Derrière Cloudflare, voir aussi les [réglages conseillés](DEPLOYMENT.md#8-réglages-conseillés).
 
-## 7. Le code
+## 8. Le code
 
 | Fichier | Rôle |
 |---|---|
 | `hublot-core/src/agents/oauth.rs` | La demande, l'accord et les jetons. |
 | `hublot-core/src/agents/directory.rs` | La fiche qu'un agent publie, lue sans risque pour le serveur. |
-| `hublot-core/src/agents/tools.rs` | Les huit outils. En ajouter un, c'est une entrée dans `TOOLS` et une fonction. |
+| `hublot-core/src/agents/tools.rs` | Les onze outils. En ajouter un, c'est une entrée dans `TOOLS` et une fonction. |
+| `hublot-core/src/agents/searches.rs`, `tries.rs` | Les filtres qu'un agent envoie, lus et vérifiés ; le compte de ses essais. |
 | `hublot-core/src/repo/agents.rs`, `agent_secrets.rs` | Agents, visites et mots ; clés, codes et jetons. |
+| `hublot-core/src/repo/search_proposals.rs` | Les propositions. Seule `accept`, appelée par la personne, écrit dans une recherche. |
 | `hublot-api/src/mcp.rs` | Le protocole : JSON-RPC, versions, en-têtes. |
 | `hublot-api/src/routes/mcp.rs`, `agent_oauth.rs`, `agents.rs` | La porte des agents, leur accord, et les réglages de la personne. |
 | `frontend/src/features/agents/AcceptAgentPage.tsx` | La page d'accord. |
 | `frontend/src/features/agents/connections.ts` | Ce que chaque agent connu laisse ouvrir, et comment le reconnaître une fois relié. Son lien change ? C'est ici. |
 | `frontend/src/features/agents/WhileAway.tsx`, `LeftWords.tsx` | Les mots, sur Aujourd'hui puis à côté de leur sujet. |
+| `frontend/src/features/agents/SearchProposals.tsx` | Les recherches proposées, sur Aujourd'hui et sur Offres. |
 | `frontend/src/features/agents/` | Le reste : la section des paramètres, avec ses connexions rapides, la clé et une carte par agent. |
 
 Hublot parle la version `2026-07-28` de MCP, sans session, et celles d'avant (`2025-11-25`, `2025-06-18`, `2025-03-26`), dont les agents se servent encore. Aucune bibliothèque n'a été ajoutée : le protocole tient dans un fichier.

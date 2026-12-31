@@ -13,7 +13,7 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use hublot_core::agents::oauth::{
     self, AuthorizeQuery, ClientMetadata, OAuthError, Rejection, SCOPE_OFFERS, SCOPE_PROFILE,
-    SCOPE_WORDS, TokenForm,
+    SCOPE_SEARCHES, SCOPE_WORDS, TokenForm,
 };
 use serde_json::{Value, json};
 use time::OffsetDateTime;
@@ -57,7 +57,7 @@ async fn protected_resource(State(state): State<AppState>) -> Json<Value> {
         "resource": oauth::resource(site),
         "resource_name": "Hublot",
         "authorization_servers": [site],
-        "scopes_supported": [SCOPE_OFFERS, SCOPE_WORDS, SCOPE_PROFILE],
+        "scopes_supported": [SCOPE_OFFERS, SCOPE_WORDS, SCOPE_PROFILE, SCOPE_SEARCHES],
         "bearer_methods_supported": ["header"]
     }))
 }
@@ -77,7 +77,7 @@ async fn authorization_server(State(state): State<AppState>) -> Json<Value> {
         "token_endpoint_auth_methods_supported": ["none"],
         "client_id_metadata_document_supported": true,
         "authorization_response_iss_parameter_supported": true,
-        "scopes_supported": [SCOPE_OFFERS, SCOPE_WORDS, SCOPE_PROFILE, "offline_access"]
+        "scopes_supported": [SCOPE_OFFERS, SCOPE_WORDS, SCOPE_PROFILE, SCOPE_SEARCHES, "offline_access"]
     }))
 }
 

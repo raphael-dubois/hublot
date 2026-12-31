@@ -623,6 +623,32 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_job_in_meylan_is_found_from_grenoble() {
+        let mut meylan = ad("meylan", "Administrateur Systèmes & Réseaux (H/F)");
+        meylan["location"] = json!("Meylan, FR");
+        meylan["cities"] = json!(["Meylan"]);
+        let query = "administrateur systèmes réseaux";
+
+        // Une seconde demande cherche les offres proches : une seule exacte ne suffit pas.
+        let (freehire, requests) = service(vec![page(&[meylan.clone()]), page(&[])]);
+        let found = freehire.search(&around_grenoble(query, None)).await;
+        let [offer] = &found.unwrap().offers[..] else {
+            panic!("one offer is expected");
+        };
+        assert_eq!(offer.location.as_deref(), Some("Meylan"));
+        assert_eq!((offer.distance_km, offer.exact), (Some(7), true));
+        let asked = asked(&requests.recv().unwrap());
+        assert_eq!(asked["q"], format!("title:\"{query}\""));
+        assert!(asked["cities"].split(',').any(|town| town == "Meylan"));
+
+        // Avec le filtre alternance, ce CDI n'est pas retenu.
+        let wanted = Some(ContractType::Apprenticeship);
+        let (freehire, _requests) = service(vec![page(&[meylan]), page(&[])]);
+        let found = freehire.search(&around_grenoble(query, wanted)).await;
+        assert!(found.unwrap().offers.is_empty());
+    }
+
+    #[tokio::test]
     async fn no_offer_is_further_than_the_distance_chosen() {
         let at = |slug: &str, location: &str, cities: &[&str], countries: &[&str]| {
             let mut ad = ad(slug, "Développeur backend");

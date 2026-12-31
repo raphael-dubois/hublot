@@ -58,6 +58,7 @@ export const queryKeys = {
   agents: ['agents'] as const,
   /** Sous `agents` : renommer ou retirer un agent change aussi ses mots. */
   agentWords: ['agents', 'words'] as const,
+  searchProposals: ['agents', 'proposals'] as const,
   agentRequest: (request: string) => ['agent-request', request] as const,
   searchReview: ['stats', 'search'] as const,
   notes: {

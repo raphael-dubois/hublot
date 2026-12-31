@@ -632,7 +632,8 @@ export interface JobSearch {
   alerts: boolean;
   /** Offres exactes arrivées depuis la dernière visite. */
   new_offers: number;
-  searched_at: string;
+  /** `null` : le service n'a pas encore répondu à ces critères. */
+  searched_at: string | null;
   /** Il est temps de chercher de nouveau. */
   refresh_due: boolean;
   /** Il existe d'autres offres, plus anciennes, que Hublot ne garde pas. */
@@ -882,6 +883,8 @@ export interface Agent {
   can_write: boolean;
   /** Il peut lire le profil et les candidatures. */
   can_read_profile: boolean;
+  /** Il peut proposer des recherches, que la personne accepte ou refuse. */
+  can_propose_searches: boolean;
   /** Dernier accord. */
   created_at: string;
   /** Accès coupé. */
@@ -916,6 +919,33 @@ export interface AgentWord {
   company: string;
 }
 
+/**
+ * Une recherche qu'un agent propose de créer ou de changer. Rien ne change tant que la
+ * personne n'a pas accepté.
+ */
+export interface SearchProposal {
+  id: string;
+  agent_id: string;
+  agent_name: string;
+  /** La recherche à changer, ou celle qui a été créée ; `null` si elle n'existe pas (plus). */
+  search_id: string | null;
+  /** Critères au moment de la proposition ; `null` pour une nouvelle recherche. */
+  before: JobCriteria | null;
+  after: JobCriteria;
+  /** Pourquoi, d'après l'agent. Texte simple, comme ses mots. */
+  reason: string;
+  state: 'waiting' | 'accepted';
+  proposed_at: string;
+  answered_at: string | null;
+}
+
+/** Réponse à une proposition acceptée : la recherche, déjà enregistrée. */
+export interface AcceptedProposal {
+  search: JobSearchDetail;
+  /** Faux si le service d'offres n'a pas répondu : Hublot relancera la recherche. */
+  searched: boolean;
+}
+
 export interface AgentList extends Paginated<Agent> {
   /** Adresse à donner à un agent. */
   server_url: string;
@@ -925,6 +955,7 @@ export interface AgentInput {
   name?: string;
   can_write?: boolean;
   can_read_profile?: boolean;
+  can_propose_searches?: boolean;
 }
 
 /** Un agent qui entre avec une clé, montrée cette seule fois. */
