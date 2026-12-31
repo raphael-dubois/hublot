@@ -120,7 +120,7 @@ frontend/
 | `skills/` | suivi des compétences, certifications et export Excel ([guide des conseils](ADVICE_EXPLAINED.md)) |
 | `interviews/` | préparation, salle d'entretien (`room/`), audio (`audio/`), résultats, progression, entretiens réels, compétences à travailler (`FocusSkills`) et leur note (`SkillScores`) ([guide des conseils](ADVICE_EXPLAINED.md)) |
 | `ai/` | clé Gemini (partagée par l'onboarding et les paramètres), lecture automatique des annonces et son réglage |
-| `agents/` | agents que la personne laisse entrer (ChatGPT, Claude…) : la section des paramètres (`AgentsSection`), les connexions rapides (`connections.ts`), la page d'accord hors de la coque (`AcceptAgentPage`), leurs mots sur Aujourd'hui (`WhileAway`) et à côté d'une offre ou d'une candidature (`LeftWords`) ([guide des agents](AGENTS_EXPLAINED.md)) |
+| `agents/` | agents que la personne laisse entrer (ChatGPT, Claude…) : la section des paramètres (`AgentsSection`), les connexions rapides (`connections.ts`), la page d'accord hors de la coque (`AcceptAgentPage`), leurs mots sur Aujourd'hui (`WhileAway`) et à côté d'une offre ou d'une candidature (`LeftWords`), les recherches qu'ils proposent (`SearchProposals`) ([guide des agents](AGENTS_EXPLAINED.md)) |
 | `settings/` | paramètres : profil, IA, agents, alertes (`AlertsSection` : l'e-mail et son code, les téléphones), apparence, compte, données |
 | `studio/` | le Studio (`/studio`), atelier interne présent seulement en développement : logo, orbe, variantes, et les emplacements de l'entretien, du chatbot et des micro-interactions |
 

@@ -164,7 +164,7 @@ flowchart LR
 | `job_searches`, `job_offers`, `job_search_offers` | recherches d'offres enregistrées, dix au plus, et leurs offres, cent au plus par recherche |
 | `notifications` | ce que Hublot a trouvé pendant que la personne était ailleurs |
 | `email_alerts`, `push_devices`, `push_key` | où envoyer ces nouvelles : adresse confirmée, téléphones inscrits, clé qui les signe |
-| `agents`, `agent_secrets`, `agent_visits`, `agent_words` | agents que la personne laisse entrer (ChatGPT, Claude…), leurs clés (hachées), leurs visites et leurs mots |
+| `agents`, `agent_secrets`, `agent_visits`, `agent_words`, `agent_search_proposals` | agents que la personne laisse entrer (ChatGPT, Claude…), leurs clés (hachées), leurs visites, leurs mots et les recherches qu'ils proposent |
 | `notes` | journal de bord (`is_private` : jamais envoyée à l'IA) |
 | `career_stories` | mémoire de carrière au format STAR, liée à la note d'origine |
 | `real_interviews` | entretiens réels déclarés (tour, questions posées, ressenti, issue) |

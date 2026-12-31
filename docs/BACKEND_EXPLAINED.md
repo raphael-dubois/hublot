@@ -74,6 +74,7 @@ Le backend est un **workspace Cargo** avec deux « crates » (paquets Rust) :
 | `migrations/0015_saved_job_searches.sql` | Dix recherches par compte : celle d'avant devient la première. Tables `job_search_offers` (quelle recherche a trouvé quelle offre) et `notifications`, date de la dernière visite. |
 | `migrations/0016_alert_delivery.sql` | Alertes par e-mail et sur le téléphone : tables `email_alerts`, `push_devices` et `push_key`, et ce qui est déjà parti de chaque notification. |
 | `migrations/0017_agents.sql` | Les agents que la personne laisse entrer : tables `agents`, `agent_secrets` (clés et jetons, seulement leur empreinte), `agent_visits` et `agent_words`. |
+| `migrations/0018_agent_searches.sql` | Les recherches proposées par les agents : table `agent_search_proposals`, droit `can_propose_searches` (éteint pour tous), et `searched_at` vide tant que le service n'a pas répondu. |
 
 Les migrations sont **embarquées dans le binaire** et appliquées **automatiquement au démarrage** : rien à lancer
 à la main.
@@ -98,7 +99,7 @@ Les migrations sont **embarquées dans le binaire** et appliquées **automatique
 | `crypto.rs` | Chiffrement **AES-256-GCM** des clés gardées en base (nonce aléatoire, usage ou utilisateur en données associées), empreinte des codes envoyés par e-mail et signature des demandes d'agents (HMAC, avec la clé du serveur). |
 | `account.rs` | Export RGPD : rassemble toutes les données de l'utilisateur, sans hash de mot de passe, clé IA, clé d'un téléphone ni clé d'un agent. |
 | `alert_settings.rs` | Où la personne reçoit ses alertes : le code qui active l'e-mail, l'inscription d'un téléphone ([guide des offres](JOB_SEARCH_EXPLAINED.md), section 7). |
-| `agents/` | Les agents : leur accord (`oauth.rs`), leur fiche d'identité (`directory.rs`) et leurs outils (`tools.rs`) ([guide des agents](AGENTS_EXPLAINED.md)). |
+| `agents/` | Les agents : leur accord (`oauth.rs`), leur fiche d'identité (`directory.rs`) et leurs outils (`tools.rs`, `searches.rs`) ([guide des agents](AGENTS_EXPLAINED.md)). |
 | `build.rs` | Recompile quand une migration change (elles sont embarquées à la compilation). |
 
 **`domain/`** : les objets du contrat et les règles de validation.
@@ -127,7 +128,7 @@ Les migrations sont **embarquées dans le binaire** et appliquées **automatique
 | `job_search.rs` | Recherche d'offres : ce que la personne cherche, les recherches qu'elle enregistre, les offres gardées, et les compétences qu'elles citent ([guide des offres](JOB_SEARCH_EXPLAINED.md)). |
 | `notification.rs` | Notifications : un sujet, deux textes, une page à ouvrir. Rien n'y est propre aux offres. |
 | `alert_settings.rs` | Réglages des alertes : l'état de l'e-mail, les téléphones inscrits, et ce qu'un navigateur a le droit d'envoyer. |
-| `agent.rs` | Agents : leur nom, leurs droits, leurs visites et leurs mots ([guide des agents](AGENTS_EXPLAINED.md)). |
+| `agent.rs`, `search_proposal.rs` | Agents : leur nom, leurs droits, leurs visites, leurs mots et les recherches qu'ils proposent ([guide des agents](AGENTS_EXPLAINED.md)). |
 | `priority.rs` | Priorités du jour : les règles qui choisissent et classent trois actions au plus ([guide des conseils](ADVICE_EXPLAINED.md)). |
 | `mod.rs` | `Page<T>` (`{ items, total }`) et la pagination (50 par défaut, 200 au plus). |
 
@@ -150,6 +151,7 @@ qui peuvent agrandir un compte passent en plus par `storage.rs`, qui les annule 
 | `notifications.rs` | Écrire une notification à la place de celle qui n'est pas lue, lire les dernières, oublier les anciennes ; celles que le facteur doit encore porter. |
 | `email_alerts.rs`, `push.rs` | L'accord donné pour l'e-mail et le message du jour ; les téléphones, et la clé qui signe leurs notifications. |
 | `agents.rs`, `agent_secrets.rs` | Agents, visites et mots ; clés d'accès, codes et jetons, retrouvés par leur empreinte. |
+| `search_proposals.rs` | Recherches proposées par les agents, et la réponse de la personne. |
 | `priorities.rs` | Ce qu'il faut lire pour choisir les priorités du jour : entretiens en attente, relances, candidatures à envoyer, nouvelles offres. |
 | `ai_settings.rs` | Réglages IA et clé Gemini chiffrée. |
 | `real_interviews.rs`, `mock_interviews.rs` | Entretiens réels et simulations (avec leurs tours). |
